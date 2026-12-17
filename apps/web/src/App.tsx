@@ -1,18 +1,42 @@
 import { BrowserRouter as Router, useLocation } from "react-router-dom";
 import { ToastContainer, Bounce } from "react-toastify";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Bot from "./components/ChatBot/Bot";
 import ChatRealTime from "./components/ChatRealTime/ChatRealTime";
 import AppRoutes from "./routes/AppRoutes";
 import { loadLocalStorageCart, fetchCart } from "./store/slices/cartSlice";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
+import { RouteScopedRecaptchaProvider } from "./providers/RouteScopedRecaptchaProvider";
 import "./index.css";
+import "./styles/index.scss";
+import { logout } from "./store/slices/userSlice";
+import { logoutAdmin } from "./store/slices/adminSlice";
 
 const AppContent = () => {
   const [openWidget, setOpenWidget] = useState<"bot" | "chat" | null>(null);
   const location = useLocation();
   const dispatch = useAppDispatch();
   const userId = useAppSelector((state) => state.user.currentUser?.userId);
+  const customerToken = useAppSelector((state) => state.user.currentUser?.token);
+  const sessionEpoch = useAppSelector((state) => state.user.sessionEpoch);
+  const adminId = useAppSelector((state) => state.admin.adminInfo?.accountId);
+  // Keep the key opaque and stable across profile edits, but reset private local
+  // state for a new login, including a replacement session for the same account.
+  const customerSession = useRef({ userId, token: customerToken, sessionEpoch, epoch: 0 });
+  if (customerSession.current.userId !== userId || customerSession.current.token !== customerToken
+      || customerSession.current.sessionEpoch !== sessionEpoch) {
+    customerSession.current = { userId, token: customerToken, sessionEpoch, epoch: customerSession.current.epoch + 1 };
+  }
+  const customerEpoch = customerSession.current.epoch;
+  useEffect(() => {
+    const expire = (event: Event) => {
+      const scope = (event as CustomEvent<{ scope: string }>).detail?.scope;
+      if (scope === "customer") { dispatch(logout()); setOpenWidget(null); }
+      if (scope === "admin") dispatch(logoutAdmin());
+    };
+    window.addEventListener("sales:session-expired", expire);
+    return () => window.removeEventListener("sales:session-expired", expire);
+  }, [dispatch]);
 
   const authHiddenPaths = ["/login", "/register", "/admin/login"];
   const isAdminRoute = location.pathname.startsWith("/admin");
@@ -34,7 +58,10 @@ const AppContent = () => {
 
   return (
     <>
-      <AppRoutes />
+      <RouteScopedRecaptchaProvider>
+        {/* Keep the login submit guard alive while authentication and guest-cart merge settle. */}
+        <AppRoutes key={location.pathname === "/login" ? "customer-login" : `${customerEpoch}:${adminId ?? "guest"}`} />
+      </RouteScopedRecaptchaProvider>
       <ToastContainer
         position="bottom-center"
         autoClose={5000}
@@ -50,6 +77,7 @@ const AppContent = () => {
       />
       {showChatWidget && (
         <Bot
+          key={`bot:${customerEpoch}`}
           isOpen={openWidget === "bot"}
           onToggle={(open: boolean) => setOpenWidget(open ? "bot" : null)}
           onOpen={() => setOpenWidget("bot")}
@@ -57,6 +85,7 @@ const AppContent = () => {
       )}
       {showChatWidget && (
         <ChatRealTime
+          key={`chat:${customerEpoch}`}
           isOpen={openWidget === "chat"}
           onToggle={(open: boolean) => setOpenWidget(open ? "chat" : null)}
           onOpen={() => setOpenWidget("chat")}
@@ -68,7 +97,7 @@ const AppContent = () => {
 
 function App() {
   return (
-    <Router>
+    <Router future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
       <AppContent />
     </Router>
   );

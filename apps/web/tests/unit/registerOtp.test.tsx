@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockNavigate = vi.fn();
 const mockDispatch = vi.fn();
 
 vi.mock("react-router-dom", () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => mockNavigate,
+  useLocation: () => ({ state: undefined }),
 }));
 
 vi.mock("../../src/store/hooks", () => ({
@@ -16,6 +19,12 @@ vi.mock("react-google-recaptcha-v3", () => ({
   useGoogleReCaptcha: () => ({
     executeRecaptcha: vi.fn().mockResolvedValue("test-token"),
   }),
+}));
+
+vi.mock("../../src/config/auth", () => ({
+  EMAIL_VERIFICATION_ENABLED: true,
+  GOOGLE_OAUTH_ENABLED: false,
+  RECAPTCHA_ENABLED: true,
 }));
 
 vi.mock("../../src/components/Auth/GoogleOAuthButton", () => ({
@@ -168,7 +177,7 @@ describe("Register component OTP flow", () => {
         "password123",
         "one-time-token-abc"
       );
-      expect(mockNavigate).toHaveBeenCalledWith("/login");
+      expect(mockNavigate).toHaveBeenCalledWith("/login", { state: undefined });
     });
   });
 
@@ -348,7 +357,7 @@ describe("Register component OTP flow", () => {
 
     await waitFor(() => {
       expect(userService.registerNewUser).toHaveBeenCalledTimes(2);
-      expect(mockNavigate).toHaveBeenCalledWith("/login");
+      expect(mockNavigate).toHaveBeenCalledWith("/login", { state: undefined });
     });
   });
 

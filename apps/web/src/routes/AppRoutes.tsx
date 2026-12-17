@@ -1,166 +1,64 @@
-import { Routes, Route } from "react-router-dom";
-import Login from "../components/Login/Login";
-import Register from "../components/Register/Register";
-import Products from "../components/ManageProducts/Products";
-import Home from "../components/Home/Home";
-import ProductsPage from "../components/ProductsPage/ProductsPage";
-import ProductDetails from "../components/ProductDetails/ProductDetails";
-import PrivateRoutes from "./PrivateRoutes";
-import Cart from "../components/Cart/Cart";
-import MainLayout from "../layouts/MainLayout";
-import AuthLayout from "../layouts/AuthLayout";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+
+import { FeedbackState } from "../components/ui";
 import AdminLayout from "../layouts/AdminLayout";
-import AdminPage from "../pages/AdminPage/AdminPage";
-import PaymentPage from "../components/PaymentPage/PaymentPage";
-import PaymentStatus from "../components/PaymentStatusPage/PaymentStatus";
-import OrdersPage from "../components/OrdersPage/OrdersPage";
-import OrderDetailsPage from "../components/OrderDetailsPage/OrderDetailsPage";
-import AccountPage from "../pages/AccountPage/AccountPage";
-import AdminLoginPage from "../pages/AdminLoginPage/AdminLoginPage";
-const AppRoutes = () => {
-  return (
-    <>
+import AuthLayout from "../layouts/AuthLayout";
+import MainLayout from "../layouts/MainLayout";
+import PrivateRoutes from "./PrivateRoutes";
+import RouteErrorBoundary from "./RouteErrorBoundary";
+
+const Login = lazy(() => import("../components/Login/Login"));
+const Register = lazy(() => import("../components/Register/Register"));
+const Home = lazy(() => import("../components/Home/Home"));
+const ProductsPage = lazy(() => import("../components/ProductsPage/ProductsPage"));
+const ProductDetails = lazy(() => import("../components/ProductDetails/ProductDetails"));
+const Cart = lazy(() => import("../components/Cart/Cart"));
+const FavoritesPage = lazy(() => import("../pages/FavoritesPage/FavoritesPage"));
+const AdminPage = lazy(() => import("../pages/AdminPage/AdminPage"));
+const PaymentPage = lazy(() => import("../components/PaymentPage/PaymentPage"));
+const PaymentStatus = lazy(() => import("../components/PaymentStatusPage/PaymentStatus"));
+const OrdersPage = lazy(() => import("../components/OrdersPage/OrdersPage"));
+const OrderDetailsPage = lazy(() => import("../components/OrderDetailsPage/OrderDetailsPage"));
+const AccountPage = lazy(() => import("../pages/AccountPage/AccountPage"));
+const AdminLoginPage = lazy(() => import("../pages/AdminLoginPage/AdminLoginPage"));
+const AboutPage = lazy(() => import("../pages/AboutPage/AboutPage"));
+const ContactPage = lazy(() => import("../pages/ContactPage/ContactPage"));
+const NotFoundPage = lazy(() => import("../pages/NotFoundPage/NotFoundPage"));
+
+const StorePage = ({ children }: { children: ReactNode }) => <MainLayout>{children}</MainLayout>;
+
+const AppRoutes = () => (
+  <RouteErrorBoundary>
+    <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
       <Routes>
-        {/* Admin Routes */}
-        <Route
-          path="/admin"
-          element={
-            <AdminLayout allowedRoles={["SUPER_ADMIN", "BRANCH_MANAGER"]}>
-              <AdminPage />
-            </AdminLayout>
-          }
-        />
-        <Route
-          path="/admin/login"
-          element={
-            <AuthLayout>
-              <AdminLoginPage />
-            </AuthLayout>
-          }
-        />
-        <Route
-          path="/admin/products"
-          element={
-            <AdminLayout>
-              <Products />
-            </AdminLayout>
-          }
-        />
-        <Route
-          path="/admin/stock-request"
-          element={
-            <AdminLayout>
-              <AdminPage />
-            </AdminLayout>
-          }
-        />
+        <Route path="/admin" element={<AdminLayout allowedRoles={["SUPER_ADMIN", "BRANCH_MANAGER"]}><AdminPage /></AdminLayout>} />
+        <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
+        <Route path="/admin/products" element={<AdminLayout><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
+        <Route path="/admin/stock-request" element={<AdminLayout><AdminPage /></AdminLayout>} />
 
-        {/* User Routes */}
-        <Route
-          path="/products"
-          element={
-            <MainLayout>
-              <ProductsPage />
-            </MainLayout>
-          }
-        />
-        <Route
-          path="/about"
-          element={
-            <MainLayout>
-              <div>about</div>
-            </MainLayout>
-          }
-        />
-        <Route
-          path="/contact"
-          element={
-            <MainLayout>
-              <div>contact</div>
-            </MainLayout>
-          }
-        />
-        <Route
-          path="/payment"
-          element={
-            <MainLayout>
-              <PaymentPage />
-            </MainLayout>
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            <AuthLayout>
-              <Login />
-            </AuthLayout>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <AuthLayout>
-              <Register />
-            </AuthLayout>
-          }
-        />
+        <Route path="/" element={<StorePage><Home /></StorePage>} />
+        <Route path="/products" element={<StorePage><ProductsPage /></StorePage>} />
+        <Route path="/product/:id" element={<StorePage><ProductDetails /></StorePage>} />
+        <Route path="/about" element={<StorePage><AboutPage /></StorePage>} />
+        <Route path="/contact" element={<StorePage><ContactPage /></StorePage>} />
+        <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+        <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
 
-        <Route
-          path="/"
-          element={
-            <MainLayout>
-              <Home />
-            </MainLayout>
-          }
-        />
-        <Route
-          path="/product/:id"
-          element={
-            <MainLayout>
-              <ProductDetails />
-            </MainLayout>
-          }
-        />
         <Route element={<PrivateRoutes />}>
-          <Route
-            path="/cart"
-            element={
-              <MainLayout>
-                <Cart />
-              </MainLayout>
-            }
-          />
-          <Route
-            path="/orders/user/:userId"
-            element={
-              <MainLayout>
-                <OrdersPage />
-              </MainLayout>
-            }
-          />
-          <Route
-            path="/orders/details/:orderId"
-            element={
-              <MainLayout>
-                <OrderDetailsPage />
-              </MainLayout>
-            }
-          />
+          <Route path="/favorites" element={<StorePage><FavoritesPage /></StorePage>} />
+          <Route path="/cart" element={<StorePage><Cart /></StorePage>} />
+          <Route path="/payment" element={<StorePage><PaymentPage /></StorePage>} />
+          <Route path="/orders/user/:userId" element={<StorePage><OrdersPage /></StorePage>} />
+          <Route path="/orders/details/:orderId" element={<StorePage><OrderDetailsPage /></StorePage>} />
           <Route path="/payment-status" element={<PaymentStatus />} />
-          <Route
-            path="/user-account/:userId"
-            element={
-              <MainLayout>
-                <AccountPage />
-              </MainLayout>
-            }
-          />
+          <Route path="/user-account/:userId" element={<StorePage><AccountPage /></StorePage>} />
         </Route>
 
-        <Route path="*" element={<div>404 not found</div>} />
+        <Route path="*" element={<StorePage><NotFoundPage /></StorePage>} />
       </Routes>
-    </>
-  );
-};
+    </Suspense>
+  </RouteErrorBoundary>
+);
 
 export default AppRoutes;

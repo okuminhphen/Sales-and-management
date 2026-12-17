@@ -1,0 +1,34 @@
+# Kiến trúc AI Service (apps/ai-service)
+
+Cập nhật: 2026-12-17. Chi tiết thư mục và thứ tự đọc code: [README AI service](../../apps/ai-service/README.md).
+Contract agent: [docs/ai](../ai/) và `contracts/chatbot-agent.v1.json`.
+
+## Vai trò
+
+FastAPI private (không public ra Internet), chỉ API Node gọi. Cung cấp `/chat`,
+`/recommend/{product_id}`, `/recommend-product-for-user`, `/health/live`; cùng hai entry point
+nền: `sales-ai-sync-catalog` (index toàn bộ) và consumer RabbitMQ `catalog.product.*`.
+
+## Tầng
+
+```text
+app/
+  main.py            composition root, lifecycle
+  api/               route FastAPI, DTO, middleware log + X-Request-ID
+  application/       ChatService, RecommendationService, ports, contracts
+  domain/            Product, UserSignal (không phụ thuộc HTTP/DB)
+  infrastructure/    MySQL (SQLAlchemy async), Qdrant, Gemini chat/embedding
+  scripts/           sync catalog, consumer sự kiện
+```
+
+Đây là ports-and-adapters chuẩn: application chỉ biết port, adapter thay được (test dùng fake).
+Được kiểm tra tự động bởi `tests/test_architecture.py`.
+
+## Nhận xét
+
+| Điểm | Đề xuất |
+| --- | --- |
+| Đọc thẳng bảng MySQL của API (`products`, `customer_product_stats`, `orders`…) | Dùng user MySQL **chỉ-đọc** riêng; thêm contract test schema chạy trong CI của API khi migration đổi bảng này |
+| Không có xác thực service-to-service, dựa vào network private | Thêm header token nội bộ (`AI_INTERNAL_TOKEN`) API gửi, AI kiểm tra |
+| Mỗi request tải toàn bộ catalog + fit TF-IDF | Cache vectorizer/ma trận, làm mới theo event catalog hoặc TTL |
+| `mysql_user` mặc định `root` | Bỏ mặc định, bắt buộc cấu hình ở production |

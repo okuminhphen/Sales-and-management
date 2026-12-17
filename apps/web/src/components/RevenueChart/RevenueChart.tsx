@@ -1,178 +1,75 @@
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import {
   Chart as ChartJS,
   CategoryScale,
+  Filler,
+  Legend,
   LinearScale,
-  PointElement,
   LineElement,
+  PointElement,
   Title,
   Tooltip,
-  Legend,
-  Filler,
   type ChartData,
   type ChartOptions,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
-import { Card } from "react-bootstrap";
+
+import { FeedbackState, Surface } from "../ui";
+import { parseV2Money } from "../../services/database-v2.contract";
 import type { OrderDto } from "../../types/order";
+import { reportingMonth } from "../../utils/reportingMonth";
+import "../AdminCharts.scss";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
-  Filler
-);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
-interface RevenueChartProps {
-  orders: OrderDto[];
-}
+type RevenueChartProps = { orders: OrderDto[] };
+export type RevenuePoint = { label: string; value: number };
+const MONEY_SCALE = 10_000n;
+
+export const buildRevenueSeries = (orders: readonly OrderDto[], now = new Date()): RevenuePoint[] => {
+  const points: RevenuePoint[] = [];
+  const values = new Map<number, bigint>();
+  const current = reportingMonth(now);
+  if (current === null) return [];
+  for (let offset = 11; offset >= 0; offset -= 1) {
+    const key = current - offset;
+    values.set(key, 0n);
+    points.push({ label: `Tháng ${key % 12 + 1}/${Math.floor(key / 12)}`, value: 0 });
+  }
+  orders.filter((order) => order.status === "COMPLETED").forEach((order) => {
+    const date = new Date(order.orderDate);
+    const money = parseV2Money(order.totalPrice);
+    if (Number.isNaN(date.getTime()) || !money) return;
+    const key = reportingMonth(date);
+    if (key !== null && values.has(key)) values.set(key, (values.get(key) ?? 0n) + BigInt(money.replace(".", "")));
+  });
+  return points.map((point, index) => {
+    const key = [...values.keys()][index];
+    const wholeVnd = (values.get(key) ?? 0n) / MONEY_SCALE;
+    return { ...point, value: wholeVnd > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(wholeVnd) };
+  });
+};
 
 const RevenueChart = ({ orders }: RevenueChartProps) => {
-  // Tính doanh thu theo tháng và năm (12 tháng gần nhất)
-  const chartData = useMemo<ChartData<"line", number[], string>>(() => {
-    if (!orders || orders.length === 0) {
-      return { labels: [], datasets: [] };
-    }
-
-    const COMPLETED_STATUSES = ["COMPLETED", "DELIVERED"];
-
-    const completedOrders = orders.filter((order) =>
-      COMPLETED_STATUSES.includes(order.status)
-    );
-
-    const now = new Date();
-    const labels: string[] = [];
-    const data: number[] = [];
-    const revenueMap: Record<string, number> = {};
-
-    const monthNames = [
-      "Tháng 1",
-      "Tháng 2",
-      "Tháng 3",
-      "Tháng 4",
-      "Tháng 5",
-      "Tháng 6",
-      "Tháng 7",
-      "Tháng 8",
-      "Tháng 9",
-      "Tháng 10",
-      "Tháng 11",
-      "Tháng 12",
-    ];
-
-    // Tạo 12 tháng gần nhất
-    for (let i = 11; i >= 0; i--) {
-      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const month = date.getMonth();
-      const year = date.getFullYear();
-      const key = `${month + 1}/${year}`;
-
-      labels.push(`${monthNames[month]}/${year}`);
-      revenueMap[key] = 0;
-    }
-
-    // Tính doanh thu
-    completedOrders.forEach((order) => {
-      const dateValue = order.orderDate ?? order.createdAt;
-      if (!dateValue) return;
-      const date = new Date(dateValue);
-      const key = `${date.getMonth() + 1}/${date.getFullYear()}`;
-
-      if (revenueMap[key] !== undefined) {
-        revenueMap[key] += Number(order.totalPrice || 0);
-      }
-    });
-
-    // Map data theo labels
-    Object.keys(revenueMap).forEach((key) => {
-      data.push(revenueMap[key]);
-    });
-
-    return {
-      labels,
-      datasets: [
-        {
-          label: "Tổng doanh thu",
-          data,
-          borderColor: "#4bc0c0",
-          backgroundColor: "rgba(75,192,192,0.2)",
-          fill: true,
-          tension: 0.4,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          pointBackgroundColor: "#4bc0c0",
-          pointBorderColor: "#fff",
-          pointBorderWidth: 2,
-        },
-      ],
-    };
-  }, [orders]);
-
+  const points = useMemo(() => buildRevenueSeries(orders), [orders]);
+  const hasRevenue = points.some((point) => point.value > 0);
+  const data = useMemo<ChartData<"line", number[], string>>(() => ({
+    labels: points.map((point) => point.label),
+    datasets: [{ label: "Doanh thu", data: points.map((point) => point.value), borderColor: "#8a5a16", backgroundColor: "rgb(138 90 22 / 12%)", fill: true, tension: .35, pointRadius: 3, pointHoverRadius: 5 }],
+  }), [points]);
   const options: ChartOptions<"line"> = {
     responsive: true,
     maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: "top",
-      },
-      title: {
-        display: true,
-        text: "Biểu đồ doanh thu theo tháng (12 tháng gần nhất)",
-        font: {
-          size: 16,
-          weight: "bold",
-        },
-      },
-      tooltip: {
-        callbacks: {
-          title: function (context) {
-            return context[0].label;
-          },
-          label: function (context) {
-            const value = context.parsed.y;
-            return `Doanh thu: ${Number(value ?? 0).toLocaleString("vi-VN")} VND`;
-          },
-        },
-      },
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        ticks: {
-          callback: function (value) {
-            return Number(value ?? 0).toLocaleString("vi-VN") + " VND";
-          },
-        },
-        grid: {
-          color: "rgba(0, 0, 0, 0.05)",
-        },
-      },
-      x: {
-        grid: {
-          display: false,
-        },
-      },
-    },
+    plugins: { legend: { display: false }, title: { display: false }, tooltip: { callbacks: { label: (context) => `Doanh thu: ${Number(context.parsed.y ?? 0).toLocaleString("vi-VN")} ₫` } } },
+    scales: { y: { beginAtZero: true, ticks: { callback: (value) => `${Number(value).toLocaleString("vi-VN")} ₫` } }, x: { grid: { display: false } } },
   };
 
   return (
-    <Card className="h-100">
-      <Card.Body>
-        <div style={{ height: "400px", position: "relative" }}>
-          {(chartData.labels?.length ?? 0) === 0 && (
-            <p className="text-center text-muted mt-4">
-              Không có dữ liệu doanh thu
-            </p>
-          )}
-
-          <Line data={chartData} options={options} />
-        </div>
-      </Card.Body>
-    </Card>
+    <Surface as="article" className="hs-chart-panel" elevation="raised">
+      <header><div><p>12 tháng gần nhất</p><h3>Doanh thu hoàn tất</h3></div></header>
+      {!hasRevenue ? <FeedbackState headingLevel={4} message="Chưa có đơn hoàn tất trong giai đoạn này." state="empty" title="Chưa có doanh thu" /> : <div aria-label="Biểu đồ doanh thu hoàn tất trong 12 tháng" className="hs-chart-panel__canvas" role="img"><Line data={data} options={options} /></div>}
+      <details className="hs-chart-panel__summary"><summary>Xem dữ liệu doanh thu dạng văn bản</summary><ul>{points.map((point) => <li key={point.label}><span>{point.label}</span><strong>{point.value.toLocaleString("vi-VN")} ₫</strong></li>)}</ul></details>
+    </Surface>
   );
 };
 

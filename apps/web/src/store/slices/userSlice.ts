@@ -4,28 +4,23 @@ import {
   loginUser,
   updateUserById,
   updatePasswordById,
-  fetchAllUsers,
-  deleteUser,
-  createUser,
-  updateUserByAdmin,
 } from "../../services/userService";
-import { toast } from "react-toastify";
 import type {
-  CreateUserInput,
   UpdatePasswordInput,
   UpdateProfileInput,
-  UpdateUserByAdminInput,
   UserDto,
   UserSession,
 } from "../../types/auth";
-import type { ApiEnvelope } from "../../types/http";
+import type { ApiEnvelope, EntityId } from "../../types/http";
 
 interface UserState {
   currentUser: UserSession | null;
   isAuthenticated: boolean;
-  users: UserDto[];
   loading: boolean;
   error: string | null;
+  profileRequestId: string | null;
+  loginRequestId: string | null;
+  sessionEpoch: number;
 }
 
 interface LoginInput {
@@ -35,12 +30,12 @@ interface LoginInput {
 }
 
 interface UpdateUserInput {
-  userId: number;
+  userId: EntityId;
   updatedData: UpdateProfileInput;
 }
 
 interface UpdatePasswordCommand {
-  userId: number;
+  userId: EntityId;
   updatedPassword: UpdatePasswordInput;
 }
 
@@ -60,66 +55,22 @@ const readPersistedUser = (): UserSession | null => {
   }
 };
 
-// Async thunk để lấy danh sách người dùng
-export const fetchUsers = createAsyncThunk<UserDto[], void, { rejectValue: string }>(
-  "user/fetchUsers",
-  async (_, thunkAPI) => {
-    try {
-      const response = await fetchAllUsers();
-
-      if (+response.data.EC === 0) {
-        return response.data.DT;
-      } else {
-        return thunkAPI.rejectWithValue(response.data.EM);
-      }
-    } catch {
-      return thunkAPI.rejectWithValue("Không thể kết nối đến server");
-    }
-  }
-);
-
-export const createUserThunk = createAsyncThunk<
-  UserDto,
-  CreateUserInput,
-  { rejectValue: string }
->(
-  "user/create",
-  async (userData, { rejectWithValue }) => {
-    try {
-      const response = await createUser(userData);
-      if (response && response.data && +response.data.EC === 0) {
-        toast.success(response.data.EM || "Tạo người dùng thành công");
-        return response.data.DT;
-      } else {
-        toast.error(response.data.EM || "Tạo người dùng thất bại");
-        return rejectWithValue(response.data.EM);
-      }
-    } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi khi tạo người dùng"));
-    }
-  }
-);
 // Async thunk để đăng nhập người dùng
 export const loginByUser = createAsyncThunk<
   UserSession,
   LoginInput,
-  { rejectValue: string }
+  { rejectValue: string; state: { user: UserState } }
 >(
   "user/login",
-  async ({ emailOrPhone, password, recaptchaToken }, { rejectWithValue }) => {
+  async ({ emailOrPhone, password, recaptchaToken }, { rejectWithValue, getState, requestId, signal }) => {
     try {
       let response = await loginUser(emailOrPhone, password, recaptchaToken);
-
-      // Kiểm tra kết quả phản hồi
+      // An obsolete result must not become a session boundary in the root store.
+      if (signal.aborted || getState().user.loginRequestId !== requestId) {
+        return rejectWithValue("Yêu cầu đăng nhập đã kết thúc.");
+      }
       if (response && response.data && +response.data.EC === 0) {
-        // Lưu vào sessionStorage nếu cần thiết
-
-        let userData = response.data.DT; // Trả về dữ liệu người dùng
-        sessionStorage.setItem("token", userData.token);
-        sessionStorage.setItem("role", userData.userRole.name);
-        sessionStorage.setItem("userId", JSON.stringify(userData.userId));
-        sessionStorage.setItem("user", JSON.stringify(userData));
-        return userData;
+        return response.data.DT;
       } else {
         // Nếu API trả về lỗi
         return rejectWithValue(response.data.EM || "Đăng nhập thất bại");
@@ -163,10 +114,8 @@ export const updatePasswordThunk = createAsyncThunk<
 
       if (response && response.data) {
         if (+response.data.EC === 0) {
-          toast.success(response.data.EM);
           return;
         } else if (+response.data.EC === 1) {
-          toast.error(response.data.EM);
           return rejectWithValue(response.data.EM);
         }
       }
@@ -176,52 +125,23 @@ export const updatePasswordThunk = createAsyncThunk<
     }
   }
 );
-export const updateUserByAdminThunk = createAsyncThunk<
-  UserDto,
-  UpdateUserByAdminInput,
-  { rejectValue: string }
->(
-  "user/updateByAdmin",
-  async (formData, { rejectWithValue }) => {
-    try {
-      const response = await updateUserByAdmin(formData.id, formData);
-
-      if (response && response.data && +response.data.EC === 0) {
-        return { ...formData, roles: [{ id: formData.roleId, name: "" }] };
-      } else {
-        return rejectWithValue(response.data.EM || "Cập nhật thất bại");
-      }
-    } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi khi cập nhật thông tin"));
-    }
-  }
-);
-export const deleteUserThunk = createAsyncThunk<number, number, { rejectValue: string }>(
-  "user/delete",
-  async (userId, { rejectWithValue }) => {
-    try {
-      const response = await deleteUser(userId);
-
-      if (response && response.data && +response.data.EC === 0) {
-        toast.success(response.data.EM || "Xóa người dùng thành công");
-        return userId; // Trả về ID để xóa khỏi store
-      } else {
-        toast.error(response.data.EM || "Xóa người dùng thất bại");
-        return rejectWithValue(response.data.EM);
-      }
-    } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi khi xóa người dùng"));
-    }
-  }
-);
 const persistedUser = readPersistedUser();
 
 const initialState: UserState = {
   currentUser: persistedUser,
   isAuthenticated: Boolean(persistedUser?.token),
-  users: [],
   loading: false,
   error: null,
+  profileRequestId: null,
+  loginRequestId: null,
+  sessionEpoch: 0,
+};
+
+const persistSession = (session: UserSession) => {
+  sessionStorage.setItem("token", session.token);
+  sessionStorage.setItem("role", session.userRole.name);
+  sessionStorage.setItem("userId", JSON.stringify(session.userId));
+  sessionStorage.setItem("user", JSON.stringify(session));
 };
 
 const userSlice = createSlice({
@@ -229,9 +149,13 @@ const userSlice = createSlice({
   initialState,
   reducers: {
     logout: (state) => {
+      state.sessionEpoch = (state.sessionEpoch ?? 0) + 1;
       state.currentUser = null;
       state.isAuthenticated = false;
       state.error = null;
+      state.loading = false;
+      state.profileRequestId = null;
+      state.loginRequestId = null;
       sessionStorage.removeItem("user");
       sessionStorage.removeItem("token");
       sessionStorage.removeItem("role");
@@ -241,90 +165,60 @@ const userSlice = createSlice({
       state.error = null;
     },
     setUser: (state, action: PayloadAction<UserSession>) => {
+      state.sessionEpoch = (state.sessionEpoch ?? 0) + 1;
+      state.profileRequestId = null;
+      state.loginRequestId = null;
+      state.loading = false;
+      state.error = null;
       state.currentUser = action.payload;
       state.isAuthenticated = true;
-      sessionStorage.setItem("user", JSON.stringify(action.payload));
+      persistSession(action.payload);
     },
   },
   extraReducers: (builder) => {
-    // Đảm bảo mỗi addCase đều nhận được một action type hợp lệ
     builder
-      .addCase(fetchUsers.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(fetchUsers.fulfilled, (state, action) => {
-        state.loading = false;
-
-        state.users = action.payload;
-      })
-      .addCase(fetchUsers.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload ?? "Không thể tải danh sách người dùng";
-      })
-      .addCase(createUserThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(createUserThunk.fulfilled, (state, action) => {
-        state.loading = false;
-        state.users.push(action.payload); // Thêm người dùng mới vào danh sách
-      })
-      .addCase(createUserThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || "Tạo người dùng thất bại";
-      })
-
-      .addCase(loginByUser.pending, (state) => {
+      .addCase(loginByUser.pending, (state, action) => {
+        state.loginRequestId = action.meta.requestId;
+        state.profileRequestId = null;
         state.loading = true;
         state.error = null;
       })
       .addCase(loginByUser.fulfilled, (state, action) => {
+        if (state.loginRequestId !== action.meta.requestId) return;
+        state.sessionEpoch = (state.sessionEpoch ?? 0) + 1;
+        state.loginRequestId = null;
         state.loading = false;
+        state.error = null;
         state.currentUser = action.payload;
         state.isAuthenticated = true;
-        sessionStorage.setItem("user", JSON.stringify(action.payload));
+        persistSession(action.payload);
       })
       .addCase(loginByUser.rejected, (state, action) => {
+        if (state.loginRequestId !== action.meta.requestId) return;
+        state.loginRequestId = null;
         state.loading = false;
-        state.error = action.payload ?? "Đăng nhập thất bại";
+        state.error = action.meta.aborted ? null : action.payload ?? "Đăng nhập thất bại";
       })
-      .addCase(updateUserThunk.pending, (state) => {
+      .addCase(updateUserThunk.pending, (state, action) => {
+        if (!state.isAuthenticated || state.currentUser?.userId !== action.meta.arg.userId) return;
+        state.profileRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(updateUserThunk.fulfilled, (state, action) => {
+        if (state.profileRequestId !== action.meta.requestId || state.currentUser?.userId !== action.meta.arg.userId) return;
+        state.profileRequestId = null;
         state.loading = false;
         if (state.currentUser) {
           state.currentUser = { ...state.currentUser, ...action.payload };
           sessionStorage.setItem("user", JSON.stringify(state.currentUser));
         }
-        state.isAuthenticated = true;
       })
       .addCase(updateUserThunk.rejected, (state, action) => {
+        if (state.profileRequestId !== action.meta.requestId) return;
+        state.profileRequestId = null;
         state.loading = false;
         state.error = action.payload ?? "Cập nhật thất bại";
-      })
-      .addCase(updateUserByAdminThunk.fulfilled, (state, action) => {
-        const index = state.users.findIndex((user) => user.id === action.payload.id);
-        if (index !== -1) state.users[index] = action.payload;
-      })
-      .addCase(updateUserByAdminThunk.rejected, (state, action) => {
-        state.error = action.payload ?? "Cập nhật người dùng thất bại";
-      })
-
-      .addCase(deleteUserThunk.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(deleteUserThunk.fulfilled, (state, action) => {
-        state.loading = false;
-        // Xóa người dùng khỏi danh sách
-        state.users = state.users.filter((user) => user.id !== action.payload);
-      })
-      .addCase(deleteUserThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload ?? "Xóa người dùng thất bại";
       });
   },
 });

@@ -1,50 +1,58 @@
 export type TransferReceiptStatus =
   | "pending"
   | "approved"
+  | "in_transit"
   | "rejected"
   | "completed"
   | "cancelled";
 
 export interface TransferReceiptDto {
-  id: number;
+  id: string;
   code?: string | null;
-  fromBranchId?: number | null;
-  toBranchId?: number | null;
+  fromBranchId?: string | null;
+  toBranchId?: string | null;
   status: TransferReceiptStatus;
   items?: unknown[];
+  histories?: unknown[];
+  createdBy?: string;
+  approvedBy?: string | null;
+  stockRequestId?: string | null;
+  approvedAt?: string | null;
+  dispatchedAt?: string | null;
+  completedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
 
-export type StockRequestStatus = "pending" | "approved" | "rejected";
+export type StockRequestStatus = "pending" | "approved" | "rejected" | "cancelled" | "fulfilled";
 
 export interface StockRequestItemInput {
-  productSizeId: number;
+  productSizeId: string;
   quantity: number;
-  note?: string;
+  note?: string | null;
 }
 
 export interface StockRequestDto {
-  id: number;
+  id: string;
   code: string;
-  fromBranchId: number;
-  toBranchId: number;
+  fromBranchId: string;
+  toBranchId: string;
   status: StockRequestStatus;
-  createdBy: number;
-  approvedBy?: number | null;
+  createdBy: string;
+  approvedBy?: string | null;
   items?: unknown[];
+  histories?: unknown[];
   createdAt?: string;
   updatedAt?: string;
 }
 
 export interface CreateStockRequestInput {
-  fromBranchId: number;
-  toBranchId: number;
+  fromBranchId: string;
+  toBranchId: string;
   items: StockRequestItemInput[];
 }
 
 export interface UpdateStockRequestInput {
-  toBranchId: number;
-  note?: string;
+  toBranchId: string;
   items: StockRequestItemInput[];
 }

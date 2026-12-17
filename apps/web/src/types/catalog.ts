@@ -1,6 +1,7 @@
 export interface SizeDto {
   id: string;
   name: string;
+  variantId?: string;
 }
 
 export interface CreateSizeInput {

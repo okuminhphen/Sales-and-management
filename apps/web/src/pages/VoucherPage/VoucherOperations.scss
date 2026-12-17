@@ -1,0 +1,4 @@
+.hs-voucher-page { display: grid; gap: var(--hs-space-6); }
+.hs-voucher-page__code { align-items: center; display: flex; gap: var(--hs-space-2); }
+.hs-voucher-page__code svg { color: var(--hs-color-brand); }
+.hs-voucher-page__code code { background: var(--hs-color-brand-subtle); border-radius: var(--hs-radius-sm); color: var(--hs-color-brand); font-weight: var(--hs-font-weight-semibold); padding: var(--hs-space-1) var(--hs-space-2); }

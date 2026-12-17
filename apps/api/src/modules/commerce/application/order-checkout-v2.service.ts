@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 
@@ -66,6 +67,6 @@ export class OrderCheckoutV2Service {
                 voucherCode: typeof input.voucherCode === "string" ? input.voucherCode.toUpperCase() : null,
                 expiresAt: new Date(now.getTime() + 15 * 60_000),
             });
-        } catch { return { kind: "checkout_unavailable" }; }
+        } catch (error) { reportDependencyFailure("commerce.order-checkout", error); return { kind: "checkout_unavailable" }; }
     }
 }

@@ -1,165 +1,146 @@
-import React, { useEffect, useState } from "react";
-import { Container, Table, Badge, Button, Tabs, Tab } from "react-bootstrap";
-import { useNavigate, type NavigateFunction } from "react-router-dom";
-import { fetchOrdersUserThunk } from "../../store/slices/orderSlice";
+import { useEffect, useMemo, useState } from "react";
+import { FiArrowRight, FiPackage } from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
+
+import { formatV2Money } from "../../services/database-v2.contract";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { fetchOrdersUserThunk } from "../../store/slices/orderSlice";
 import type { OrderDto, OrderStatus } from "../../types/order";
+import { Button, FeedbackState, StatusBadge, type UiStatus } from "../ui";
+
 import "./OrdersPage.scss";
 
 type OrderFilter = OrderStatus | "ALL";
 
-const statusConfig: Record<
-  OrderStatus,
-  { variant: string; text: string }
-> = {
-  PENDING: { variant: "warning", text: "Chờ xác nhận" },
-  CONFIRMED: { variant: "info", text: "Đã xác nhận" },
-  SHIPPING: { variant: "primary", text: "Đang giao" },
-  COMPLETED: { variant: "success", text: "Đã giao" },
-  DELIVERED: { variant: "success", text: "Đã giao" },
-  CANCELLED: { variant: "danger", text: "Đã hủy" },
+const FILTERS: OrderFilter[] = ["ALL", "PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
+const STATUS_PRESENTATION: Record<OrderStatus, { label: string; status: UiStatus }> = {
+  PENDING: { label: "Chờ xác nhận", status: "warning" },
+  CONFIRMED: { label: "Đã xác nhận", status: "info" },
+  COMPLETED: { label: "Đã giao", status: "success" },
+  CANCELLED: { label: "Đã hủy", status: "danger" },
+};
+const FILTER_LABEL: Record<OrderFilter, string> = {
+  ALL: "Tất cả",
+  PENDING: "Chờ xác nhận",
+  CONFIRMED: "Đã xác nhận",
+  COMPLETED: "Đã giao",
+  CANCELLED: "Đã hủy",
+};
+
+const formatPrice = (value: unknown): string => {
+  const money = formatV2Money(value);
+  return money ? `${money} ₫` : "—";
+};
+
+const formatDate = (value?: string): string => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 };
 
 const OrdersPage = () => {
-  const [activeTab, setActiveTab] = useState<OrderFilter>("ALL");
+  const [activeFilter, setActiveFilter] = useState<OrderFilter>("ALL");
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const orderState = useAppSelector((state) => state.orders);
+  const { status, error } = orderState;
+  const orders = orderState.cacheScope === "admin" ? [] : orderState.orders;
 
-  const { orders, status, error } = useAppSelector((state) => state.orders);
-  const loading = status === "loading";
   useEffect(() => {
-    dispatch(fetchOrdersUserThunk()); // ✅ Gọi API lấy danh sách đơn hàng
+    void dispatch(fetchOrdersUserThunk());
   }, [dispatch]);
 
-  const getStatusBadge = (status: OrderFilter) => {
-    const config = (status !== "ALL" && statusConfig[status]) || {
-      variant: "secondary",
-      text: "Tất cả",
-    };
-    return <Badge bg={config.variant}>{config.text}</Badge>;
-  };
-
-  const filterOrders = (status: OrderFilter): OrderDto[] => {
-    if (status === "ALL") return orders;
-    return orders.filter((order) => order.status === status);
-  };
-
-  const formatPrice = (price: number | string) => {
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(Number(price));
-  };
-
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "—";
-    return new Date(dateString).toLocaleString("vi-VN", {
-      timeZone: "Asia/Ho_Chi_Minh",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false, // Hiển thị 24h
-    });
-  };
-
-  return (
-    <Container className="orders-page py-5">
-      <h2 className="mb-4">Đơn hàng của tôi</h2>
-
-      {error && <div className="text-danger">Lỗi: {error}</div>}
-
-      <Tabs
-        activeKey={activeTab}
-        onSelect={(key) => key && setActiveTab(key as OrderFilter)}
-        className="mb-4"
-      >
-        {([
-          "ALL",
-          "PENDING",
-          "CONFIRMED",
-          "SHIPPING",
-          "COMPLETED",
-          "CANCELLED",
-        ] satisfies OrderFilter[]).map((status) => (
-          <Tab key={status} eventKey={status} title={getStatusBadge(status)}>
-            <OrdersTable
-              orders={filterOrders(status)}
-              loading={loading}
-              getStatusBadge={getStatusBadge}
-              formatPrice={formatPrice}
-              formatDate={formatDate}
-              navigate={navigate}
-            />
-          </Tab>
-        ))}
-      </Tabs>
-    </Container>
+  const visibleOrders = useMemo(
+    () => activeFilter === "ALL" ? orders : orders.filter((order) => order.status === activeFilter),
+    [activeFilter, orders],
   );
-};
-interface OrdersTableProps {
-  orders: OrderDto[];
-  loading: boolean;
-  getStatusBadge: (status: OrderFilter) => React.ReactNode;
-  formatPrice: (price: number | string) => string;
-  formatDate: (dateString?: string) => string;
-  navigate: NavigateFunction;
-}
-
-const OrdersTable = ({
-  orders,
-  loading,
-  getStatusBadge,
-  formatPrice,
-  formatDate,
-  navigate,
-}: OrdersTableProps) => {
-  if (loading) {
-    return <div className="text-center py-4">Đang tải...</div>;
-  }
-
-  if (!orders || orders.length === 0) {
-    // ✅ Kiểm tra orders trước khi map
-    return <div className="text-center py-4">Không có đơn hàng nào</div>;
-  }
 
   return (
-    <div className="table-responsive">
-      <Table hover className="orders-table">
-        <thead>
-          <tr>
-            <th>Mã đơn hàng</th>
-            <th>Ngày đặt</th>
-            <th>Tổng tiền</th>
-            <th>Trạng thái</th>
-            <th>Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map((order) => (
-            <tr key={order.id}>
-              <td className="order-id">{order.code}</td>
-              <td>{formatDate(order.orderDate)}</td>
-              <td className="order-total">
-                {formatPrice(order.payment?.amount || 0)}
-              </td>
-              <td>{getStatusBadge(order.status)}</td>
-              <td>
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={() => navigate(`/orders/details/${order.id}`)}
-                >
-                  Chi tiết
-                </Button>
-              </td>
-            </tr>
+    <main className="hs-orders-page">
+      <header className="hs-orders-page__header">
+        <p className="hs-orders-page__eyebrow">Lịch sử mua sắm</p>
+        <h1>Đơn hàng của tôi</h1>
+        <p>Theo dõi trạng thái và xem lại chi tiết từng đơn hàng.</p>
+      </header>
+
+      <nav aria-label="Lọc đơn hàng theo trạng thái" className="hs-orders-page__filters">
+        {FILTERS.map((filter) => {
+          const count = filter === "ALL"
+            ? orders.length
+            : orders.filter((order) => order.status === filter).length;
+          return (
+            <button
+              aria-pressed={activeFilter === filter}
+              key={filter}
+              onClick={() => setActiveFilter(filter)}
+              type="button"
+            >
+              {FILTER_LABEL[filter]} <span>{count}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {status === "loading" && orders.length === 0 ? (
+        <FeedbackState state="loading" title="Đang tải đơn hàng" message="Chúng tôi đang lấy lịch sử mua sắm của bạn." />
+      ) : error ? (
+        <FeedbackState
+          action={<Button onClick={() => void dispatch(fetchOrdersUserThunk())} variant="secondary">Thử lại</Button>}
+          state="error"
+          title="Không tải được đơn hàng"
+          message={error}
+        />
+      ) : visibleOrders.length === 0 ? (
+        <FeedbackState state="empty" title="Chưa có đơn hàng" message="Không có đơn hàng nào trong trạng thái này." />
+      ) : (
+        <section aria-live="polite" className="hs-orders-page__list">
+          {visibleOrders.map((order) => (
+            <OrderCard key={order.id} onOpen={() => navigate(`/orders/details/${order.id}`)} onPayment={() => navigate(`/payment-status?orderId=${order.id}`)} order={order} />
           ))}
-        </tbody>
-      </Table>
-    </div>
+        </section>
+      )}
+    </main>
   );
 };
+
+const OrderCard = ({ order, onOpen, onPayment }: { order: OrderDto; onOpen: () => void; onPayment: () => void }) => {
+  const presentation = STATUS_PRESENTATION[order.status];
+  const itemCount = order.ordersDetails.reduce((sum, item) => sum + item.quantity, 0);
+
+  return (
+    <article className="hs-order-card">
+      <div className="hs-order-card__icon" aria-hidden="true"><FiPackage /></div>
+      <div className="hs-order-card__main">
+        <div className="hs-order-card__title-row">
+          <div>
+            <p className="hs-order-card__date">{formatDate(order.orderDate)}</p>
+            <h2>{order.code}</h2>
+          </div>
+          <StatusBadge status={presentation.status}>{presentation.label}</StatusBadge>
+        </div>
+        <dl className="hs-order-card__meta">
+          <div><dt>Sản phẩm</dt><dd>{itemCount || order.ordersDetails.length} món</dd></div>
+          <div><dt>Hình thức</dt><dd>{order.fulfillmentType === "delivery" ? "Giao hàng" : "Nhận tại cửa hàng"}</dd></div>
+          <div><dt>Tổng tiền</dt><dd>{formatPrice(order.totalPrice)}</dd></div>
+        </dl>
+      </div>
+      <div className="hs-order-card__actions">
+        <Button aria-label={`Xem đơn ${order.code}`} onClick={onOpen} size="sm" variant="ghost">
+          Chi tiết <FiArrowRight aria-hidden="true" />
+        </Button>
+        {order.channel === "online" && <Button aria-label={`Kiểm tra thanh toán đơn ${order.code}`} onClick={onPayment} size="sm" variant="ghost">Thanh toán</Button>}
+      </div>
+    </article>
+  );
+};
+
 export default OrdersPage;

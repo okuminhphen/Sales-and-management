@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import type { CatalogPublicImage } from "../../catalog/application/catalog-public-media.js";
@@ -30,6 +31,6 @@ export class InventoryBranchQueryV2Service {
         try {
             const products = await this.dependencies.repository.listByBranch(branchId);
             return products === null ? { kind: "branch_not_found" } : { kind: "inventory", products };
-        } catch { return { kind: "inventory_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.inventory-branch-query", error); return { kind: "inventory_unavailable" }; }
     }
 }

@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type InventoryBalance = {
@@ -39,7 +40,7 @@ export class InventoryBalanceV2Service {
                 return { kind: "inventory_unavailable" };
             }
             return { kind: "balance", balance: { ...row, available: row.stock - row.reserved } };
-        } catch {
+        } catch (error) { reportDependencyFailure("inventory-transfer.inventory-balance", error);
             return { kind: "inventory_unavailable" };
         }
     }

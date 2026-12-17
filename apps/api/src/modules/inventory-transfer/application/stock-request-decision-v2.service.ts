@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -29,7 +30,7 @@ export class StockRequestDecisionV2Service {
         if (!id || !actor) return { kind: "invalid_stock_request" };
         if (!hasGlobalPermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.approve(id, actor); }
-        catch { return { kind: "stock_request_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.stock-request-decision", error); return { kind: "stock_request_unavailable" }; }
     }
 
     async reject(context: V2AccessContext, idInput: unknown, noteInput: unknown): Promise<StockRequestDecisionOutcome> {
@@ -39,6 +40,6 @@ export class StockRequestDecisionV2Service {
         if (!id || !actor || note.length === 0 || note.length > 500) return { kind: "invalid_stock_request" };
         if (!hasGlobalPermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.reject(id, actor, note); }
-        catch { return { kind: "stock_request_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.stock-request-decision", error); return { kind: "stock_request_unavailable" }; }
     }
 }

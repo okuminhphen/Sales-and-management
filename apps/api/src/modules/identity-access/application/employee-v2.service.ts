@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     serializeEntityId,
     serializeMoney,
@@ -199,7 +200,7 @@ export class EmployeeV2Service {
         if (!query) return { kind: "invalid_employee_input" };
         try {
             return { kind: "employees", page: await this.dependencies.repository.listByBranch(branchId, query) };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.employee", error);
             return { kind: "employee_unavailable" };
         }
     }
@@ -295,7 +296,7 @@ export class EmployeeV2Service {
             const employee = await this.dependencies.repository.findById(employeeId);
             if (!employee) return { kind: "employee_not_found" };
             return canManageEmployeesAt(context, employee.branchId) ? employee : { kind: "forbidden" };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.employee", error);
             return { kind: "employee_unavailable" };
         }
     }
@@ -308,7 +309,7 @@ export class EmployeeV2Service {
             const result = await mutate();
             if (isEmployee(result)) return { kind: success, employee: result };
             return result;
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.employee", error);
             return { kind: "employee_unavailable" };
         }
     }

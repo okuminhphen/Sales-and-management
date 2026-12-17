@@ -1,4 +1,5 @@
 from app.application.ports import ChatTurn
+from app.application.product_mapper import to_public_product
 from app.domain.models import Product, UserSignal
 
 
@@ -27,4 +28,4 @@ class FakeChatModel:
         self, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]:
         del history
-        return {"reply": f"Echo: {message}", "products": [products[0].to_public_dict()]}
+        return {"reply": f"Echo: {message}", "products": [to_public_product(products[0])]}

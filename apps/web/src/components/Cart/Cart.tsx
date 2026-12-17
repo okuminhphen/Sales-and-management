@@ -1,286 +1,120 @@
-// @ts-nocheck
-import { useEffect } from "react";
-import {
-  Container,
-  Row,
-  Col,
-  Card,
-  Button,
-  Form,
-  Badge,
-  Alert,
-  InputGroup,
-} from "react-bootstrap";
-import {
-  FaTrash,
-  FaShoppingCart,
-  FaCreditCard,
-  FaMinus,
-  FaPlus,
-} from "react-icons/fa";
-import {
-  fetchCart,
-  updateCartItemQuantityAsync,
-  removeCartItemAsync,
-} from "../../store/slices/cartSlice";
-import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { FaArrowRight, FaImage, FaTrash } from "react-icons/fa";
+import { Link } from "react-router-dom";
 
-const Cart = () => {
-  const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
-  const { cartItems, totalPrice, error } = useSelector((state: any) => state.cart);
+import { getProductAvailability } from "../../services/productService";
+import { cartLineTotal, cartTotal, formatCartMoney } from "../../utils/cartMoney";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { fetchCart, removeCartItemAsync, updateCartItemQuantityAsync } from "../../store/slices/cartSlice";
+import { firstImageUrl } from "../storefront/ProductCard/ProductCard";
+import QuantityControl from "../storefront/QuantityControl/QuantityControl";
+import { Button, FeedbackState, IconButton } from "../ui";
+import "./StoreCart.scss";
 
+const formatMoney = (value: unknown): string => {
+  const exact = formatCartMoney(value);
+  if (exact) return `${exact} ₫`;
+  const numeric = Number(value);
+  return Number.isFinite(numeric)
+    ? `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(numeric)} ₫`
+    : "—";
+};
+
+const CartContent = () => {
+  const dispatch = useAppDispatch();
+  const { cartItems, totalQuantity, error, status, pendingRequests } = useAppSelector((state) => state.cart);
+  const [pendingItems, setPendingItems] = useState<string[]>([]);
+  const pendingRef = useRef(new Set<string>());
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const [stock, setStock] = useState<Record<string, number | null>>({});
+  const [stockAttempt, setStockAttempt] = useState(0);
+  const stockProducts = [...new Set(cartItems.map(item => item.productId))].sort().join(",");
   useEffect(() => {
-    // Lấy giỏ hàng từ API khi component được render
-    dispatch(fetchCart());
-  }, [dispatch]);
+    let active = true; setStock({});
+    const ids = stockProducts ? stockProducts.split(",") : [];
+    // Bound concurrent stock lookups for large carts.
+    let index = 0;
+    const worker = async () => { while (active && index < ids.length) {
+      const id = ids[index++];
+      try { const rows = await getProductAvailability(id); if (active) setStock(current => ({ ...current, ...Object.fromEntries(rows.map(row => [row.variantId, row.available])), [`product:${id}`]: 1 })); }
+      catch { if (active) setStock(current => ({ ...current, [`product:${id}`]: null })); }
+    } };
+    void Promise.all(Array.from({ length: Math.min(4, ids.length) }, worker));
+    return () => { active = false; };
+  }, [stockProducts, stockAttempt, cartItems]);
+  const isLoading = status === "idle" || status === "loading";
+  const checkoutBlocked = isLoading || Boolean(error) || pendingItems.length > 0 || Boolean(pendingRequests?.length) || cartItems.some(item => item.catalogActive === false);
 
-  const handleUpdateQuantity = (cartProductSizeId, quantity) => {
-    dispatch(
-      updateCartItemQuantityAsync({
-        cartProductSizeId,
-        quantity: quantity,
-      })
-    );
-  };
-  const handleIncreaseQuantity = (item) => {
-    handleUpdateQuantity(item.id, item.quantity + 1);
-  };
+  useEffect(() => { void dispatch(fetchCart()); }, [dispatch]);
 
-  const handleDecreaseQuantity = (item) => {
-    if (item.quantity > 1) {
-      handleUpdateQuantity(item.id, item.quantity - 1);
-    }
-  };
-  const handleRemoveItem = (cartProductSizeId) => {
-    dispatch(removeCartItemAsync(cartProductSizeId));
-  };
-
-  const getProductImages = (images) => {
-    if (!images) return [];
-
-    let parsed = images;
-
-    try {
-      // parse nhiều lần nếu cần
-      while (typeof parsed === "string") {
-        parsed = JSON.parse(parsed);
-      }
-    } catch (e) {
-      console.error("Parse images error:", e);
-      return [];
-    }
-
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed
-      .map((img) => {
-        if (typeof img === "string") return { url: img };
-        if (img?.url) return { url: img.url };
-        return null;
-      })
-      .filter(Boolean);
+  const updateQuantity = async (itemId: string, quantity: number) => {
+    if (pendingRef.current.has(itemId)) return;
+    pendingRef.current.add(itemId); setPendingItems([...pendingRef.current]);
+    try { await dispatch(updateCartItemQuantityAsync({ cartProductSizeId: itemId, quantity })); }
+    finally { pendingRef.current.delete(itemId); setPendingItems([...pendingRef.current]); }
   };
 
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(price);
+  const removeItem = async (itemId: string) => {
+    if (pendingRef.current.has(itemId)) return;
+    pendingRef.current.add(itemId); setPendingItems([...pendingRef.current]);
+    try { await dispatch(removeCartItemAsync(itemId)); }
+    finally { pendingRef.current.delete(itemId); setPendingItems([...pendingRef.current]); }
   };
 
   return (
-    <Container className="py-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h2 className="m-0">
-          <FaShoppingCart className="me-2" /> Giỏ hàng của bạn
-        </h2>
-        <Badge bg="info" pill className="fs-6">
-          {cartItems.length} sản phẩm
-        </Badge>
-      </div>
-
-      {error && <Alert variant="danger">{error}</Alert>}
-
-      {cartItems.length === 0 ? (
-        <Card className="text-center p-5 shadow-sm">
-          <Card.Body>
-            <Card.Title className="mb-3">Giỏ hàng trống</Card.Title>
-            <Card.Text>
-              Hãy thêm sản phẩm vào giỏ hàng để tiếp tục mua sắm.
-            </Card.Text>
-            <Button variant="primary" href="/products">
-              Tiếp tục mua sắm
-            </Button>
-          </Card.Body>
-        </Card>
-      ) : (
-        <>
-          <Row className="gy-4">
-            {cartItems.map((item, index) => {
-              const images = getProductImages(item.images);
-
+    <div className="hs-cart">
+      <header className="hs-cart__header">
+        <div><p>HappyShop bag</p><h1>Giỏ hàng của bạn</h1></div>
+        <span>{totalQuantity} sản phẩm</span>
+      </header>
+      {isLoading && <FeedbackState state="loading" title="Đang tải giỏ hàng" message="Đang đồng bộ giỏ với máy chủ." />}
+      {error && <FeedbackState state="error" title="Chưa đồng bộ được giỏ hàng" message={error} action={<Button disabled={isLoading} onClick={() => void dispatch(fetchCart())}>Thử tải lại giỏ hàng</Button>} />}
+      {!isLoading && !error && cartItems.length === 0 ? (
+        <FeedbackState action={<Link className="hs-cart__link-button" to="/products">Tiếp tục mua sắm</Link>} message="Hãy thêm sản phẩm bạn yêu thích để bắt đầu đơn hàng." state="empty" title="Giỏ hàng đang trống" />
+      ) : cartItems.length > 0 ? (
+        <div className="hs-cart__layout">
+          <section aria-label="Sản phẩm trong giỏ" className="hs-cart__items">
+            {cartItems.map((item) => {
+              const imageUrl = firstImageUrl(item.images);
+              const itemName = item.name || "Sản phẩm";
+              const isPending = pendingItems.includes(item.id) || isLoading;
+              const inactive = item.catalogActive === false;
+              const available = stock[item.productVariantId] ?? (stock[`product:${item.productId}`] === 1 ? 0 : null);
               return (
-                <Col xs={12} key={item.id || `cart-item-${index}`}>
-                  <Card className="shadow-sm border-0 h-100">
-                    <Card.Body>
-                      <Row className="align-items-center">
-                        <Col
-                          xs={12}
-                          md={2}
-                          className="text-center mb-3 mb-md-0"
-                        >
-                          <img
-                            src={images[0]?.url || ""}
-                            alt={item.name}
-                            className="img-fluid rounded"
-                            style={{
-                              maxHeight: "120px",
-                              objectFit: "cover",
-                              borderRadius: "10px",
-                              boxShadow: "0 4px 8px rgba(0,0,0,0.1)",
-                            }}
-                          />
-                        </Col>
-
-                        <Col xs={12} md={3} className="mb-3 mb-md-0">
-                          <h5 className="fw-bold">{item.name}</h5>
-                          <div className="text-muted">
-                            <small>Mã sản phẩm: #{item.id}</small>
-                            {item.size && <div>Size: {item.size}</div>}
-                          </div>
-                        </Col>
-
-                        <Col xs={6} md={2} className="text-md-center">
-                          <div className="text-muted small">Đơn giá</div>
-                          <div className="fw-bold text-primary">
-                            {formatPrice(item.price)}
-                          </div>
-                        </Col>
-
-                        <Col xs={6} md={2} className="text-md-center">
-                          <div className="text-muted small mb-2">Số lượng</div>
-                          <div className="d-flex justify-content-center align-items-center">
-                            <InputGroup style={{ maxWidth: "140px" }}>
-                              <Button
-                                variant="outline-secondary"
-                                onClick={() => handleDecreaseQuantity(item)}
-                                disabled={item.quantity <= 1}
-                                className="d-flex align-items-center justify-content-center"
-                                style={{ width: "40px" }}
-                              >
-                                <FaMinus size={12} />
-                              </Button>
-
-                              <Form.Control
-                                type="number"
-                                value={item.quantity}
-                                min="1"
-                                onChange={(e) => {
-                                  const value = parseInt(e.target.value);
-                                  if (value > 0) {
-                                    handleUpdateQuantity(item.id, value); // Đảm bảo item.id đúng
-                                  }
-                                }}
-                                onBlur={(e) => {
-                                  const value = parseInt(e.target.value);
-                                  if (value > 0) {
-                                    handleUpdateQuantity(item.id, value);
-                                  }
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    const value = parseInt(e.target.value);
-                                    if (value > 0) {
-                                      handleUpdateQuantity(item.id, value);
-                                    }
-                                  }
-                                }}
-                                className="text-center"
-                                style={{ flex: "0 0 60px" }}
-                              />
-                              <Button
-                                variant="outline-secondary"
-                                onClick={() => handleIncreaseQuantity(item)}
-                                className="d-flex align-items-center justify-content-center"
-                                style={{ width: "40px" }}
-                              >
-                                <FaPlus size={12} />
-                              </Button>
-                            </InputGroup>
-                          </div>
-                        </Col>
-
-                        <Col
-                          xs={6}
-                          md={2}
-                          className="mt-3 mt-md-0 text-md-center"
-                        >
-                          <div className="text-muted small">Thành tiền</div>
-                          <div className="fw-bold fs-5 text-success">
-                            {formatPrice(item.price * item.quantity)}
-                          </div>
-                        </Col>
-
-                        <Col xs={6} md={1} className="mt-3 mt-md-0 text-end">
-                          <Button
-                            variant="outline-danger"
-                            onClick={() => handleRemoveItem(item.id)}
-                            className="rounded-circle p-2"
-                          >
-                            <FaTrash />
-                          </Button>
-                        </Col>
-                      </Row>
-                    </Card.Body>
-                  </Card>
-                </Col>
+                <article className="hs-cart-item" key={item.id}>
+                  <Link className="hs-cart-item__media" to={`/product/${item.productId}`}>
+                    {imageUrl && !failedImages.includes(imageUrl) ? <img alt={itemName} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} /> : <span aria-label={`Chưa có ảnh cho ${itemName}`} role="img"><FaImage aria-hidden="true" /></span>}
+                  </Link>
+                  <div className="hs-cart-item__details">
+                    <Link to={`/product/${item.productId}`}><h2>{itemName}</h2></Link>
+                    <p>Kích thước: <strong>{item.sizeName || item.size || "—"}</strong></p>
+                    <p className="hs-cart-item__unit-price">{formatMoney(item.price)}</p>
+                    {inactive && <p role="alert">Sản phẩm hoặc kích thước đã ngừng bán. Hãy xóa khỏi giỏ để tiếp tục.</p>}
+                    {!inactive && available !== null && item.quantity > available && <p role="status">Số lượng vượt tồn khả dụng: hiện tối đa {available} tại một điểm nhận. Vui lòng giảm số lượng hoặc kiểm tra lại khi đặt hàng.</p>}
+                    {!inactive && stock[`product:${item.productId}`] === null && <p>Chưa kiểm tra được tồn kho. <Button onClick={() => setStockAttempt(value => value + 1)} variant="ghost">Thử lại tồn kho giỏ</Button></p>}
+                  </div>
+                  <div className="hs-cart-item__quantity"><span>Số lượng</span><QuantityControl disabled={isPending || inactive} max={99} onChange={(quantity) => void updateQuantity(item.id, quantity)} value={item.quantity} /></div>
+                  <div className="hs-cart-item__total"><span>Thành tiền</span><strong>{formatMoney(cartLineTotal(item.price, item.quantity))}</strong></div>
+                  <IconButton className="hs-cart-item__remove" disabled={isPending} label={`Xóa ${itemName} khỏi giỏ hàng`} onClick={() => void removeItem(item.id)}><FaTrash /></IconButton>
+                </article>
               );
             })}
-          </Row>
-
-          <Card className="mt-4 shadow-sm border-0">
-            <Card.Body>
-              <Row className="align-items-center">
-                <Col xs={12} md={6}>
-                  <Button
-                    variant="outline-secondary"
-                    href="/products"
-                    className="me-2"
-                  >
-                    Tiếp tục mua sắm
-                  </Button>
-                </Col>
-
-                <Col xs={12} md={6} className="text-md-end mt-3 mt-md-0">
-                  <div className="d-flex flex-column align-items-end">
-                    <div className="mb-2">
-                      <span className="me-2">Tổng tiền:</span>
-                      <span className="fs-4 fw-bold text-danger">
-                        {formatPrice(totalPrice)}
-                      </span>
-                    </div>
-                    <Button
-                      variant="success"
-                      size="lg"
-                      disabled={cartItems.length === 0}
-                      className="px-4"
-                      onClick={() => {
-                        navigate("/payment");
-                      }}
-                    >
-                      <FaCreditCard className="me-2" /> Thanh toán
-                    </Button>
-                  </div>
-                </Col>
-              </Row>
-            </Card.Body>
-          </Card>
-        </>
-      )}
-    </Container>
+          </section>
+          <aside className="hs-cart__summary">
+            <p className="hs-cart__eyebrow">Tóm tắt đơn hàng</p><h2>Tổng cộng</h2>
+            <dl><div><dt>Sản phẩm</dt><dd>{totalQuantity}</dd></div><div><dt>Tạm tính</dt><dd>{formatMoney(cartTotal(cartItems))}</dd></div></dl>
+            <p>Phí và ưu đãi cuối cùng được máy chủ xác nhận khi đặt hàng.</p>
+            {checkoutBlocked ? <Button disabled>Tiến hành thanh toán</Button> : <Link className="hs-cart__checkout" to="/payment">Tiến hành thanh toán <FaArrowRight aria-hidden="true" /></Link>}
+            <Link className="hs-cart__continue" to="/products">Tiếp tục mua sắm</Link>
+          </aside>
+        </div>
+      ) : null}
+    </div>
   );
 };
 
-export default Cart;
+export default function Cart() {
+  const userId = useAppSelector(state => state.user.currentUser?.userId);
+  return <CartContent key={userId ?? "guest"} />;
+}
+export { formatMoney };

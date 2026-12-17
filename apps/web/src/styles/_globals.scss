@@ -1,0 +1,56 @@
+:where(html) {
+  background: var(--hs-color-canvas);
+  color: var(--hs-color-ink);
+  font-family: var(--hs-font-body);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(body) {
+  background: var(--hs-color-canvas);
+  color: var(--hs-color-ink);
+  font-family: var(--hs-font-body);
+  line-height: var(--hs-line-height-body);
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+}
+
+:where(img, picture, svg, video) {
+  max-width: 100%;
+}
+
+:where(a) {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+
+:where(::selection) {
+  background: var(--hs-color-brand-subtle);
+  color: var(--hs-color-ink);
+}
+
+:where(:focus-visible) {
+  outline: 3px solid var(--hs-color-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(html) {
+    scroll-behavior: auto;
+  }
+
+  :where(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(:focus-visible) {
+    outline-color: Highlight;
+  }
+}

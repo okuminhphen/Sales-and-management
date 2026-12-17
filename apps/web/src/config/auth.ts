@@ -11,3 +11,5 @@ export const RECAPTCHA_SITE_KEY = normalizePublicConfig(
   import.meta.env.VITE_RECAPTCHA_SITE_KEY,
 );
 export const RECAPTCHA_ENABLED = RECAPTCHA_SITE_KEY.length > 0;
+export const EMAIL_VERIFICATION_ENABLED =
+  normalizePublicConfig(import.meta.env.VITE_EMAIL_VERIFICATION_ENABLED).toLowerCase() !== "false";

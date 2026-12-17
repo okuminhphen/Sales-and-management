@@ -1,13 +1,12 @@
+"""Create the HTTP app, wire service dependencies, and manage resource lifetimes."""
+
 import logging
-import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from uuid import uuid4
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from starlette.responses import Response
+from fastapi import FastAPI
 
+from app.api.request_logging import register_request_logging
 from app.api.routes import create_router
 from app.application.chat import ChatService
 from app.application.ports import ChatModel, ProductRepository
@@ -53,49 +52,7 @@ def create_app(
         lifespan=lifespan,
     )
 
-    @application.middleware("http")
-    async def log_request(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        request_id = request.headers.get("x-request-id") or str(uuid4())
-        started_at = time.perf_counter()
-        try:
-            response = await call_next(request)
-        except Exception as error:
-            logger.exception(
-                "http.request.failed",
-                extra={
-                    "request_id": request_id,
-                    "method": request.method,
-                    "path": request.url.path,
-                    "error": error,
-                },
-            )
-            response = JSONResponse(
-                status_code=500,
-                content={
-                    "error": {
-                        "code": "INTERNAL_ERROR",
-                        "message": "Internal server error",
-                        "requestId": request_id,
-                    }
-                },
-            )
-
-        response.headers["X-Request-ID"] = request_id
-        logger.info(
-            "http.request.completed",
-            extra={
-                "request_id": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "status_code": response.status_code,
-                "duration_ms": round((time.perf_counter() - started_at) * 1000),
-            },
-        )
-        return response
-
+    register_request_logging(application, logger)
     application.include_router(create_router(recommendations, chat))
     return application
 

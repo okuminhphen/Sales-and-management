@@ -8,6 +8,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 import { createCatalogCommerceV2Router } from "../../src/routes/catalog-commerce-v2.js";
+import { createBehaviorV2Router } from "../../src/routes/behavior-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { requestContext } from "../../src/middlewares/requestContext.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
@@ -93,8 +94,39 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
         app.use(requestContext, express.json());
         app.use("/api/v1", createCatalogCommerceV2Router({ persistence, mediaProvider: provider,
             cleanupLog: { recordFailedCleanup: () => {} }, audit: (entry) => audits.push(entry) }));
+        app.use("/api/v1", createBehaviorV2Router({ persistence, audit: entry => audits.push(entry) }));
     });
     afterAll(async () => { await sequelize?.close(); });
+
+    it("protects favorites and own-review commands through real JWT ownership and strict DTOs", async () => {
+        await request(app).get("/api/v1/behavior/favorites").expect(401);
+        await request(app).put(`/api/v1/behavior/like/${productId}`).send({ liked: true }).expect(401);
+        await request(app).put(`/api/v1/behavior/like/${productId}`).set("Authorization", `Bearer ${ownerToken}`).send({ liked: "true" }).expect(400);
+        await request(app).put(`/api/v1/behavior/like/${productId}`).set("Authorization", `Bearer ${ownerToken}`).send({ liked: true, customerId: "999" }).expect(400);
+        for (let index = 0; index < 2; index++) {
+            const liked = await request(app).put(`/api/v1/behavior/like/${productId}`).set("Authorization", `Bearer ${ownerToken}`).send({ liked: true }).expect(200);
+            expect(liked.body.DT).toBe(true);
+        }
+        const favorites = await request(app).get("/api/v1/behavior/favorites?page=1&limit=1").set("Authorization", `Bearer ${ownerToken}`).expect(200);
+        expect(favorites.body).toMatchObject({ DT: [{ id: productId, price: "125000.0000", images: [] }], pagination: { totalItems: 1, totalPages: 1 } });
+        expect((await request(app).get("/api/v1/behavior/favorites").set("Authorization", `Bearer ${otherToken}`).expect(200)).body.DT).toEqual([]);
+        await request(app).get("/api/v1/behavior/favorites?page=0").set("Authorization", `Bearer ${ownerToken}`).expect(400);
+        await request(app).get(`/api/v1/review/own/product/${productId}`).expect(401);
+        const created = await request(app).post("/api/v1/review/add").set("Authorization", `Bearer ${otherToken}`).send({ productId, rating: 4, comment: "Own review lifecycle" }).expect(201);
+        const id: string = created.body.DT.id;
+        expect((await request(app).get(`/api/v1/review/own/product/${productId}`).set("Authorization", `Bearer ${otherToken}`).expect(200)).body.DT).toMatchObject({ id, rating: 4 });
+        expect((await request(app).get(`/api/v1/review/own/product/${productId}`).set("Authorization", `Bearer ${ownerToken}`).expect(200)).body.DT).toBeNull();
+        await request(app).put(`/api/v1/review/own/${id}`).send({ rating: 5, comment: "Unauthorized" }).expect(401);
+        await request(app).put(`/api/v1/review/own/${id}`).set("Authorization", `Bearer ${ownerToken}`).send({ rating: 5, comment: "Wrong owner" }).expect(404);
+        await request(app).delete(`/api/v1/review/own/${id}`).set("Authorization", `Bearer ${ownerToken}`).expect(404);
+        for (const body of [{ rating: 0, comment: "Invalid" }, { rating: 5, comment: " " }, { rating: 5, comment: "x".repeat(2001) }, { rating: 5, comment: "Spoof", customerId: "999" }]) {
+            await request(app).put(`/api/v1/review/own/${id}`).set("Authorization", `Bearer ${otherToken}`).send(body).expect(400);
+        }
+        await request(app).put(`/api/v1/review/own/${id}`).set("Authorization", `Bearer ${otherToken}`).send({ rating: 5, comment: " Revised " }).expect(200);
+        expect((await request(app).get(`/api/v1/review/own/product/${productId}`).set("Authorization", `Bearer ${otherToken}`).expect(200)).body.DT).toMatchObject({ rating: 5, comment: "Revised" });
+        await request(app).delete(`/api/v1/review/own/${id}`).set("Authorization", `Bearer ${otherToken}`).expect(200);
+        expect((await request(app).get(`/api/v1/review/own/product/${productId}`).set("Authorization", `Bearer ${otherToken}`).expect(200)).body.DT).toBeNull();
+    });
 
     it("creates, replaces and deletes banner media atomically and audits verified actor", async () => {
         await request(app).post("/api/v1/banner/create").field("name", "Unauthorized").expect(401);

@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { FaRobot, FaTimes } from "react-icons/fa";
 import { sendMessage } from "../../services/chatBotService";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
@@ -63,22 +63,27 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
   const [inputMessage, setInputMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const sendingRef = useRef(false);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
 
   const handleSendMessage = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const message = inputMessage.trim();
-    if (!message || isSending) return;
+    if (!message || message.length > 2000 || sendingRef.current) return;
+    sendingRef.current = true;
+    const outgoingId = crypto.randomUUID();
 
     setMessages((previous) => [
       ...previous,
-      { id: crypto.randomUUID(), text: message, sender: "user" },
+      { id: outgoingId, text: message, sender: "user" },
     ]);
-    setInputMessage("");
     setErrorMessage(null);
     setIsSending(true);
 
     try {
       const response = await sendMessage(message);
+      if (!active.current) return;
       const products = response.data.products.map(toProductCard).filter(
         (product): product is ProductCard => product !== null,
       );
@@ -91,10 +96,15 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
           products,
         },
       ]);
+      setInputMessage("");
     } catch {
-      setErrorMessage("Không thể kết nối trợ lý lúc này. Vui lòng thử lại sau.");
+      if (active.current) {
+        setMessages(previous => previous.filter(item => item.id !== outgoingId));
+        setErrorMessage("Không thể kết nối trợ lý lúc này. Nội dung được giữ lại để bạn thử lại.");
+      }
     } finally {
-      setIsSending(false);
+      sendingRef.current = false;
+      if (active.current) setIsSending(false);
     }
   };
 

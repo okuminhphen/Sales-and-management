@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -42,7 +43,7 @@ export class ConversationV2Service {
             });
             if (result.kind === "conversation") return result;
             return { kind: "conversation_unavailable" };
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.conversation", error);
             return { kind: "conversation_unavailable" };
         }
     }

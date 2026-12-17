@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { randomUUID } from "node:crypto";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
@@ -114,12 +115,13 @@ export class CatalogBannerCommandV2Service {
         if (!metadata) return { kind: "invalid_banner" };
         if (file === undefined) {
             try { return await this.dependencies.repository.create(metadata); }
-            catch { return { kind: "catalog_unavailable" }; }
+            catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error); return { kind: "catalog_unavailable" }; }
         }
         const upload = await this.prepareUpload(file);
         if (upload.kind !== "uploaded") return upload;
         try { return await this.dependencies.repository.create(metadata, upload.asset); }
-        catch {
+        catch (error) {
+            reportDependencyFailure("catalog.catalog-banner-command", error);
             // A failed acknowledgement does not prove rollback. The durable worker
             // reconciles the reservation against DB references before deleting.
             return { kind: "catalog_unavailable" };
@@ -135,13 +137,14 @@ export class CatalogBannerCommandV2Service {
             try {
                 const result = await this.dependencies.repository.update(id, patch);
                 return result.kind === "updated" ? { kind: "updated" } : result;
-            } catch { return { kind: "catalog_unavailable" }; }
+            } catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error); return { kind: "catalog_unavailable" }; }
         }
         const upload = await this.prepareUpload(file);
         if (upload.kind !== "uploaded") return upload;
         let result: Awaited<ReturnType<CatalogBannerCommandV2Repository["update"]>>;
         try { result = await this.dependencies.repository.update(id, patch, upload.asset); }
-        catch {
+        catch (error) {
+            reportDependencyFailure("catalog.catalog-banner-command", error);
             // Commit may have succeeded; do not delete an image still referenced by DB.
             return { kind: "catalog_unavailable" };
         }
@@ -159,7 +162,7 @@ export class CatalogBannerCommandV2Service {
         if (!id) return { kind: "invalid_banner" };
         let result: Awaited<ReturnType<CatalogBannerCommandV2Repository["clearImageAndDelete"]>>;
         try { result = await this.dependencies.repository.clearImageAndDelete(id); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error); return { kind: "catalog_unavailable" }; }
         if (result.kind === "banner_not_found") return result;
         // Cleanup intent was committed with the banner deletion; this direct attempt is optional.
         if (result.oldPublicId) await this.cleanupOldMedia(result.oldPublicId, "banner_deleted");
@@ -186,7 +189,8 @@ export class CatalogBannerCommandV2Service {
 
         let dbResult: Awaited<ReturnType<CatalogBannerCommandV2Repository["setImage"]>>;
         try { dbResult = await this.dependencies.repository.setImage(id, uploadResult.asset); }
-        catch {
+        catch (error) {
+            reportDependencyFailure("catalog.catalog-banner-command", error);
             // Commit may have succeeded; the worker safely reconciles pending intents.
             return { kind: "catalog_unavailable" };
         }
@@ -218,7 +222,7 @@ export class CatalogBannerCommandV2Service {
         const publicId = `banners/${randomUUID()}`;
         try {
             await this.dependencies.repository.reserveUpload(publicId);
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error);
             return { kind: "catalog_unavailable" };
         }
         let uploadResult: MediaUploadResult;

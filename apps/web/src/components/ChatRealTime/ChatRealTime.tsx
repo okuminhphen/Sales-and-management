@@ -1,49 +1,176 @@
-// @ts-nocheck
-import React, { useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { io, type Socket } from "socket.io-client";
 import { Card, Form, Button, InputGroup } from "react-bootstrap";
 import { FaPaperPlane, FaComments, FaTimes } from "react-icons/fa";
+import { useSelector } from "react-redux";
 import {
   createConversation,
-  getUserConversation,
+  getMessages,
+  sendMessage,
+  type ChatHistoryPage,
+  type ChatMessageDto,
+  type ConversationDto,
 } from "../../services/chatService";
-import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { BACKEND_WEBHOOK } from "../../config/constants";
+import type { RootState } from "../../store/store";
+import { parseV2EntityId } from "../../services/database-v2.contract";
 import "./ChatRealTime.scss";
 
-const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
-  const { currentUser } = useSelector((state: any) => state.user);
-  const [socket, setSocket] = useState(null);
-  const [selectedConversation, setSelectedConversation] = useState(null);
-  const [messages, setMessages] = useState([]);
+interface ChatRealTimeProps {
+  isOpen?: boolean;
+  onToggle?: (open: boolean) => void;
+  onOpen?: () => void;
+}
+
+const historyCursor = (data: ChatHistoryPage): string | null => {
+  if (data.pagination && data.pagination.nextBeforeSeq === undefined) throw new TypeError("Invalid message history cursor");
+  const cursor = data.pagination?.nextBeforeSeq;
+  if (cursor === undefined || cursor === null) return null;
+  if (!parseV2EntityId(cursor)) throw new TypeError("Invalid message history cursor");
+  return cursor;
+};
+
+const messageSequence = (message: ChatMessageDto): bigint => {
+  const seq = parseV2EntityId(message.seq);
+  return seq ? BigInt(seq) : 0n;
+};
+const highestSequence = (messages: ChatMessageDto[]): bigint => messages.reduce((highest, message) => {
+  const seq = messageSequence(message); return seq > highest ? seq : highest;
+}, 0n);
+
+const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProps) => {
+  const { currentUser } = useSelector((state: RootState) => state.user);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [selectedConversation, setSelectedConversation] = useState<ConversationDto | null>(null);
+  const [messages, setMessages] = useState<ChatMessageDto[]>([]);
+  const messagesRef = useRef<ChatMessageDto[]>([]);
+  const [nextBeforeSeq, setNextBeforeSeq] = useState<string | null>(null);
+  const [olderLoading, setOlderLoading] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncError, setSyncError] = useState(false);
+  const olderBusy = useRef(false);
+  const syncBusy = useRef(false);
+  const syncRequested = useRef(false);
+  const syncAnchor = useRef<bigint | null>(null);
+  const scrollForUpdate = useRef(true);
+  const initialBusy = useRef(false);
+  const loadRequest = useRef(0);
+  const generation = useRef(0);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(false);
-  const messagesEndRef = useRef(null);
+  const [sending, setSending] = useState(false);
+  const pendingMessage = useRef<{ message: string; clientMessageId: string } | null>(null);
+  const conversationRef = useRef<string | null>(null);
+  const sendingRef = useRef(false);
+  const [loadError, setLoadError] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const currentUserId = currentUser?.userId;
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; ++generation.current; }; }, []);
+
+  const mergeMessages = (incoming: ChatMessageDto[], conversationId: string, scroll = true) => {
+    const values = [...new Map([...messagesRef.current, ...incoming]
+      .filter(message => message.conversationId === conversationId).map(message => [message.id, message])).values()]
+      .sort((left, right) => {
+        const a = messageSequence(left); const b = messageSequence(right);
+        return a < b ? -1 : a > b ? 1 : 0;
+      });
+    messagesRef.current = values;
+    scrollForUpdate.current = scroll;
+    setMessages(values);
+  };
+
+  const readHistory = async (conversationId: string, beforeSeq?: string) => {
+    const response = beforeSeq === undefined ? await getMessages(conversationId) : await getMessages(conversationId, beforeSeq);
+    if (Number(response.data.EC) !== 0 || !Array.isArray(response.data.DT)) throw new TypeError("Invalid message history");
+    const next = historyCursor(response.data);
+    if (next && beforeSeq && BigInt(next) >= BigInt(beforeSeq)) throw new TypeError("Message history cursor did not advance");
+    return { messages: response.data.DT, next };
+  };
+
+  const reconcileHistory = async (conversationId: string) => {
+    if (!active.current || conversationRef.current !== conversationId) return;
+    if (initialBusy.current || syncBusy.current) { syncRequested.current = true; return; }
+    syncRequested.current = false; syncBusy.current = true;
+    const requestGeneration = generation.current;
+    const current = () => active.current && requestGeneration === generation.current && conversationRef.current === conversationId;
+    const lastKnown = syncAnchor.current ?? highestSequence(messagesRef.current);
+    syncAnchor.current = lastKnown;
+    setSyncLoading(true); setSyncError(false);
+    try {
+      let cursor: string | undefined;
+      // Fetch sequential pages only until the already loaded messages overlap.
+      // This recovers an offline gap larger than 50 without loading all history.
+      do {
+        const page = await readHistory(conversationId, cursor);
+        if (!current()) return;
+        mergeMessages(page.messages, conversationId);
+        if (lastKnown === 0n) { setNextBeforeSeq(page.next); break; }
+        if (!page.next || BigInt(page.next) <= lastKnown) break;
+        cursor = page.next;
+      } while (current());
+      if (current() && !syncRequested.current) syncAnchor.current = null;
+    } catch { if (current()) setSyncError(true); }
+    finally {
+      if (current()) {
+        syncBusy.current = false; setSyncLoading(false);
+        if (syncRequested.current) void reconcileHistory(conversationId);
+      }
+    }
+  };
+
+  const loadOlder = async () => {
+    const conversationId = conversationRef.current;
+    if (!conversationId || !nextBeforeSeq || olderBusy.current || initialBusy.current) return;
+    olderBusy.current = true; setOlderLoading(true); setOlderError(false);
+    const requestGeneration = generation.current;
+    const current = () => active.current && requestGeneration === generation.current && conversationRef.current === conversationId;
+    try {
+      const page = await readHistory(conversationId, nextBeforeSeq);
+      if (!current()) return;
+      mergeMessages(page.messages, conversationId, false);
+      setNextBeforeSeq(page.next);
+    } catch { if (current()) setOlderError(true); }
+    finally { if (current()) { olderBusy.current = false; setOlderLoading(false); } }
+  };
 
   // Sử dụng prop từ App.js hoặc fallback về state nội bộ
   const isOpen = isOpenProp !== undefined ? isOpenProp : false;
 
   // Kết nối socket khi component mount
   useEffect(() => {
+    const token = sessionStorage.getItem("token");
+    if (!currentUserId || !token) {
+      setSocket(null);
+      return;
+    }
+
     const s = io(BACKEND_WEBHOOK, {
       transports: ["websocket"],
-      auth: { token: sessionStorage.getItem("token") },
+      auth: { token },
       withCredentials: true,
+      autoConnect: false,
     });
 
-    s.on("connect", () => {
-      console.log("Connected:", s.id);
+    s.on("newMessage", (msg: ChatMessageDto) => {
+      if (!active.current || !conversationRef.current || msg?.conversationId !== conversationRef.current) return;
+      mergeMessages([msg], msg.conversationId);
     });
-
-    s.on("newMessage", (msg) => {
-      setMessages((prev) => [...prev, msg]);
+    s.on("disconnect", () => {
+      // HTTP acknowledgements can arrive while the socket is offline. They
+      // must not move the boundary past replies we still need to recover.
+      if (active.current && syncAnchor.current === null) syncAnchor.current = highestSequence(messagesRef.current);
     });
 
     setSocket(s);
-    return () => s.disconnect();
-  }, []);
+    const connectTimer = window.setTimeout(() => s.connect(), 0);
+    return () => {
+      window.clearTimeout(connectTimer);
+      s.disconnect();
+    };
+  }, [currentUserId]);
 
   // Load conversations khi có user
   useEffect(() => {
@@ -57,96 +184,118 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
   useEffect(() => {
     if (!socket || !selectedConversation) return;
 
-    socket.emit("join", selectedConversation.id);
+    const join = () => {
+      if (active.current && conversationRef.current === selectedConversation.id) socket.emit("join", selectedConversation.id);
+    };
+    const reconnect = () => {
+      join();
+      void reconcileHistory(selectedConversation.id);
+    };
+    socket.on("connect", reconnect);
+    join();
 
-    return () => socket.emit("leave", selectedConversation.id);
+    return () => {
+      socket.off?.("connect", reconnect);
+      socket.emit("leave", selectedConversation.id);
+    };
   }, [socket, selectedConversation]);
 
   // Auto scroll to bottom khi có message mới
   useEffect(() => {
-    scrollToBottom();
+    if (scrollForUpdate.current) scrollToBottom();
   }, [messages]);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (typeof messagesEndRef.current?.scrollIntoView === "function") {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   const loadConversation = async () => {
+    const request = ++loadRequest.current;
+    const requestGeneration = generation.current;
+    const current = () => active.current && request === loadRequest.current && requestGeneration === generation.current;
+    initialBusy.current = true;
     try {
       setLoading(true);
-
-      const res = await getUserConversation(currentUserId);
-      if (res.data.EC !== 0) {
+      setLoadError(false);
+      // Opening is idempotent for the authenticated customer and replaces the
+      // removed legacy /conversation/user/:id lookup.
+      const created = await createConversation();
+      if (!current()) return;
+      if (Number(created.data.EC) !== 0 || !created.data.DT?.id) {
+        setLoadError(true);
         toast.error("Không thể tải cuộc trò chuyện");
         return;
       }
+      const conversation = created.data.DT;
+      conversationRef.current = conversation.id;
+      setSelectedConversation(conversation);
+      const history = await readHistory(conversation.id);
+      if (!current()) return;
+      if (syncAnchor.current === 0n) syncAnchor.current = highestSequence(history.messages);
+      mergeMessages(history.messages, conversation.id);
+      setNextBeforeSeq(history.next);
+    } catch (error) {
+      if (current()) { setLoadError(true); toast.error("Không thể tải cuộc trò chuyện"); }
+    } finally {
+      if (current()) {
+        initialBusy.current = false; setLoading(false);
+        if (syncRequested.current && conversationRef.current) void reconcileHistory(conversationRef.current);
+      }
+    }
+  };
 
-      // ❗ Chưa có conversation → tạo mới
-      if (!res.data.DT) {
+  const handleSendMessage = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!newMessage.trim() || newMessage.trim().length > 5000 || sendingRef.current || loading || loadError) return;
+    sendingRef.current = true;
+
+    setSending(true);
+    try {
+      let conversation = selectedConversation;
+      if (!conversation && currentUserId) {
         const created = await createConversation();
-
-        if (created.data.EC !== 0) {
+        if (!active.current) return;
+        if (Number(created.data.EC) === 0 && created.data.DT?.id) {
+          conversation = created.data.DT;
+          conversationRef.current = conversation.id;
+          setSelectedConversation(conversation);
+        } else {
           toast.error("Không thể tạo cuộc trò chuyện");
           return;
         }
-
-        setSelectedConversation(created.data.DT);
-        setMessages([]);
-        return;
       }
 
-      // ✅ Đã có conversation
-      setSelectedConversation(res.data.DT);
-      setMessages(res.data.DT.messages || []);
-    } catch (error) {
-      console.error("Error loading conversation:", error);
-      toast.error("Không thể tải cuộc trò chuyện");
-    } finally {
-      setLoading(false);
-    }
-  };
+      if (!conversation) return;
 
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!newMessage.trim() || !socket) return;
-
-    // Nếu chưa có conversation (user mới) thì tạo trước
-    let conversation = selectedConversation;
-    if (!conversation && currentUserId) {
-      const created = await createConversation();
-      if (created.data.EC === 0) {
-        conversation = created.data.DT;
-        setSelectedConversation(conversation);
-      } else {
-        toast.error("Không thể tạo cuộc trò chuyện");
-        return;
-      }
-    }
-
-    if (!conversation) return;
-
-    const messageData = {
-      conversationId: conversation.id,
-      message: newMessage.trim(),
-    };
-    console.log(messageData);
-    try {
-      // Gửi qua socket (socket sẽ tự lưu vào DB)
-      socket.emit("sendMessage", messageData);
-
+      const messageData = pendingMessage.current?.message === newMessage.trim() ? pendingMessage.current : {
+        message: newMessage.trim(),
+        clientMessageId: `chat:${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
+      };
+      pendingMessage.current = messageData;
+      // HTTP acknowledgement owns delivery; Socket.IO still streams incoming messages.
+      const result = await sendMessage(conversation.id, messageData);
+      if (!active.current) return;
+      if (+result.data.EC !== 0 || !result.data.DT?.id) throw new Error("Message was not acknowledged");
+      const message = result.data.DT as ChatMessageDto;
+      mergeMessages([message], conversation.id);
       setNewMessage("");
+      pendingMessage.current = null;
       scrollToBottom();
     } catch (error) {
-      console.error("Error sending message:", error);
-      toast.error("Không thể gửi tin nhắn");
+      if (active.current) toast.error("Không thể gửi tin nhắn");
+    } finally {
+      sendingRef.current = false;
+      if (active.current) setSending(false);
     }
   };
 
-  const formatTime = (dateString) => {
+  const formatTime = (dateString: string): string => {
     if (!dateString) return "";
     const date = new Date(dateString);
     const now = new Date();
-    const diff = now - date;
+    const diff = now.getTime() - date.getTime();
     const minutes = Math.floor(diff / 60000);
 
     if (minutes < 1) return "Vừa xong";
@@ -162,8 +311,8 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
     });
   };
 
-  const isMyMessage = (message) => {
-    return message.senderId === currentUserId;
+  const isMyMessage = (message: ChatMessageDto): boolean => {
+    return message.senderType === "customer";
   };
 
   // Không hiển thị nếu chưa đăng nhập
@@ -174,6 +323,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
       {/* Nút toggle */}
       {!isOpen && (
         <Button
+          aria-label="Mở hỗ trợ trực tuyến"
           className="chat-toggle-btn"
           variant="primary"
           onClick={() => {
@@ -184,7 +334,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
             }
           }}
         >
-          <FaComments size={18} className="me-2" />
+          <FaComments aria-hidden="true" size={18} className="me-2" />
           Hỗ trợ
         </Button>
       )}
@@ -193,13 +343,14 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
         <Card className="chat-box shadow">
           <Card.Header className="d-flex justify-content-between align-items-center">
             <div className="d-flex align-items-center">
-              <FaComments className="me-2" />
+              <FaComments aria-hidden="true" className="me-2" />
               <div>
                 <div className="fw-bold">Hỗ trợ trực tuyến</div>
                 <small className="text-muted">Kết nối với hỗ trợ</small>
               </div>
             </div>
             <Button
+              aria-label="Đóng hỗ trợ trực tuyến"
               size="sm"
               variant="light"
               onClick={() => {
@@ -209,15 +360,19 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
               }}
               className="btn-close-chat"
             >
-              <FaTimes />
+              <FaTimes aria-hidden="true" />
             </Button>
           </Card.Header>
 
           <Card.Body className="p-0 d-flex flex-column">
             {/* Messages area */}
             <div className="messages-container flex-grow-1 p-3">
+              {nextBeforeSeq && !olderError && <Button disabled={olderLoading || loading} onClick={() => void loadOlder()} size="sm" variant="light">{olderLoading ? "Đang tải tin nhắn cũ..." : "Tải tin nhắn cũ hơn"}</Button>}
+              {olderError && <p role="alert">Chưa tải được tin nhắn cũ. <Button disabled={olderLoading} onClick={() => void loadOlder()} size="sm" variant="light">Thử tải lại tin nhắn cũ</Button></p>}
+              {syncLoading && <p role="status">Đang đồng bộ hội thoại...</p>}
+              {syncError && <p role="alert">Chưa đồng bộ được các tin nhắn mới. <Button disabled={syncLoading} onClick={() => { if (conversationRef.current) void reconcileHistory(conversationRef.current); }} size="sm" variant="light">Thử đồng bộ hội thoại</Button></p>}
               {messages.length > 0 ? (
-                messages.map((message, index) => {
+                messages.map((message) => {
                   const isMyMsg = isMyMessage(message);
                   return (
                     <div
@@ -252,26 +407,25 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
               <Form onSubmit={handleSendMessage}>
                 <InputGroup>
                   <Form.Control
+                    maxLength={5000}
+                    aria-label="Tin nhắn hỗ trợ"
                     type="text"
                     placeholder="Nhập tin nhắn..."
                     value={newMessage}
+                    disabled={sending}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSendMessage(e);
-                      }
-                    }}
                   />
                   <Button
+                    aria-label="Gửi tin nhắn"
                     variant="primary"
                     type="submit"
-                    disabled={!newMessage.trim()}
+                    disabled={loading || loadError || sending || !newMessage.trim()}
                   >
-                    <FaPaperPlane />
+                    <FaPaperPlane aria-hidden="true" />
                   </Button>
                 </InputGroup>
               </Form>
+              {loadError && <p role="alert">Chưa tải được hội thoại. <Button disabled={loading} onClick={() => void loadConversation()}>Thử tải lại hội thoại</Button></p>}
             </div>
           </Card.Body>
         </Card>
@@ -280,4 +434,8 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }) => {
   );
 };
 
-export default ChatRealTime;
+const SessionChat = (props: ChatRealTimeProps) => {
+  const { currentUser } = useSelector((state: RootState) => state.user);
+  return <ChatRealTime key={currentUser?.userId ?? "guest"} {...props} />;
+};
+export default SessionChat;

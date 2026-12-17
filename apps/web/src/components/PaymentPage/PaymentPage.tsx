@@ -1,751 +1,270 @@
-// @ts-nocheck
-import React, { useState, useEffect, useRef } from "react";
-import {
-  Container,
-  Row,
-  Col,
-  Form,
-  Button,
-  Card,
-  ListGroup,
-  Modal,
-  Image,
-} from "react-bootstrap";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { FiCreditCard, FiImage, FiMapPin, FiShoppingBag } from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
+
+import { getPickupBranches } from "../../services/branchService";
+import { getOrderPaymentStatus, getPaymentCapabilities } from "../../services/paymentService";
+import { continueOrderPayment, newPaymentRequestKey, paymentFailureCode, paymentFailureMessage } from "../../services/orderPaymentFlow";
+import { getOrder } from "../../services/orderService";
+import { checkoutFingerprint, clearCheckoutRecovery, readCheckoutRecovery, saveCheckoutRecovery } from "../../utils/checkoutRecovery";
+import { cartLineTotal, cartTotal, formatCartMoney } from "../../utils/cartMoney";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { createOrderThunk } from "../../store/slices/orderSlice";
+import { fetchCart } from "../../store/slices/cartSlice";
+import type { PickupBranchDto } from "../../types/organization";
+import { firstImageUrl } from "../storefront/ProductCard/ProductCard";
+import FormField from "../storefront/FormField";
+import { Button, FeedbackState, Surface } from "../ui";
+
 import "./PaymentPage.scss";
-import { useDispatch, useSelector } from "react-redux";
-import { createOrderThunk, addOrderTemp } from "../../store/slices/orderSlice";
-import { getPaymentMethods } from "../../services/paymentService";
-import { toast } from "react-toastify";
-import { getAllVouchers } from "../../services/voucherService";
-import { io } from "socket.io-client";
-import { BACKEND_WEBHOOK } from "../../config/constants";
-import {
-  getProvinces,
-  getDistricts,
-  getWards,
-} from "../../services/addressService";
+
+const makeRequestKey = (prefix: string): string => {
+  const randomPart = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${prefix}:${randomPart}`;
+};
+const formatMoney = (value: unknown): string => {
+  const formatted = formatCartMoney(value);
+  return formatted === null ? "—" : `${formatted} ₫`;
+};
+
 const PaymentPage = () => {
-  const defaultCustomerInfo = {
-    name: "",
-    phone: "",
-    email: "",
-    address: "",
-    message: "",
-    paymentMethod: "cod",
-    provinceId: "", // ProvinceID (number)
-    districtId: "", // DistrictID (number)
-    wardId: "", // WardCode (string)
-  };
-
-  const [paymentMethod, setPaymentMethod] = useState("COD");
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const { cartItems } = useSelector((state: any) => state.cart);
-  const [customerInfo, setCustomerInfo] = useState(defaultCustomerInfo);
-  const dispatch = useDispatch<any>();
-  const [provinces, setProvinces] = useState([]);
-  const [districts, setDistricts] = useState([]);
-  const [wards, setWards] = useState([]);
-  const orderIdRef = useRef(null);
-  const socketRef = useRef(null);
-  const calculateSubtotal = () => {
-    return cartItems.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0
-    );
-  };
-  const [vouchers, setVouchers] = useState([]);
-  const [currentVoucher, setCurrentVoucher] = useState({});
-  const [discount, setDiscount] = useState(0);
-  const shippingFee = 30000;
-  const subtotal = calculateSubtotal();
-  const total = subtotal + shippingFee - discount;
-
-  // Thêm state cho modal
-  const [showQRModal, setShowQRModal] = useState(false);
-  const [orderId, setOrderId] = useState(null);
-  useEffect(() => {
-    const socket = io(BACKEND_WEBHOOK, {
-      transports: ["websocket"],
-      auth: { token: sessionStorage.getItem("token") },
-      withCredentials: true,
-    });
-    socketRef.current = socket;
-
-    socket.on("connect", () => {
-      console.log("🟢 Connected to WebSocket server (socket.io)", socket.id);
-      if (orderIdRef.current?.orderId) {
-        socket.emit("joinPayment", orderIdRef.current.orderId);
-      }
-    });
-
-    socket.on("payment-success", (data) => {
-      // Lưu ý: sự kiện này phải giống sự kiện emit bên backend
-      console.log("🟢 Payment success:", data);
-
-      const isCurrentOrder =
-        orderIdRef.current &&
-        (data?.orderId === orderIdRef.current.orderId ||
-          data?.orderId === String(orderIdRef.current.orderId));
-
-      if (data?.status === "success" && isCurrentOrder) {
-        setShowQRModal(false);
-        toast.success("Thanh toán thành công!");
-
-        setTimeout(() => {
-          window.location.href = `/orders/user/${
-            JSON.parse(sessionStorage.getItem("user")).userId
-          }`;
-        }, 2000);
-      } else if (data?.status === "failed" && isCurrentOrder) {
-        setShowQRModal(false);
-        toast.error("Thanh toán thất bại, vui lòng thử lại!");
-      }
-    });
-
-    socket.on("connect_error", (err) => {
-      console.error("❌ Socket.IO connection error:", err);
-    });
-
-    socket.on("disconnect", () => {
-      console.log("🔌 Disconnected from socket server");
-    });
-
-    return () => {
-      socket.disconnect();
-      socketRef.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    fetchPaymentMethods();
-    fetchAllVouchers();
-  }, []);
-
-  const fetchPaymentMethods = async () => {
-    let response = await getPaymentMethods();
-    if (response.data.EC === 0) {
-      setPaymentMethods(response.data.DT);
-    }
-  };
-
-  const fetchProvinces = async () => {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const cartItems = useAppSelector((state) => state.cart.cartItems);
+  const cartStatus = useAppSelector(state => state.cart.status);
+  const cartError = useAppSelector(state => state.cart.error);
+  const userId = useAppSelector((state) => state.user.currentUser?.userId);
+  const recoveryRef = useRef(readCheckoutRecovery(userId));
+  const [pickupBranches, setPickupBranches] = useState<PickupBranchDto[]>([]);
+  const [loadingBranches, setLoadingBranches] = useState(true);
+  const [branchError, setBranchError] = useState<string | null>(null);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [branchId, setBranchId] = useState(recoveryRef.current?.draft?.branchId ?? "");
+  const [voucherCode, setVoucherCode] = useState(recoveryRef.current?.draft?.voucherCode ?? "");
+  const [vnPayEnabled, setVnPayEnabled] = useState(false);
+  const [loadingCapabilities, setLoadingCapabilities] = useState(true);
+  const [capabilityError, setCapabilityError] = useState(false);
+  const branchBusy = useRef(false);
+  const capabilityBusy = useRef(false);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [existingOrderId, setExistingOrderId] = useState(recoveryRef.current?.orderId ?? null);
+  const submittingRef = useRef(false);
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const resolvePrevious = async () => {
+    if (!userId || !existingOrderId || submittingRef.current) return;
+    submittingRef.current = true; setSubmitting(true);
     try {
-      const res = await getProvinces();
-      if (+res?.data?.EC === 0) setProvinces(res.data.DT || []);
-    } catch (error) {
-      console.error("Get provinces failed:", error);
-    }
+      const [order, payment] = await Promise.all([getOrder(existingOrderId), getOrderPaymentStatus(existingOrderId)]);
+      if (!active.current) return;
+      if (payment.data.DT.paymentStatus === "paid" || (order.data.DT.status === "CANCELLED" && ["unpaid", "refunded"].includes(payment.data.DT.paymentStatus))) {
+        clearCheckoutRecovery(userId); recoveryRef.current = null; setExistingOrderId(null);
+        setFormError("Đơn cũ đã có kết quả rõ ràng. Bạn có thể tạo lần đặt mới từ giỏ hàng hiện tại.");
+      } else setFormError("Đơn cũ vẫn chưa được giải quyết. Hãy tiếp tục đơn cũ hoặc liên hệ hỗ trợ; chưa tạo thêm đơn.");
+    } catch { if (active.current) setFormError("Chưa xác minh được đơn cũ. Hãy thử kiểm tra lại."); }
+    finally { submittingRef.current = false; if (active.current) setSubmitting(false); }
   };
 
-  const fetchDistricts = async (provinceId) => {
-    if (!provinceId) return;
-    try {
-      const res = await getDistricts(provinceId);
-      if (+res?.data?.EC === 0) setDistricts(res.data.DT || []);
-      setWards([]); // reset wards when province changes
-    } catch (error) {
-      console.error("Get districts failed:", error);
-    }
-  };
-
-  const fetchWards = async (districtId) => {
-    if (!districtId) return;
-    try {
-      const res = await getWards(districtId);
-      if (+res?.data?.EC === 0) setWards(res.data.DT || []);
-    } catch (error) {
-      console.error("Get wards failed:", error);
-    }
-  };
-
-  const fetchAllVouchers = async () => {
-    let response = await getAllVouchers();
-    if (response.data.EC === "0") {
-      setVouchers(response.data.DT);
-    }
-  };
-
-  const handlePaymentMethodChange = (e) => {
-    setPaymentMethod(e.target.value);
-    setCustomerInfo({
-      ...customerInfo,
-      paymentMethod: e.target.value,
-    });
-  };
-
-  useEffect(() => {
-    fetchProvinces();
+  const subtotal = cartTotal(cartItems);
+  const loadBranches = useCallback(async () => {
+    if (branchBusy.current) return;
+    branchBusy.current = true;
+    setLoadingBranches(true);
+    setBranchError(null);
+    try { const branches = await getPickupBranches(); if (active.current) setPickupBranches(branches); }
+    catch { if (active.current) setBranchError("Không thể tải danh sách điểm nhận hàng."); }
+    finally { branchBusy.current = false; if (active.current) setLoadingBranches(false); }
   }, []);
+  const loadCapabilities = useCallback(async () => {
+    if (capabilityBusy.current) return;
+    capabilityBusy.current = true; setLoadingCapabilities(true); setCapabilityError(false);
+    try { const capabilities = await getPaymentCapabilities(); if (active.current) setVnPayEnabled(capabilities.vnPayEnabled); }
+    catch { if (active.current) { setVnPayEnabled(false); setCapabilityError(true); } }
+    finally { capabilityBusy.current = false; if (active.current) setLoadingCapabilities(false); }
+  }, []);
+  useEffect(() => { void loadBranches(); void loadCapabilities(); }, [loadBranches, loadCapabilities]);
 
-  const handleVoucherChange = (e) => {
-    const selectedCode = e.target.value;
-    const selectedVoucher = vouchers.find((v) => v.code === selectedCode);
-    if (!selectedVoucher) {
-      setDiscount(0);
-      setCurrentVoucher({});
+  const handlePayment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submittingRef.current) return;
+    if (!userId || loadingCapabilities || !vnPayEnabled) {
+      setFormError("Thanh toán online chưa sẵn sàng. Chưa tạo đơn hàng; vui lòng thử lại sau."); return;
+    }
+    if (!existingOrderId && !recoveryRef.current && (cartStatus === "idle" || cartStatus === "loading" || cartError)) {
+      setFormError("Giỏ hàng chưa đồng bộ. Hãy tải lại giỏ trước khi đặt hàng."); return;
+    }
+    const trimmedName = recipientName.trim();
+    const trimmedPhone = recipientPhone.trim();
+    const items = recoveryRef.current?.draft?.items ?? cartItems.map((item) => ({
+      variantId: item.productVariantId,
+      quantity: Number(item.quantity),
+    }));
+
+    if (!existingOrderId && (!trimmedName || !trimmedPhone || !branchId)) {
+      setFormError("Vui lòng nhập người nhận, số điện thoại và điểm nhận hàng.");
       return;
     }
-    const discountType = selectedVoucher.discount_type;
-    const discountValue = selectedVoucher.discount_value;
-    if (discountType === "percent") {
-      setDiscount((subtotal * discountValue) / 100);
-    } else if (discountType === "fixed") {
-      setDiscount(parseInt(discountValue));
+    if (!existingOrderId && !recoveryRef.current && (loadingBranches || branchError || !pickupBranches.some(branch => branch.id === branchId))) {
+      setFormError("Vui lòng chọn điểm nhận hợp lệ sau khi danh sách tải xong."); return;
     }
-
-    setCurrentVoucher(selectedVoucher || {});
-  };
-
-  const handleProvinceChange = async (e) => {
-    const provinceId = e.target.value;
-    setCustomerInfo({
-      ...customerInfo,
-      provinceId,
-      districtId: "",
-      wardId: "",
-    });
-    setDistricts([]);
-    setWards([]);
-    await fetchDistricts(provinceId);
-  };
-
-  const handleDistrictChange = async (e) => {
-    const districtId = e.target.value;
-    setCustomerInfo({
-      ...customerInfo,
-      districtId,
-      wardId: "",
-    });
-    setWards([]);
-    await fetchWards(districtId);
-  };
-
-  const handleWardChange = (e) => {
-    const wardId = e.target.value;
-    setCustomerInfo({
-      ...customerInfo,
-      wardId,
-    });
-  };
-
-  const handlePayment = async (e) => {
-    e.preventDefault();
-    if (
-      !customerInfo.provinceId ||
-      !customerInfo.districtId ||
-      !customerInfo.wardId
-    ) {
-      toast.error("Vui lòng chọn đầy đủ Tỉnh/Thành, Quận/Huyện, Phường/Xã");
+    if (!existingOrderId && (trimmedName.length > 255 || trimmedPhone.length > 30 || (voucherCode.trim() && !/^[A-Za-z0-9_-]{1,50}$/.test(voucherCode.trim())))) {
+      setFormError("Thông tin người nhận hoặc mã giảm giá không hợp lệ. Mã giảm giá chỉ gồm chữ, số, gạch ngang hoặc gạch dưới."); return;
+    }
+    if (!existingOrderId && (items.length === 0 || items.length > 100 || items.some((item) => !item.variantId || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 2_147_483_647))) {
+      setFormError("Giỏ hàng có sản phẩm cũ hoặc không hợp lệ. Hãy cập nhật lại trước khi đặt hàng.");
+      return;
+    }
+    if (!existingOrderId && !recoveryRef.current?.draft && cartItems.some((item) => item.catalogActive === false)) {
+      setFormError("Có sản phẩm không còn được bán. Hãy cập nhật giỏ hàng trước khi đặt hàng.");
       return;
     }
 
-    let paymentMethodId = paymentMethods.find(
-      (method) => method.name === paymentMethod
-    )?.id;
-
-    if (!paymentMethodId) {
-      toast.error("Vui lòng chọn phương thức thanh toán!");
-      return;
-    }
-
-    let orderData = {
-      cartItems: cartItems,
-      customerInfo: customerInfo,
-      totalPrice: subtotal,
-      paymentMethodId: paymentMethodId,
-    };
-
+    setFormError(null);
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
-      const result = await dispatch(createOrderThunk(orderData)).unwrap();
-      if (!result) {
-        toast.error("Lỗi khi tạo đơn hàng!");
-        return;
+      const input = {
+        branchId,
+        recipientName: trimmedName,
+        recipientPhone: trimmedPhone,
+        voucherCode: voucherCode.trim() || null,
+        items: items.map(item => ({ variantId: item.variantId, quantity: item.quantity })),
+      };
+      const intent = checkoutFingerprint(input);
+      let recovery = recoveryRef.current;
+      if (recovery && !recovery.orderId && recovery.intent !== intent) {
+        setFormError("Lần đặt trước chưa rõ kết quả. Hãy nhập lại đúng nội dung cũ hoặc kiểm tra lịch sử đơn trước khi đặt thêm."); return;
       }
-
-      let createdOrderId = result.DT;
-
-      setOrderId(createdOrderId); // state (render UI)
-      orderIdRef.current = createdOrderId;
-      socketRef.current?.emit("joinPayment", createdOrderId.orderId);
-
-      // ✅ Lưu tạm vào Redux
-      dispatch(addOrderTemp(result));
-
-      if (paymentMethod === "VIETTIN") {
-        // Hiển thị modal QR code cho thanh toán VietinBank
-        setShowQRModal(true);
-      } else {
-        // Thanh toán COD
-        toast.success("Đơn hàng đã được đặt thành công!");
-
-        // ✅ Chuyển hướng người dùng sau vài giây
-        setTimeout(() => {
-          window.location.href = `/orders/user/${
-            JSON.parse(sessionStorage.getItem("user")).userId
-          }`; // Chuyển hướng về trang Đơn hàng
-        }, 2000);
+      recovery ??= { intent, checkoutKey: makeRequestKey("checkout-online"), paymentKey: makeRequestKey("payment-vnpay"), orderId: null, createdAt: Date.now(), draft: { branchId: input.branchId, voucherCode: input.voucherCode, items: input.items } };
+      // Persist before the network call: a lost response must reuse exactly the same intent/key.
+      saveCheckoutRecovery(userId, recovery);
+      recoveryRef.current = recovery;
+      if (!recovery.orderId) {
+        const receipt = await dispatch(createOrderThunk({ ...input, checkoutKey: recovery.checkoutKey })).unwrap();
+        recovery = { ...recovery, orderId: receipt.DT.orderId };
+        saveCheckoutRecovery(userId, recovery);
+        if (!active.current) return;
+        recoveryRef.current = recovery;
+        setExistingOrderId(recovery.orderId);
+        void dispatch(fetchCart());
       }
-    } catch (error) {
-      console.error("Lỗi khi tạo đơn hàng:", error);
-      toast.error("Có lỗi xảy ra khi đặt hàng. Vui lòng thử lại!");
+      const orderId = recovery.orderId!;
+      const result = await continueOrderPayment(orderId, recovery.paymentKey, key => {
+        recovery = { ...recovery!, paymentKey: key };
+        saveCheckoutRecovery(userId, recovery);
+        recoveryRef.current = recovery;
+      }, () => active.current);
+      if (!active.current) return;
+      if (result.kind === "paid") { navigate(`/payment-status?orderId=${orderId}`); return; }
+      if (result.kind === "blocked") { setFormError(result.message); return; }
+      window.location.assign(result.url);
+
+    } catch (failure) {
+      if (!active.current) return;
+      if (!recoveryRef.current?.orderId && typeof failure === "object" && failure !== null && "name" in failure && failure.name === "CheckoutRejected") {
+        clearCheckoutRecovery(userId); recoveryRef.current = null;
+        setFormError("Máy chủ đã từ chối lần đặt này và chưa tạo đơn. Hãy kiểm tra tồn kho, chi nhánh hoặc mã giảm giá rồi thử lại."); return;
+      }
+      if (paymentFailureCode(failure) === "PAYMENT_ATTEMPT_FAILED" && recoveryRef.current?.orderId) {
+        const next = { ...recoveryRef.current, paymentKey: newPaymentRequestKey() };
+        saveCheckoutRecovery(userId, next); recoveryRef.current = next;
+      }
+      setFormError(typeof failure === "string" ? failure : paymentFailureMessage(failure));
+    } finally {
+      if (active.current) setSubmitting(false);
+      submittingRef.current = false;
     }
   };
 
-  const getProductImages = (images) => {
-    if (!images) return [];
+  const needsCart = !existingOrderId && !recoveryRef.current;
+  const cartLoading = cartStatus === "idle" || cartStatus === "loading";
+  const cartFeedback = cartLoading ? <FeedbackState state="loading" title="Đang tải giỏ hàng" message="Đang đồng bộ sản phẩm trước khi đặt hàng." />
+    : cartError || cartStatus === "error" ? <FeedbackState state="error" title="Chưa đồng bộ được giỏ hàng" message={cartError || "Vui lòng thử tải lại giỏ hàng."}
+      action={<Button onClick={() => void dispatch(fetchCart())}>Thử tải lại giỏ hàng</Button>} /> : null;
 
-    let parsed = images;
+  if (cartItems.length === 0 && needsCart && cartFeedback) return cartFeedback;
+  if (cartItems.length === 0 && needsCart) {
+    return <FeedbackState action={<Button onClick={() => navigate("/products")}>Xem sản phẩm</Button>} state="empty" title="Chưa có sản phẩm để đặt" message="Thêm sản phẩm vào giỏ trước khi tiếp tục thanh toán." />;
+  }
 
-    try {
-      // parse nhiều lần nếu cần
-      while (typeof parsed === "string") {
-        parsed = JSON.parse(parsed);
-      }
-    } catch (e) {
-      console.error("Parse images error:", e);
-      return [];
-    }
-
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed
-      .map((img) => {
-        if (typeof img === "string") return { url: img };
-        if (img?.url) return { url: img.url };
-        return null;
-      })
-      .filter(Boolean);
-  };
-
-  // Tạo URL QR code với thông tin thanh toán
-  const generateQRUrl = () => {
-    if (!orderId) return ""; // ⛔ chặn render khi chưa có orderId
-    const accountNumber = "106882709225";
-    const bank = "vietinbank";
-    const amount = total;
-    const addInfo = `ORDER_${orderIdRef.current.orderId}`; // ✅ ĐÚNG
-    const accountName = "HappyShop";
-
-    return `https://img.vietqr.io/image/${bank}-${accountNumber}-compact2.jpg?amount=${amount}&addInfo=${encodeURIComponent(
-      addInfo
-    )}&accountName=${encodeURIComponent(accountName)}`;
-  };
   return (
-    <>
-      <Container className="payment-page py-5">
-        <h2 className="text-center mb-4">Thanh Toán</h2>
+    <main className="hs-checkout">
+      <header className="hs-checkout__header">
+        <p>Thanh toán</p>
+        <h1>Hoàn tất đơn hàng</h1>
+        <span>Nhận tại cửa hàng · Xác nhận giá từ máy chủ</span>
+      </header>
 
-        <Row>
-          {/* Cột bên trái - Thông tin sản phẩm */}
-          <Col lg={5} md={12}>
-            <Card className="order-summary mb-4">
-              <Card.Header>
-                <h5 className="mb-0">Đơn hàng của bạn</h5>
-              </Card.Header>
-              <ListGroup variant="flush">
-                {cartItems.map((item) => {
-                  const images = getProductImages(item.images);
+      {needsCart && cartFeedback}
 
-                  return (
-                    <ListGroup.Item
-                      key={item.id}
-                      className="d-flex justify-content-between align-items-center"
-                    >
-                      <div className="d-flex align-items-center">
-                        <img
-                          src={images[0]?.url || ""}
-                          alt={item.name}
-                          className="product-thumbnail me-3"
-                        />
-                        <div>
-                          <h6 className="mb-1 fw-semibold">{item.name}</h6>
-                          <small className="text-white-50">
-                            {item.quantity} x{" "}
-                            {item.price.toLocaleString("vi-VN")}₫
-                          </small>
-                        </div>
-                      </div>
-                      <span className="fw-bold">
-                        {(item.price * item.quantity).toLocaleString("vi-VN")}₫
-                      </span>
-                    </ListGroup.Item>
-                  );
-                })}
-                <ListGroup.Item className="d-flex justify-content-between">
-                  <span>Tạm tính:</span>
-                  <span>{subtotal.toLocaleString("vi-VN")}₫</span>
-                </ListGroup.Item>
-                <ListGroup.Item className="d-flex justify-content-between">
-                  <span>Phí vận chuyển:</span>
-                  <span>{shippingFee.toLocaleString("vi-VN")}₫</span>
-                </ListGroup.Item>
-                {currentVoucher.id && (
-                  <ListGroup.Item className="d-flex justify-content-between">
-                    <span>Giảm giá:</span>
-                    <span>-{discount.toLocaleString("vi-VN")}₫</span>
-                  </ListGroup.Item>
-                )}
-                <ListGroup.Item className="d-flex justify-content-between">
-                  <span>Tổng cộng:</span>
-                  <span className="text-warning fw-bold fs-5">
-                    {total.toLocaleString("vi-VN")}₫
-                  </span>
-                </ListGroup.Item>
-              </ListGroup>
-            </Card>
-          </Col>
+      <div className="hs-checkout__layout">
+        <Surface as="aside" className="hs-checkout__summary" elevation="raised">
+          <div className="hs-checkout__section-title"><FiShoppingBag aria-hidden="true" /><h2>{existingOrderId ? "Giỏ hiện tại · không thay đổi đơn cũ" : "Đơn hàng của bạn"}</h2></div>
+          <div className="hs-checkout__items">
+            {cartItems.map((item) => {
+              const imageUrl = firstImageUrl(item.images);
+              const name = item.name || "Sản phẩm";
+              return (
+                <article className="hs-checkout-item" key={item.id}>
+                  {imageUrl && !failedImages.includes(imageUrl) ? <img alt={name} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} /> : <div aria-label={`Chưa có ảnh cho ${name}`} role="img"><FiImage aria-hidden="true" /></div>}
+                  <div><h3>{name}</h3><p>{item.sizeName || item.size || "—"} · {item.quantity} × {formatMoney(item.price ?? 0)}</p></div>
+                  <strong>{formatMoney(cartLineTotal(item.price, item.quantity))}</strong>
+                </article>
+              );
+            })}
+          </div>
+          <div className="hs-checkout__subtotal"><span>Tạm tính</span><strong>{formatMoney(subtotal)}</strong></div>
+          <p className="hs-checkout__note">Giá cuối cùng và điều kiện mã giảm giá được máy chủ xác nhận khi đặt hàng.</p>
+        </Surface>
 
-          {/* Cột bên phải - Form thông tin và phương thức thanh toán */}
-          <Col lg={7} md={12}>
-            <Card className="shipping-form mb-4">
-              <Card.Header>
-                <h5 className="mb-0">Thông tin giao hàng</h5>
-              </Card.Header>
-              <Card.Body>
-                <Form onSubmit={handlePayment}>
-                  <Row>
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Họ và tên <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="text"
-                          required
-                          placeholder="Nhập họ và tên"
-                          onChange={(e) =>
-                            setCustomerInfo({
-                              ...customerInfo,
-                              name: e.target.value,
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-                    <Col md={6}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Số điện thoại <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Control
-                          type="tel"
-                          required
-                          placeholder="Nhập số điện thoại"
-                          onChange={(e) =>
-                            setCustomerInfo({
-                              ...customerInfo,
-                              phone: e.target.value,
-                            })
-                          }
-                        />
-                      </Form.Group>
-                    </Col>
-                  </Row>
-                  <Form.Group className="mb-3">
-                    <Form.Label>
-                      Email <span className="text-danger">*</span>
-                    </Form.Label>
-                    <Form.Control
-                      type="email"
-                      required
-                      placeholder="Nhập địa chỉ email"
-                      onChange={(e) =>
-                        setCustomerInfo({
-                          ...customerInfo,
-                          email: e.target.value,
-                        })
-                      }
-                    />
-                  </Form.Group>
-                  <Form.Group className="mb-3">
-                    <Form.Label>
-                      Địa chỉ <span className="text-danger">*</span>
-                    </Form.Label>
-                    <Form.Control
-                      type="text"
-                      required
-                      placeholder="Nhập địa chỉ nhận hàng"
-                      onChange={(e) =>
-                        setCustomerInfo({
-                          ...customerInfo,
-                          address: e.target.value,
-                        })
-                      }
-                    />
-                  </Form.Group>
-
-                  <Row>
-                    <Col md={4}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Tỉnh/Thành phố <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Select
-                          value={customerInfo.provinceId}
-                          required
-                          onChange={handleProvinceChange}
-                        >
-                          <option value="">Chọn tỉnh/thành</option>
-                          {provinces.map((province) => {
-                            return (
-                              <option
-                                key={province.ProvinceID}
-                                value={province.ProvinceID}
-                              >
-                                {province.ProvinceName}
-                              </option>
-                            );
-                          })}
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-                    <Col md={4}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Quận/Huyện <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Select
-                          value={customerInfo.districtId}
-                          required
-                          onChange={handleDistrictChange}
-                          disabled={!customerInfo.provinceId}
-                        >
-                          <option value="">Chọn quận/huyện</option>
-                          {districts.map((district) => (
-                            <option
-                              key={district.DistrictID}
-                              value={district.DistrictID}
-                            >
-                              {district.DistrictName}
-                            </option>
-                          ))}
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-                    <Col md={4}>
-                      <Form.Group className="mb-3">
-                        <Form.Label>
-                          Phường/Xã <span className="text-danger">*</span>
-                        </Form.Label>
-                        <Form.Select
-                          value={customerInfo.wardId}
-                          required
-                          onChange={handleWardChange}
-                          disabled={!customerInfo.districtId}
-                        >
-                          <option value="">Chọn phường/xã</option>
-                          {wards.map((ward) => (
-                            <option key={ward.WardCode} value={ward.WardCode}>
-                              {ward.WardName}
-                            </option>
-                          ))}
-                        </Form.Select>
-                      </Form.Group>
-                    </Col>
-                  </Row>
-
-                  <Form.Group className="mb-3">
-                    <Form.Label>Ghi chú</Form.Label>
-                    <Form.Control
-                      as="textarea"
-                      rows={3}
-                      placeholder="Nhập ghi chú nếu cần"
-                      onChange={(e) =>
-                        setCustomerInfo({
-                          ...customerInfo,
-                          message: e.target.value,
-                        })
-                      }
-                    />
-                  </Form.Group>
-                  <Card className="voucher-section mb-4">
-                    <Card.Header>
-                      <h5 className="mb-0">Mã giảm giá</h5>
-                    </Card.Header>
-                    <Card.Body>
-                      <Form.Group controlId="voucherSelect">
-                        <Form.Label className="text-white">
-                          Chọn mã giảm giá của bạn
-                        </Form.Label>
-                        <Form.Select
-                          value={currentVoucher?.code || ""}
-                          onChange={(e) => handleVoucherChange(e)}
-                        >
-                          <option value="">-- Chọn mã giảm giá --</option>
-                          {vouchers.map((voucher) => (
-                            <option key={voucher.id} value={voucher.code}>
-                              {voucher.code}
-                            </option>
-                          ))}
-                        </Form.Select>
-                        {currentVoucher?.description && (
-                          <p className="voucher-description mb-0 mt-2">
-                            {currentVoucher.description}
-                          </p>
-                        )}
-                      </Form.Group>
-                    </Card.Body>
-                  </Card>
-
-                  <Card className="mb-4">
-                    <Card.Header>
-                      <h5 className="mb-0">Phương thức thanh toán</h5>
-                    </Card.Header>
-                    <Card.Body>
-                      <Form.Group>
-                        <div className="payment-methods">
-                          {paymentMethods
-                            .filter((method) => method.name !== "VNPAY") // Loại bỏ VNPAY
-                            .map((method) => {
-                              const isSelected = paymentMethod === method.name;
-
-                              const getTitle = (methodName) => {
-                                switch (methodName) {
-                                  case "COD":
-                                    return "Thanh toán khi nhận hàng";
-                                  case "VIETTIN":
-                                    return "Ví điện tử VietinBank";
-                                  default:
-                                    return method.description;
-                                }
-                              };
-
-                              const getDescription = (methodName) => {
-                                switch (methodName) {
-                                  case "COD":
-                                    return "Thanh toán bằng tiền mặt khi nhận hàng";
-                                  case "VIETTIN":
-                                    return "Quét QR code để thanh toán nhanh chóng";
-                                  default:
-                                    return "Phương thức thanh toán tiện lợi";
-                                }
-                              };
-
-                              return (
-                                <div
-                                  className={`payment-method-item ${
-                                    isSelected ? "active" : ""
-                                  }`}
-                                  key={method.id}
-                                  onClick={() => setPaymentMethod(method.name)}
-                                >
-                                  <input
-                                    className="form-check-input"
-                                    type="radio"
-                                    name="paymentMethod"
-                                    id={method.id}
-                                    value={method.name}
-                                    checked={isSelected}
-                                    onChange={handlePaymentMethodChange}
-                                  />
-                                  <label
-                                    className="form-check-label"
-                                    htmlFor={method.id}
-                                  >
-                                    <div className="payment-details">
-                                      <div className="payment-title">
-                                        {getTitle(method.name)}
-                                      </div>
-                                      <div className="payment-description">
-                                        {getDescription(method.name)}
-                                      </div>
-                                    </div>
-                                  </label>
-                                </div>
-                              );
-                            })}
-                        </div>
-                      </Form.Group>
-                    </Card.Body>
-                  </Card>
-
-                  <div className="d-grid gap-2">
-                    <Button variant="primary" size="lg" type="submit">
-                      Đặt hàng
-                    </Button>
-                  </div>
-                </Form>
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      </Container>
-
-      {/* Modal QR code thanh toán VietinBank */}
-      <Modal
-        show={showQRModal}
-        onHide={() => setShowQRModal(false)}
-        centered
-        size="lg"
-        className="payment-modal"
-      >
-        <Modal.Header closeButton className="bg-gradient border-0">
-          <Modal.Title className="text-white">
-            Thanh toán qua VietinBank
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="text-center p-4">
-          <div className="mb-4">
-            <h4 className="text-primary mb-3">Quét mã QR để thanh toán</h4>
-            <div className="bg-light rounded-3 p-3 d-inline-block">
-              <div className="text-muted mb-2">Số tiền thanh toán</div>
-              <div className="h3 text-success fw-bold">
-                {total.toLocaleString("vi-VN")}₫
-              </div>
+        <Surface as="section" className="hs-checkout__form-card" elevation="raised">
+          <form noValidate={Boolean(existingOrderId)} onSubmit={handlePayment}>
+            <div className="hs-checkout__section-title"><FiMapPin aria-hidden="true" /><div><h2>Thông tin nhận hàng</h2><p>Đơn online hiện hỗ trợ nhận trực tiếp tại cửa hàng.</p></div></div>
+            {formError && <p className="hs-checkout__error" role="alert">{formError}</p>}
+            {recoveryRef.current && !existingOrderId && <p role="status">Lần đặt trước chưa rõ kết quả. Nhập lại đúng người nhận và số điện thoại để tiếp tục cùng mã lần đặt. Sản phẩm được giữ theo lần thử cũ. <Button onClick={() => navigate(`/orders/user/${userId}`)} variant="ghost">Kiểm tra lịch sử đơn</Button></p>}
+            {existingOrderId && <p role="status">Đang tiếp tục thanh toán đơn #{existingOrderId}. Không tạo đơn mới. <Button onClick={() => navigate(`/payment-status?orderId=${existingOrderId}`)} variant="ghost">Kiểm tra đơn cũ</Button></p>}
+            {existingOrderId && <Button disabled={submitting} onClick={() => void resolvePrevious()} variant="secondary">Đơn cũ đã thanh toán hoặc hủy? Kiểm tra để đặt mới</Button>}
+            <fieldset disabled={submitting || Boolean(existingOrderId)}>
+            <div className="hs-checkout__fields">
+              <FormField autoComplete="name" label="Họ và tên" maxLength={255} onChange={(event) => setRecipientName(event.target.value)} required value={recipientName} />
+              <FormField autoComplete="tel" label="Số điện thoại" maxLength={30} onChange={(event) => setRecipientPhone(event.target.value)} required type="tel" value={recipientPhone} />
             </div>
-          </div>
-
-          <div className="qr-container mb-4 d-flex justify-content-center align-items-center">
-            <Image
-              src={generateQRUrl()}
-              alt="QR Code thanh toán VietinBank"
-              fluid
-              className="qr-image"
-              style={{ maxWidth: "300px" }}
-            />
-          </div>
-
-          <div className="payment-instructions">
-            <h6 className="text-muted mb-3">Hướng dẫn thanh toán:</h6>
-            <div className="row g-3">
-              <div className="col-6">
-                <div className="instruction-step">
-                  <div className="step-number">1</div>
-                  <small>Mở app VietinBank</small>
-                </div>
-              </div>
-              <div className="col-6">
-                <div className="instruction-step">
-                  <div className="step-number">2</div>
-                  <small>Quét mã QR</small>
-                </div>
-              </div>
-              <div className="col-6">
-                <div className="instruction-step">
-                  <div className="step-number">3</div>
-                  <small>Xác nhận thanh toán</small>
-                </div>
-              </div>
-              <div className="col-6">
-                <div className="instruction-step">
-                  <div className="step-number">4</div>
-                  <small>Hoàn tất đơn hàng</small>
-                </div>
-              </div>
+            <div className="hs-checkout__select-field">
+              <label htmlFor="pickup-branch">Điểm nhận hàng <span aria-hidden="true">*</span></label>
+              <select disabled={loadingBranches} id="pickup-branch" onChange={(event) => setBranchId(event.target.value)} required value={branchId}>
+                <option value="">{loadingBranches ? "Đang tải điểm nhận hàng..." : "Chọn điểm nhận hàng"}</option>
+                {pickupBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name} — {branch.address}</option>)}
+              </select>
+              {branchError && <p role="alert">{branchError} <Button disabled={loadingBranches} onClick={() => void loadBranches()} variant="secondary">Thử tải lại điểm nhận</Button></p>}
             </div>
-          </div>
-        </Modal.Body>
-        <Modal.Footer className="border-0 bg-light">
-          <Button
-            variant="outline-secondary"
-            onClick={() => setShowQRModal(false)}
-            className="px-4"
-          >
-            Hủy thanh toán
-          </Button>
-        </Modal.Footer>
-      </Modal>
-    </>
+            <FormField label="Mã giảm giá" maxLength={50} onChange={(event) => setVoucherCode(event.target.value)} placeholder="Để trống nếu không có" value={voucherCode} />
+            </fieldset>
+
+            <fieldset className="hs-checkout__payment-methods">
+              <legend><FiCreditCard aria-hidden="true" /> Phương thức thanh toán</legend>
+              <label className="is-selected">
+                <input checked disabled={!vnPayEnabled} name="paymentMethod" readOnly type="radio" />
+                <span><strong>VNPay</strong><small>Chuyển sang cổng VNPay sau khi tạo đơn.</small></span>
+              </label>
+              {!vnPayEnabled && <p role="status">{loadingCapabilities ? "Đang kiểm tra cổng thanh toán..." : "VNPay chưa được cấu hình. Chức năng đặt hàng đang tạm khóa; chưa giữ hàng hoặc tạo đơn."}</p>}
+              {capabilityError && <p role="alert">Không thể kiểm tra cổng thanh toán. Chưa tạo đơn hàng. <Button disabled={loadingCapabilities || submitting} onClick={() => void loadCapabilities()} variant="secondary">Thử kiểm tra lại VNPay</Button></p>}
+            </fieldset>
+
+            <Button className="hs-checkout__submit" disabled={!vnPayEnabled || loadingCapabilities || (!existingOrderId && !recoveryRef.current && (loadingBranches || Boolean(branchError) || cartStatus === "idle" || cartStatus === "loading" || Boolean(cartError)))} loading={submitting} type="submit">
+              {existingOrderId ? "Tiếp tục thanh toán đơn cũ" : "Tiếp tục tới VNPay"}
+            </Button>
+          </form>
+        </Surface>
+      </div>
+    </main>
   );
 };
 
-export default PaymentPage;
+const SessionPaymentPage = () => {
+  const userId = useAppSelector(state => state.user.currentUser?.userId);
+  return <PaymentPage key={userId ?? "guest"} />;
+};
+export default SessionPaymentPage;

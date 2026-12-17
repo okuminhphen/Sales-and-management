@@ -1,16 +1,38 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 import { API_BASE_URL } from "../config/constants";
 
-// Next we make an 'instance' of it
-const instance = axios.create({
-  baseURL: API_BASE_URL,
-  withCredentials: true, // Tự động gửi cookies trong mọi request
-});
+type SessionScope = "customer" | "admin";
+type SessionRequest = InternalAxiosRequestConfig & { salesSession?: { scope: SessionScope; token: string } };
+const tokenKey = (scope: SessionScope) => scope === "admin" ? "adminToken" : "token";
+const currentScope = (): SessionScope => window.location.pathname.startsWith("/admin") ? "admin" : "customer";
 
-instance.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem("adminToken");
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
+function createSessionClient(scopeOf: () => SessionScope) {
+  const client = axios.create({ baseURL: API_BASE_URL, withCredentials: true, timeout: 15_000 });
+  client.interceptors.request.use((config: SessionRequest) => {
+    const scope = scopeOf();
+    const token = sessionStorage.getItem(tokenKey(scope));
+    // Explicit credentials are not a browser session and must remain untouched.
+    if (token && !config.headers.has("Authorization")) {
+      config.headers.set("Authorization", `Bearer ${token}`);
+      config.salesSession = { scope, token };
+    }
+    return config;
+  }, undefined, { synchronous: true });
+  client.interceptors.response.use(response => response, (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const session = (error.config as SessionRequest | undefined)?.salesSession;
+      if (session && sessionStorage.getItem(tokenKey(session.scope)) === session.token) {
+        const keys = session.scope === "admin" ? ["adminToken", "adminInfo"] : ["token", "user", "role", "userId"];
+        keys.forEach(key => sessionStorage.removeItem(key));
+        window.dispatchEvent(new CustomEvent("sales:session-expired", { detail: { scope: session.scope } }));
+      }
+    }
+    return Promise.reject(error);
+  });
+  return client;
+}
 
-export default instance;
+export const customerApi = createSessionClient(() => "customer");
+export const adminApi = createSessionClient(() => "admin");
+// Shared public/legacy services retain route-based compatibility.
+export default createSessionClient(currentScope);

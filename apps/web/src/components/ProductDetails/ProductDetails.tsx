@@ -1,695 +1,369 @@
-// @ts-nocheck
-import { useNavigate, useParams } from "react-router-dom";
-import { useEffect, useState, useCallback } from "react";
-import {
-  getProductById,
-  getRecommendProducts,
-  getRecommendProductsForUser,
-} from "../../services/productService";
-import { fetchSizes } from "../../store/slices/sizeSlice";
-import { addReview, getReviewsByProductId } from "../../services/reviewService";
-import { useDispatch, useSelector } from "react-redux";
-import { addToCartAsync } from "../../store/slices/cartSlice";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FaHeart, FaImage, FaRegHeart, FaShoppingBag, FaStar } from "react-icons/fa";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import {
-  FaStar,
-  FaRegStar,
-  FaPlus,
-  FaMinus,
-  FaShoppingCart,
-  FaInfoCircle,
-  FaPaperPlane,
-  FaBox,
-  FaHeart,
-  FaRegHeart,
-} from "react-icons/fa";
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-import timezone from "dayjs/plugin/timezone";
-import {
-  addViewAPI,
-  toggleLikeAPI,
-  getLikeStatusAPI,
-} from "../../services/behaviorService";
+
+import { addViewAPI, getLikeStatusAPI, setLikeAPI } from "../../services/behaviorService";
 import { formatV2Money } from "../../services/database-v2.contract";
+import { getProductAvailability, getProductById, getRecommendProducts, type VariantAvailability } from "../../services/productService";
+import { addReview, getReviewsByProductId, getOwnReview, updateOwnReview, deleteOwnReview, type OwnReview } from "../../services/reviewService";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { addToCartAsync } from "../../store/slices/cartSlice";
+import type { ProductDto, RecommendationProductDto, SizeDto } from "../../types/catalog";
+import ProductCard from "../storefront/ProductCard/ProductCard";
+import QuantityControl from "../storefront/QuantityControl/QuantityControl";
+import { Button, FeedbackState, IconButton } from "../ui";
 import "./ProductDetails.scss";
 
-dayjs.extend(utc);
-dayjs.extend(timezone);
-const ProductDetail = () => {
-  const dispatch = useDispatch<any>();
-  const userId = useSelector((state: any) => state.user.currentUser?.userId);
-  const { sizes } = useSelector((state: any) => state.size);
+interface ReviewView {
+  createdAt: string;
+  customerName: string;
+  id: string;
+  rating: number;
+  reviewText: string;
+}
 
-  const { id } = useParams(); // Lấy ID sản phẩm từ URL
-  const [product, setProduct] = useState({
-    description: [], // Initialize with empty array
+const imageUrls = (value: unknown, depth = 0): string[] => {
+  if (depth > 3 || value === null || value === undefined) return [];
+  if (Array.isArray(value)) return value.flatMap((item) => imageUrls(item, depth + 1));
+  if (typeof value === "object") {
+    const url = (value as Record<string, unknown>).url;
+    return typeof url === "string" && url.trim() ? [url.trim()] : [];
+  }
+  if (typeof value !== "string" || !value.trim()) return [];
+  const candidate = value.trim();
+  if (candidate.startsWith("[") || candidate.startsWith("{") || candidate.startsWith('"')) {
+    try { return imageUrls(JSON.parse(candidate) as unknown, depth + 1); } catch { return []; }
+  }
+  return [candidate];
+};
+
+const normalizeReviews = (value: unknown): ReviewView[] => {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const review = item as Record<string, unknown>;
+    const author = review.user && typeof review.user === "object" ? (review.user as Record<string, unknown>).username : null;
+    if ((typeof review.id !== "string" && typeof review.id !== "number") ||
+      !Number.isInteger(review.rating) || Number(review.rating) < 1 || Number(review.rating) > 5 ||
+      typeof review.createdAt !== "string" || !Number.isFinite(Date.parse(review.createdAt)) || typeof review.reviewText !== "string") return [];
+    return [{
+      createdAt: review.createdAt,
+      customerName: typeof author === "string" && author.trim() ? author : "Khách hàng HappyShop",
+      id: String(review.id),
+      rating: Number(review.rating),
+      reviewText: typeof review.reviewText === "string" ? review.reviewText : "",
+    }];
   });
-  const [quantity, setQuantity] = useState(1);
-  const [selectedSizeId, setSelectedSizeId] = useState(null); // Size được chọn
-  const [selectedStock, setSelectedStock] = useState(null);
-  const [productSize, setProductSize] = useState(null);
-  const [mainImage, setMainImage] = useState(null); // Ảnh chính
+};
+
+const recommendationToProduct = (product: RecommendationProductDto): ProductDto => ({
+  description: product.description,
+  id: product.product_id,
+  images: product.images,
+  name: product.name,
+  price: product.price,
+});
+
+const ProductDetails = () => {
+  const { id } = useParams();
   const navigate = useNavigate();
-
-  // Các state cho đánh giá và bình luận
-  const [rating, setRating] = useState(0);
-  const [hover, setHover] = useState(0);
-  const [comment, setComment] = useState("");
-  const [reviews, setReviews] = useState([]);
-
-  // State cho sản phẩm gợi ý
-  const [recommendedProducts, setRecommendedProducts] = useState([]);
-
-  // State cho sản phẩm bạn có thể thích
-  const [topProducts, setTopProducts] = useState([]);
-
-  // State cho nút thích
-  const [isLiked, setIsLiked] = useState(false);
-  const [isTogglingLike, setIsTogglingLike] = useState(false);
-
-  const getProductDetails = useCallback(async () => {
+  const { pathname, search, hash } = useLocation();
+  const requestLogin = () => navigate("/login", { state: { from: { pathname, search, hash } } });
+  const dispatch = useAppDispatch();
+  const currentUser = useAppSelector((state) => state.user.currentUser);
+  const [product, setProduct] = useState<ProductDto | null>(null);
+  const [status, setStatus] = useState<"loading" | "succeeded" | "failed">("loading");
+  const [activeImage, setActiveImage] = useState(0);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const active = useRef(false);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const [selectedSize, setSelectedSize] = useState<SizeDto | null>(null);
+  const [availability, setAvailability] = useState<VariantAvailability[] | null>(null);
+  const [availabilityLoading, setAvailabilityLoading] = useState(true);
+  const [availabilityError, setAvailabilityError] = useState(false);
+  const loadAvailability = useCallback(async () => {
+    if (!id) return;
+    setAvailabilityLoading(true);
+    setAvailabilityError(false);
     try {
-      let response = await getProductById(id);
-      if (response && response.data.EC === 0) {
-        let productData = response.data.DT;
-        console.log(productData);
-        // Parse description từ JSON string
-        try {
-          if (productData.description) {
-            const parsedDescription = JSON.parse(productData.description);
-            productData.description = Array.isArray(parsedDescription)
-              ? parsedDescription
-              : [];
-          } else {
-            productData.description = [];
-          }
-        } catch (error) {
-          console.error("Error parsing description:", error);
-          productData.description = [];
-        }
-        setProduct(productData);
-        setProductSize(productData.sizes);
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  }, [id]);
-
-  const getReviews = useCallback(async () => {
-    try {
-      let response = await getReviewsByProductId(id);
-
-      if (response && response.data.EC === 0) {
-        setReviews(response.data.DT);
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  }, [id]);
-
-  const getRecommendedProducts = useCallback(async () => {
-    try {
-      const response = await getRecommendProducts(id);
-      if (response && response.data.DT) {
-        // Lấy 5 sản phẩm đầu tiên trong danh sách gợi ý từ Flask
-        const top5 = response.data.DT.slice(0, 5);
-        setRecommendedProducts(top5);
-      }
-    } catch (error) {
-      console.error("Lỗi lấy gợi ý sản phẩm:", error);
-    }
-  }, [id]);
-
-  const getTopProductsData = useCallback(async () => {
-    try {
-      const response = await getRecommendProductsForUser();
-      console.log(response.data.DT);
-      if (response && response.data.EC === 0) {
-        setTopProducts(response.data.DT);
-      }
-    } catch (error) {
-      console.error("Lỗi lấy top sản phẩm:", error);
-    }
-  }, []);
-
-  const addView = useCallback(async () => {
-    try {
-      const storedUser = sessionStorage.getItem("user"); // user được lưu khi login
-      const user = storedUser ? JSON.parse(storedUser) : null;
-      const userId = user?.userId;
-
-      if (!userId) return; // Nếu chưa đăng nhập thì bỏ qua
-
-      const response = await addViewAPI(id);
-      console.log("✅ View recorded for product", response);
-    } catch (error) {
-      console.error("❌ Error adding view:", error);
-    }
-  }, [id]);
-
-  const handleToggleLike = async () => {
-    try {
-      const storedUser = sessionStorage.getItem("user");
-      const user = storedUser ? JSON.parse(storedUser) : null;
-      const userId = user?.userId;
-
-      if (!userId) {
-        toast.warning("Bạn cần đăng nhập để thích sản phẩm!");
-        navigate("/login");
-        return;
-      }
-
-      setIsTogglingLike(true);
-      const response = await toggleLikeAPI(id);
-
-      if (response && response.data.EC === 0) {
-        // Fetch lại trạng thái thích từ server để đảm bảo đồng bộ
-        const oldLikeStatus = isLiked;
-        await fetchLikeStatus();
-        toast.success(
-          oldLikeStatus ? "Đã bỏ thích sản phẩm" : "Đã thích sản phẩm"
-        );
-      } else {
-        toast.error("Có lỗi xảy ra khi thích sản phẩm");
-      }
-    } catch (error) {
-      console.error("❌ Error toggling like:", error);
-      toast.error("Có lỗi xảy ra khi thích sản phẩm");
+      const rows = await getProductAvailability(id);
+      if (active.current) setAvailability(rows);
+    } catch {
+      if (active.current) { setAvailability(null); setAvailabilityError(true); }
     } finally {
-      setIsTogglingLike(false);
-    }
-  };
-
-  const fetchLikeStatus = useCallback(async () => {
-    try {
-      const storedUser = sessionStorage.getItem("user");
-      const user = storedUser ? JSON.parse(storedUser) : null;
-      const userId = user?.userId;
-
-      if (!userId) {
-        setIsLiked(false);
-        return;
-      }
-
-      const response = await getLikeStatusAPI(id);
-
-      console.log("Like status response:", response.data);
-
-      if (response && response.data.EC === 0) {
-        setIsLiked(response.data.DT || false);
-      } else {
-        setIsLiked(false);
-      }
-    } catch (error) {
-      console.error("❌ Error fetching like status:", error);
-      setIsLiked(false);
+      if (active.current) setAvailabilityLoading(false);
     }
   }, [id]);
+  useEffect(() => { void loadAvailability(); }, [loadAvailability]);
+  const availableFor = (size: SizeDto): number => availability?.find(row => row.variantId === size.variantId)?.available ?? 0;
+  const quantityLimit = selectedSize ? Math.min(99, availableFor(selectedSize)) : 0;
+  const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
+  const [liked, setLiked] = useState<boolean | null>(null);
+  const [liking, setLiking] = useState(false);
+  const likeBusy = useRef(false);
+  const [likeLoading, setLikeLoading] = useState(Boolean(currentUser));
+  const [likeError, setLikeError] = useState(false);
+  const [reviews, setReviews] = useState<ReviewView[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState(false);
+  const [reviewPage, setReviewPage] = useState(0);
+  const [reviewTotalPages, setReviewTotalPages] = useState(0);
+  const reviewRequest = useRef(0);
+  const failedReviewPage = useRef(1);
+  const [recommendations, setRecommendations] = useState<RecommendationProductDto[]>([]);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [reviewing, setReviewing] = useState(false);
+  const reviewBusy = useRef(false);
+  const [reviewError, setReviewError] = useState("");
+  const [ownReview, setOwnReview] = useState<OwnReview | null>(null);
+  const [ownReviewStatus, setOwnReviewStatus] = useState<"loading" | "ready" | "error">(currentUser ? "loading" : "ready");
+  const ownReviewRequest = useRef(0);
+  const [editingReview, setEditingReview] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const loadOwnReview = useCallback(async () => {
+    if (!id || !currentUser) return;
+    const request = ++ownReviewRequest.current;
+    setOwnReviewStatus("loading");
+    try { const row = await getOwnReview(id); if (active.current && request === ownReviewRequest.current) { setOwnReview(row); setOwnReviewStatus("ready"); } }
+    catch { if (active.current && request === ownReviewRequest.current) setOwnReviewStatus("error"); }
+  }, [id, currentUser?.userId]);
+  useEffect(() => { void loadOwnReview(); }, [loadOwnReview]);
+
+  const loadReviews = useCallback(async (page = 1) => {
+    if (!id) return;
+    const request = ++reviewRequest.current;
+    failedReviewPage.current = page;
+    setReviewsLoading(true);
+    setReviewsError(false);
+    try {
+      const response = await getReviewsByProductId(id, page);
+      const data = response.data;
+      const pagination = data?.pagination;
+      const next = normalizeReviews(data?.DT);
+      if (Number(data?.EC) !== 0 || !Array.isArray(data?.DT) || next.length !== data.DT.length ||
+        pagination?.page !== page || !Number.isSafeInteger(pagination?.totalPages) || pagination.totalPages < 0) {
+        throw new TypeError("Invalid review page");
+      }
+      if (!active.current || request !== reviewRequest.current) return;
+      setReviews((current) => page === 1 ? next : [...new Map([...current, ...next].map((review) => [review.id, review])).values()]);
+      setReviewPage(page);
+      setReviewTotalPages(pagination.totalPages);
+    } catch {
+      if (active.current && request === reviewRequest.current) setReviewsError(true);
+    } finally {
+      if (active.current && request === reviewRequest.current) setReviewsLoading(false);
+    }
+  }, [id]);
+
+  const loadProduct = useCallback(async () => {
+    if (!id) { setStatus("failed"); return; }
+    setStatus("loading");
+    try {
+      const response = await getProductById(id);
+      if (!active.current) return;
+      setProduct(response.data.DT);
+      setSelectedSize(null);
+      setActiveImage(0);
+      setQuantity(1);
+      setStatus("succeeded");
+    } catch {
+      if (!active.current) return;
+      setProduct(null);
+      setStatus("failed");
+    }
+  }, [id]);
+
+  useEffect(() => { void loadProduct(); void loadReviews(); }, [loadProduct, loadReviews]);
 
   useEffect(() => {
-    getProductDetails();
-    dispatch(fetchSizes());
-    getReviews();
-    getRecommendedProducts(id);
-    getTopProductsData();
-    addView();
-    fetchLikeStatus();
-    window.scrollTo(0, 0);
-  }, [
-    id,
-    getProductDetails,
-    getReviews,
-    getRecommendedProducts,
-    getTopProductsData,
-    addView,
-    fetchLikeStatus,
-    dispatch,
-  ]);
+    if (!id) return;
+    void getRecommendProducts(id)
+      .then((response) => { if (active.current) setRecommendations(Array.isArray(response.data?.DT) ? response.data.DT.slice(0, 4) : []); })
+      .catch(() => { if (active.current) setRecommendations([]); });
+  }, [id]);
 
-  const getProductImages = (images) => {
-    if (!images) return [];
-    let parsedImages = [];
-
+  const loadLike = useCallback(async () => {
+    if (!id || !currentUser) return;
+    setLikeLoading(true); setLikeError(false);
     try {
-      parsedImages = JSON.parse(images);
-      if (typeof parsedImages === "string") {
-        parsedImages = JSON.parse(parsedImages);
-      }
-    } catch (error) {
-      console.error("Lỗi parse JSON:", error);
-      return [];
-    }
+      const response = await getLikeStatusAPI(id);
+      if (Number(response.data?.EC) !== 0 || typeof response.data.DT !== "boolean") throw new TypeError("Invalid favorite status");
+      if (active.current) setLiked(response.data.DT);
+    } catch { if (active.current) { setLiked(null); setLikeError(true); } }
+    finally { if (active.current) setLikeLoading(false); }
+  }, [id, currentUser?.userId]);
+  useEffect(() => { if (id && currentUser) void addViewAPI(id).catch(() => undefined); void loadLike(); }, [loadLike]);
 
-    // Chuẩn hóa: luôn trả về mảng object có dạng { url: string }
-    if (!Array.isArray(parsedImages)) return [];
-
-    return parsedImages
-      .map((item) => {
-        if (!item) return null;
-        if (typeof item === "string") {
-          return { url: item };
-        }
-        if (item.url) {
-          return { url: item.url };
-        }
-        return null;
-      })
-      .filter(Boolean);
-  };
-
-  const handleQuantityChange = (change) => {
-    if (change < 0 && quantity === 1) {
-      return; // Không cho phép giảm dưới 1
-    }
-
-    const newQuantity = quantity + change;
-    if (selectedStock !== null && newQuantity > selectedStock) {
-      toast.warning(`Bạn chỉ có thể mua tối đa ${selectedStock} sản phẩm`);
-      return;
-    }
-
-    setQuantity(newQuantity);
-  };
-
-  const handleQuantityInput = (e) => {
-    const value = parseInt(e.target.value) || 1;
-    if (value < 1) {
-      setQuantity(1);
-    } else if (selectedStock !== null && value > selectedStock) {
-      setQuantity(selectedStock);
-      toast.warning(`Bạn chỉ có thể mua tối đa ${selectedStock} sản phẩm`);
-    } else {
-      setQuantity(value);
-    }
-  };
+  const images = useMemo(() => imageUrls(product?.images), [product?.images]);
 
   const handleAddToCart = async () => {
-    if (!selectedSizeId) {
-      toast.warning("Vui lòng chọn size!");
+    if (addingRef.current) return;
+    if (!product || !selectedSize?.variantId) {
+      toast.warning("Vui lòng chọn kích thước.");
       return;
     }
-
-    // Prepare cart item with product info
-    const cartItem = {
-      productId: product.id,
-      sizeId: selectedSizeId,
-      quantity: quantity,
-      price: product.price,
-      name: product.name,
-      images: product.images,
-      sizeName: sizes.find((s) => s.id === selectedSizeId)?.name || "",
-    };
-
-    // If user is logged in, include userId
-    if (userId) {
-      cartItem.userId = userId;
-      cartItem.id = product.id;
-    }
-
-    // Add to cart (will use API if logged in, localStorage if not)
-    dispatch(addToCartAsync(cartItem));
-    toast.success("Đã thêm sản phẩm vào giỏ hàng!");
-  };
-
-  const handleSubmitReview = async (e) => {
-    e.preventDefault();
-    if (!userId) {
-      toast.warning("Bạn cần đăng nhập để đánh giá sản phẩm!");
-      navigate("/login");
+    if (availabilityLoading || availabilityError || quantity < 1 || quantity > quantityLimit) {
+      toast.warning("Số lượng vượt tồn khả dụng. Vui lòng kiểm tra lại.");
       return;
     }
+    addingRef.current = true; setAdding(true);
+    try {
+      await dispatch(addToCartAsync({
+        images: product.images ?? [],
+        name: product.name,
+        price: product.price,
+        productId: product.id,
+        productVariantId: selectedSize.variantId,
+        quantity,
+        sizeId: selectedSize.id,
+        sizeName: selectedSize.name,
+      })).unwrap();
+      if (active.current) toast.success("Đã thêm sản phẩm vào giỏ hàng.");
+    } catch (error) {
+      if (active.current) toast.error(typeof error === "string" ? error : "Không thể thêm vào giỏ hàng. Vui lòng thử lại.");
+    } finally {
+      addingRef.current = false; if (active.current) setAdding(false);
+    }
+  };
 
-    if (rating === 0) {
-      toast.warning("Vui lòng chọn số sao đánh giá!");
+  const handleLike = async () => {
+    if (!currentUser) { requestLogin(); return; }
+    if (!id || liked === null || likeLoading || likeBusy.current) return;
+    likeBusy.current = true; setLiking(true); setLikeError(false);
+    try {
+      const response = await setLikeAPI(id, !liked);
+      if (Number(response.data?.EC) !== 0 || typeof response.data.DT !== "boolean") throw new TypeError("Invalid favorite result");
+      if (active.current) setLiked(response.data.DT);
+    } catch {
+      // An uncertain PUT is safe to retry; first reconcile what actually persisted.
+      await loadLike();
+      if (active.current) toast.info("Đã đối soát yêu thích. Nếu trạng thái chưa đổi, bạn có thể thử lại.");
+    } finally {
+      likeBusy.current = false; if (active.current) setLiking(false);
+    }
+  };
+
+  const submitReview = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (reviewBusy.current) return;
+    if (!currentUser) { requestLogin(); return; }
+    if (!product || rating === 0 || !comment.trim()) {
+      toast.warning("Vui lòng chọn số sao và nhập nội dung đánh giá.");
       return;
     }
-
-    const newReview = {
-      productId: product.id,
-      rating: rating,
-      comment: comment,
-      date: new Date().toISOString().split("T")[0],
-    };
-
-    let response = await addReview(newReview);
-
-    if (response && response.data && +response.data.EC === 0) {
-      await getReviews();
+    reviewBusy.current = true; setReviewing(true); setReviewError("");
+    try {
+      const response = editingReview && ownReview ? await updateOwnReview(ownReview.id, rating, comment) : await addReview({ productId: product.id, rating, comment });
+      if (Number(response.data.EC) !== 0) throw new Error("Review was not acknowledged");
+      if (!active.current) return;
+      setRating(0);
+      setComment("");
+      setEditingReview(false);
+      await loadOwnReview();
+      await loadReviews();
+      if (active.current) toast.success("Đã lưu đánh giá của bạn.");
+    } catch (error) {
+      if (!active.current) return;
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      setReviewError(status === 409 ? "Bạn đã đánh giá sản phẩm này. Nội dung đang nhập được giữ lại; hãy tải đánh giá của bạn để xem hoặc sửa." : "Không thể gửi đánh giá. Nội dung được giữ lại. Nếu mất phản hồi, hãy tải đánh giá của bạn trước khi gửi lại.");
+      if (status === 409) await loadOwnReview();
+    } finally {
+      reviewBusy.current = false; if (active.current) setReviewing(false);
     }
-
-    setRating(0);
-    setComment("");
-    toast.success("Cảm ơn bạn đã đánh giá sản phẩm!");
+  };
+  const removeReview = async () => {
+    if (!ownReview || reviewBusy.current) return;
+    ++ownReviewRequest.current;
+    setOwnReviewStatus("ready");
+    reviewBusy.current = true; setReviewing(true); setReviewError("");
+    try {
+      const response = await deleteOwnReview(ownReview.id);
+      if (Number(response.data.EC) !== 0) throw new Error("Review deletion was not acknowledged");
+      if (!active.current) return;
+      setOwnReview(null); setEditingReview(false); setConfirmDelete(false); setRating(0); setComment("");
+      await loadReviews();
+    } catch { if (active.current) setReviewError("Chưa xóa được đánh giá. Hãy tải đánh giá của bạn để kiểm tra rồi thử lại."); }
+    finally { reviewBusy.current = false; if (active.current) setReviewing(false); }
   };
 
-  const renderStarRating = (value) => {
-    return [...Array(5)].map((star, index) => {
-      const ratingValue = index + 1;
-      return (
-        <span
-          key={index}
-          style={{
-            color: ratingValue <= value ? "#ffc107" : "#e4e5e9",
-            cursor: "pointer",
-            fontSize: "1.2rem",
-          }}
-        >
-          {ratingValue <= value ? <FaStar /> : <FaRegStar />}
-        </span>
-      );
-    });
-  };
-
-  if (!product)
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <p className="text-lg">Loading...</p>
-      </div>
-    );
+  if (status === "loading") return <div className="hs-product-detail hs-product-detail__state"><FeedbackState state="loading" title="Đang tải sản phẩm" message="Vui lòng đợi trong giây lát." /></div>;
+  if (status === "failed" || !product) return <div className="hs-product-detail hs-product-detail__state"><FeedbackState action={<Button onClick={() => void loadProduct()}>Thử lại</Button>} state="error" title="Không thể tải sản phẩm" message="Sản phẩm có thể đã thay đổi hoặc kết nối đang gián đoạn." /></div>;
 
   return (
-    <div className="product-details-page">
-      <div className="container">
-        {/* Main Product Section */}
-        <div className="product-main-section">
-          <div className="row g-4">
-            {/* Main Product Image & Thumbnails - Bên trái */}
-            <div className="col-md-5">
-              <div className="main-product-image">
-                <img
-                  src={
-                    mainImage || getProductImages(product.images)[0]?.url || ""
-                  }
-                  alt={product.name}
-                />
-              </div>
-              <div className="thumbnail-images">
-                {getProductImages(product.images).map((img, index) => (
-                  <img
-                    key={index}
-                    src={img.url}
-                    alt={`Ảnh ${index + 1}`}
-                    className={mainImage === img.url ? "active" : ""}
-                    onClick={() => setMainImage(img.url)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Product Info - Bên phải */}
-            <div className="col-md-6">
-              <div className="product-info-section">
-                <h1 className="product-title">{product.name}</h1>
-
-                <div className="price-section">
-                  <span className="price">
-                    {product.price
-                      ? product.price.toLocaleString("vi-VN")
-                      : "0"}{" "}
-                    VND
-                  </span>
-                  <span className="stock-badge">Còn hàng</span>
-                </div>
-
-                {/* Size Selection */}
-                <div className="size-selection">
-                  <h3>Chọn Size:</h3>
-                  <div className="size-buttons">
-                    {sizes.map((size, idx) => {
-                      // Tìm size trong productSize (từ service: { sizeId, sizeName, stock })
-                      const productSizeItem = productSize?.find(
-                        (ps) => ps.sizeId === size.id
-                      );
-                      const stock = productSizeItem?.stock || 0;
-                      const isAvailable = stock > 0;
-
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          className={
-                            selectedSizeId === size.id ? "selected" : ""
-                          }
-                          onClick={() => {
-                            if (isAvailable) {
-                              setSelectedSizeId(size.id);
-                              setSelectedStock(stock);
-                              setQuantity(1);
-                            }
-                          }}
-                          disabled={!isAvailable}
-                        >
-                          {size.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Stock Info */}
-                {selectedSizeId && selectedStock !== null && (
-                  <div className="stock-info">
-                    <FaBox />
-                    <span>Số lượng tồn kho: {selectedStock}</span>
-                  </div>
-                )}
-
-                {/* Quantity Selection */}
-                <div className="quantity-selection">
-                  <h3>Số lượng:</h3>
-                  <div className="quantity-controls">
-                    <button
-                      onClick={() => handleQuantityChange(-1)}
-                      disabled={quantity <= 1}
-                    >
-                      <FaMinus />
-                    </button>
-                    <input
-                      type="number"
-                      value={quantity}
-                      onChange={handleQuantityInput}
-                      min="1"
-                      max={selectedStock || 1}
-                    />
-                    <button
-                      onClick={() => handleQuantityChange(1)}
-                      disabled={
-                        selectedStock !== null && quantity >= selectedStock
-                      }
-                    >
-                      <FaPlus />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Add to Cart and Like Buttons */}
-                <div className="action-buttons">
-                  <button onClick={handleAddToCart} className="add-to-cart-btn">
-                    <FaShoppingCart />
-                    Thêm vào giỏ hàng
-                  </button>
-
-                  <button
-                    onClick={handleToggleLike}
-                    disabled={isTogglingLike}
-                    className={`like-btn ${isLiked ? "liked" : ""}`}
-                    title={isLiked ? "Bỏ thích" : "Thích sản phẩm"}
-                  >
-                    {isTogglingLike ? (
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-current"></div>
-                    ) : isLiked ? (
-                      <FaHeart />
-                    ) : (
-                      <FaRegHeart />
-                    )}
-                  </button>
-                </div>
-              </div>
+    <article className="hs-product-detail">
+      <nav aria-label="Breadcrumb" className="hs-product-detail__breadcrumb"><Link to="/products">Sản phẩm</Link><span>/</span><span aria-current="page">{product.name}</span></nav>
+      <section className="hs-product-detail__main">
+        <div className="hs-product-detail__gallery">
+          <div className="hs-product-detail__hero-image">
+            {images[activeImage] && !failedImages.includes(images[activeImage]) ? <img alt={product.name} src={images[activeImage]} onError={() => setFailedImages((current) => [...current, images[activeImage]])} /> : <div aria-label={`Chưa có ảnh cho ${product.name}`} role="img"><FaImage aria-hidden="true" /></div>}
+          </div>
+          {images.length > 1 && <div aria-label="Ảnh sản phẩm" className="hs-product-detail__thumbnails">{images.map((url, index) => <button aria-label={`Xem ảnh ${index + 1}`} aria-pressed={activeImage === index} key={`${url}-${index}`} onClick={() => setActiveImage(index)} type="button">{failedImages.includes(url) ? <FaImage aria-hidden="true" /> : <img alt="" src={url} onError={() => setFailedImages((current) => [...current, url])} />}</button>)}</div>}
+        </div>
+        <div className="hs-product-detail__information">
+          <p className="hs-product-detail__eyebrow">HappyShop collection</p>
+          <h1>{product.name}</h1>
+          <p className="hs-product-detail__price">
+            {formatV2Money(product.price) ? `${formatV2Money(product.price)} ₫` : "Liên hệ"}
+          </p>
+          <div className="hs-product-detail__description"><h2>Mô tả</h2><p>{product.description || "Thông tin chi tiết đang được cập nhật."}</p></div>
+          <fieldset className="hs-product-detail__sizes">
+            <legend>Chọn kích thước</legend>
+            {product.sizes?.length ? <div>{product.sizes.map((size) => <label key={size.variantId ?? size.id}><input disabled={availabilityLoading || availabilityError || availableFor(size) === 0} checked={selectedSize?.variantId === size.variantId} name="product-size" onChange={() => { setSelectedSize(size); setQuantity(1); }} type="radio" /><span>{size.name}{!availabilityLoading && !availabilityError && availableFor(size) === 0 ? " · Hết hàng" : ""}</span></label>)}</div> : <p>Chưa có kích thước khả dụng.</p>}
+          </fieldset>
+          {availabilityLoading && <p role="status">Đang kiểm tra tồn kho...</p>}
+          {availabilityError && <FeedbackState state="error" title="Chưa kiểm tra được tồn kho" message="Vui lòng thử lại trước khi thêm vào giỏ." action={<Button onClick={() => void loadAvailability()}>Thử lại tồn kho</Button>} />}
+          {selectedSize && !availabilityLoading && !availabilityError && <p role="status">Size {selectedSize.name}: tối đa {availableFor(selectedSize)} sản phẩm tại một điểm nhận. Tồn kho được kiểm tra lại theo điểm nhận khi đặt hàng.</p>}
+          <div className="hs-product-detail__purchase">
+            <div><span>Số lượng</span><QuantityControl disabled={!selectedSize || quantityLimit === 0 || availabilityLoading || availabilityError} max={quantityLimit} onChange={setQuantity} value={quantity} /></div>
+            <div className="hs-product-detail__actions">
+              <Button disabled={!product.sizes?.length || availabilityLoading || availabilityError || (selectedSize ? quantityLimit === 0 : !product.sizes.some(size => availableFor(size) > 0))} loading={adding} onClick={() => void handleAddToCart()} size="lg"><FaShoppingBag aria-hidden="true" /> Thêm vào giỏ hàng</Button>
+              <IconButton disabled={liking || likeLoading || Boolean(currentUser && liked === null)} label={likeLoading ? "Đang tải yêu thích" : liked === null && currentUser ? "Chưa xác định yêu thích" : liked ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"} onClick={() => void handleLike()} size="lg">{liked ? <FaHeart /> : <FaRegHeart />}</IconButton>
             </div>
           </div>
+          {likeError && <FeedbackState state="error" title="Chưa xác định trạng thái yêu thích" message="Không thể đọc trạng thái hiện tại." action={<Button disabled={likeLoading || liking} onClick={() => void loadLike()}>Thử tải lại yêu thích</Button>} />}
         </div>
+      </section>
 
-        {/* Product Description */}
-        <div className="description-section">
-          <div className="section-header">
-            <FaInfoCircle />
-            Mô tả sản phẩm
-          </div>
-          <div className="section-content">
-            {Array.isArray(product.description) &&
-            product.description.length > 0 ? (
-              product.description.map((desc, index) => (
-                <div key={index} className="description-item">
-                  <div className="description-title">{desc.title}</div>
-                  <div className="description-content">{desc.content}</div>
-                </div>
-              ))
-            ) : (
-              <p className="text-muted">Chưa có mô tả cho sản phẩm này.</p>
-            )}
-          </div>
+      <section aria-labelledby="product-reviews-title" className="hs-product-detail__reviews">
+        <div className="hs-product-detail__section-heading"><p className="hs-product-detail__eyebrow">Từ khách hàng</p><h2 id="product-reviews-title">Đánh giá sản phẩm</h2></div>
+        {currentUser && <div aria-label="Đánh giá của bạn">
+          {ownReviewStatus === "loading" && <p role="status">Đang tải đánh giá của bạn...</p>}
+          {ownReviewStatus === "error" && <p role="alert">Chưa tải được đánh giá của bạn.</p>}
+          <Button disabled={reviewing || ownReviewStatus === "loading"} onClick={() => void loadOwnReview()} variant="secondary">Tải đánh giá của bạn</Button>
+          {ownReview && <><p>{ownReview.rating} sao · {ownReview.comment}</p><Button disabled={reviewing} onClick={() => { setRating(ownReview.rating); setComment(ownReview.comment); setEditingReview(true); setConfirmDelete(false); }}>Sửa đánh giá của tôi</Button><Button disabled={reviewing} variant="danger" onClick={() => setConfirmDelete(true)}>Xóa đánh giá của tôi</Button></>}
+          {confirmDelete && <div role="group" aria-label="Xác nhận xóa đánh giá"><p>Bạn muốn xóa đánh giá này?</p><Button loading={reviewing} variant="danger" onClick={() => void removeReview()}>Xác nhận xóa đánh giá</Button><Button disabled={reviewing} onClick={() => setConfirmDelete(false)}>Giữ đánh giá</Button></div>}
+        </div>}
+        {reviewError && <FeedbackState state="error" title="Chưa gửi được đánh giá" message={reviewError} />}
+        <form onSubmit={submitReview}>
+          <fieldset disabled={reviewing}><legend>Mức đánh giá</legend><div className="hs-product-detail__rating-input">{[1, 2, 3, 4, 5].map((value) => <label key={value}><input checked={rating === value} name="rating" onChange={() => setRating(value)} type="radio" /><span><FaStar aria-hidden="true" /> {value}</span></label>)}</div></fieldset>
+          <label htmlFor="review-comment">Chia sẻ trải nghiệm</label>
+          <textarea disabled={reviewing} id="review-comment" maxLength={2000} onChange={(event) => setComment(event.target.value)} rows={4} value={comment} />
+          <Button loading={reviewing} type="submit">{editingReview ? "Lưu thay đổi đánh giá" : "Gửi đánh giá"}</Button>
+          {editingReview && <Button disabled={reviewing} onClick={() => { setEditingReview(false); setRating(0); setComment(""); }}>Hủy sửa đánh giá</Button>}
+        </form>
+        <div className="hs-product-detail__review-list" aria-busy={reviewsLoading}>
+          {reviews.map((review) => <article key={review.id}><header><strong>{review.customerName}</strong><span>{new Date(review.createdAt).toLocaleDateString("vi-VN")}</span></header><p aria-label={`${review.rating} trên 5 sao`} className="hs-product-detail__stars">{"★".repeat(review.rating)}{"☆".repeat(Math.max(0, 5 - review.rating))}</p><p>{review.reviewText}</p></article>)}
+          {reviewsLoading && <p role="status">Đang tải đánh giá...</p>}
+          {reviewsError && <FeedbackState state="error" title="Không thể tải đánh giá" message="Vui lòng thử lại. Các đánh giá đã tải vẫn được giữ." action={<Button onClick={() => void loadReviews(failedReviewPage.current)} disabled={reviewsLoading}>Thử tải lại đánh giá</Button>} />}
+          {!reviewsLoading && !reviewsError && reviews.length === 0 && <p>Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ trải nghiệm.</p>}
+          {!reviewsError && reviewPage < reviewTotalPages && <Button loading={reviewsLoading} disabled={reviewing} onClick={() => void loadReviews(reviewPage + 1)} variant="secondary">Xem thêm đánh giá</Button>}
         </div>
+      </section>
 
-        {/* Reviews Section */}
-        <div className="reviews-section">
-          <div className="section-header">
-            <FaStar />
-            Đánh giá sản phẩm
-          </div>
-          <div className="section-content">
-            {/* Review Form */}
-            <div className="review-form">
-              <h3>Viết đánh giá của bạn</h3>
-              <form onSubmit={handleSubmitReview}>
-                <div className="star-rating">
-                  {[...Array(5)].map((star, index) => {
-                    const ratingValue = index + 1;
-                    return (
-                      <span
-                        key={index}
-                        onClick={() => setRating(ratingValue)}
-                        onMouseEnter={() => setHover(ratingValue)}
-                        onMouseLeave={() => setHover(0)}
-                        className="star"
-                      >
-                        {ratingValue <= (hover || rating) ? (
-                          <FaStar style={{ color: "#ffc107" }} />
-                        ) : (
-                          <FaRegStar style={{ color: "#e0e0e0" }} />
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-
-                <textarea
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Chia sẻ trải nghiệm của bạn về sản phẩm này"
-                  rows={3}
-                />
-
-                <button type="submit" className="submit-btn">
-                  <FaPaperPlane />
-                  Gửi đánh giá
-                </button>
-              </form>
-            </div>
-
-            {/* Reviews List */}
-            <div>
-              <h3 style={{ marginBottom: "1.5rem", fontWeight: 600 }}>
-                Đánh giá từ khách hàng
-              </h3>
-              {reviews.length === 0 ? (
-                <p className="text-muted">
-                  Chưa có đánh giá nào cho sản phẩm này
-                </p>
-              ) : (
-                <div>
-                  {reviews.map((review) => (
-                    <div key={review.id} className="review-item">
-                      <div className="review-header">
-                        <span className="reviewer-name">
-                          {review.user?.username || "Ẩn danh"}
-                        </span>
-                        <span className="review-date">
-                          {dayjs(review.createdAt)
-                            .tz("Asia/Ho_Chi_Minh")
-                            .format("DD/MM/YYYY HH:mm")}
-                        </span>
-                      </div>
-                      <div className="review-rating">
-                        <div className="flex gap-1">
-                          {renderStarRating(review.rating)}
-                        </div>
-                        <span className="rating-badge">{review.rating}/5</span>
-                      </div>
-                      <p className="review-text">{review.reviewText}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Recommended Products */}
-        <div className="recommended-section">
-          <div className="section-header">Sản phẩm gợi ý</div>
-          <div className="section-content">
-            {Array.isArray(recommendedProducts) &&
-            recommendedProducts.length > 0 ? (
-              <div className="products-grid">
-                {recommendedProducts.map((recProduct, index) => (
-                  <div
-                    key={recProduct.product_id || `rec-${index}`}
-                    className="product-card"
-                    onClick={() =>
-                      navigate(`/product/${recProduct.product_id}`)
-                    }
-                  >
-                    <img
-                      src={
-                        getProductImages(recProduct.images)?.[0]?.url ||
-                        "/uploads/default.jpg"
-                      }
-                      alt={recProduct.name}
-                      className="product-image"
-                    />
-                    <div className="product-info">
-                      <div className="product-name">{recProduct.name}</div>
-                      <div className="product-price">
-                        {formatV2Money(recProduct.price) ?? "—"} VND
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted">Không có sản phẩm gợi ý.</p>
-            )}
-          </div>
-        </div>
-
-        {/* Top Products - Sản phẩm bạn có thể thích */}
-        {/* <div className="recommended-section">
-          <div className="section-header">Sản phẩm bạn có thể thích</div>
-          <div className="section-content">
-            {Array.isArray(topProducts) && topProducts.length > 0 ? (
-              <div className="products-grid">
-                {topProducts.map((product, index) => (
-                  <div
-                    key={product.id || `top-${index}`}
-                    className="product-card"
-                    onClick={() => navigate(`/product/${product.id}`)}
-                  >
-                    <img
-                      src={
-                        getProductImages(product.images)?.[0]?.url ||
-                        "/uploads/default.jpg"
-                      }
-                      alt={product.name}
-                      className="product-image"
-                    />
-                    <div className="product-info">
-                      <div className="product-name">{product.name}</div>
-                      <div className="product-price">
-                        {product.price?.toLocaleString("vi-VN")} VND
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-muted">Không có sản phẩm nào.</p>
-            )}
-          </div>
-        </div> */}
-      </div>
-    </div>
+      {recommendations.length > 0 && <section aria-labelledby="recommended-title" className="hs-product-detail__recommended"><div className="hs-product-detail__section-heading"><p className="hs-product-detail__eyebrow">Có thể bạn sẽ thích</p><h2 id="recommended-title">Sản phẩm gợi ý</h2></div><div>{recommendations.map((item) => <ProductCard key={item.product_id} product={recommendationToProduct(item)} />)}</div></section>}
+    </article>
   );
 };
 
-export default ProductDetail;
+const ProductDetailsRoute = () => {
+  const { id } = useParams();
+  const userId = useAppSelector(state => state.user.currentUser?.userId);
+  return <ProductDetails key={`${id}:${userId ?? "guest"}`} />;
+};
+
+export default ProductDetailsRoute;
+export { imageUrls, normalizeReviews };

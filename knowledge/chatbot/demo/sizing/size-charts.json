@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "document_id": "happyshop-demo-size-charts",
+  "version": "0.1.0",
+  "status": "demo",
+  "synthetic": true,
+  "language": "vi",
+  "created_at": "2026-10-20",
+  "effective_from": null,
+  "effective_until": null,
+  "source": "AI-generated fictional fixture requested by project owner; not supplier measurements",
+  "charts": [
+    {
+      "chart_id": "demo-unisex-regular-top-v1",
+      "name": "Áo thun unisex người lớn form regular — giả lập",
+      "scope": {
+        "audience": "adult_unisex",
+        "garment_type": "t_shirt",
+        "fit": "regular",
+        "demo_product_keys": ["demo-tee-regular-001"],
+        "product_ids": []
+      },
+      "units": { "height": "cm", "weight": "kg" },
+      "matching": {
+        "combine_dimensions": "AND",
+        "bounds": "inclusive",
+        "multiple_matches": "ask_clarification",
+        "no_match": "insufficient_chart_coverage",
+        "extrapolation_allowed": false
+      },
+      "rows": [
+        { "size_label": "S", "height_cm_min": 150, "height_cm_max": 165, "weight_kg_min": 40, "weight_kg_max": 50 },
+        { "size_label": "M", "height_cm_min": 160, "height_cm_max": 172, "weight_kg_min": 50, "weight_kg_max": 60 },
+        { "size_label": "L", "height_cm_min": 165, "height_cm_max": 178, "weight_kg_min": 60, "weight_kg_max": 70 },
+        { "size_label": "XL", "height_cm_min": 170, "height_cm_max": 185, "weight_kg_min": 70, "weight_kg_max": 80 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+# Kiến trúc Frontend (apps/web)
+
+Cập nhật: 2026-12-17. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 6,
+React Bootstrap + SCSS, Socket.IO client, Vitest + Testing Library.
+
+## Cấu trúc hiện tại
+
+```text
+src/
+  index.tsx, App.tsx      bootstrap, provider, khôi phục phiên/giỏ
+  routes/                 AppRoutes, PrivateRoutes, RouteErrorBoundary
+  layouts/                MainLayout (storefront), AdminLayout, AuthLayout
+  pages/                  màn hình admin/kho và vài trang tĩnh
+  components/             màn hình storefront (ProductsPage, PaymentPage…) + component dùng lại
+    ui/                   primitive design system (Button, Surface, StatusBadge, Tooltip…)
+    storefront/, admin/   component theo khu vực
+  services/               gọi API (axios) + parser contract V2 (`*-v2.contract.ts`)
+  store/slices/           Redux state theo tài nguyên
+  types/                  kiểu dữ liệu theo domain
+  middlewares/axiosConfig base URL `/api/v1`, cookie, chuẩn hóa lỗi
+  providers/              reCAPTCHA, Google OAuth (đang đóng)
+  utils/                  tiền tệ, giỏ local, checkout recovery…
+```
+
+Điểm tốt: không còn `any` hay `@ts-nocheck`; contract V2 được parse ở tầng service trước khi
+vào UI; design system có primitive riêng; lazy-load route khách hàng.
+
+## Điểm chưa hợp lý
+
+| Vấn đề | Ảnh hưởng | Đề xuất |
+| --- | --- | --- |
+| Màn hình nằm lẫn ở `components/` (`ProductsPage`, `OrdersPage`, `PaymentPage`) và `pages/` | Khó tìm, ranh giới mờ | Chuyển sang cấu trúc theo feature (bên dưới) |
+| Code một tính năng nằm rải 4 nơi: `services/`, `store/slices/`, `types/`, `components/` | Sửa một tính năng phải mở nhiều thư mục | Gom theo feature |
+| Chồng thư viện style: Bootstrap + SCSS + FontAwesome + react-icons + `index.css` là **Tailwind v4 đã build sẵn** (61 KB) trong khi Tailwind không được cài và `tailwind.css` không được import | Class Tailwind mới sẽ không hoạt động; CSS reset của Tailwind và Bootstrap chồng nhau | Chọn một hệ: hoặc cài `@tailwindcss/vite` và build từ `tailwind.css`, hoặc bỏ Tailwind, giữ Bootstrap + SCSS token; chọn một bộ icon |
+| Component lớn: `Register.tsx` 775 dòng, `ChatRealTime.tsx` 441 dòng | Khó test/review | Tách hook (`useRegisterFlow`, `useOtpChallenge`) và component con |
+| Route khách có `:userId` (`/orders/user/:userId`, `/user-account/:userId`) | Dư thừa; dễ lộ ID | Dùng `/account`, `/orders`; lấy user từ phiên |
+
+## Cấu trúc đích (chuyển dần, mỗi PR một feature)
+
+```text
+src/
+  app/            router, store, providers, layouts
+  features/
+    catalog/      api.ts, components/, hooks/, types.ts, slice.ts, pages/
+    cart/
+    checkout/
+    orders/
+    account/
+    admin-inventory/
+    admin-organization/
+    chatbot/
+  shared/
+    ui/           design system (hiện là components/ui)
+    lib/          http client, money, format
+```
+
+Quy tắc: feature chỉ import từ `shared/` và `public API` (`index.ts`) của feature khác; không
+import sâu vào nội bộ feature khác.

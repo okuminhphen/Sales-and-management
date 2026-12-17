@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -75,7 +76,10 @@ const normalizeHistoryQuery = (input: { beforeSeq?: unknown; limit?: unknown } |
 
 /** Shared customer message/history boundary. REST and Socket adapters will call this one writer. */
 export class ConversationMessageV2Service {
-    constructor(private readonly dependencies: { repository: ConversationMessageV2Repository }) {}
+    constructor(private readonly dependencies: {
+        repository: ConversationMessageV2Repository;
+        publishCommittedMessage?: (message: MessageViewV2) => void | Promise<void>;
+    }) {}
 
     async sendOwn(context: V2AccessContext, input: {
         conversationId: unknown;
@@ -99,8 +103,14 @@ export class ConversationMessageV2Service {
         try {
             const outcome = await this.dependencies.repository.sendCustomerMessage({ ...identity, dedupKey, content });
             if (outcome.kind === "deduplication_conflict") return { kind: "message_deduplication_conflict" };
+            if (outcome.kind === "message" && !outcome.replayed) {
+                // The repository resolves after commit. A replay must not create
+                // another room event; history remains the recovery source of truth.
+                try { await this.dependencies.publishCommittedMessage?.(outcome.message); }
+                catch { /* A delivery failure must not turn a committed write into a failed send. */ }
+            }
             return outcome;
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.conversation-message", error);
             return { kind: "message_unavailable" };
         }
     }
@@ -125,7 +135,7 @@ export class ConversationMessageV2Service {
         }
         try {
             return await this.dependencies.repository.listCustomerMessages({ ...identity, ...query });
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.conversation-message", error);
             return { kind: "message_history_unavailable" };
         }
     }

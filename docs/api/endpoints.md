@@ -1,0 +1,173 @@
+# Danh mục endpoint API
+
+Cập nhật: 2026-12-17. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
+rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [conventions.md](conventions.md).
+
+- **Công khai**: không cần đăng nhập (có thể vẫn bị rate limit hoặc reCAPTCHA).
+- **Đăng nhập**: cần cookie hợp lệ; permission cụ thể được kiểm trong service, xem spec tương ứng
+  và [vai trò](../product/roles-and-permissions.md).
+
+AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat`, `GET /recommend/{product_id}`,
+`GET /recommend-product-for-user?userId=&num=`; OpenAPI tại `http://localhost:8000/docs`.
+
+## API Node
+
+### address
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| GET | `/address/districts` | Công khai |
+| GET | `/address/provinces` | Công khai |
+| GET | `/address/wards` | Công khai |
+
+### auth
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/auth/email-verification/challenges` | Công khai |
+| POST | `/auth/email-verification/challenges/:challengeId/verify` | Công khai |
+
+### catalog
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/banner/create` | Đăng nhập |
+| DELETE | `/banner/delete/:bannerId` | Đăng nhập |
+| GET | `/banner/read` | Đăng nhập |
+| GET | `/banner/read/active` | Công khai |
+| PUT | `/banner/update/:bannerId` | Đăng nhập |
+| POST | `/category/create` | Đăng nhập |
+| DELETE | `/category/delete/:categoryId` | Đăng nhập |
+| GET | `/category/read` | Công khai |
+| PUT | `/category/update/:categoryId` | Đăng nhập |
+| GET | `/product-by-category/read` | Công khai |
+| GET | `/product/:productId` | Công khai |
+| DELETE | `/product/:productId/images` | Đăng nhập |
+| PUT | `/product/:productId/images` | Đăng nhập |
+| GET | `/product/:productId/variants` | Công khai |
+| POST | `/product/:productId/variants` | Đăng nhập |
+| DELETE | `/product/:productId/variants/:variantId` | Đăng nhập |
+| PUT | `/product/:productId/variants/:variantId` | Đăng nhập |
+| POST | `/product/create` | Đăng nhập |
+| DELETE | `/product/delete` | Đăng nhập |
+| GET | `/product/read` | Công khai |
+| PUT | `/product/update/:id` | Đăng nhập |
+| POST | `/size/create` | Đăng nhập |
+| DELETE | `/size/delete/:id` | Đăng nhập |
+| GET | `/size/read` | Công khai |
+| PUT | `/size/update` | Đăng nhập |
+
+### chatbot
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/bot/chat` | Công khai |
+| GET | `/product/recommend/:productId` | Công khai |
+| GET | `/recommend-product` | Đăng nhập |
+
+### commerce
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/cart/add` | Đăng nhập |
+| DELETE | `/cart/delete/:cartProductSizeId` | Đăng nhập |
+| GET | `/cart/read/:userId` | Đăng nhập |
+| PUT | `/cart/update` | Đăng nhập |
+| GET | `/order/:orderId` | Đăng nhập |
+| POST | `/order/:orderId/cancel` | Đăng nhập |
+| POST | `/order/:orderId/confirm` | Đăng nhập |
+| GET | `/order/branch/:branchId` | Đăng nhập |
+| POST | `/order/create` | Đăng nhập |
+| GET | `/order/read` | Đăng nhập |
+| GET | `/order/read/:userId` | Đăng nhập |
+| GET | `/voucher/read` | Công khai |
+
+### communication-ai
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| GET | `/behavior/favorites` | Đăng nhập |
+| GET | `/behavior/like-status/:productId` | Đăng nhập |
+| POST | `/behavior/like/:productId` | Đăng nhập |
+| PUT | `/behavior/like/:productId` | Đăng nhập |
+| POST | `/behavior/view/:productId` | Đăng nhập |
+| POST | `/conversation/create` | Đăng nhập |
+| GET | `/message/get/:conversationId` | Đăng nhập |
+| POST | `/message/send/:conversationId` | Đăng nhập |
+| PATCH | `/notifications/:notificationId/read` | Đăng nhập |
+| GET | `/notifications/count` | Đăng nhập |
+| GET | `/notifications/my` | Đăng nhập |
+
+### identity-access
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/admin/login` | Công khai |
+| GET | `/branch/:branchId` | Đăng nhập |
+| PUT | `/branch/:branchId/manager` | Đăng nhập |
+| POST | `/branch/create` | Đăng nhập |
+| GET | `/branch/pickup/read` | Công khai |
+| GET | `/branch/read` | Đăng nhập |
+| PUT | `/branch/update/:branchId` | Đăng nhập |
+| PUT | `/employee/:employeeId/account` | Đăng nhập |
+| PUT | `/employee/:employeeId/transfer` | Đăng nhập |
+| POST | `/employee/create` | Đăng nhập |
+| DELETE | `/employee/delete/:employeeId` | Đăng nhập |
+| GET | `/employee/read/:branchId` | Đăng nhập |
+| PUT | `/employee/update/:employeeId` | Đăng nhập |
+| POST | `/login` | Công khai |
+| POST | `/logout` | Công khai |
+| GET | `/profile` | Đăng nhập |
+| POST | `/register` | Đăng nhập |
+| POST | `/role/create` | Đăng nhập |
+| DELETE | `/role/delete/:roleId` | Đăng nhập |
+| GET | `/role/permissions` | Đăng nhập |
+| GET | `/role/read` | Đăng nhập |
+| PUT | `/role/update/:roleId` | Đăng nhập |
+| GET | `/user/:id` | Đăng nhập |
+| PUT | `/user/update-password/:userId` | Đăng nhập |
+| PUT | `/user/update/:userId` | Đăng nhập |
+
+### inventory-transfer
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/admin/stock-requests/:id/approve` | Đăng nhập |
+| POST | `/admin/stock-requests/:id/reject` | Đăng nhập |
+| GET | `/admin/stock-requests/pending` | Đăng nhập |
+| GET | `/inventory/:branchId` | Đăng nhập |
+| GET | `/product/:productId/availability` | Công khai |
+| POST | `/stock-requests` | Đăng nhập |
+| DELETE | `/stock-requests/:id` | Đăng nhập |
+| PUT | `/stock-requests/:id` | Đăng nhập |
+| GET | `/stock-requests/my/:branchId` | Đăng nhập |
+| GET | `/transfer-receipts` | Đăng nhập |
+| GET | `/transfer-receipts/:id` | Đăng nhập |
+| POST | `/transfer-receipts/:id/approve` | Đăng nhập |
+| POST | `/transfer-receipts/:id/approve-discrepancy` | Đăng nhập |
+| POST | `/transfer-receipts/:id/cancel` | Đăng nhập |
+| POST | `/transfer-receipts/:id/complete` | Đăng nhập |
+| POST | `/transfer-receipts/:id/dispatch` | Đăng nhập |
+| POST | `/transfer-receipts/:id/record-discrepancy` | Đăng nhập |
+| POST | `/transfer-receipts/:id/reject` | Đăng nhập |
+
+### payment
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/create-payment-url` | Đăng nhập |
+| GET | `/order/:orderId/payment-status` | Đăng nhập |
+| GET | `/payment-capabilities` | Công khai |
+| GET | `/payment-methods` | Đăng nhập |
+| GET | `/payment-return` | Công khai |
+| GET | `/vnpay/ipn` | Công khai |
+
+### review
+
+| Method | Path | Truy cập |
+| --- | --- | --- |
+| POST | `/review/add` | Đăng nhập |
+| DELETE | `/review/own/:id` | Đăng nhập |
+| PUT | `/review/own/:id` | Đăng nhập |
+| GET | `/review/own/product/:id` | Đăng nhập |
+| GET | `/review/product/:productId` | Công khai |

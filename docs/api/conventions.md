@@ -1,0 +1,88 @@
+# Quy ước API
+
+Cập nhật: 2026-12-17. Danh mục endpoint: [endpoints.md](endpoints.md).
+
+## Cơ bản
+
+- Base path: `/api/v1`. Health: `GET /health/live` (ngoài base path).
+- JSON UTF-8, body tối đa 1 MB; upload ảnh dùng `multipart/form-data`.
+- Xác thực: cookie `token` (`httpOnly`); web gửi `withCredentials: true`.
+- Mọi response có header `X-Request-ID`; gửi kèm header này nếu muốn tự đặt ID để trace.
+- DTO kiểm bằng Zod `.strict()`: field lạ → 400.
+
+## Kiểu dữ liệu
+
+| Loại | Định dạng | Ví dụ |
+| --- | --- | --- |
+| ID | Chuỗi số thập phân (BIGINT) | `"9007199254740993"` |
+| Tiền | Chuỗi `DECIMAL(19,4)` | `"350000.0000"` |
+| Thời gian | ISO-8601 UTC | `"2026-12-17T08:00:00.000Z"` |
+
+Không parse ID/tiền thành `number` ở client khi tính toán.
+
+## Định dạng response
+
+Hiện có **hai** định dạng; endpoint mới phải theo định dạng chuẩn.
+
+**Chuẩn (mục tiêu)**:
+
+```json
+// thành công
+{ "data": { ... } }
+// lỗi
+{ "error": { "code": "ORDER_NOT_FOUND", "message": "Order not found", "requestId": "..." } }
+```
+
+**Cũ (đang dùng ở phần lớn route nghiệp vụ, web phụ thuộc)**:
+
+```json
+{ "EM": "Get order successfully", "EC": 0, "DT": { ... } }
+```
+
+`EC = 0` thành công, khác 0 là lỗi; luôn đọc HTTP status trước. Lỗi hạ tầng (404 route, JSON
+hỏng, 413, 500, rate limit) đã dùng định dạng chuẩn.
+
+## Mã HTTP
+
+| Mã | Khi nào |
+| --- | --- |
+| 200/201 | Thành công |
+| 400 | DTO sai, dữ liệu nghiệp vụ không hợp lệ |
+| 401 | Chưa đăng nhập / token hết hạn |
+| 403 | Không đủ quyền hoặc sai chi nhánh/chủ sở hữu |
+| 404 | Không tìm thấy (hoặc ẩn tồn tại khi không có quyền đọc) |
+| 409 | Xung đột: trùng email, idempotency conflict, trạng thái không cho phép |
+| 413 | Body quá lớn |
+| 429 | Vượt rate limit |
+| 502 | Nhà cung cấp ngoài (AI, GHN) lỗi |
+| 503 | Dependency nội bộ không sẵn sàng (DB, Redis khi fail-closed) |
+
+## Idempotency
+
+Thao tác tạo có thể bị gửi lại (checkout, điều chỉnh kho) nhận khóa do client sinh
+(`checkoutKey`, `idempotencyKey`). Cùng khóa + cùng nội dung → trả kết quả cũ; khác nội dung → 409.
+
+## Phân trang
+
+Query `page` (≥ 1) và `limit` (1–100). Response chứa `page`, `limit`, `totalItems`.
+
+## Rate limit
+
+Redis, theo IP: đăng nhập/đăng ký 10/phút (fail-closed), chat `CHAT_RATE_LIMIT_*`, địa chỉ 60/phút,
+gợi ý sản phẩm có giới hạn riêng.
+
+## Realtime (Socket.IO)
+
+| Sự kiện client gửi | Ý nghĩa |
+| --- | --- |
+| `join` / `leave` | Vào/rời room hội thoại (server kiểm quyền sở hữu) |
+| `sendMessage` | Gửi tin nhắn trong hội thoại |
+| `joinPayment` / `leavePayment` | Theo dõi trạng thái thanh toán của đơn mình |
+
+Redis adapter phát sự kiện giữa nhiều replica API.
+
+## Hướng tới
+
+1. Chuẩn hóa định dạng response cho route mới; route cũ đổi theo từng module, cập nhật parser web cùng PR.
+2. Endpoint REST (`GET /products`, `POST /products`, `PATCH /products/:id`) thay kiểu `/product/create`.
+3. Sinh OpenAPI từ schema Zod (ví dụ `zod-to-openapi`) để có tài liệu tự động như FastAPI `/docs`.

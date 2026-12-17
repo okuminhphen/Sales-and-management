@@ -1,4 +1,8 @@
 import crypto from "node:crypto";
+import { OwnReviewV2Service } from "../../src/modules/review/application/own-review-v2.service.js";
+import { SequelizeOwnReviewV2Repository } from "../../src/modules/review/persistence/own-review-v2.repository.js";
+import { FavoritesV2Service } from "../../src/modules/communication-ai/application/favorites-v2.service.js";
+import { SequelizeFavoritesV2Repository } from "../../src/modules/communication-ai/persistence/favorites-v2.repository.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { QueryTypes, Sequelize } from "sequelize";
 import { env } from "../../src/config/env.js";
@@ -19,6 +23,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
     let owner: V2AccessContext;
     let other: V2AccessContext;
     let productId: string;
+    let ownReviews: OwnReviewV2Service;
+    let favorites: FavoritesV2Service;
 
     const one = async <Row extends object>(sql: string, replacements: unknown[]): Promise<Row> => {
         const rows = await sequelize.query<Row>(sql, { replacements, type: QueryTypes.SELECT });
@@ -36,6 +42,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
             dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
         });
         await sequelize.authenticate();
+        ownReviews = new OwnReviewV2Service(new SequelizeOwnReviewV2Repository(createSalesV2Persistence(sequelize)));
+        favorites = new FavoritesV2Service(new SequelizeFavoritesV2Repository(createSalesV2Persistence(sequelize)));
         service = new ReviewCommandV2Service({
             repository: new SequelizeReviewCommandV2Repository(createSalesV2Persistence(sequelize)),
         });
@@ -67,6 +75,33 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
     });
 
     afterAll(async () => { await sequelize?.close(); });
+
+    it("edits and deletes only one's own review, including unchanged edits and a fresh review after deletion", async () => {
+        const created = await service.create(owner, { productId, rating: 5, comment: "First" });
+        expect(created.kind).toBe("created"); if (created.kind !== "created") throw new Error("fixture");
+        await expect(ownReviews.execute(other, "read", productId)).resolves.toEqual({ kind: "read", review: null });
+        await expect(ownReviews.execute(other, "update", created.reviewId, { rating: 1, comment: "Stolen" })).resolves.toEqual({ kind: "not_found" });
+        await expect(ownReviews.execute(other, "delete", created.reviewId)).resolves.toEqual({ kind: "not_found" });
+        await expect(ownReviews.execute(owner, "update", created.reviewId, { rating: 4, comment: " Updated " })).resolves.toEqual({ kind: "changed" });
+        await expect(ownReviews.execute(owner, "update", created.reviewId, { rating: 4, comment: "Updated" })).resolves.toEqual({ kind: "changed" });
+        await expect(ownReviews.execute(owner, "read", productId)).resolves.toMatchObject({ kind: "read", review: { id: created.reviewId, rating: 4, comment: "Updated" } });
+        await expect(ownReviews.execute(owner, "delete", created.reviewId)).resolves.toEqual({ kind: "changed" });
+        await expect(ownReviews.execute(owner, "read", productId)).resolves.toEqual({ kind: "read", review: null });
+        expect((await service.create(owner, { productId, rating: 3, comment: "Again" })).kind).toBe("created");
+    });
+    it("sets favorites idempotently, isolates owners and paginates their active products", async () => {
+        await expect(favorites.set(owner, productId, true)).resolves.toEqual({ kind: "updated", liked: true });
+        await expect(favorites.set(owner, productId, true)).resolves.toEqual({ kind: "updated", liked: true });
+        const list = await favorites.list(owner, 1, 1);
+        expect(list).toMatchObject({ kind: "listed", totalItems: 1, items: [{ id: productId, price: "100.0000", images: [] }] });
+        await expect(favorites.list(owner, 2, 1)).resolves.toMatchObject({ kind: "listed", totalItems: 1, items: [] });
+        await expect(favorites.list(other, 1, 20)).resolves.toMatchObject({ kind: "listed", totalItems: 0, items: [] });
+        const count = await one<{ total: number }>("SELECT COUNT(*) AS total FROM behavior_events WHERE customer_id = ? AND product_id = ? AND event_type = 'product_like'", [owner.customerId, productId]);
+        expect(Number(count.total)).toBe(1);
+        await sequelize.query("UPDATE products SET status = 'inactive' WHERE id = ?", { replacements: [productId] });
+        await expect(favorites.list(owner, 1, 20)).resolves.toMatchObject({ kind: "listed", totalItems: 0 });
+        await expect(favorites.set(owner, productId, false)).resolves.toEqual({ kind: "updated", liked: false });
+    });
 
     it("stores one review per customer/product and isolates the customer ID from request data", async () => {
         const results = await Promise.all([

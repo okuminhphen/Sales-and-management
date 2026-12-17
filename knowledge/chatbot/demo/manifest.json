@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "happyshop-chatbot-demo-v1",
+  "status": "demo",
+  "synthetic": true,
+  "language": "vi",
+  "created_at": "2026-10-20",
+  "allowed_environments": ["local_demo", "test"],
+  "production_allowed": false,
+  "collection_proposal": "happyshop_knowledge_demo_v1",
+  "path_base": "manifest_directory",
+  "sources": [
+    {
+      "document_id": "happyshop-demo-returns",
+      "path": "policies/returns.md",
+      "version": "0.1.0",
+      "topic": "returns",
+      "mode": "markdown_sections",
+      "index_in_demo": true
+    },
+    {
+      "document_id": "happyshop-demo-sizing-guide",
+      "path": "sizing/size-guide.md",
+      "version": "0.1.0",
+      "topic": "sizing",
+      "mode": "markdown_sections",
+      "index_in_demo": true
+    },
+    {
+      "document_id": "happyshop-demo-size-charts",
+      "path": "sizing/size-charts.json",
+      "version": "0.1.0",
+      "topic": "sizing",
+      "mode": "structured_size_rules",
+      "index_in_demo": false,
+      "load_for_numeric_matching": true
+    }
+  ]
+}

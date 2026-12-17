@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -49,7 +50,7 @@ export class TransferQueryV2Service {
         const branches = visibility(context);
         if (branches !== null && branches.length === 0) return { kind: "forbidden" };
         try { return { kind: "receipts", page: await this.dependencies.repository.list(branches, page, limit) }; }
-        catch { return { kind: "transfer_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.transfer-query", error); return { kind: "transfer_unavailable" }; }
     }
 
     async detail(context: V2AccessContext, idInput: unknown): Promise<TransferDetailOutcome> {
@@ -60,6 +61,6 @@ export class TransferQueryV2Service {
         try {
             const receipt = await this.dependencies.repository.detail(id, branches);
             return receipt ? { kind: "receipt", receipt } : { kind: "transfer_not_found" };
-        } catch { return { kind: "transfer_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.transfer-query", error); return { kind: "transfer_unavailable" }; }
     }
 }

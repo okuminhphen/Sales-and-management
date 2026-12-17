@@ -4,11 +4,10 @@ import {
   getAllBranches,
   createBranch,
   updateBranch,
-  deleteBranch,
 } from "../../services/branchService";
 import { toast } from "react-toastify";
 import type { ApiEnvelope } from "../../types/http";
-import type { BranchDto, BranchInput } from "../../types/organization";
+import type { BranchCreateInput, BranchDto, BranchUpdateInput } from "../../types/organization";
 
 interface BranchState {
   branches: BranchDto[];
@@ -17,8 +16,8 @@ interface BranchState {
 }
 
 interface UpdateBranchInput {
-  branchId: number;
-  branchData: BranchInput;
+  branchId: string;
+  branchData: BranchUpdateInput;
 }
 
 const apiErrorMessage = (error: unknown, fallback: string): string => {
@@ -50,7 +49,7 @@ export const fetchBranches = createAsyncThunk<
 // 🔹 Tạo chi nhánh mới
 export const createBranchThunk = createAsyncThunk<
   BranchDto,
-  BranchInput,
+  BranchCreateInput,
   { rejectValue: string }
 >(
   "branch/create",
@@ -91,31 +90,6 @@ export const updateBranchThunk = createAsyncThunk<
       }
     } catch (error: unknown) {
       const message = apiErrorMessage(error, "Lỗi khi cập nhật chi nhánh");
-      toast.error(message);
-      return rejectWithValue(message);
-    }
-  }
-);
-
-// 🔹 Xóa chi nhánh
-export const deleteBranchThunk = createAsyncThunk<
-  number,
-  number,
-  { rejectValue: string }
->(
-  "branch/delete",
-  async (branchId, { rejectWithValue }) => {
-    try {
-      const response = await deleteBranch(branchId);
-      if (response && response.data && +response.data.EC === 0) {
-        toast.success(response.data.EM || "Xóa chi nhánh thành công");
-        return branchId;
-      } else {
-        toast.error(response.data.EM || "Xóa chi nhánh thất bại");
-        return rejectWithValue(response.data.EM);
-      }
-    } catch (error: unknown) {
-      const message = apiErrorMessage(error, "Lỗi khi xóa chi nhánh");
       toast.error(message);
       return rejectWithValue(message);
     }
@@ -177,21 +151,6 @@ const branchSlice = createSlice({
       .addCase(updateBranchThunk.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload ?? "Không thể cập nhật chi nhánh";
-      })
-
-      // Delete
-      .addCase(deleteBranchThunk.pending, (state) => {
-        state.loading = true;
-      })
-      .addCase(deleteBranchThunk.fulfilled, (state, action) => {
-        state.loading = false;
-        state.branches = state.branches.filter(
-          (branch) => branch.id !== action.payload
-        );
-      })
-      .addCase(deleteBranchThunk.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload ?? "Không thể xóa chi nhánh";
       });
   },
 });

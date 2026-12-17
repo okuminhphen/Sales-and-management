@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 
@@ -59,7 +60,7 @@ export class CatalogProductCommandV2Service {
                 name: input.name.trim(), description: input.description ?? null,
                 basePrice, categoryId, status: input.status ?? "draft",
             });
-        } catch { return { kind: "catalog_unavailable" }; }
+        } catch (error) { reportDependencyFailure("catalog.catalog-product-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async update(context: V2AccessContext, idInput: unknown, input: ProductUpdateInputV2): Promise<ProductCommandResult> {
@@ -78,7 +79,7 @@ export class CatalogProductCommandV2Service {
             ...(input.status === undefined ? {} : { status: input.status }),
         };
         try { return await this.dependencies.repository.update(id, patch); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-product-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async deactivate(context: V2AccessContext, idInput: unknown): Promise<ProductCommandResult> {
@@ -86,6 +87,6 @@ export class CatalogProductCommandV2Service {
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
         try { return await this.dependencies.repository.deactivate(id); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-product-command", error); return { kind: "catalog_unavailable" }; }
     }
 }

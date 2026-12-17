@@ -7,7 +7,7 @@ import {
   deleteEmployee,
 } from "../../services/employeeService";
 import type { ApiEnvelope } from "../../types/http";
-import type { EmployeeDto, EmployeeInput } from "../../types/organization";
+import type { CreateEmployeeInput, EmployeeDto, UpdateEmployeeInput } from "../../types/organization";
 
 type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
 
@@ -15,11 +15,13 @@ interface EmployeeState {
   employees: EmployeeDto[];
   status: RequestStatus;
   error: string | null;
+  requestId: string | null;
+  branchId: string | null;
 }
 
-interface UpdateEmployeeInput {
-  employeeId: number;
-  updatedData: EmployeeInput;
+interface UpdateEmployeeCommand {
+  employeeId: string;
+  updatedData: UpdateEmployeeInput;
 }
 
 const apiErrorMessage = (error: unknown, fallback: string): string => {
@@ -29,7 +31,7 @@ const apiErrorMessage = (error: unknown, fallback: string): string => {
 
 export const fetchEmployeesByBranchThunk = createAsyncThunk<
   EmployeeDto[],
-  number,
+  string,
   { rejectValue: string }
 >(
   "employee/fetchEmployeesByBranch",
@@ -51,7 +53,7 @@ export const fetchEmployeesByBranchThunk = createAsyncThunk<
 // 📌 Create employee
 export const createEmployeeThunk = createAsyncThunk<
   EmployeeDto,
-  EmployeeInput,
+  CreateEmployeeInput,
   { rejectValue: string }
 >(
   "employee/createEmployee",
@@ -73,7 +75,7 @@ export const createEmployeeThunk = createAsyncThunk<
 // 📌 Update employee
 export const updateEmployeeThunk = createAsyncThunk<
   EmployeeDto,
-  UpdateEmployeeInput,
+  UpdateEmployeeCommand,
   { rejectValue: string }
 >(
   "employee/updateEmployee",
@@ -96,8 +98,8 @@ export const updateEmployeeThunk = createAsyncThunk<
 
 // 📌 Delete employee
 export const deleteEmployeeThunk = createAsyncThunk<
-  number,
-  number,
+  string,
+  string,
   { rejectValue: string }
 >(
   "employee/deleteEmployee",
@@ -120,6 +122,8 @@ const initialState: EmployeeState = {
   employees: [],
   status: "idle",
   error: null,
+  requestId: null,
+  branchId: null,
 };
 
 const employeeSlice = createSlice({
@@ -129,20 +133,30 @@ const employeeSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // 📌 Fetch employee
-      .addCase(fetchEmployeesByBranchThunk.pending, (state) => {
+      .addCase(fetchEmployeesByBranchThunk.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
+        if (state.branchId !== action.meta.arg) state.employees = [];
+        state.branchId = action.meta.arg;
+        state.error = null;
         state.status = "loading";
       })
       .addCase(fetchEmployeesByBranchThunk.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.status = "succeeded";
         state.employees = action.payload;
       })
       .addCase(fetchEmployeesByBranchThunk.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.status = "failed";
         state.error = action.payload ?? "Không thể tải danh sách nhân viên";
       })
 
       // 📌 Create employee
       .addCase(createEmployeeThunk.fulfilled, (state, action) => {
+        if (state.branchId && action.payload.branchId !== state.branchId) return;
+        state.requestId = null; state.status = "succeeded";
         state.employees.push(action.payload);
       })
       .addCase(createEmployeeThunk.rejected, (state, action) => {
@@ -151,9 +165,10 @@ const employeeSlice = createSlice({
 
       // 📌 Update employee
       .addCase(updateEmployeeThunk.fulfilled, (state, action) => {
+        state.requestId = null; state.status = "succeeded";
         const updated = action.payload;
         const index = state.employees.findIndex((emp) => emp.id === updated.id);
-        if (index !== -1) {
+        if (index !== -1 && (!state.branchId || updated.branchId === state.branchId)) {
           state.employees[index] = updated;
         }
       })
@@ -163,6 +178,7 @@ const employeeSlice = createSlice({
 
       // 📌 Delete employee
       .addCase(deleteEmployeeThunk.fulfilled, (state, action) => {
+        state.requestId = null; state.status = "succeeded";
         state.employees = state.employees.filter(
           (emp) => emp.id !== action.payload
         );

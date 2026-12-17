@@ -1,75 +1,99 @@
-import axios from "../middlewares/axiosConfig"; // Import axios đã cấu hình
+import { customerApi as axios } from "../middlewares/axiosConfig";
+import type { AxiosResponse } from "axios";
 import type {
-  CreateUserInput,
+  RegistrationReceipt,
   UpdatePasswordInput,
   UpdateProfileInput,
-  UpdateUserByAdminInput,
   UserDto,
   UserSession,
 } from "../types/auth";
 import type { ApiEnvelope, EntityId } from "../types/http";
+import { parseV2CustomerProfile, parseV2CustomerSession } from "./identity-v2.contract";
+import { parseV2EntityId } from "./database-v2.contract";
+
+const requireCustomerId = (value: EntityId): string => {
+  const id = parseV2EntityId(value);
+  if (!id) throw new TypeError("Invalid customer ID");
+  return id;
+};
+
+const adaptCustomerSession = (
+  response: AxiosResponse<ApiEnvelope<unknown>>,
+): AxiosResponse<ApiEnvelope<UserSession>> => {
+  const session = parseV2CustomerSession(response.data.DT);
+  if (Number(response.data.EC) !== 0 || !session) {
+    throw new TypeError("Invalid V2 customer session response");
+  }
+  return { ...response, data: { ...response.data, DT: session } };
+};
+
+const adaptCustomerProfile = (
+  response: AxiosResponse<ApiEnvelope<unknown>>,
+): AxiosResponse<ApiEnvelope<UserDto>> => {
+  const profile = parseV2CustomerProfile(response.data.DT);
+  if (Number(response.data.EC) !== 0 || !profile) {
+    throw new TypeError("Invalid V2 customer profile response");
+  }
+  return { ...response, data: { ...response.data, DT: {
+    id: profile.customerId,
+    accountId: profile.accountId,
+    email: profile.email,
+    username: profile.username,
+    fullname: profile.fullName,
+    phone: profile.phone,
+  } } };
+};
 
 const registerNewUser = (
   email: string,
   phone: string,
   username: string,
   password: string,
-  emailVerificationToken: string
+  emailVerificationToken?: string
 ) => {
-  return axios.post<ApiEnvelope<UserSession>>("/register", {
+  return axios.post<ApiEnvelope<RegistrationReceipt>>("/register", {
     email,
     phone,
     username,
     password,
-    emailVerificationToken,
+    ...(emailVerificationToken ? { emailVerificationToken } : {}),
   });
 };
 
 const loginUser = (emailOrPhone: string, password: string, recaptchaToken?: string) => {
-  return axios.post<ApiEnvelope<UserSession>>("/login", {
+  return axios.post<ApiEnvelope<unknown>>("/login", {
     emailOrPhone,
     password,
     ...(recaptchaToken ? { recaptchaToken } : {}),
-  });
+  }).then(adaptCustomerSession);
 };
 
 const logoutUser = () => {
   return axios.post("/logout");
 };
 
-const fetchAllUsers = () => {
-  return axios.get<ApiEnvelope<UserDto[]>>(`/user/read`);
-};
-
-const createUser = (userData: CreateUserInput) => {
-  return axios.post<ApiEnvelope<UserDto>>("/user/create", userData);
-};
-
-const deleteUser = (userId: EntityId) => {
-  return axios.delete<ApiEnvelope<null>>(`/user/delete/${userId}`);
-};
-
-const updateUserByAdmin = (userId: EntityId, userData: UpdateUserByAdminInput) => {
-  return axios.put<ApiEnvelope<null>>(`/admin/user/update/${userId}`, userData);
-};
 const getUserById = (userId: EntityId) => {
-  return axios.get<ApiEnvelope<UserDto>>(`/user/${userId}`);
+  const id = requireCustomerId(userId);
+  return axios.get<ApiEnvelope<unknown>>(`/user/${id}`).then(adaptCustomerProfile);
 };
 const updateUserById = (userId: EntityId, userData: UpdateProfileInput) => {
-  return axios.put<ApiEnvelope<UserDto>>(`/user/update/${userId}`, userData);
+  const id = requireCustomerId(userId);
+  const command = {
+    ...(userData.username !== undefined ? { username: userData.username } : {}),
+    ...(userData.fullname !== undefined ? { fullname: userData.fullname } : {}),
+    ...(userData.phone !== undefined ? { phone: userData.phone } : {}),
+  };
+  return axios.put<ApiEnvelope<unknown>>(`/user/update/${id}`, command).then(adaptCustomerProfile);
 };
 const updatePasswordById = (userId: EntityId, passwordData: UpdatePasswordInput) => {
-  return axios.put<ApiEnvelope<null>>(`/user/update-password/${userId}`, passwordData);
+  const id = requireCustomerId(userId);
+  return axios.put<ApiEnvelope<null>>(`/user/update-password/${id}`, passwordData);
 };
 export {
   registerNewUser,
   loginUser,
-  fetchAllUsers,
-  deleteUser,
   logoutUser,
   getUserById,
   updateUserById,
   updatePasswordById,
-  updateUserByAdmin,
-  createUser,
 };

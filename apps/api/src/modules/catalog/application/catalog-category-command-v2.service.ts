@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -50,7 +51,7 @@ export class CatalogCategoryCommandV2Service {
             return { kind: "invalid_category_input" };
         }
         try { return await this.dependencies.repository.create({ name, description: description ?? null, parentId: parentId ?? null }); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-category-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async update(context: V2AccessContext, idInput: unknown, input: CategoryPatchV2): Promise<CategoryCommandResult> {
@@ -68,7 +69,7 @@ export class CatalogCategoryCommandV2Service {
             ...(input.parentId === undefined ? {} : { parentId: parentId ?? null }),
         };
         try { return await this.dependencies.repository.update(id, patch); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-category-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async remove(context: V2AccessContext, idInput: unknown): Promise<CategoryCommandResult> {
@@ -76,6 +77,6 @@ export class CatalogCategoryCommandV2Service {
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_category_input" };
         try { return await this.dependencies.repository.remove(id); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-category-command", error); return { kind: "catalog_unavailable" }; }
     }
 }

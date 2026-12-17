@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -55,7 +56,7 @@ export class CartMutationV2Service {
             return await this.dependencies.repository.add(
                 serializeEntityId(context.customerId), productVariantId, input.quantity,
             );
-        } catch {
+        } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };
         }
     }
@@ -72,7 +73,7 @@ export class CartMutationV2Service {
             return await this.dependencies.repository.remove(
                 serializeEntityId(context.customerId), cartItemId,
             );
-        } catch {
+        } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };
         }
     }
@@ -90,7 +91,7 @@ export class CartMutationV2Service {
             return await this.dependencies.repository.update(
                 serializeEntityId(context.customerId), cartItemId, input.quantity,
             );
-        } catch {
+        } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };
         }
     }

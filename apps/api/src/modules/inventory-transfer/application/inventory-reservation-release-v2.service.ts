@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type ReservationReleaseOutcome = { kind:
@@ -19,6 +20,6 @@ export class InventoryReservationReleaseV2Service {
         try { reservationId = serializeEntityId(reservationIdInput); }
         catch { return { kind: "invalid_reservation_input" }; }
         try { return await this.dependencies.repository.releaseCancelledOrderReservation(reservationId); }
-        catch { return { kind: "inventory_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.inventory-reservation-release", error); return { kind: "inventory_unavailable" }; }
     }
 }

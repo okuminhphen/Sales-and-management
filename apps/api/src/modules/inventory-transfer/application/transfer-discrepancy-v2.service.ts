@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { TransferReceiptItemInput, TransferReceiptWrite } from "./transfer-receipt-v2.service.js";
@@ -49,7 +50,7 @@ export class TransferDiscrepancyV2Service {
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
                 && !hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
             return await this.dependencies.repository.record(id, actorAccountId, branchId, items, note);
-        } catch { return { kind: "transfer_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.transfer-discrepancy", error); return { kind: "transfer_unavailable" }; }
     }
 
     async approve(context: V2AccessContext, idInput: unknown, noteInput: unknown): Promise<TransferDiscrepancyResult> {
@@ -61,6 +62,6 @@ export class TransferDiscrepancyV2Service {
         if (note.length < 1 || note.length > 500) return { kind: "invalid_discrepancy" };
         if (!hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.approve(id, actorAccountId, note); }
-        catch { return { kind: "transfer_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.transfer-discrepancy", error); return { kind: "transfer_unavailable" }; }
     }
 }

@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type ReservationConsumeOutcome =
@@ -26,6 +27,6 @@ export class InventoryReservationConsumeV2Service {
             return { kind: "invalid_consume_input" };
         }
         try { return await this.dependencies.repository.consumeOrderReservation(reservationId, operationKey, actorAccountId); }
-        catch { return { kind: "inventory_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.inventory-reservation-consume", error); return { kind: "inventory_unavailable" }; }
     }
 }

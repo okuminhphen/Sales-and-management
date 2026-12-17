@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -47,6 +48,6 @@ export class TransferReceiptV2Service {
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
                 && !hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
             return await this.dependencies.repository.complete(id, actorAccountId, branchId, items);
-        } catch { return { kind: "transfer_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.transfer-receipt", error); return { kind: "transfer_unavailable" }; }
     }
 }

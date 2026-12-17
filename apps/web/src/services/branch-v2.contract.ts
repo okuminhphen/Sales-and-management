@@ -1,5 +1,5 @@
 import { parseV2EntityId, parseV2OffsetPagination } from "./database-v2.contract";
-import type { V2Branch, V2BranchPage } from "../types/branch-v2";
+import type { V2Branch, V2BranchPage, V2PickupBranch, V2PickupBranchPage } from "../types/branch-v2";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -38,6 +38,15 @@ const parseBranch = (value: unknown): V2Branch | null => {
   return { id, code, name, address, phone, email, type, managerEmployeeId };
 };
 
+const parsePickupBranch = (value: unknown): V2PickupBranch | null => {
+  if (!isRecord(value)) return null;
+  const id = parseV2EntityId(value.id);
+  const name = parseText(value.name, 255);
+  const address = parseText(value.address, 500);
+  const type = value.type === "central" || value.type === "branch" ? value.type : null;
+  return id && name && address && type ? { id, name, address, type } : null;
+};
+
 const parseSuccessfulData = (value: unknown): unknown | null =>
   isRecord(value) && value.EC === 0 ? value.DT : null;
 
@@ -51,6 +60,16 @@ export const parseV2BranchListResponse = (value: unknown): V2BranchPage | null =
   if (!Array.isArray(data) || !isRecord(value)) return null;
   const branches = data.map(parseBranch);
   if (!branches.every((branch): branch is V2Branch => branch !== null)) return null;
+  const pagination = parseV2OffsetPagination(value.pagination, branches.length);
+  return pagination ? { branches, pagination } : null;
+};
+
+/** Validates the deliberately minimal unauthenticated pickup directory. */
+export const parseV2PickupBranchListResponse = (value: unknown): V2PickupBranchPage | null => {
+  const data = parseSuccessfulData(value);
+  if (!Array.isArray(data) || !isRecord(value)) return null;
+  const branches = data.map(parsePickupBranch);
+  if (!branches.every((branch): branch is V2PickupBranch => branch !== null)) return null;
   const pagination = parseV2OffsetPagination(value.pagination, branches.length);
   return pagination ? { branches, pagination } : null;
 };

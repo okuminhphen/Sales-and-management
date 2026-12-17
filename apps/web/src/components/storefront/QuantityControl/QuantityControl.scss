@@ -1,0 +1,18 @@
+.hs-quantity-control {
+  align-items: center;
+  display: flex;
+  gap: var(--hs-space-2);
+
+  input {
+    background: var(--hs-color-surface);
+    border: 1px solid var(--hs-color-border);
+    border-radius: var(--hs-radius-sm);
+    color: var(--hs-color-ink);
+    font: inherit;
+    font-weight: var(--hs-font-weight-semibold);
+    inline-size: 4.25rem;
+    min-block-size: var(--hs-control-height-sm);
+    text-align: center;
+  }
+}
+

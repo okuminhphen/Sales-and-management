@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     canAccessBranch, hasGlobalPermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
@@ -37,10 +38,10 @@ export class OrderCancellationV2Service {
         }
         let branchId: EntityId | null;
         try { branchId = await this.dependencies.repository.findBranch(orderId); }
-        catch { return { kind: "cancellation_unavailable" }; }
+        catch (error) { reportDependencyFailure("commerce.order-cancellation", error); return { kind: "cancellation_unavailable" }; }
         if (!branchId) return { kind: "order_not_found" };
         if (!global && !canAccessBranch(context, branchId, "order.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.cancel({ orderId, branchId, actorAccountId, reason }); }
-        catch { return { kind: "cancellation_unavailable" }; }
+        catch (error) { reportDependencyFailure("commerce.order-cancellation", error); return { kind: "cancellation_unavailable" }; }
     }
 }

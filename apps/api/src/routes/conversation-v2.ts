@@ -8,6 +8,7 @@ import { SequelizeConversationOpenV2Repository } from "../modules/communication-
 import { createV2AuthMiddleware } from "../modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import { SequelizeV2AccessContextRepository } from "../modules/identity-access/persistence/v2-access-context.repository.js";
 import type { V2HttpAuditWriter } from "../observability/v2-http-audit.js";
+import { publishCommittedConversationMessage } from "../socket-v2.js";
 
 /** Isolated T36 composition; importing this file does not alter the legacy runtime. */
 export const createConversationV2Router = (dependencies: {
@@ -25,6 +26,7 @@ export const createConversationV2Router = (dependencies: {
         }),
         messages: new ConversationMessageV2Service({
             repository: new SequelizeConversationMessageV2Repository(persistence),
+            publishCommittedMessage: publishCommittedConversationMessage,
         }),
         audit: dependencies.audit,
     });

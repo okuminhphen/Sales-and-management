@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -34,7 +35,7 @@ export class CatalogVariantCommandV2Service {
         const sku = parseSku(input.sku);
         if (!productId || !sizeId || !sku) return { kind: "invalid_variant_input" };
         try { return await this.dependencies.repository.create(productId, { sizeId, sku, status: input.status ?? "active" }); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-variant-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async update(context: V2AccessContext, productIdInput: unknown, variantIdInput: unknown,
@@ -50,7 +51,7 @@ export class CatalogVariantCommandV2Service {
             ...(sku === undefined ? {} : { sku }),
             ...(input.status === undefined ? {} : { status: input.status }),
         }); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-variant-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async deactivate(context: V2AccessContext, productIdInput: unknown, variantIdInput: unknown): Promise<VariantCommandResult> {
@@ -59,6 +60,6 @@ export class CatalogVariantCommandV2Service {
         const variantId = parseId(variantIdInput);
         if (!productId || !variantId) return { kind: "invalid_variant_input" };
         try { return await this.dependencies.repository.deactivate(productId, variantId); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-variant-command", error); return { kind: "catalog_unavailable" }; }
     }
 }

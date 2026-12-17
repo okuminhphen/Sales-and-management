@@ -1,0 +1,47 @@
+# Runbook vận hành
+
+Cập nhật: 2026-12-17. Triển khai: [deployment.md](deployment.md). Kiến trúc: [overview](../architecture/overview.md).
+
+## Process và health check
+
+| Process | Health / dấu hiệu sống | Ghi chú |
+| --- | --- | --- |
+| Web (Nginx) | `GET /` 200 | Static + proxy `/api` |
+| API | `GET /health/live` | Fail-closed khi schema DB sai revision |
+| AI | `GET /health/live` (cổng 8000, private) | Chạy được không cần Gemini (TF-IDF) |
+| Outbox publisher | log `outbox.v2.broker_ready`, `outbox.v2.event_published` | Cần RabbitMQ |
+| Reservation expiry | log `inventory_reservation.expiry_worker_started`, `inventory_reservation.hold_expired` | Bắt buộc chạy, nếu không hàng giữ không được nhả |
+| AI catalog indexer | log consumer RabbitMQ | Profile `ai-indexing` |
+
+## Tra log theo request
+
+Mọi log là JSON có `requestId`. Lấy `X-Request-ID` từ response/lỗi phía người dùng rồi lọc log
+API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavailable` có log
+`application.dependency_failed` kèm `scope` (ví dụ `commerce.order-checkout`).
+
+## Sự cố thường gặp
+
+| Triệu chứng | Kiểm tra | Xử lý |
+| --- | --- | --- |
+| API không khởi động, báo schema | `npm run db:migrate:status --workspace @sales/api` | Chạy migration job đã review; **không** reset DB production |
+| Đăng nhập trả 503 `RATE_LIMIT_UNAVAILABLE` | Redis | Khôi phục Redis (rate limit auth fail-closed có chủ đích) |
+| Khách trả tiền VNPay nhưng đơn chưa cập nhật | Log `/vnpay/ipn` theo `vnp_TxnRef`, bảng `payment_events` | Kiểm tra IPN URL cấu hình ở cổng VNPay, firewall; IPN idempotent nên có thể yêu cầu VNPay gửi lại |
+| Tồn kho bị "kẹt" ở trạng thái giữ | Worker expiry có chạy không; `inventory_reservations` `active` quá hạn | Bật worker `V2_INVENTORY_RESERVATION_EXPIRY_ENABLED=true` |
+| Bot trả lời không có sản phẩm mới | Outbox publisher, RabbitMQ queue, indexer | Chạy lại `sales-ai-sync-catalog` để dựng lại Qdrant từ MySQL |
+| Chat chậm/timeout | `AI_SERVICE_TIMEOUT_MS`, quota Gemini | Giảm `RAG_PRODUCT_LIMIT`; bot vẫn chạy fallback |
+| Form địa chỉ lỗi 502 | Log `address.directory`; `GHN_TOKEN`, `GHN_BASE_URL` | Sửa cấu hình GHN; cache 12 giờ giúp giảm ảnh hưởng |
+
+## Rollback
+
+1. Image được pin theo tag/SHA: deploy lại tag trước đó.
+2. Migration database **chỉ tiến**. Nếu bản mới có migration, rollback app chỉ an toàn khi
+   migration tương thích ngược; nếu không, khôi phục từ backup theo [database.md](../database.md).
+3. Ghi postmortem không đổ lỗi cá nhân trong `docs/archive/incidents/`.
+
+## Trước mỗi release
+
+- [ ] CI xanh (typecheck, unit, integration, build, ruff, mypy, pytest).
+- [ ] Backup DB và chạy thử migration trên bản sao.
+- [ ] Biến môi trường production đủ (env schema tự chặn thiếu JWT/VNPay/reCAPTCHA/OTP).
+- [ ] Hai worker và indexer đã deploy cùng phiên bản API.
+- [ ] Kiểm tra [checklist bảo mật](../quality/security.md#checklist-release).

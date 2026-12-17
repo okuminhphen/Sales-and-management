@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -86,7 +87,7 @@ export class StockRequestV2Service {
         if (!canAccessBranch(context, fromBranchId, "stock_request.manage.branch")
             && !hasGlobalPermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.create({ fromBranchId, toBranchId, actorAccountId, items }); }
-        catch { return { kind: "stock_request_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.stock-request", error); return { kind: "stock_request_unavailable" }; }
     }
 
     async listByBranch(context: V2AccessContext, branchIdInput: unknown,
@@ -96,14 +97,14 @@ export class StockRequestV2Service {
         if (!canAccessBranch(context, fromBranchId, "stock_request.read.branch")
             && !hasGlobalPermission(context, "stock_request.read.branch")) return { kind: "forbidden" };
         try { return { kind: "requests", page: await this.dependencies.repository.list({ fromBranchId }, page, limit) }; }
-        catch { return { kind: "stock_request_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.stock-request", error); return { kind: "stock_request_unavailable" }; }
     }
 
     async listPending(context: V2AccessContext, page: number, limit: number): Promise<StockRequestListOutcome> {
         if (!validPage(page, limit)) return { kind: "invalid_stock_request" };
         if (!hasGlobalPermission(context, "stock_request.read.branch")) return { kind: "forbidden" };
         try { return { kind: "requests", page: await this.dependencies.repository.list({ status: "pending" }, page, limit) }; }
-        catch { return { kind: "stock_request_unavailable" }; }
+        catch (error) { reportDependencyFailure("inventory-transfer.stock-request", error); return { kind: "stock_request_unavailable" }; }
     }
 
     private async owner(context: V2AccessContext, id: EntityId): Promise<{
@@ -148,7 +149,7 @@ export class StockRequestV2Service {
             if (toBranchId && toBranchId === owner.fromBranchId) return { kind: "invalid_stock_request" };
             return await this.dependencies.repository.update(id, owner.actorAccountId, owner.fromBranchId,
                 { ...(toBranchId ? { toBranchId } : {}), ...(items ? { items } : {}) });
-        } catch { return { kind: "stock_request_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.stock-request", error); return { kind: "stock_request_unavailable" }; }
     }
 
     async cancel(context: V2AccessContext, idInput: unknown): Promise<StockRequestMutationOutcome> {
@@ -158,7 +159,7 @@ export class StockRequestV2Service {
             const owner = await this.owner(context, id);
             return "kind" in owner ? owner
                 : await this.dependencies.repository.cancel(id, owner.actorAccountId, owner.fromBranchId);
-        } catch { return { kind: "stock_request_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.stock-request", error); return { kind: "stock_request_unavailable" }; }
     }
 }
 

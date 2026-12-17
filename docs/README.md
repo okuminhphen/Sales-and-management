@@ -1,0 +1,62 @@
+# Tài liệu HappyShop
+
+Cập nhật: 2026-12-17. Đây là điểm vào duy nhất cho mọi tài liệu của dự án. Tài liệu sống
+(phản ánh hệ thống hiện tại) nằm ở các thư mục chính; báo cáo có ngày đã hoàn thành nằm
+trong `archive/`.
+
+## Thứ tự đọc cho người mới
+
+1. [Product brief](product/brief.md): sản phẩm là gì, cho ai, vì sao.
+2. [PRD](product/prd.md): phạm vi, tính năng, ưu tiên, yêu cầu phi chức năng.
+3. [Vai trò và phân quyền](product/roles-and-permissions.md).
+4. [Kiến trúc tổng quan](architecture/overview.md) rồi [Backend](architecture/backend.md).
+5. [Spec tính năng](specs/README.md) của phần bạn sẽ làm.
+6. [Quy trình đóng góp](process/contributing.md) trước khi mở pull request.
+
+## Bản đồ tài liệu
+
+| Thư mục | Nội dung | Người đọc chính |
+| --- | --- | --- |
+| [`product/`](product/) | Brief, PRD, vai trò/phân quyền, thuật ngữ | PO, BA, cả team |
+| [`specs/`](specs/README.md) | Spec từng tính năng: user story, luật nghiệp vụ, trạng thái, API, tiêu chí chấp nhận | Dev, QA |
+| [`architecture/`](architecture/) | Tổng quan hệ thống, backend, frontend, AI service | Dev, reviewer |
+| [`api/`](api/) | Quy ước HTTP/realtime và danh mục endpoint | Dev FE/BE, QA |
+| [`database.md`](database.md), [`database-v2/`](database-v2/README.md), [`sql/`](sql/) | Quy ước database, schema V2, manifest, script kiểm tra | Dev BE, vận hành |
+| [`adr/`](adr/) | Architecture Decision Record: quyết định quan trọng và lý do | Tech lead, reviewer |
+| [`design/`](design/) | Design system, checklist responsive, ghi chú migration UI | Dev FE, designer |
+| [`ai/`](ai/) | Contract và nhật ký kỹ thuật của chatbot agent | Dev AI |
+| [`operations/`](operations/) | Triển khai, runbook sự cố | DevOps, on-call |
+| [`quality/`](quality/) | Chiến lược kiểm thử, bảo mật, báo cáo review code | Dev, QA |
+| [`process/`](process/) | Git flow, Definition of Done, quy ước tài liệu | Cả team |
+| [`archive/`](archive/) | Báo cáo audit/validation có ngày, chỉ để tra cứu lịch sử | Khi cần truy vết |
+
+> `docs/database-v2/` giữ nguyên đường dẫn vì runtime API, migration runner và
+> `scripts/database-v2` đọc manifest/DBML tại đây. Không di chuyển thư mục này.
+
+## Bộ tài liệu chuẩn của một dự án và trạng thái
+
+| Tài liệu | Mục đích | Trạng thái |
+| --- | --- | --- |
+| Product brief | Vấn đề, người dùng, mục tiêu, chỉ số thành công | Có |
+| PRD | Phạm vi, danh mục tính năng, ưu tiên, NFR, câu hỏi mở | Có |
+| Spec tính năng | Hành vi chi tiết, đủ để code và test | Có (10 spec) |
+| Vai trò/phân quyền | Ai được làm gì, theo phạm vi nào | Có |
+| Thuật ngữ | Thống nhất từ vựng nghiệp vụ | Có |
+| Kiến trúc + ADR | Cấu trúc hệ thống và quyết định đã chốt | Có |
+| API reference | Quy ước + endpoint | Có (thủ công); nên sinh OpenAPI cho API Node |
+| Data model | Schema, ràng buộc, migration | Có |
+| Design system | Token, component, accessibility | Có |
+| Test strategy | Loại test, phạm vi, cổng CI | Có |
+| Security | Mô hình đe dọa, kiểm soát, checklist release | Có |
+| Deployment + runbook | Triển khai, rollback, xử lý sự cố | Có |
+| Contributing/DoD | Quy trình làm việc của team | Có |
+| Changelog/Release notes | Lịch sử phát hành | Chưa có: tạo khi có tag `v*` đầu tiên |
+
+## Quy ước viết tài liệu
+
+- Tiếng Việt, tên kỹ thuật giữ nguyên tiếng Anh (`order`, `checkout`, `outbox`).
+- Mỗi tài liệu sống ghi ngày cập nhật ở đầu. Khi code đổi hành vi, sửa spec trong cùng PR.
+- Spec mới copy từ [mẫu spec](specs/README.md#mẫu-spec). Quyết định kiến trúc mới viết ADR
+  đánh số tiếp theo trong `adr/`.
+- Báo cáo audit/validation có ngày đặt vào `archive/<chủ-đề>/` sau khi xong việc; không
+  để lẫn với tài liệu sống.

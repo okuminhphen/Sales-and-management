@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
 import type {
     InventoryReservationV2Repository, ReserveOrderItemInput, ReserveOrderItemResult,
 } from "../application/inventory-reservation-v2.service.js";
@@ -86,8 +87,12 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         // Match callback/expiry order -> payment -> item -> inventory -> hold locks.
-        const payments = await this.persistence.sequelize.query<{ amount: string; status: string }>(
-            "SELECT amount, status FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE",
+        const payments = await this.persistence.sequelize.query<{ amount: string; status: string; provider: string; definitiveFailure: unknown }>(
+            `SELECT amount, status, provider,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const items = await this.persistence.sequelize.query<{ variantId: unknown; quantity: unknown }>(
@@ -119,7 +124,8 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             const paid = payments.reduce((sum, payment) => sum + (payment.status === "completed"
                 ? BigInt(serializeMoney(payment.amount).replace(".", "")) : 0n), 0n);
             if (paid < BigInt(serializeMoney(order.totalAmount).replace(".", ""))
-                || payments.some((payment) => payment.status === "pending" || payment.status === "processing")) {
+                || payments.some((payment) => payment.status === "pending" || payment.status === "processing"
+                    || hasUnresolvedVnPayFailure(payment))) {
                 return { kind: "reservation_expired" };
             }
         }
@@ -147,11 +153,16 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         const order = orders[0];
         if (!order) throw new Error("Reservation order disappeared.");
         if (order.status !== "cancelled" || order.fulfillmentStatus !== "cancelled") return { kind: "order_not_cancelled" };
-        const payments = await this.persistence.sequelize.query<{ status: string }>(
-            "SELECT status FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE",
+        const payments = await this.persistence.sequelize.query<{ status: string; provider: string; definitiveFailure: unknown }>(
+            `SELECT status, provider,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
-        if (payments.some((payment) => !["failed", "cancelled"].includes(payment.status))) {
+        if (payments.some((payment) => !["failed", "cancelled"].includes(payment.status)
+            || hasUnresolvedVnPayFailure(payment))) {
             return { kind: "payment_unresolved" };
         }
         const items = await this.persistence.sequelize.query<{ variantId: unknown; quantity: unknown }>(

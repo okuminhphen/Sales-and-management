@@ -1,6 +1,7 @@
 import axios from "../middlewares/axiosConfig";
 import type { AdminSession, GoogleAccessTokenCredential } from "../types/auth";
 import type { ApiEnvelope } from "../types/http";
+import { parseV2BackofficeSession } from "./identity-v2.contract";
 
 const loginWithGoogle = (credential: GoogleAccessTokenCredential) => {
   return axios.post("/auth/google", { credential });
@@ -40,11 +41,15 @@ const verifyOTP = (otp: string, challengeId: string) => {
   return verifyEmailChallenge(challengeId, otp);
 };
 
-const loginAdmin = (username: string, password: string) => {
-  return axios.post<ApiEnvelope<AdminSession>>("/admin/login", {
+const loginAdmin = async (username: string, password: string) => {
+  const response = await axios.post<ApiEnvelope<unknown>>("/admin/login", {
     username,
     password,
   });
+  if (+response.data.EC !== 0) return response as typeof response & { data: ApiEnvelope<AdminSession> };
+  const session = parseV2BackofficeSession(response.data.DT);
+  if (!session) throw new TypeError("Invalid backoffice session response");
+  return { ...response, data: { ...response.data, DT: session } };
 };
 export {
   loginWithGoogle,

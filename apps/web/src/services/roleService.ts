@@ -1,17 +1,34 @@
-import axios from "../middlewares/axiosConfig";
-import type { EntityId, RequestPayload } from "../types/http";
+import { adminApi as axios } from "../middlewares/axiosConfig";
+import type { ApiEnvelope, EntityId } from "../types/http";
+import type { CreateRoleInput, PermissionDto, RoleDto, UpdateRoleInput } from "../types/role";
+
+const requireRoleId = (value: EntityId): string => {
+  const text = String(value);
+  const id = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(id) || id <= 0 || id > 2_147_483_647) {
+    throw new TypeError("Invalid role ID");
+  }
+  return text;
+};
+
 const getAllRoles = () => {
-  return axios.get(`/role/read`);
+  return axios.get<ApiEnvelope<RoleDto[]>>("/role/read");
 };
 
-const createRole = (roleData: RequestPayload) => {
-  return axios.post(`/role/create`, roleData);
+const getAllPermissions = () => {
+  return axios.get<ApiEnvelope<PermissionDto[]>>("/role/permissions");
 };
 
-const updateRole = (roleId: EntityId, roleData: RequestPayload) => {
-  return axios.put(`/role/update/${roleId}`, roleData);
+const createRole = (roleData: CreateRoleInput) => {
+  return axios.post<ApiEnvelope<RoleDto>>("/role/create", roleData);
+};
+
+const updateRole = (roleId: EntityId, roleData: UpdateRoleInput) => {
+  const id = requireRoleId(roleId);
+  return axios.put<ApiEnvelope<RoleDto>>(`/role/update/${id}`, roleData);
 };
 const deleteRole = (roleId: EntityId) => {
-  return axios.delete(`/role/delete/${roleId}`);
+  const id = requireRoleId(roleId);
+  return axios.delete<ApiEnvelope<null>>(`/role/delete/${id}`);
 };
-export { getAllRoles, createRole, updateRole, deleteRole };
+export { getAllRoles, getAllPermissions, createRole, updateRole, deleteRole };

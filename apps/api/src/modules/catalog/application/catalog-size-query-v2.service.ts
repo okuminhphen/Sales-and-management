@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type CatalogSize = {
@@ -63,7 +64,7 @@ export class CatalogSizeQueryV2Service {
         if (!query) return { kind: "invalid_catalog_query" };
         try {
             return { kind: "sizes", page: await this.dependencies.repository.listSizes(query) };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-size-query", error);
             return { kind: "catalog_unavailable" };
         }
     }

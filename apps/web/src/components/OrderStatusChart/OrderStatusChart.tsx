@@ -1,156 +1,37 @@
-import React, { useMemo } from "react";
-import {
-  Chart as ChartJS,
-  ArcElement,
-  Tooltip,
-  Legend,
-  type ChartData,
-  type ChartOptions,
-} from "chart.js";
+import { useMemo } from "react";
+import { ArcElement, Chart as ChartJS, Legend, Tooltip, type ChartData, type ChartOptions } from "chart.js";
 import { Pie } from "react-chartjs-2";
-import { Card } from "react-bootstrap";
-import type { OrderDto } from "../../types/order";
+
+import { FeedbackState, Surface } from "../ui";
+import type { OrderDto, OrderStatus } from "../../types/order";
+import "../AdminCharts.scss";
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-interface OrderStatusChartProps {
-  orders: OrderDto[];
-}
+type OrderStatusChartProps = { orders: OrderDto[] };
+const STATUS: Record<OrderStatus, { color: string; label: string }> = {
+  PENDING: { color: "#d97706", label: "Chờ xác nhận" },
+  CONFIRMED: { color: "#0284c7", label: "Đã xác nhận" },
+  COMPLETED: { color: "#15803d", label: "Hoàn tất" },
+  CANCELLED: { color: "#b91c1c", label: "Đã hủy" },
+};
+
+export type OrderStatusPoint = { color: string; count: number; label: string; status: OrderStatus };
+export const buildOrderStatusSeries = (orders: readonly OrderDto[]): OrderStatusPoint[] =>
+  (Object.keys(STATUS) as OrderStatus[]).map((status) => ({ status, ...STATUS[status], count: orders.filter((order) => order.status === status).length }));
 
 const OrderStatusChart = ({ orders }: OrderStatusChartProps) => {
-  const chartData = useMemo<ChartData<"pie", number[], string>>(() => {
-    if (!orders || orders.length === 0) {
-      return {
-        labels: [],
-        datasets: [],
-      };
-    }
-
-    // Định nghĩa các trạng thái và màu sắc tương ứng
-    const statusConfig = {
-      PENDING: {
-        label: "Chờ xác nhận",
-        color: "rgba(255, 193, 7, 0.8)",
-        borderColor: "rgba(255, 193, 7, 1)",
-      },
-      CONFIRMED: {
-        label: "Đã xác nhận",
-        color: "rgba(23, 162, 184, 0.8)",
-        borderColor: "rgba(23, 162, 184, 1)",
-      },
-      SHIPPING: {
-        label: "Đang giao",
-        color: "rgba(0, 123, 255, 0.8)",
-        borderColor: "rgba(0, 123, 255, 1)",
-      },
-      COMPLETED: {
-        label: "Đã giao",
-        color: "rgba(40, 167, 69, 0.8)",
-        borderColor: "rgba(40, 167, 69, 1)",
-      },
-      CANCELLED: {
-        label: "Đã hủy",
-        color: "rgba(220, 53, 69, 0.8)",
-        borderColor: "rgba(220, 53, 69, 1)",
-      },
-    };
-
-    // Đếm số lượng đơn hàng theo từng trạng thái
-    type DisplayedStatus = keyof typeof statusConfig;
-    const statuses = Object.keys(statusConfig) as DisplayedStatus[];
-    const statusCount = Object.fromEntries(
-      statuses.map((status) => [status, 0]),
-    ) as Record<DisplayedStatus, number>;
-
-    orders.forEach((order) => {
-      const status = order.status?.toUpperCase();
-      if (status && Object.hasOwn(statusCount, status)) {
-        statusCount[status as DisplayedStatus]++;
-      }
-    });
-
-    // Tạo labels và data
-    const labels: string[] = [];
-    const data: number[] = [];
-    const backgroundColor: string[] = [];
-    const borderColor: string[] = [];
-
-    statuses.forEach((status) => {
-      if (statusCount[status] > 0) {
-        labels.push(statusConfig[status].label);
-        data.push(statusCount[status]);
-        backgroundColor.push(statusConfig[status].color);
-        borderColor.push(statusConfig[status].borderColor);
-      }
-    });
-
-    return {
-      labels,
-      datasets: [
-        {
-          label: "Số lượng đơn hàng",
-          data,
-          backgroundColor,
-          borderColor,
-          borderWidth: 2,
-        },
-      ],
-    };
-  }, [orders]);
-
-  const options: ChartOptions<"pie"> = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: "right",
-        labels: {
-          padding: 15,
-          font: {
-            size: 12,
-          },
-          usePointStyle: true,
-          pointStyle: "circle",
-        },
-      },
-      title: {
-        display: true,
-        text: "Trạng thái đơn hàng",
-        font: {
-          size: 16,
-          weight: "bold",
-        },
-      },
-      tooltip: {
-        callbacks: {
-          label: function (context) {
-            const label = context.label || "";
-            const value = context.parsed || 0;
-            const total = context.dataset.data.reduce((a, b) => a + b, 0);
-            const percentage = ((value / total) * 100).toFixed(1);
-            return `${label}: ${value} đơn (${percentage}%)`;
-          },
-        },
-      },
-    },
-  };
+  const points = useMemo(() => buildOrderStatusSeries(orders), [orders]);
+  const visible = points.filter((point) => point.count > 0);
+  const data = useMemo<ChartData<"pie", number[], string>>(() => ({ labels: visible.map((point) => point.label), datasets: [{ label: "Số đơn", data: visible.map((point) => point.count), backgroundColor: visible.map((point) => point.color), borderColor: "#ffffff", borderWidth: 2 }] }), [visible]);
+  const options: ChartOptions<"pie"> = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { padding: 16, usePointStyle: true } }, tooltip: { callbacks: { label: (context) => { const total = context.dataset.data.reduce((sum, value) => sum + value, 0); const count = Number(context.parsed ?? 0); return `${context.label}: ${count} đơn (${total ? ((count / total) * 100).toFixed(1) : 0}%)`; } } } } };
 
   return (
-    <Card className="h-100">
-      <Card.Body>
-        <div style={{ height: "400px", position: "relative" }}>
-          {(chartData.labels?.length ?? 0) === 0 ? (
-            <div className="d-flex align-items-center justify-content-center h-100">
-              <p className="text-center text-muted">
-                Không có dữ liệu đơn hàng
-              </p>
-            </div>
-          ) : (
-            <Pie data={chartData} options={options} />
-          )}
-        </div>
-      </Card.Body>
-    </Card>
+    <Surface as="article" className="hs-chart-panel" elevation="raised">
+      <header><div><p>Phân bổ hiện tại</p><h3>Trạng thái đơn hàng</h3></div></header>
+      {visible.length === 0 ? <FeedbackState headingLevel={4} message="Đơn hàng mới sẽ được tổng hợp tại đây." state="empty" title="Chưa có dữ liệu trạng thái" /> : <div aria-label="Biểu đồ phân bổ trạng thái đơn hàng" className="hs-chart-panel__canvas" role="img"><Pie data={data} options={options} /></div>}
+      <ul className="hs-chart-panel__legend" aria-label="Tóm tắt trạng thái đơn hàng">{points.map((point) => <li key={point.status}><span><i aria-hidden="true" className={`is-${point.status.toLowerCase()}`} />{point.label}</span><strong>{point.count}</strong></li>)}</ul>
+    </Surface>
   );
 };
 

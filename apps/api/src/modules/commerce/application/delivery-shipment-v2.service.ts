@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, serializeMoney, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 
 export type PendingDeliveryShipment = {
@@ -58,6 +59,6 @@ export class DeliveryShipmentV2Service {
         try {
             return await this.dependencies.repository.create({ orderId, provider, providerRequestKey,
                 recipientName, recipientPhone, shippingAddress, provinceId, districtId, wardCode, codAmount });
-        } catch { return { kind: "shipment_unavailable" }; }
+        } catch (error) { reportDependencyFailure("commerce.delivery-shipment", error); return { kind: "shipment_unavailable" }; }
     }
 }

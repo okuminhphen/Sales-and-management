@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { EntityId, Money } from "../../../shared/contracts/database-scalars.js";
 
 export type ActiveVoucher = {
@@ -31,7 +32,7 @@ export class VoucherDirectoryV2Service {
     async listActiveOnline(): Promise<VoucherDirectoryResult> {
         try {
             return { kind: "vouchers", vouchers: await this.repository.listActiveOnlineVouchers() };
-        } catch {
+        } catch (error) { reportDependencyFailure("commerce.voucher-directory", error);
             return { kind: "voucher_directory_unavailable" };
         }
     }

@@ -23,7 +23,7 @@ export type VnPayCallback =
         transactionReference: string;
         amount: Money;
         providerTransactionId: string | null;
-        outcome: "completed" | "failed";
+        outcome: "completed" | "failed" | "processing";
         responseCode: string;
         transactionStatus: string;
         eventKey: string;

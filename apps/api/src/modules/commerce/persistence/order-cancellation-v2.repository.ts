@@ -8,6 +8,7 @@ import type {
 } from "../application/order-cancellation-v2.service.js";
 import { SequelizeInventoryReservationV2Repository } from "../../inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { SequelizeVoucherTransitionV2Repository } from "./voucher-transition-v2.repository.js";
+import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
 
 type OrderRow = { branchId: unknown; status: string; fulfillmentStatus: string;
     fulfillmentType: string; discountAmount: string };
@@ -63,11 +64,16 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
         ))[0];
         if (redemption) await sql.query("SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
             { replacements: [redemption.voucherId], transaction, type: QueryTypes.SELECT });
-        const payments = await sql.query<{ status: string }>(
-            "SELECT status FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE",
+        const payments = await sql.query<{ status: string; provider: string; definitiveFailure: unknown }>(
+            `SELECT status, provider,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         );
-        if (payments.some((payment) => !["failed", "cancelled"].includes(payment.status))) reject("payment_unresolved");
+        if (payments.some((payment) => !["failed", "cancelled"].includes(payment.status)
+            || hasUnresolvedVnPayFailure(payment))) reject("payment_unresolved");
         const refunds = await sql.query<{ status: string }>(
             `SELECT r.status FROM refunds r JOIN payments p ON p.id = r.payment_id
              WHERE p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,

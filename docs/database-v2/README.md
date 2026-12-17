@@ -28,9 +28,9 @@ này.
 
 ## Quyết định kiến trúc
 
-- [`ADR-0001`](./adr/0001-conversation-handoff-schema.md): hội thoại chung và cơ chế nhân viên
+- [`ADR-0001`](../adr/0001-conversation-handoff-schema.md): hội thoại chung và cơ chế nhân viên
   tiếp quản chatbot.
-- [`ADR-0002`](./adr/0002-database-v2-fresh-cutover.md): chiến lược fresh-database,
+- [`ADR-0002`](../adr/0002-database-v2-fresh-cutover.md): chiến lược fresh-database,
   compatibility-first cutover.
 
 Kế hoạch triển khai chi tiết được theo dõi tại [`tasks/plan.md`](../../tasks/plan.md) và

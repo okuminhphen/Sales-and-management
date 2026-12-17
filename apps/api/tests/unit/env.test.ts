@@ -23,7 +23,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
                 PAYMENT_WEBHOOK_SECRET: "webhook-secret",
@@ -40,7 +40,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
                 PAYMENT_WEBHOOK_SECRET: "webhook-secret",
@@ -60,7 +60,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
                 PAYMENT_WEBHOOK_SECRET: "webhook-secret",
@@ -77,13 +77,19 @@ describe("parseEnv", () => {
 
     it("rejects the development JWT secret in production", () => {
         expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(
-            /JWT_SECRET must be set in production/
+            /JWT_SECRET must be a random secret of at least 32 characters in production/
+        );
+    });
+
+    it("rejects a short JWT secret in production", () => {
+        expect(() => parseEnv({ NODE_ENV: "production", JWT_SECRET: "too-short-secret" })).toThrow(
+            /JWT_SECRET must be a random secret of at least 32 characters in production/
         );
     });
 
     it("rejects missing VNPay credentials in production", () => {
         expect(() =>
-            parseEnv({ NODE_ENV: "production", JWT_SECRET: "a-secure-production-secret" })
+            parseEnv({ NODE_ENV: "production", JWT_SECRET: "a-secure-production-secret-of-32-plus-chars" })
         ).toThrow(/VNPay credentials must be set in production/);
     });
 
@@ -91,7 +97,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
             })
@@ -102,7 +108,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
                 PAYMENT_WEBHOOK_SECRET: "webhook-secret",
@@ -116,7 +122,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
                 PAYMENT_WEBHOOK_SECRET: "webhook-secret",
@@ -131,7 +137,7 @@ describe("parseEnv", () => {
         expect(() =>
             parseEnv({
                 NODE_ENV: "production",
-                JWT_SECRET: "a-secure-production-secret",
+                JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
                 VNP_TMN_CODE: "merchant",
                 VNP_HASH_SECRET: "payment-secret",
                 PAYMENT_WEBHOOK_SECRET: "webhook-secret",
@@ -146,7 +152,7 @@ describe("parseEnv", () => {
     it("accepts fully configured production environment", () => {
         const result = parseEnv({
             NODE_ENV: "production",
-            JWT_SECRET: "a-secure-production-secret",
+            JWT_SECRET: "a-secure-production-secret-of-32-plus-chars",
             VNP_TMN_CODE: "merchant",
             VNP_HASH_SECRET: "payment-secret",
             PAYMENT_WEBHOOK_SECRET: "webhook-secret",

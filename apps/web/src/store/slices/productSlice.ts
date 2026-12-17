@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
+import { CatalogMutationError } from "../../services/catalogMutationError";
 import {
   getProducts,
   createNewProduct,
@@ -20,6 +21,8 @@ interface ProductState {
   createStatus: RequestStatus;
   updateStatus: RequestStatus;
   deleteStatus: RequestStatus;
+  hasLoaded: boolean;
+  currentRequestId: string | null;
 }
 
 interface UpdateProductInput {
@@ -28,6 +31,7 @@ interface UpdateProductInput {
 }
 
 const apiErrorMessage = (error: unknown, fallback: string): string => {
+  if (error instanceof CatalogMutationError) return error.message;
   if (!isAxiosError<ApiEnvelope<unknown>>(error)) return fallback;
   return error.response?.data?.EM || fallback;
 };
@@ -35,8 +39,8 @@ const apiErrorMessage = (error: unknown, fallback: string): string => {
 // Fetch products
 export const fetchProducts = createAsyncThunk<ProductDto[], void, { rejectValue: string }>(
   "products/fetchProducts",
-  async () => {
-    let response = await getProducts();
+  async (_, { signal }) => {
+    let response = await getProducts(signal);
     return response.data.DT;
   }
 );
@@ -60,7 +64,6 @@ export const createProduct = createAsyncThunk<
         return rejectWithValue(response.data.EM);
       }
     } catch (error: unknown) {
-      console.error("Lỗi khi tạo sản phẩm:", error);
       const errorMessage = apiErrorMessage(error, "Có lỗi xảy ra khi tạo sản phẩm");
       toast.error(errorMessage);
       return rejectWithValue(errorMessage);
@@ -87,7 +90,6 @@ export const updateProductAction = createAsyncThunk<
         return rejectWithValue(response.data.EM);
       }
     } catch (error: unknown) {
-      console.error("Lỗi khi cập nhật sản phẩm:", error);
       const errorMessage = apiErrorMessage(error, "Có lỗi xảy ra khi cập nhật sản phẩm");
       toast.error(errorMessage);
       return rejectWithValue(errorMessage);
@@ -104,7 +106,6 @@ export const deleteProductAction = createAsyncThunk<
   "products/deleteProduct",
   async (productId, { rejectWithValue }) => {
     try {
-      console.log("Deleting product with id:", productId);
       let response = await deleteProduct(productId);
 
       if (response.data.EC === 0) {
@@ -115,7 +116,6 @@ export const deleteProductAction = createAsyncThunk<
         return rejectWithValue(response.data.EM);
       }
     } catch (error: unknown) {
-      console.error("Lỗi khi xóa sản phẩm:", error);
       const errorMessage = apiErrorMessage(error, "Có lỗi xảy ra khi xóa sản phẩm");
       toast.error(errorMessage);
       return rejectWithValue(errorMessage);
@@ -130,6 +130,8 @@ const initialState: ProductState = {
   createStatus: "idle",
   updateStatus: "idle",
   deleteStatus: "idle",
+  hasLoaded: false,
+  currentRequestId: null,
 };
 
 const productSlice = createSlice({
@@ -152,17 +154,29 @@ const productSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // Fetch products
-      .addCase(fetchProducts.pending, (state) => {
+      .addCase(fetchProducts.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.currentRequestId = action.meta.requestId;
       })
       .addCase(fetchProducts.fulfilled, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "succeeded";
         state.products = Array.isArray(action.payload) ? action.payload : [];
         state.error = null;
+        state.hasLoaded = true;
+        state.currentRequestId = null;
       })
       .addCase(fetchProducts.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
+        if (action.meta.aborted) {
+          state.status = state.hasLoaded ? "succeeded" : "idle";
+          state.currentRequestId = null;
+          state.error = null;
+          return;
+        }
         state.status = "failed";
+        state.currentRequestId = null;
         state.error =
           action.payload ?? action.error?.message ?? "Không thể tải danh sách sản phẩm";
       })
@@ -174,6 +188,8 @@ const productSlice = createSlice({
       .addCase(createProduct.fulfilled, (state, action) => {
         state.createStatus = "succeeded";
         state.error = null;
+        state.currentRequestId = null;
+        state.status = state.hasLoaded ? "succeeded" : "idle";
       })
       .addCase(createProduct.rejected, (state, action) => {
         state.createStatus = "failed";
@@ -187,6 +203,8 @@ const productSlice = createSlice({
       .addCase(updateProductAction.fulfilled, (state, action) => {
         state.updateStatus = "succeeded";
         state.error = null;
+        state.currentRequestId = null;
+        state.status = state.hasLoaded ? "succeeded" : "idle";
       })
       .addCase(updateProductAction.rejected, (state, action) => {
         state.updateStatus = "failed";
@@ -203,6 +221,8 @@ const productSlice = createSlice({
           (product) => product.id !== action.payload
         );
         state.error = null;
+        state.currentRequestId = null;
+        state.status = state.hasLoaded ? "succeeded" : "idle";
       })
       .addCase(deleteProductAction.rejected, (state, action) => {
         state.deleteStatus = "failed";

@@ -1,25 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Badge, Card, Spinner, Table } from "react-bootstrap";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FaTicketAlt } from "react-icons/fa";
-import { getAllVouchers } from "../../services/voucherService";
-import "./Voucher.scss";
 
-type Voucher = {
-  id: string;
+import { AdminPageHeader, AdminToolbar, DataTableShell } from "../../components/admin/AdminOperations";
+import { StatusBadge } from "../../components/ui";
+import { formatV2Money } from "../../services/database-v2.contract";
+import { getAllVouchers } from "../../services/voucherService";
+import "./VoucherOperations.scss";
+
+export type VoucherDto = {
   code: string;
   description: string | null;
   discount_type: "percent" | "fixed";
   discount_value: string;
-  min_order_value: string;
-  max_discount_amount: string | null;
-  quantity: number | null;
   expires_at: string;
+  id: string;
+  max_discount_amount: string | null;
+  min_order_value: string;
+  quantity: number | null;
 };
 
-const formatMoney = (value: string): string =>
-  new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(value));
-
-const isVoucher = (value: unknown): value is Voucher => {
+const isVoucher = (value: unknown): value is VoucherDto => {
   if (typeof value !== "object" || value === null) return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string" && typeof item.code === "string"
@@ -31,10 +31,22 @@ const isVoucher = (value: unknown): value is Voucher => {
     && typeof item.expires_at === "string";
 };
 
+export const formatVoucherValue = (voucher: Pick<VoucherDto, "discount_type" | "discount_value">): string => {
+  const formatted = formatV2Money(voucher.discount_value);
+  if (!formatted) return "—";
+  return voucher.discount_type === "percent" ? `${formatted}%` : `${formatted} ₫`;
+};
+
+const formatDateTime = (value: string): string => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
+};
+
 const VoucherPage = () => {
-  const [vouchers, setVouchers] = useState<Voucher[]>([]);
+  const [vouchers, setVouchers] = useState<VoucherDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,9 +54,7 @@ const VoucherPage = () => {
     try {
       const response = await getAllVouchers();
       const data = response.data as { EC?: unknown; DT?: unknown };
-      if (data.EC !== 0 || !Array.isArray(data.DT) || !data.DT.every(isVoucher)) {
-        throw new Error("Invalid voucher response");
-      }
+      if (+String(data.EC) !== 0 || !Array.isArray(data.DT) || !data.DT.every(isVoucher)) throw new TypeError("Invalid voucher response");
       setVouchers(data.DT);
     } catch {
       setError("Không thể tải danh sách voucher đang hoạt động.");
@@ -55,52 +65,23 @@ const VoucherPage = () => {
 
   useEffect(() => { void load(); }, [load]);
 
-  return (
-    <section className="voucher-page" aria-labelledby="voucher-title">
-      <div className="d-flex align-items-center justify-content-between mb-4">
-        <div>
-          <h2 id="voucher-title" className="mb-1"><FaTicketAlt aria-hidden /> Voucher hoạt động</h2>
-          <p className="text-muted mb-0">
-            Danh sách chỉ đọc. Điều kiện và lượt dùng luôn được xác minh lại khi checkout.
-          </p>
-        </div>
-        <Badge bg="dark">{vouchers.length} mã</Badge>
-      </div>
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("vi");
+    return term ? vouchers.filter((voucher) => [voucher.code, voucher.description ?? ""].some((value) => value.toLocaleLowerCase("vi").includes(term))) : vouchers;
+  }, [search, vouchers]);
 
-      {error && <Alert variant="danger">{error}</Alert>}
-      <Card className="voucher-table-card">
-        <Card.Body>
-          {loading ? (
-            <div className="text-center py-5"><Spinner animation="border" role="status" /></div>
-          ) : (
-            <Table responsive hover className="voucher-table mb-0">
-              <thead><tr>
-                <th>Mã</th><th>Mô tả</th><th>Ưu đãi</th><th>Đơn tối thiểu</th>
-                <th>Lượt còn lại</th><th>Hết hạn</th>
-              </tr></thead>
-              <tbody>
-                {vouchers.map((voucher) => (
-                  <tr key={voucher.id}>
-                    <td className="voucher-code">{voucher.code}</td>
-                    <td>{voucher.description ?? "—"}</td>
-                    <td>{voucher.discount_type === "percent"
-                      ? `${Number(voucher.discount_value)}%`
-                      : formatMoney(voucher.discount_value)}</td>
-                    <td>{formatMoney(voucher.min_order_value)}</td>
-                    <td>{voucher.quantity ?? "Không giới hạn"}</td>
-                    <td>{new Date(voucher.expires_at).toLocaleString("vi-VN")}</td>
-                  </tr>
-                ))}
-                {vouchers.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-muted py-5">
-                    Hiện chưa có voucher online đang hiệu lực.
-                  </td></tr>
-                )}
-              </tbody>
-            </Table>
-          )}
-        </Card.Body>
-      </Card>
+  return (
+    <section className="hs-voucher-page">
+      <AdminPageHeader description="Danh sách chỉ đọc; điều kiện và lượt dùng luôn được xác minh lại khi checkout." eyebrow="Khuyến mãi" title="Voucher hoạt động" />
+      <AdminToolbar onClear={() => setSearch("")} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Mã hoặc mô tả voucher" searchValue={search} />
+      <DataTableShell caption="Danh sách voucher hoạt động" empty={filtered.length === 0} error={error} loading={loading} onRetry={() => void load()}>
+        <thead><tr><th scope="col">Mã</th><th scope="col">Mô tả</th><th scope="col">Ưu đãi</th><th scope="col">Đơn tối thiểu</th><th scope="col">Lượt còn lại</th><th scope="col">Hết hạn</th></tr></thead>
+        <tbody>{filtered.map((voucher) => {
+          const minOrder = formatV2Money(voucher.min_order_value);
+          const expired = new Date(voucher.expires_at).getTime() < Date.now();
+          return <tr key={voucher.id}><td><div className="hs-voucher-page__code"><FaTicketAlt /><code>{voucher.code}</code></div></td><td>{voucher.description ?? "—"}</td><td><strong>{formatVoucherValue(voucher)}</strong></td><td>{minOrder ? `${minOrder} ₫` : "—"}</td><td>{voucher.quantity ?? "Không giới hạn"}</td><td><StatusBadge status={expired ? "danger" : "success"}>{expired ? "Đã hết hạn" : formatDateTime(voucher.expires_at)}</StatusBadge></td></tr>;
+        })}</tbody>
+      </DataTableShell>
     </section>
   );
 };

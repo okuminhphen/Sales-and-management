@@ -1,31 +1,47 @@
 export interface BranchDto {
-  id: number;
-  code?: string | null;
+  id: string;
+  code: string;
   name: string;
   address: string;
-  phone: string;
-  email: string;
-  type: string;
-  managerId?: number | null;
+  phone: string | null;
+  email: string | null;
+  type: "central" | "branch";
+  managerEmployeeId: string | null;
 }
 
-export type BranchInput = Pick<
-  BranchDto,
-  "name" | "address" | "phone" | "email" | "type"
->;
+/** Public, allowlisted branch details for customer store-pickup selection. */
+export type PickupBranchDto = Pick<BranchDto, "id" | "name" | "address" | "type">;
+
+export interface BranchUpdateInput {
+  name: string;
+  address: string;
+  phone: string | null;
+  email: string | null;
+  type: "central" | "branch";
+}
+
+export interface BranchCreateInput extends BranchUpdateInput {
+  code: string;
+}
+
+export type BranchInput = BranchCreateInput | BranchUpdateInput;
 
 export interface EmployeeDto {
-  id: number;
-  code?: string | null;
-  adminId?: number | null;
-  branchId: number;
-  name: string;
-  position: string;
-  phone: string;
-  email: string;
-  salary?: string | number | null;
-  status: string;
-  hiredAt?: string | null;
+  id: string;
+  accountId: string | null;
+  branchId: string;
+  code: string;
+  fullName: string;
+  position: string | null;
+  phone: string | null;
+  email: string | null;
+  salary: string | null;
+  status: "active" | "inactive";
+  hiredAt: string | null;
 }
 
-export type EmployeeInput = Omit<EmployeeDto, "id" | "code" | "hiredAt">;
+export type CreateEmployeeInput = Omit<EmployeeDto, "id" | "status" | "salary" | "hiredAt"> & Partial<Pick<EmployeeDto, "salary" | "hiredAt">>;
+export type UpdateEmployeeInput = Partial<Pick<
+  EmployeeDto,
+  "fullName" | "position" | "phone" | "email" | "salary" | "hiredAt"
+>>;

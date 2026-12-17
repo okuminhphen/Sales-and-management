@@ -1,346 +1,130 @@
-// @ts-nocheck
-import "./Login.scss";
-import { useNavigate } from "react-router-dom";
-import { useState } from "react";
-import { toast } from "react-toastify";
-import { useDispatch, useSelector } from "react-redux";
-import {
-  FaUserAlt,
-  FaLock,
-  FaSignInAlt,
-  FaUserPlus,
-  FaTshirt,
-  FaBed,
-  FaMoon,
-  FaShoppingBag,
-} from "react-icons/fa";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { TokenResponse } from "@react-oauth/google";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
+import { FaArrowRight, FaCheck, FaShoppingBag } from "react-icons/fa";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
-import { loginByUser, logout, setUser } from "../../store/slices/userSlice";
-import { fetchCart } from "../../store/slices/cartSlice";
-import { loginWithGoogle } from "../../services/authService";
 import { GOOGLE_OAUTH_ENABLED, RECAPTCHA_ENABLED } from "../../config/auth";
+import { loginWithGoogle } from "../../services/authService";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { fetchCart } from "../../store/slices/cartSlice";
+import { loginByUser, logout, setUser } from "../../store/slices/userSlice";
 import { GoogleOAuthButton } from "../Auth/GoogleOAuthButton";
+import FormField from "../storefront/FormField/FormField";
+import { Button } from "../ui";
+import "./Login.scss";
+import { mergeGuestCart } from "../../services/guestCartMerge";
+import { customerReturnPath, customerReturnState } from "../../utils/customerReturnPath";
 
-const Login = (props) => {
+interface FieldErrors { emailOrPhone?: string; password?: string }
+
+const Login = () => {
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
-  const { loading } = useSelector((state: any) => state.user);
+  const location = useLocation();
+  const returnPath = customerReturnPath(location.state);
   const { executeRecaptcha } = useGoogleReCaptcha();
-  const goToRegister = () => {
-    navigate("/register");
-  };
-
+  const { loading, error: storeError } = useAppSelector((state) => state.user);
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitBusy = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const active = useRef(false);
+  const loginTask = useRef<{ abort: () => void } | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; loginTask.current?.abort(); };
+  }, []);
 
-  // const [showOtp, setShowOtp] = useState(false);
-  // const [tempUser, setTempUser] = useState({});
-  // const [otp, setOtp] = useState("");
-
-  const defaultValidInput = {
-    isValidEmailOrPhone: true,
-    isValidPassword: true,
+  const completeLogin = async (userId: string, token: string) => {
+    const ownsSession = () => active.current && sessionStorage.getItem("token") === token;
+    if (!ownsSession()) return;
+    try { await mergeGuestCart(userId); }
+    catch { if (ownsSession()) toast.warning("Đã đăng nhập. Một phần giỏ khách chưa gộp được và vẫn được giữ trên thiết bị; kiểm tra lại giỏ hàng."); }
+    if (!ownsSession()) return;
+    void dispatch(fetchCart());
+    navigate(returnPath, { replace: true });
   };
 
-  const [objValidInput, setObjValidInput] = useState(defaultValidInput);
-
-  const handleGoogleSuccess = async (credentialResponse: TokenResponse) => {
-    try {
-      if (RECAPTCHA_ENABLED && !executeRecaptcha) {
-        toast.error("Recaptcha not yet loaded");
-        return;
-      }
-
-      const response = await loginWithGoogle(credentialResponse);
-      if (!response && !response.data) {
-        toast.error("Failed to login with gg");
-        return;
-      }
-
-      toast.success("Login successful!");
-      dispatch(setUser(response.data.DT));
-      dispatch(fetchCart());
-      navigate("/");
-      // setTempUser(response.data.DT);
-      // const sendOTPResponse = await sendOTP(response.data.DT.email);
-
-      // if (!sendOTPResponse && !sendOTPResponse.data) {
-      //   toast.error("send otp error");
-      //   return;
-      // } else {
-      //   toast.success("send otp success");
-      // }
-    } catch (error) {
-      console.log(error);
-      toast.error("Google login failed!");
-    }
+  const validate = (): boolean => {
+    const next: FieldErrors = {};
+    if (!emailOrPhone.trim()) next.emailOrPhone = "Vui lòng nhập email hoặc số điện thoại.";
+    if (!password) next.password = "Vui lòng nhập mật khẩu.";
+    setFieldErrors(next);
+    return Object.keys(next).length === 0;
   };
-  // const handleSendOtp = async () => {
-  //   try {
-  //     if (!otp) {
-  //       toast.error("Vui lòng nhập OTP");
-  //       return;
-  //     }
 
-  //     const response = await verifyOTP(otp, tempUser.email);
-  //     if (!response && !response.data) {
-  //       toast.error("Failed to verify");
-  //       return;
-  //     }
-  //     if (+response.data.EC === 0) {
-  //       toast.success("Login successful!");
-  //       dispatch(setUser(tempUser));
-  //       dispatch(fetchCart());
-  //       navigate("/");
-  //     }
-  //   } catch (error) {
-  //     toast.error("Không thể gửi OTP");
-  //   }
-  // };
-  const handleLogin = async () => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitBusy.current) return;
+    setSubmitError(null);
+    if (!validate()) return;
     if (RECAPTCHA_ENABLED && !executeRecaptcha) {
-      toast.error("Recaptcha not yet loaded");
+      setSubmitError("Xác minh bảo mật chưa sẵn sàng. Vui lòng thử lại.");
       return;
     }
-
-    const recaptchaToken = RECAPTCHA_ENABLED
-      ? await executeRecaptcha!("login")
-      : undefined;
-
-    await dispatch(logout());
-    setObjValidInput(defaultValidInput);
-    if (!emailOrPhone) {
-      toast.error("Please enter email or phone");
-      setObjValidInput({ ...defaultValidInput, isValidEmailOrPhone: false });
-      return;
-    }
-    if (!password) {
-      toast.error("Please enter password");
-      setObjValidInput({ ...defaultValidInput, isValidPassword: false });
-      return;
-    }
-
-    const resultAction = await dispatch(
-      loginByUser({ emailOrPhone, password, recaptchaToken })
-    );
-
-    if (loginByUser.fulfilled.match(resultAction)) {
-      toast.success("Login successful!");
-      dispatch(fetchCart());
-      navigate("/");
-    } else {
-      toast.error("Login failed!");
+    submitBusy.current = true; setSubmitting(true);
+    try {
+      const recaptchaToken = RECAPTCHA_ENABLED ? await executeRecaptcha!("login") : undefined;
+      if (!active.current) return;
+      dispatch(logout());
+      const task = dispatch(loginByUser({ emailOrPhone: emailOrPhone.trim(), password, recaptchaToken }));
+      loginTask.current = task;
+      const result = await task;
+      if (!active.current) return;
+      if (!loginByUser.fulfilled.match(result)) {
+        setSubmitError(typeof result.payload === "string" ? result.payload : "Đăng nhập thất bại.");
+        return;
+      }
+      await completeLogin(result.payload.userId, result.payload.token);
+    } catch {
+      if (active.current) setSubmitError("Không thể đăng nhập. Vui lòng thử lại.");
+    } finally {
+      loginTask.current = null;
+      submitBusy.current = false; if (active.current) setSubmitting(false);
     }
   };
-  const handlePressEnter = (e) => e.key === "Enter" && handleLogin();
+
+  const handleGoogleSuccess = async (credential: TokenResponse) => {
+    if (submitBusy.current) return;
+    submitBusy.current = true; setSubmitting(true);
+    try {
+      const response = await loginWithGoogle(credential);
+      if (!active.current) return;
+      dispatch(setUser(response.data.DT));
+      await completeLogin(response.data.DT.userId, response.data.DT.token);
+    } catch {
+      if (active.current) toast.error("Không thể đăng nhập bằng Google.");
+    } finally {
+      submitBusy.current = false; if (active.current) setSubmitting(false);
+    }
+  };
 
   return (
-    <div className="login-container py-4">
-      <div className="container">
-        <div className="row justify-content-center">
-          <div className="col-md-9">
-            <div className="card border-0 shadow">
-              <div className="row g-0">
-                {/* Banner section */}
-                <div className="col-md-5 d-none d-md-block">
-                  <div className="banner-section h-100 text-white d-flex flex-column justify-content-center p-4 rounded-start">
-                    <div className="position-relative">
-                      <div className="mb-4">
-                        <FaShoppingBag className="fs-1 mb-2" />
-                        <h2 className="brand mb-1">HappyShop</h2>
-                        <p className="details mb-3">
-                          Thời trang thoải mái - Phong cách mỗi ngày
-                        </p>
-                      </div>
-
-                      <div className="mb-3">
-                        <p className="fs-6 fw-light mb-2">
-                          Sản phẩm chúng tôi cam kết:
-                        </p>
-                        <div className="d-flex align-items-center mb-2">
-                          <div className="bg-white bg-opacity-25 p-1 rounded-circle me-2">
-                            <FaTshirt className="fs-6" />
-                          </div>
-                          <span className="small">Chất liệu cao cấp</span>
-                        </div>
-                        <div className="d-flex align-items-center mb-2">
-                          <div className="bg-white bg-opacity-25 p-1 rounded-circle me-2">
-                            <FaBed className="fs-6" />
-                          </div>
-                          <span className="small">Thiết kế thoải mái</span>
-                        </div>
-                        <div className="d-flex align-items-center">
-                          <div className="bg-white bg-opacity-25 p-1 rounded-circle me-2">
-                            <FaMoon className="fs-6" />
-                          </div>
-                          <span className="small">Phong cách tự tin</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Login form section */}
-                <div className="col-md-7">
-                  <div className="card-body p-3 p-md-4">
-                    <div className="text-center d-md-none mb-3">
-                      <FaShoppingBag className="text-primary fs-1 mb-2" />
-                      <h3 className="brand">HappyShop</h3>
-                      <p className="text-muted small">
-                        Thời trang thoải mái - Phong cách mỗi ngày
-                      </p>
-                    </div>
-
-                    <div className="d-flex align-items-center mb-3">
-                      <FaUserAlt className="text-primary me-2" />
-                      <span className="h4 fw-bold mb-0">Đăng nhập</span>
-                    </div>
-
-                    <p className="text-muted small mb-3">
-                      Đăng nhập để mua sắm quần áo chất lượng cao
-                    </p>
-
-                    <div className="form-section">
-                      <div className="form-floating mb-3">
-                        <input
-                          type="text"
-                          className={`form-control form-control-sm ${
-                            !objValidInput.isValidEmailOrPhone
-                              ? "is-invalid"
-                              : ""
-                          }`}
-                          id="floatingEmail"
-                          placeholder="Email or Phone"
-                          value={emailOrPhone}
-                          onChange={(event) =>
-                            setEmailOrPhone(event.target.value)
-                          }
-                        />
-                        <label htmlFor="floatingEmail">
-                          <FaUserAlt className="me-2" />
-                          Email hoặc Số điện thoại
-                        </label>
-                        {!objValidInput.isValidEmailOrPhone && (
-                          <div className="invalid-feedback">
-                            Vui lòng nhập email hoặc số điện thoại
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="form-floating mb-3">
-                        <input
-                          type="password"
-                          className={`form-control form-control-sm ${
-                            !objValidInput.isValidPassword ? "is-invalid" : ""
-                          }`}
-                          id="floatingPassword"
-                          placeholder="Password"
-                          value={password}
-                          onChange={(event) => setPassword(event.target.value)}
-                          onKeyDown={(event) => handlePressEnter(event)}
-                        />
-                        <label htmlFor="floatingPassword">
-                          <FaLock className="me-2" />
-                          Mật khẩu
-                        </label>
-                        {!objValidInput.isValidPassword && (
-                          <div className="invalid-feedback">
-                            Vui lòng nhập mật khẩu
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="form-check mb-3">
-                        <input
-                          className="form-check-input"
-                          type="checkbox"
-                          id="rememberMe"
-                        />
-                        <label
-                          className="form-check-label"
-                          htmlFor="rememberMe"
-                        >
-                          Ghi nhớ đăng nhập
-                        </label>
-                      </div>
-
-                      {/* <div className="recaptcha-container">
-                        <ReCAPTCHA
-                          sitekey={siteKey}
-                          onChange={handleRecaptchaChange}
-                        />
-                      </div> */}
-
-                      <div className="d-grid mb-3">
-                        <button
-                          className="btn btn-primary py-2"
-                          onClick={handleLogin}
-                          disabled={loading}
-                        >
-                          <FaSignInAlt className="me-2" />
-                          {loading ? "Đang đăng nhập..." : "Đăng nhập"}
-                        </button>
-                      </div>
-
-                      {/*{showOtp && (
-                        <>
-                          <div className="form-floating mb-3">
-                            <input
-                              type="text"
-                              className="form-control form-control-sm"
-                              placeholder="Nhập mã OTP"
-                              value={otp}
-                              onChange={(e) => setOtp(e.target.value)}
-                            />
-                            <label>Nhập mã OTP</label>
-                          </div>
-
-                          <div className="d-grid mb-3">
-                            <button
-                              className="btn btn-success py-2"
-                              onClick={handleSendOtp}
-                            >
-                              Xác minh OTP
-                            </button>
-                          </div>
-                        </>
-                      )}*/}
-
-                      {GOOGLE_OAUTH_ENABLED && (
-                        <>
-                          <div className="divider">
-                            <p>HOẶC</p>
-                          </div>
-
-                          <div className="social-login-buttons d-grid gap-2 mb-3">
-                            <GoogleOAuthButton
-                              label="Đăng nhập bằng Google"
-                              errorMessage="Google login failed!"
-                              onSuccess={handleGoogleSuccess}
-                            />
-                          </div>
-                        </>
-                      )}
-
-                      <div className="d-grid">
-                        <button
-                          className="btn btn-outline-primary py-2"
-                          onClick={() => goToRegister()}
-                        >
-                          <FaUserPlus className="me-2" />
-                          Tạo tài khoản mới
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="hs-auth-page">
+      <aside className="hs-auth-page__story">
+        <Link aria-label="HappyShop — Trang chủ" className="hs-auth-page__brand" to="/"><span>Happy</span>Shop</Link>
+        <div><p className="hs-auth-page__eyebrow">Welcome back</p><h2>Phong cách của bạn đang chờ</h2><p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p></div>
+        <ul><li><FaCheck aria-hidden="true" /> Theo dõi đơn hàng rõ ràng</li><li><FaCheck aria-hidden="true" /> Mua sắm nhanh hơn</li><li><FaCheck aria-hidden="true" /> Trải nghiệm cá nhân hóa</li></ul>
+      </aside>
+      <main className="hs-auth-page__panel">
+        <div className="hs-auth-page__form-wrap">
+          <p className="hs-auth-page__eyebrow">Tài khoản HappyShop</p>
+          <h1>Đăng nhập</h1>
+          <p className="hs-auth-page__intro">Chào mừng bạn trở lại.</p>
+          {(submitError || storeError) && <div className="hs-auth-page__error" role="alert">{submitError || storeError}</div>}
+          <form noValidate onSubmit={handleLogin}>
+            <FormField autoComplete="username" error={fieldErrors.emailOrPhone} label="Email hoặc số điện thoại" name="emailOrPhone" onChange={(event) => { setEmailOrPhone(event.target.value); setFieldErrors((current) => ({ ...current, emailOrPhone: undefined })); }} placeholder="ban@example.com" value={emailOrPhone} />
+            <FormField autoComplete="current-password" error={fieldErrors.password} label="Mật khẩu" name="password" onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: undefined })); }} type="password" value={password} />
+            <Button loading={loading || submitting} size="lg" type="submit"><FaShoppingBag aria-hidden="true" /> Đăng nhập</Button>
+          </form>
+          {GOOGLE_OAUTH_ENABLED && <div className="hs-auth-page__oauth"><span>Hoặc</span><GoogleOAuthButton errorMessage="Không thể đăng nhập bằng Google." label="Đăng nhập bằng Google" onSuccess={handleGoogleSuccess} /></div>}
+          <p className="hs-auth-page__switch">Chưa có tài khoản? <Link to="/register" state={customerReturnState(location.state)}>Tạo tài khoản <FaArrowRight aria-hidden="true" /></Link></p>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

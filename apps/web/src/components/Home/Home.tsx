@@ -1,339 +1,249 @@
-// @ts-nocheck
-import "./Home.scss";
-import { useDispatch, useSelector } from "react-redux";
-import { fetchProducts } from "../../store/slices/productSlice";
-import React, { useEffect, useState } from "react";
-import { Container, Button, Card, Row, Col, Badge } from "react-bootstrap";
-import "bootstrap/dist/css/bootstrap.min.css";
-import { useNavigate } from "react-router-dom";
-import banner from "../../assets/banner.jpg";
-import { Carousel } from "react-bootstrap";
-import { FaArrowRight, FaShippingFast, FaEnvelope } from "react-icons/fa";
+import { useEffect, useRef, useState } from "react";
+import {
+  FaArrowRight,
+  FaExchangeAlt,
+  FaHeadset,
+  FaLeaf,
+  FaShippingFast,
+} from "react-icons/fa";
+import { Link } from "react-router-dom";
+
+import defaultHero from "../../assets/banner.jpg";
 import { getActiveBannerService } from "../../services/bannerService";
-import { toast } from "react-toastify";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { fetchProducts } from "../../store/slices/productSlice";
+import type { ProductDto } from "../../types/catalog";
+import { Button, FeedbackState } from "../ui";
+import ProductCard, {
+  firstImageUrl,
+} from "../storefront/ProductCard/ProductCard";
+import "./StoreHome.scss";
 
-const Home = () => {
-  const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
-  const { products, status, error } = useSelector((state: any) => state.product);
-  const [banners, setBanners] = useState([]);
-  useEffect(() => {
-    if (status === "idle") {
-      dispatch(fetchProducts());
-    }
-  }, [status, dispatch]);
-  useEffect(() => {
-    const fetchBanners = async () => {
-      try {
-        const response = await getActiveBannerService();
+type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
 
-        const parsed = response.data.DT.map((banner) => ({
-          ...banner,
-          image:
-            typeof banner.image === "string"
-              ? JSON.parse(banner.image)
-              : banner.image,
-        }));
+interface HeroContent {
+  imageUrl: string;
+  name: string;
+  url: string;
+}
 
-        setBanners(parsed);
-      } catch (error) {
-        console.error("Lỗi khi lấy banner:", error);
-        toast.error("Không thể lấy danh sách banner.");
-      }
-    };
+interface HomeViewProps {
+  onRetry?: () => void;
+  error: string | null;
+  hero: HeroContent | null;
+  products: ProductDto[];
+  status: RequestStatus;
+}
 
-    fetchBanners();
-  }, []);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-  if (status === "loading") return <p>Loading...</p>;
-  if (status === "failed") return <p>Error: {error}</p>;
+const normalizeInternalPath = (value: unknown): string => {
+  if (typeof value !== "string" || !value.startsWith("/") || /[\\\u0000-\u001f]/.test(value)) return "/products";
+  try { return new URL(value, "https://happyshop.invalid").origin === "https://happyshop.invalid" ? value : "/products"; }
+  catch { return "/products"; }
+};
 
-  const getProductImages = (images) => {
-    if (!images) return [];
-    let parsedImages = [];
-
-    try {
-      parsedImages = JSON.parse(images);
-      if (typeof parsedImages === "string") {
-        parsedImages = JSON.parse(parsedImages);
-      }
-    } catch (error) {
-      console.error("Lỗi parse JSON:", error);
-      return [];
-    }
-
-    if (!Array.isArray(parsedImages)) return [];
-
-    return parsedImages
-      .map((item) => {
-        if (!item) return null;
-        if (typeof item === "string") {
-          return { url: item };
-        }
-        if (item.url) {
-          return { url: item.url };
-        }
-        return null;
-      })
-      .filter(Boolean);
+const normalizeHero = (value: unknown): HeroContent | null => {
+  if (!isRecord(value)) return null;
+  const imageUrl = firstImageUrl(value.image);
+  if (!imageUrl) return null;
+  return {
+    imageUrl,
+    name:
+      typeof value.name === "string" && value.name.trim()
+        ? value.name.trim()
+        : "Sản phẩm HappyShop",
+    url: normalizeInternalPath(value.url),
   };
+};
 
-  const features = [
-    {
-      title: "Chính sách đổi trả dễ dàng",
-      description: "Chúng tôi cung cấp chính sách đổi trả đơn giản",
-      image:
-        "https://storage.googleapis.com/a1aa/image/2CGMyx7fyTDulaPJHARdvWZ_zQiBE-rLw1tg2UnQLaQ.jpg",
-      alt: "Icon representing easy exchange policy",
-    },
-    {
-      title: "Chính sách hoàn trả 7 ngày",
-      description:
-        "Chúng tôi cung cấp chính sách hoàn trả miễn phí trong 7 ngày",
-      image:
-        "https://storage.googleapis.com/a1aa/image/k8AwidVjew1i_xx08ROkpZ-jKPkxRG0ofvtngy36364.jpg",
-      alt: "Icon representing 7 days return policy",
-    },
-    {
-      title: "Hỗ trợ khách hàng tốt nhất",
-      description: "Chúng tôi cung cấp hỗ trợ khách hàng 24/7",
-      image:
-        "https://storage.googleapis.com/a1aa/image/6egWY7aDLqb4L75DRuOxno1hkTs-3iU_Lt5RurBujk0.jpg",
-      alt: "Icon representing best customer support",
-    },
-  ];
+const fallbackHero: HeroContent = {
+  imageUrl: defaultHero,
+  name: "Sản phẩm của HappyShop",
+  url: "/products",
+};
+
+export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewProps) => {
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const activeHero = hero ?? fallbackHero;
+  const heroImage = !failedImages.includes(activeHero.imageUrl) ? activeHero.imageUrl : !failedImages.includes(defaultHero) ? defaultHero : null;
+
+  if (status === "idle" || status === "loading") {
+    return (
+      <div className="hs-home hs-home__state">
+        <FeedbackState
+          message="Vui lòng đợi trong khi tải danh mục sản phẩm."
+          state="loading"
+          title="Đang chuẩn bị cửa hàng"
+        />
+      </div>
+    );
+  }
+
+  if (status === "failed") {
+    return (
+      <div className="hs-home hs-home__state">
+        <FeedbackState
+          action={onRetry && <Button onClick={onRetry}>Thử tải lại sản phẩm</Button>}
+          message={error ?? "Vui lòng kiểm tra kết nối và thử lại."}
+          state="error"
+          title="Không thể tải sản phẩm"
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="home-container">
-      <Container fluid className="p-0">
-        {/* Enhanced Banner Carousel */}
-        <div className="banner-carousel-container">
-          <Carousel slide interval={3000} className="main-carousel">
-            {banners.map((banner) => (
-              <Carousel.Item
-                key={banner.id}
-                onClick={() => navigate(banner.url)}
-                style={{ cursor: "pointer" }}
-              >
-                <div className="carousel-image-container">
-                  <img
-                    className="d-block w-100"
-                    src={banner.image?.url || ""}
-                    alt={banner.name}
-                    style={{ objectFit: "cover", height: "600px" }}
-                  />
-                  <div className="carousel-overlay"></div>
-                </div>
-                <Carousel.Caption className="carousel-caption-enhanced">
-                  <h2
-                    className="banner-title"
-                    style={{
-                      fontSize: "2rem",
-                      marginBottom: "1rem",
-                      transform: "translateY(20px)",
-                    }}
-                  >
-                    {banner.name}
-                  </h2>
-                </Carousel.Caption>
-              </Carousel.Item>
-            ))}
-          </Carousel>
+    <div className="hs-home">
+      <section className="hs-home__hero">
+        <div className="hs-home__hero-copy">
+          <p className="hs-home__eyebrow">HappyShop · Everyday style</p>
+          <h1>Phong cách cho từng ngày thật vui</h1>
+          <p>
+            Khám phá những thiết kế dễ mặc, vừa vặn và linh hoạt — được chọn để
+            bạn tự tin từ ngày thường đến những dịp đáng nhớ.
+          </p>
+          <div className="hs-home__hero-actions">
+            <Link className="hs-home__primary-link" to={activeHero.url}>
+              Xem sản phẩm <FaArrowRight aria-hidden="true" />
+            </Link>
+            <Link className="hs-home__text-link" to="/about">
+              Câu chuyện HappyShop
+            </Link>
+          </div>
         </div>
-      </Container>
+        <Link className="hs-home__hero-media" to={activeHero.url}>
+          {heroImage ? <img
+            alt={activeHero.name}
+            fetchPriority="high"
+            onError={() => setFailedImages(current => [...current, heroImage])}
+            src={heroImage}
+          /> : <div className="hs-home__hero-placeholder" role="img" aria-label={`Chưa có ảnh cho ${activeHero.name}`} />}
+          <span>{activeHero.name}</span>
+        </Link>
+      </section>
 
-      <section className="py-12" style={{ background: "#f8f9fa" }}>
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-8 px-4">
-          {/* Left text */}
-          <div className="flex-1 space-y-4">
-            <h1 className="text-4xl md:text-5xl font-bold text-gray-800">
-              Hàng Mới Về
-            </h1>
-            <p className="text-gray-600 leading-relaxed">
-              Khám phá những xu hướng và phong cách mới nhất được thêm vào bộ
-              sưu tập của chúng tôi. Hãy là người đầu tiên khám phá những sản
-              phẩm mới và tìm kiếm món đồ yêu thích tiếp theo của bạn!
-            </p>
-            <button
-              onClick={() => navigate("/products")}
-              className="inline-flex items-center gap-2 bg-black text-white px-6 py-3 rounded-md hover:bg-gray-800 transition"
-            >
-              <span>MUA NGAY</span>
-              <FaArrowRight />
-            </button>
+      <section className="hs-home__section" aria-labelledby="home-collections-title">
+        <div className="hs-home__section-heading">
+          <div>
+            <p className="hs-home__eyebrow">Chọn theo cảm hứng</p>
+            <h2 id="home-collections-title">Ba cách làm mới tủ đồ</h2>
           </div>
-
-          {/* Right image */}
-          <div className="flex-1 relative group overflow-hidden rounded-lg shadow-lg">
-            <img
-              src={banner}
-              alt="Hàng Mới Về"
-              className="w-full h-96 object-cover transform group-hover:scale-105 transition duration-500"
-            />
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-              <button
-                onClick={() => navigate("/products")}
-                className="bg-white text-black font-semibold px-6 py-2 rounded-full"
-              >
-                Khám Phá Ngay
-              </button>
-            </div>
-          </div>
+          <Link className="hs-home__text-link" to="/products">Xem tất cả</Link>
+        </div>
+        <div className="hs-home__collections">
+          <Link to="/products">
+            <img alt="Sản phẩm của HappyShop" loading="lazy" src={defaultHero} />
+            <span><small>01</small> Xem toàn bộ sản phẩm</span>
+          </Link>
+          <Link to="/products?sort=name-asc">
+            <img alt="Khám phá danh mục sản phẩm" loading="lazy" src={defaultHero} />
+            <span><small>02</small> Khám phá theo tên</span>
+          </Link>
+          <Link to="/products?sort=price-asc">
+            <img alt="Tìm sản phẩm theo mức giá" loading="lazy" src={defaultHero} />
+            <span><small>03</small> Chọn theo mức giá</span>
+          </Link>
         </div>
       </section>
 
-      {/* Product Sections with Enhanced Cards */}
-      <div className="py-5" style={{ background: "#ffffff" }}>
-        <Container>
-          <div className="section-heading text-center mb-5">
-            <h2 className="display-5 fw-bold">BỘ SƯU TẬP MỚI NHẤT</h2>
-            <div className="heading-underline mx-auto"></div>
+      <section className="hs-home__section hs-home__section--products" aria-labelledby="home-featured-title">
+        <div className="hs-home__section-heading">
+          <div>
+            <p className="hs-home__eyebrow">Khám phá cửa hàng</p>
+            <h2 id="home-featured-title">Sản phẩm tại HappyShop</h2>
           </div>
-
-          <div className="product-grid">
-            {products.slice(0, 10).map((product) => {
-              const images = getProductImages(product.images);
-              return (
-                <Card
-                  key={product.id}
-                  className="product-card shadow-sm border-0 h-100"
-                  onClick={() => navigate(`/product/${product.id}`)}
-                  style={{ cursor: "pointer" }}
-                >
-                  <div className="card-img-wrapper">
-                    <div style={{ height: "250px", overflow: "hidden" }}>
-                      <Card.Img
-                        variant="top"
-                        src={images[0]?.url || ""}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          objectFit: "cover",
-                          transition: "transform 0.5s ease",
-                        }}
-                        className="product-image"
-                      />
-                    </div>
-                    <div className="card-hover-overlay">
-                      <Button variant="light" className="quick-view-btn">
-                        Xem Chi Tiết
-                      </Button>
-                    </div>
-                  </div>
-                  <Card.Body className="text-center">
-                    <Card.Title className="product-title">
-                      {product.name}
-                    </Card.Title>
-                    <Card.Text className="product-price fw-bold">
-                      {product.price.toLocaleString()} VND
-                    </Card.Text>
-                  </Card.Body>
-                </Card>
-              );
-            })}
-          </div>
-
-          <div className="text-center mt-4">
-            <Button
-              variant="outline-dark"
-              size="lg"
-              onClick={() => navigate("/products")}
-              className="view-all-btn"
-            >
-              XEM TẤT CẢ
-            </Button>
-          </div>
-        </Container>
-      </div>
-
-      <Container className="py-5">
-        <div className="section-heading text-center mb-5">
-          <h2 className="display-5 fw-bold">SẢN PHẨM BÁN CHẠY</h2>
-          <div className="heading-underline mx-auto"></div>
-          <p className="lead text-muted mt-3">
-            Những sản phẩm phổ biến nhất của chúng tôi dựa trên doanh số
-          </p>
+          <Link className="hs-home__text-link" to="/products">Xem toàn bộ sản phẩm</Link>
         </div>
-
-        <div className="product-grid">
-          {products.slice(0, 10).map((product, index) => {
-            const images = getProductImages(product.images);
-            return (
-              <Card
+        {products.length > 0 ? (
+          <div className="hs-home__product-grid">
+            {products.slice(0, 8).map((product, index) => (
+              <ProductCard
                 key={product.id}
-                className="product-card shadow-sm border-0 h-100"
-                onClick={() => navigate(`/product/${product.id}`)}
-                style={{ cursor: "pointer" }}
-              >
-                {index < 3 && (
-                  <Badge
-                    bg="danger"
-                    className="position-absolute top-0 start-0 m-2 z-index-1 px-2 py-1"
-                  >
-                    Top {index + 1}
-                  </Badge>
-                )}
-                <div className="card-img-wrapper">
-                  <div style={{ height: "250px", overflow: "hidden" }}>
-                    <Card.Img
-                      variant="top"
-                      src={images[0]?.url || ""}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                        transition: "transform 0.5s ease",
-                      }}
-                      className="product-image"
-                    />
-                  </div>
-                  <div className="card-hover-overlay">
-                    <Button variant="light" className="quick-view-btn">
-                      Xem Chi Tiết
-                    </Button>
-                  </div>
-                </div>
-                <Card.Body className="text-center">
-                  <Card.Title className="product-title">
-                    {product.name}
-                  </Card.Title>
-                  <Card.Text className="product-price fw-bold">
-                    {product.price.toLocaleString()} VND
-                  </Card.Text>
-                </Card.Body>
-              </Card>
-            );
-          })}
-        </div>
-      </Container>
-
-      {/* Enhanced Features Section */}
-      <div className="py-5" style={{ background: "#f8f9fa" }}>
-        <Container>
-          <Row className="text-center mb-5 g-4">
-            {features.map((feature, index) => (
-              <Col
-                key={index}
-                md={4}
-                className="d-flex flex-column align-items-center feature-card"
-              >
-                <div className="feature-icon-container mb-3">
-                  <img
-                    src={feature.image}
-                    alt={feature.alt}
-                    width="64"
-                    height="64"
-                  />
-                </div>
-                <h3 className="fs-4 fw-bold mb-2">{feature.title}</h3>
-                <p className="text-muted px-4">{feature.description}</p>
-              </Col>
+                priority={index < 2}
+                product={product}
+              />
             ))}
-          </Row>
-        </Container>
-      </div>
+          </div>
+        ) : (
+          <FeedbackState
+            message="Các sản phẩm mới sẽ sớm xuất hiện tại đây."
+            state="empty"
+            title="Chưa có sản phẩm nổi bật"
+          />
+        )}
+      </section>
+
+      <section className="hs-home__story">
+        <img alt="Phong cách đời thường cùng HappyShop" loading="lazy" src={defaultHero} />
+        <div>
+          <p className="hs-home__eyebrow">Mua ít hơn, mặc nhiều hơn</p>
+          <h2>Những món đồ đi cùng bạn lâu dài</h2>
+          <p>
+            Chúng tôi ưu tiên phom dáng linh hoạt, bảng màu dễ phối và trải nghiệm
+            chọn kích thước rõ ràng để mỗi lần mua sắm đều nhẹ nhàng hơn.
+          </p>
+          <Link className="hs-home__primary-link" to="/about">
+            Hiểu thêm về chúng tôi <FaArrowRight aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="hs-home__benefits" aria-label="Cam kết dịch vụ">
+        <article><FaShippingFast aria-hidden="true" /><h2>Nhận tại cửa hàng</h2><p>Chọn điểm nhận và theo dõi trạng thái đơn trong tài khoản.</p></article>
+        <article><FaExchangeAlt aria-hidden="true" /><h2>Kiểm tra đơn hàng</h2><p>Xem lại sản phẩm và thông tin thanh toán trong lịch sử đơn.</p></article>
+        <article><FaHeadset aria-hidden="true" /><h2>Hỗ trợ trực tuyến</h2><p>Mở cửa sổ hỗ trợ để gửi câu hỏi về sản phẩm và đơn hàng.</p></article>
+        <article><FaLeaf aria-hidden="true" /><h2>Lựa chọn có chủ đích</h2><p>Thiết kế dễ phối, phù hợp với nhiều khoảnh khắc.</p></article>
+      </section>
+
+      <section className="hs-home__newsletter" aria-labelledby="newsletter-title">
+        <div>
+          <p className="hs-home__eyebrow">Khám phá HappyShop</p>
+          <h2 id="newsletter-title">Tìm lựa chọn phù hợp với bạn</h2>
+          <p>Xem sản phẩm hiện có hoặc liên hệ để được hỗ trợ.</p>
+        </div>
+        <Link className="hs-home__primary-link" to="/contact">Liên hệ HappyShop <FaArrowRight aria-hidden="true" /></Link>
+      </section>
     </div>
   );
 };
 
+const Home = () => {
+  const dispatch = useAppDispatch();
+  const { products, status, error } = useAppSelector((state) => state.product);
+  const [hero, setHero] = useState<HeroContent | null>(null);
+  const retryBusy = useRef(false);
+  const retry = async () => {
+    if (retryBusy.current || status === "loading") return;
+    retryBusy.current = true;
+    try { await dispatch(fetchProducts()).unwrap(); } catch { /* The store owns the visible error. */ }
+    finally { retryBusy.current = false; }
+  };
+
+  useEffect(() => {
+    if (status === "idle") void dispatch(fetchProducts());
+  }, [dispatch, status]);
+
+  useEffect(() => {
+    let active = true;
+    void getActiveBannerService()
+      .then((response) => {
+        const items: unknown = response.data?.DT;
+        if (!active || !Array.isArray(items)) return;
+        const normalized = items.map(normalizeHero).find(Boolean) ?? null;
+        setHero(normalized);
+      })
+      .catch(() => {
+        if (active) setHero(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return <HomeView error={error} hero={hero} products={products} status={status} onRetry={() => void retry()} />;
+};
+
 export default Home;
+export { normalizeHero, normalizeInternalPath };

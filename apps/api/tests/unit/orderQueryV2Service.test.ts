@@ -25,6 +25,17 @@ describe("V2 order query authorization", () => {
     };
     const service = new OrderQueryV2Service({ repository });
 
+    it("allows a registered CUSTOMER without role permission seed to read only its own orders", async () => {
+        scopes.length = 0;
+        const registered = { ...customer, grants: [{ roleCode: "CUSTOMER", scope: { type: "global" as const }, permissions: [] }] };
+        expect((await service.listOwn(registered, 1, 20)).kind).toBe("orders");
+        expect((await service.detail(registered, "11")).kind).toBe("order_not_found");
+        expect(scopes).toEqual([{ customerId: "10", branchIds: [] }, { customerId: "10", branchIds: [] }]);
+        expect((await service.listAll(registered, 1, 20)).kind).toBe("forbidden");
+        expect((await service.listBranch(registered, "20", 1, 20)).kind).toBe("forbidden");
+        expect((await service.listOwn({ ...registered, grants: [] }, 1, 20)).kind).toBe("forbidden");
+    });
+
     it("scopes customer reads to the DB-derived customer ID despite a GLOBAL customer grant", async () => {
         scopes.length = 0;
         expect((await service.listOwn(customer, 1, 20)).kind).toBe("orders");

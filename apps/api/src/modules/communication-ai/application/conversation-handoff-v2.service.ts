@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -76,7 +77,7 @@ export class ConversationHandoffV2Service {
             if (outcome.kind === "command_conflict") return { kind: "handoff_command_conflict" };
             if (outcome.kind === "version_conflict") return { kind: "handoff_version_conflict" };
             return outcome;
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.conversation-handoff", error);
             return { kind: "handoff_unavailable" };
         }
     }

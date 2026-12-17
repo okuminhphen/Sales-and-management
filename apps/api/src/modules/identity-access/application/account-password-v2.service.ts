@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { PasswordHasher } from "./password-hasher.js";
 import type { V2AccessContext } from "./access-context.js";
 
@@ -29,7 +30,7 @@ export class AccountPasswordV2Service {
             return await this.dependencies.repository.replacePasswordHash({
                 accountId: context.accountId, expectedHash: currentHash, nextHash,
             }) ? { kind: "password_changed" } : { kind: "password_change_conflict" };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.account-password", error);
             return { kind: "password_change_unavailable" };
         }
     }

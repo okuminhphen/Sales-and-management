@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -33,7 +34,7 @@ export class TransferClosureV2Service {
             if (!allowed) return { kind: "forbidden" };
             return await this.dependencies.repository.close(id, actorAccountId, branchId,
                 action, action === "rejected" ? normalizedNote : null);
-        } catch { return { kind: "transfer_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.transfer-closure", error); return { kind: "transfer_unavailable" }; }
     }
 
     cancel(context: V2AccessContext, id: unknown): Promise<TransferClosureResult> {

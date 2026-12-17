@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { randomUUID } from "node:crypto";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
@@ -46,15 +47,15 @@ export class CatalogProductMediaV2Service {
         }
         try {
             if (!await this.dependencies.repository.exists(id)) return { kind: "product_not_found" };
-        } catch { return { kind: "catalog_unavailable" }; }
+        } catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "catalog_unavailable" }; }
         const assets: MediaAsset[] = [];
         for (const file of files) {
             const publicId = `products/${randomUUID()}`;
             try { await this.dependencies.repository.reserveUpload(publicId); }
-            catch { return { kind: "catalog_unavailable" }; }
+            catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "catalog_unavailable" }; }
             let result;
             try { result = await this.dependencies.mediaProvider.upload(file, publicId); }
-            catch { return { kind: "media_unavailable" }; }
+            catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "media_unavailable" }; }
             if (result.kind !== "uploaded" || result.asset.publicId !== publicId) {
                 return { kind: "media_unavailable" };
             }
@@ -63,7 +64,8 @@ export class CatalogProductMediaV2Service {
         try {
             const result = await this.dependencies.repository.replaceImages(id, assets);
             return { kind: result };
-        } catch {
+        } catch (error) {
+            reportDependencyFailure("catalog.catalog-product-media", error);
             // A missing commit acknowledgement does not prove rollback. The reservation
             // worker checks DB references before deleting uploaded images.
             return { kind: "catalog_unavailable" };
@@ -75,6 +77,6 @@ export class CatalogProductMediaV2Service {
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
         try { return { kind: await this.dependencies.repository.clearImages(id) }; }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "catalog_unavailable" }; }
     }
 }

@@ -28,7 +28,9 @@ export interface V2BackofficeSession {
   adminId: V2EntityId;
   employeeId: V2EntityId | null;
   role: string;
-  roleGrants: readonly V2RoleGrant[];
+  roleGrants: V2RoleGrant[];
+  /** Branch scope derived from the active role grant; null for global roles. */
+  branchId: V2EntityId | null;
 }
 
 export interface V2OwnProfile {

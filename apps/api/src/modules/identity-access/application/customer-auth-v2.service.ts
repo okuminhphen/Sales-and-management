@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { logger } from "../../../observability/logger.js";
 import {
     bcryptPasswordHasher,
@@ -112,7 +113,7 @@ export class CustomerAuthV2Service {
             let claim: VerificationTokenClaim;
             try {
                 claim = await this.dependencies.verificationGateway.claim(verificationToken, email);
-            } catch {
+            } catch (error) { reportDependencyFailure("identity-access.customer-auth", error);
                 return { kind: "registration_unavailable" };
             }
 
@@ -162,7 +163,7 @@ export class CustomerAuthV2Service {
             credential = await this.dependencies.repository.findCredentialByEmailOrPhone(
                 normalizeLoginIdentifier(input.emailOrPhone),
             );
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.customer-auth", error);
             return { kind: "authentication_unavailable" };
         }
 
@@ -172,7 +173,7 @@ export class CustomerAuthV2Service {
                 input.password,
                 credential?.passwordHash ?? PASSWORD_TIMING_HASH,
             );
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.customer-auth", error);
             return { kind: "authentication_unavailable" };
         }
         if (

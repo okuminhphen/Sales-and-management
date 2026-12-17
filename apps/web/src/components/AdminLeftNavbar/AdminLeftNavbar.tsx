@@ -1,176 +1,87 @@
-// @ts-nocheck
-import React from "react";
-import { Nav } from "react-bootstrap";
+import { useEffect } from "react";
+import { FaTimes } from "react-icons/fa";
+
 import {
-  FaHome,
-  FaBoxes,
-  FaShoppingCart,
-  FaTags,
-  FaImages,
-  FaTicketAlt,
-  FaBuilding,
-  FaRuler,
-  FaWarehouse,
-  FaClipboardCheck,
-  FaExchangeAlt,
-} from "react-icons/fa";
+  getAdminNavigation,
+  type AdminRole,
+  type AdminTab,
+} from "../AdminShell/adminNavigation";
 import "./AdminLeftNavbar.scss";
 
+type AdminLeftNavbarProps = {
+  activeTab: AdminTab;
+  isMobileOpen: boolean;
+  isSidebarCollapsed: boolean;
+  onCloseMobile: () => void;
+  onSelect: (tab: AdminTab) => void;
+  role: AdminRole;
+  selectedBranchId: string | null;
+};
+
 const AdminLeftNavbar = ({
-  isSidebarCollapsed,
   activeTab,
-  setActiveTab,
-  isSuperAdmin,
+  isMobileOpen,
+  isSidebarCollapsed,
+  onCloseMobile,
+  onSelect,
+  role,
   selectedBranchId,
-}) => {
+}: AdminLeftNavbarProps) => {
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseMobile();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isMobileOpen, onCloseMobile]);
+
+  const items = getAdminNavigation(role);
+  const selectTab = (tab: AdminTab) => {
+    onSelect(tab);
+    onCloseMobile();
+  };
+
   return (
-    <div
-      className={`admin-left-navbar ${isSidebarCollapsed ? "collapsed" : ""}`}
-    >
-      <div className="sidebar-header sticky-header">
-        <h3>Admin Panel</h3>
-      </div>
-      <div className="sidebar-content">
-        <Nav className="flex-column">
-          <Nav.Link
-            className={activeTab === "dashboard" ? "active" : ""}
-            onClick={() => setActiveTab("dashboard")}
-          >
-            <FaHome /> {!isSidebarCollapsed && <span>Dashboard</span>}
-          </Nav.Link>
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "products" ? "active" : ""}
-              onClick={() => setActiveTab("products")}
-            >
-              <FaBoxes /> {!isSidebarCollapsed && <span>Sản phẩm</span>}
-            </Nav.Link>
-          )}
-          <Nav.Link
-            className={activeTab === "inventory" ? "active" : ""}
-            onClick={() => setActiveTab("inventory")}
-          >
-            <FaWarehouse /> {!isSidebarCollapsed && <span>Tồn kho</span>}
-          </Nav.Link>
-          {/* Stock Request - chỉ dành cho BRANCH_MANAGER */}
-          {!isSuperAdmin && (
-            <>
-              <Nav.Link
-                className={activeTab === "stock-request" ? "active" : ""}
-                onClick={() => setActiveTab("stock-request")}
-              >
-                <FaClipboardCheck />{" "}
-                {!isSidebarCollapsed && <span>Yêu cầu tồn kho</span>}
-              </Nav.Link>
-              {!isSidebarCollapsed &&
-                (activeTab === "stock-request" ||
-                  activeTab === "stock-request-create") && (
-                  <Nav.Link
-                    onClick={() => setActiveTab("stock-request-create")}
-                    className={
-                      activeTab === "stock-request-create"
-                        ? "active sub-nav-link"
-                        : "sub-nav-link"
-                    }
-                  >
-                    <span>↳ Tạo yêu cầu mới</span>
-                  </Nav.Link>
-                )}
-            </>
-          )}
-          {/* Stock Request Admin - chỉ dành cho SUPER_ADMIN */}
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "stock-request-admin" ? "active" : ""}
-              onClick={() => setActiveTab("stock-request-admin")}
-            >
-              <FaClipboardCheck />{" "}
-              {!isSidebarCollapsed && <span>Quản lý yêu cầu tồn kho</span>}
-            </Nav.Link>
-          )}
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "transfer-receipt" ? "active" : ""}
-              onClick={() => setActiveTab("transfer-receipt")}
-            >
-              <FaExchangeAlt />{" "}
-              {!isSidebarCollapsed && <span>Phiếu chuyển kho</span>}
-            </Nav.Link>
-          )}
-          <Nav.Link
-            className={activeTab === "orders" ? "active" : ""}
-            onClick={() => setActiveTab("orders")}
-          >
-            <FaShoppingCart /> {!isSidebarCollapsed && <span>Đơn hàng</span>}
-          </Nav.Link>
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "banners" ? "active" : ""}
-              onClick={() => setActiveTab("banners")}
-            >
-              <FaImages /> {!isSidebarCollapsed && <span>Banner</span>}
-            </Nav.Link>
-          )}
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "vouchers" ? "active" : ""}
-              onClick={() => setActiveTab("vouchers")}
-            >
-              <FaTicketAlt /> {!isSidebarCollapsed && <span>Voucher</span>}
-            </Nav.Link>
-          )}
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "branch-manager" ? "active" : ""}
-              onClick={() => setActiveTab("branch-manager")}
-            >
-              <FaBuilding /> {!isSidebarCollapsed && <span>Chi nhánh</span>}
-            </Nav.Link>
-          )}
-          {isSuperAdmin &&
-            !isSidebarCollapsed &&
-            selectedBranchId &&
-            activeTab === "branch-detail" && (
-              <Nav.Link
-                onClick={() => setActiveTab("branch-detail")}
-                className="sub-nav-link active"
-              >
-                <span>↳ Chi tiết chi nhánh</span>
-              </Nav.Link>
+    <>
+      {isMobileOpen && <button aria-label="Đóng menu quản trị" className="hs-admin-sidebar__scrim" onClick={onCloseMobile} type="button" />}
+      <aside
+        aria-label="Điều hướng quản trị"
+        className={`hs-admin-sidebar ${isSidebarCollapsed ? "is-collapsed" : ""} ${isMobileOpen ? "is-open" : ""}`}
+        id="admin-sidebar"
+      >
+        <div className="hs-admin-sidebar__brand">
+          <span aria-hidden="true">H</span>
+          {!isSidebarCollapsed && <div><strong>HappyShop</strong><small>Operations</small></div>}
+          <button aria-label="Đóng menu" className="hs-admin-sidebar__close" onClick={onCloseMobile} type="button"><FaTimes /></button>
+        </div>
+        <nav>
+          <p>{!isSidebarCollapsed ? "Không gian làm việc" : "Menu"}</p>
+          <ul>
+            {items.map(({ icon: Icon, id, label }) => (
+              <li key={id}>
+                <button
+                  aria-current={activeTab === id ? "page" : undefined}
+                  aria-label={isSidebarCollapsed ? label : undefined}
+                  onClick={() => selectTab(id)}
+                  title={isSidebarCollapsed ? label : undefined}
+                  type="button"
+                >
+                  <Icon aria-hidden="true" />
+                  {!isSidebarCollapsed && <span>{label}</span>}
+                </button>
+              </li>
+            ))}
+            {role === "BRANCH_MANAGER" && activeTab === "stock-request-create" && (
+              <li><button aria-current="page" onClick={() => selectTab("stock-request-create")} type="button"><span>Tạo yêu cầu mới</span></button></li>
             )}
-          {/* {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "roles" ? "active" : ""}
-              onClick={() => setActiveTab("roles")}
-            >
-              <FaTicketAlt /> {!isSidebarCollapsed && <span>Role</span>}
-            </Nav.Link>
-          )} */}
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "categorys" ? "active" : ""}
-              onClick={() => setActiveTab("categorys")}
-            >
-              <FaTags /> {!isSidebarCollapsed && <span>Category</span>}
-            </Nav.Link>
-          )}
-          {isSuperAdmin && (
-            <Nav.Link
-              className={activeTab === "sizes" ? "active" : ""}
-              onClick={() => setActiveTab("sizes")}
-            >
-              <FaRuler /> {!isSidebarCollapsed && <span>Size</span>}
-            </Nav.Link>
-          )}
-          {/* <Nav.Link
-            className={activeTab === "settings" ? "active" : ""}
-            onClick={() => setActiveTab("settings")}
-          >
-            <FaCog /> {!isSidebarCollapsed && <span>Cài đặt</span>}
-          </Nav.Link> */}
-        </Nav>
-      </div>
-    </div>
+            {role === "SUPER_ADMIN" && selectedBranchId && activeTab === "branch-detail" && (
+              <li><button aria-current="page" onClick={() => selectTab("branch-detail")} type="button"><span>Chi tiết chi nhánh</span></button></li>
+            )}
+          </ul>
+        </nav>
+      </aside>
+    </>
   );
 };
 

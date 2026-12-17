@@ -1,6 +1,6 @@
 import "./Register.scss";
-import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { registerNewUser } from "../../services/userService";
 import {
@@ -29,9 +29,15 @@ import {
   loginWithGoogle,
   verifyEmailChallenge,
 } from "../../services/authService";
-import { GOOGLE_OAUTH_ENABLED, RECAPTCHA_ENABLED } from "../../config/auth";
+import {
+  EMAIL_VERIFICATION_ENABLED,
+  GOOGLE_OAUTH_ENABLED,
+  RECAPTCHA_ENABLED,
+} from "../../config/auth";
 import { GoogleOAuthButton } from "../Auth/GoogleOAuthButton";
 import type { ApiEnvelope } from "../../types/http";
+import { CUSTOMER_PHONE_ERROR, isValidCustomerPhone } from "../../utils/customerPhone";
+import { customerReturnState } from "../../utils/customerReturnPath";
 
 type RegisterStep = "FORM" | "OTP_PENDING" | "REGISTRATION_FAILED";
 
@@ -64,6 +70,8 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
 
 const Register = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnState = customerReturnState(location.state);
   const { executeRecaptcha } = useGoogleReCaptcha();
   const dispatch = useAppDispatch();
 
@@ -91,6 +99,19 @@ const Register = () => {
 
   // Loading states
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const busy = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  // One owner spans CAPTCHA, OTP verification and the subsequent registration.
+  const runOperation = async (operation: () => Promise<void>) => {
+    if (busy.current || !active.current) return;
+    busy.current = true; setIsSubmitting(true);
+    try { await operation(); }
+    finally { busy.current = false; if (active.current) setIsSubmitting(false); }
+  };
 
   // Countdown timer effect
   useEffect(() => {
@@ -120,8 +141,8 @@ const Register = () => {
     const trimmedPhone = phone.trim();
     if (!trimmedPhone) {
       errors.phone = "Vui lòng nhập số điện thoại";
-    } else if (trimmedPhone.length < 8 || trimmedPhone.length > 20) {
-      errors.phone = "Số điện thoại phải từ 8 đến 20 chữ số";
+    } else if (!isValidCustomerPhone(trimmedPhone)) {
+      errors.phone = CUSTOMER_PHONE_ERROR;
     }
 
     const trimmedUsername = username.trim();
@@ -173,38 +194,44 @@ const Register = () => {
     try {
       return await executeRecaptcha(action);
     } catch {
-      toast.error("Xác minh reCAPTCHA thất bại");
+      if (active.current) toast.error("Xác minh reCAPTCHA thất bại");
       return null;
     }
   };
 
-  const handleGoogleSuccess = async (credentialResponse: TokenResponse) => {
+  const handleGoogleSuccess = (credentialResponse: TokenResponse) => runOperation(async () => {
     try {
       const recaptchaToken = await getRecaptchaTokenIfEnabled("register");
-      if (recaptchaToken === null) return;
+      if (recaptchaToken === null || !active.current) return;
       const response = await loginWithGoogle(credentialResponse);
+      if (!active.current) return;
       toast.success("Login successful!");
-      void dispatch(fetchCart());
       dispatch(setUser(response.data.DT));
+      void dispatch(fetchCart());
       navigate("/");
     } catch {
-      toast.error("Google login failed!");
+      if (active.current) toast.error("Google login failed!");
     }
-  };
+  });
 
   // Step 1: Validate form, verify captcha, and request OTP challenge
-  const handleRequestOtp = async () => {
+  const handleRequestOtp = () => runOperation(async () => {
     if (!isValidInputs()) return;
 
-    const recaptchaToken = await getRecaptchaTokenIfEnabled("register");
-    if (recaptchaToken === null) return;
+    if (!EMAIL_VERIFICATION_ENABLED) {
+      await executeRegistration();
+      return;
+    }
 
-    setIsSubmitting(true);
+    const recaptchaToken = await getRecaptchaTokenIfEnabled("register");
+    if (recaptchaToken === null || !active.current) return;
+
     setOtpError("");
     try {
       const response = recaptchaToken
         ? await createEmailVerificationChallenge(email.trim(), recaptchaToken)
         : await createEmailVerificationChallenge(email.trim());
+      if (!active.current) return;
       const data = response.data;
       if (data.EC === 0 && data.DT) {
         setChallengeId(data.DT.challengeId);
@@ -217,25 +244,23 @@ const Register = () => {
       }
     } catch (error: unknown) {
       const msg = extractErrorMessage(error, "Lỗi khi gửi yêu cầu xác thực email");
-      toast.error(msg);
-    } finally {
-      setIsSubmitting(false);
+      if (active.current) toast.error(msg);
     }
-  };
+  });
 
   // Step 2a: Resend OTP
-  const handleResendOtp = async () => {
-    if (cooldown > 0 || isSubmitting) return;
+  const handleResendOtp = () => runOperation(async () => {
+    if (cooldown > 0) return;
 
     const recaptchaToken = await getRecaptchaTokenIfEnabled("register");
-    if (recaptchaToken === null) return;
+    if (recaptchaToken === null || !active.current) return;
 
-    setIsSubmitting(true);
     setOtpError("");
     try {
       const response = recaptchaToken
         ? await createEmailVerificationChallenge(email.trim(), recaptchaToken)
         : await createEmailVerificationChallenge(email.trim());
+      if (!active.current) return;
       const data = response.data;
       if (data.EC === 0 && data.DT) {
         setChallengeId(data.DT.challengeId);
@@ -248,15 +273,12 @@ const Register = () => {
       }
     } catch (error: unknown) {
       const msg = extractErrorMessage(error, "Lỗi khi gửi lại mã xác thực");
-      toast.error(msg);
-    } finally {
-      setIsSubmitting(false);
+      if (active.current) toast.error(msg);
     }
-  };
+  });
 
   // Finalize registration with token
-  const executeRegistration = async (token: string) => {
-    setIsSubmitting(true);
+  const executeRegistration = async (token?: string) => {
     setRegistrationError("");
     try {
       const regRes = await registerNewUser(
@@ -266,11 +288,12 @@ const Register = () => {
         password,
         token
       );
+      if (!active.current) return;
 
       const regData = regRes.data;
       if (+regData.EC === 0) {
         toast.success("Đăng ký tài khoản thành công! Vui lòng đăng nhập.");
-        navigate("/login");
+        navigate("/login", { state: returnState });
       } else {
         const errorMsg = regData.EM || "Đăng ký không thành công";
         const isEmailExists =
@@ -281,6 +304,7 @@ const Register = () => {
         toast.error(errorMsg);
       }
     } catch (error: unknown) {
+      if (!active.current) return;
       const msg = extractErrorMessage(
         error,
         "Có lỗi xảy ra khi tạo tài khoản. Vui lòng thử lại."
@@ -289,23 +313,21 @@ const Register = () => {
       setRegistrationError(msg);
       setStep("REGISTRATION_FAILED");
       toast.error(msg);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
   // Step 2b: Verify OTP and complete registration
-  const handleVerifyAndRegister = async () => {
+  const handleVerifyAndRegister = () => runOperation(async () => {
     if (!otp || otp.trim().length !== 6) {
       setOtpError("Vui lòng nhập đầy đủ 6 chữ số OTP");
       return;
     }
 
-    setIsSubmitting(true);
     setOtpError("");
     try {
       // 1. Verify OTP with challengeId
       const verifyRes = await verifyEmailChallenge(challengeId, otp.trim());
+      if (!active.current) return;
       const verifyData = verifyRes.data;
 
       if (verifyData.EC !== 0 || !verifyData.DT?.verificationToken) {
@@ -316,7 +338,6 @@ const Register = () => {
         } else {
           setOtpError(verifyData.EM || "Xác minh OTP thất bại");
         }
-        setIsSubmitting(false);
         return;
       }
 
@@ -326,6 +347,7 @@ const Register = () => {
       // 2. Finalize registration with token
       await executeRegistration(token);
     } catch (error: unknown) {
+      if (!active.current) return;
       if (isAxiosError<ApiEnvelope<{ attemptsRemaining?: number }>>(error)) {
         const errorData = error.response?.data;
         const msg = errorData?.EM || "Có lỗi xảy ra khi xác thực mã OTP";
@@ -341,15 +363,14 @@ const Register = () => {
         setOtpError(msg);
         toast.error(msg);
       }
-      setIsSubmitting(false);
     }
-  };
+  });
 
   // Need to import verifyEmailChallenge — it's already imported at top
   // (verifyEmailChallenge is imported from authService)
 
   return (
-    <div className="register-container py-4">
+    <div className="register-container hs-register-page">
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-md-9">
@@ -357,29 +378,7 @@ const Register = () => {
               <div className="row g-0">
                 {/* Banner section - left */}
                 <div className="col-md-5 d-none d-md-block">
-                  <div
-                    className="h-100 text-white d-flex flex-column justify-content-center p-4 rounded-start"
-                    style={{
-                      background:
-                        "linear-gradient(135deg, #8A2387 0%, #E94057 50%, #F27121 100%)",
-                      position: "relative",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        opacity: 0.15,
-                        backgroundImage:
-                          "url('https://images.unsplash.com/photo-1595461135849-c08a9a4967b4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1868&q=80')",
-                        backgroundSize: "cover",
-                        backgroundPosition: "center",
-                      }}
-                    ></div>
+                  <div className="hs-register-page__story h-100 text-white d-flex flex-column justify-content-center p-4">
                     <div className="position-relative">
                       <div className="mb-4">
                         <FaShoppingBag className="fs-1 mb-2" />
@@ -425,7 +424,7 @@ const Register = () => {
                       <>
                         <div className="d-flex align-items-center mb-3">
                           <FaUserPlus className="text-primary me-2" />
-                          <span className="h4 fw-bold mb-0">Đăng ký tài khoản</span>
+                          <h1 className="h4 fw-bold mb-0">Đăng ký tài khoản</h1>
                         </div>
 
                         <p className="text-muted small mb-3">
@@ -439,6 +438,7 @@ const Register = () => {
                               !objCheckInput.isValidEmail ? "is-invalid" : ""
                             }`}
                             id="floatingEmail"
+                            disabled={isSubmitting}
                             placeholder="Email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -461,6 +461,7 @@ const Register = () => {
                               !objCheckInput.isValidPhone ? "is-invalid" : ""
                             }`}
                             id="floatingPhone"
+                            disabled={isSubmitting}
                             placeholder="Phone"
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
@@ -471,7 +472,7 @@ const Register = () => {
                           </label>
                           {!objCheckInput.isValidPhone && (
                             <div className="invalid-feedback">
-                              {fieldErrors.phone || "Vui lòng nhập số điện thoại (8 - 20 chữ số)"}
+                              {fieldErrors.phone || CUSTOMER_PHONE_ERROR}
                             </div>
                           )}
                         </div>
@@ -483,6 +484,7 @@ const Register = () => {
                               !objCheckInput.isValidUsername ? "is-invalid" : ""
                             }`}
                             id="floatingUsername"
+                            disabled={isSubmitting}
                             placeholder="Username"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
@@ -505,6 +507,7 @@ const Register = () => {
                               !objCheckInput.isValidPassword ? "is-invalid" : ""
                             }`}
                             id="floatingPassword"
+                            disabled={isSubmitting}
                             placeholder="Password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
@@ -529,6 +532,7 @@ const Register = () => {
                                 : ""
                             }`}
                             id="floatingConfirmPassword"
+                            disabled={isSubmitting}
                             placeholder="Confirm Password"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
@@ -550,11 +554,6 @@ const Register = () => {
                             data-testid="request-otp-btn"
                             onClick={handleRequestOtp}
                             disabled={isSubmitting}
-                            style={{
-                              background:
-                                "linear-gradient(to right, #8A2387, #E94057, #F27121)",
-                              border: "none",
-                            }}
                           >
                             {isSubmitting ? (
                               <>
@@ -563,7 +562,7 @@ const Register = () => {
                                   role="status"
                                   aria-hidden="true"
                                 ></span>
-                                Đang gửi mã OTP...
+                                {EMAIL_VERIFICATION_ENABLED ? "Đang gửi mã OTP..." : "Đang đăng ký..."}
                               </>
                             ) : (
                               <>
@@ -599,11 +598,12 @@ const Register = () => {
                             className="btn btn-link p-0 me-2 text-decoration-none text-muted"
                             onClick={() => setStep("FORM")}
                             data-testid="back-to-form-btn"
+                            disabled={isSubmitting}
                             title="Quay lại sửa thông tin"
                           >
                             <FaArrowLeft />
                           </button>
-                          <span className="h4 fw-bold mb-0">Xác thực Email</span>
+                          <h1 className="h4 fw-bold mb-0">Xác thực Email</h1>
                         </div>
 
                         <div className="alert alert-info py-2 px-3 small mb-3">
@@ -615,12 +615,12 @@ const Register = () => {
                             type="text"
                             maxLength={6}
                             autoFocus
-                            className={`form-control form-control-lg text-center fs-4 fw-bold ${
+                            className={`form-control form-control-lg text-center fs-4 fw-bold hs-register-page__otp ${
                               otpError ? "is-invalid" : ""
                             }`}
-                            style={{ letterSpacing: "8px" }}
                             id="floatingOtp"
                             data-testid="otp-input"
+                            disabled={isSubmitting}
                             placeholder="123456"
                             value={otp}
                             onChange={(e) => {
@@ -646,11 +646,6 @@ const Register = () => {
                             data-testid="verify-otp-btn"
                             onClick={handleVerifyAndRegister}
                             disabled={isSubmitting || otp.length !== 6}
-                            style={{
-                              background:
-                                "linear-gradient(to right, #8A2387, #E94057, #F27121)",
-                              border: "none",
-                            }}
                           >
                             {isSubmitting ? (
                               <>
@@ -693,6 +688,7 @@ const Register = () => {
                             type="button"
                             className="btn btn-outline-secondary btn-sm"
                             onClick={() => setStep("FORM")}
+                            disabled={isSubmitting}
                           >
                             <FaArrowLeft className="me-1" />
                             Thay đổi email hoặc thông tin
@@ -704,7 +700,7 @@ const Register = () => {
                       <div className="registration-failed-section">
                         <div className="d-flex align-items-center mb-3">
                           <FaExclamationTriangle className="text-danger me-2 fs-4" />
-                          <span className="h4 fw-bold mb-0 text-danger">Đăng ký chưa hoàn tất</span>
+                          <h1 className="h4 fw-bold mb-0 text-danger">Đăng ký chưa hoàn tất</h1>
                         </div>
 
                         <div className="alert alert-danger py-2 px-3 small mb-3">
@@ -717,13 +713,8 @@ const Register = () => {
                               type="button"
                               className="btn btn-primary py-2"
                               data-testid="retry-register-btn"
-                              onClick={() => void executeRegistration(verificationToken)}
+                              onClick={() => void runOperation(() => executeRegistration(verificationToken))}
                               disabled={isSubmitting}
-                              style={{
-                                background:
-                                  "linear-gradient(to right, #8A2387, #E94057, #F27121)",
-                                border: "none",
-                              }}
                             >
                               {isSubmitting ? (
                                 <>
@@ -749,6 +740,7 @@ const Register = () => {
                             type="button"
                             className="btn btn-outline-secondary btn-sm"
                             data-testid="return-to-form-btn"
+                            disabled={isSubmitting}
                             onClick={() => {
                               setVerificationToken(null);
                               setStep("FORM");
@@ -764,13 +756,9 @@ const Register = () => {
                     <div className="login-link">
                       <p className="mb-0 small">
                         Đã có tài khoản?{" "}
-                        <a
-                          className="text-decoration-none fw-bold"
-                          href="#"
-                          onClick={() => navigate("/login")}
-                        >
+                        <Link className="text-decoration-none fw-bold" to="/login" state={returnState}>
                           Đăng nhập
-                        </a>
+                        </Link>
                       </p>
                     </div>
                   </div>

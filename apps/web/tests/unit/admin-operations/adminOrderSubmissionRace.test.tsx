@@ -1,0 +1,21 @@
+import { configureStore } from "@reduxjs/toolkit";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { expect, it, vi } from "vitest";
+import ManageOrders from "../../../src/components/ManageOrders/ManageOrders";
+import orders from "../../../src/store/slices/orderSlice";
+import { fetchAllOrders, updateOrderStatus } from "../../../src/services/orderService";
+import type { OrderDto } from "../../../src/types/order";
+vi.mock("../../../src/services/orderService", () => ({ fetchAllOrders: vi.fn(), fetchOrdersByBranch: vi.fn(), updateOrderStatus: vi.fn(), getOrder: vi.fn(), deleteOrder: vi.fn() }));
+it("AORD03 sends one confirmation when both clicks precede the pending render", async () => {
+  const order = { id: "1", code: "ORD-1", status: "PENDING", orderDate: "2026-10-19T00:00:00Z", branchId: "2", totalPrice: "1.0000", fulfillmentType: "store_pickup", ordersDetails: [] } as unknown as OrderDto;
+  vi.mocked(fetchAllOrders).mockResolvedValue({ data: { EC: 0, DT: [order] } } as never);
+  vi.mocked(updateOrderStatus).mockReturnValue(new Promise(() => {}));
+  const admin = { adminInfo: { role: "SUPER_ADMIN", branchId: null } };
+  const store = configureStore({ reducer: { orders, admin: () => admin } });
+  render(<Provider store={store}><ManageOrders /></Provider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Cập nhật" }));
+  const confirm = screen.getByRole("button", { name: "Xác nhận" });
+  act(() => { fireEvent.click(confirm); fireEvent.click(confirm); });
+  expect(updateOrderStatus).toHaveBeenCalledTimes(1);
+});

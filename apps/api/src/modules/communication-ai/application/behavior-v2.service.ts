@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 
@@ -30,7 +31,7 @@ export class BehaviorV2Service {
         try {
             return await this.repository.recordView(identity.customerId, identity.productId)
                 ? { kind: "view_recorded" } : { kind: "product_not_found" };
-        } catch { return { kind: "behavior_unavailable" }; }
+        } catch (error) { reportDependencyFailure("communication-ai.behavior", error); return { kind: "behavior_unavailable" }; }
     }
 
     async toggleLike(context: V2AccessContext, rawProductId: unknown): Promise<BehaviorResult> {
@@ -39,7 +40,7 @@ export class BehaviorV2Service {
         try {
             const isLiked = await this.repository.toggleLike(identity.customerId, identity.productId);
             return isLiked === null ? { kind: "product_not_found" } : { kind: "like_status", isLiked };
-        } catch { return { kind: "behavior_unavailable" }; }
+        } catch (error) { reportDependencyFailure("communication-ai.behavior", error); return { kind: "behavior_unavailable" }; }
     }
 
     async getLikeStatus(context: V2AccessContext, rawProductId: unknown): Promise<BehaviorResult> {
@@ -48,6 +49,6 @@ export class BehaviorV2Service {
         try {
             const isLiked = await this.repository.getLikeStatus(identity.customerId, identity.productId);
             return isLiked === null ? { kind: "product_not_found" } : { kind: "like_status", isLiked };
-        } catch { return { kind: "behavior_unavailable" }; }
+        } catch (error) { reportDependencyFailure("communication-ai.behavior", error); return { kind: "behavior_unavailable" }; }
     }
 }

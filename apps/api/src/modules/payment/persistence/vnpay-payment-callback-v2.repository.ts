@@ -3,6 +3,7 @@ import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney } from "../../../shared/contracts/database-scalars.js";
 import type { ApplyVnPayCallback, VnPayPaymentCallbackResult, VnPayPaymentCallbackV2Repository } from "../application/vnpay-payment-callback-v2.service.js";
+import { VNPAY_DEFINITIVE_FAILURE_EVENT, vnPayOutcome } from "../application/vnpay-payment-outcome.js";
 
 type PaymentLocatorRow = { orderId: unknown };
 type OrderRow = { id: unknown; currency: string };
@@ -61,8 +62,8 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
             if (serializeDatabaseEntityId(existingEvent.paymentId) !== paymentId) {
                 return { kind: "provider_event_conflict", paymentId };
             }
-            if (payment.status !== "completed" && payment.status !== "failed") {
-                throw new Error("Processed payment event has a non-terminal payment status.");
+            if (payment.status !== "completed" && payment.status !== "failed" && payment.status !== "processing") {
+                throw new Error("Processed payment event has an unsupported payment status.");
             }
             return { kind: "replayed", paymentId, status: payment.status };
         }
@@ -90,7 +91,9 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         await sql.query(
             `INSERT INTO payment_events (payment_id, provider, event_key, event_type, verified_at, processed_at, created_at)
              VALUES (?, 'vnpay', ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
-            { replacements: [paymentId, callback.eventKey, `vnpay.payment.${callback.outcome}`], transaction },
+            { replacements: [paymentId, callback.eventKey,
+                callback.outcome === "failed" && vnPayOutcome(callback.responseCode, callback.transactionStatus) === "failed"
+                    ? VNPAY_DEFINITIVE_FAILURE_EVENT : `vnpay.payment.${callback.outcome}`], transaction },
         );
         return { kind: "processed", paymentId, status: callback.outcome };
     }

@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -39,7 +40,7 @@ export class ReviewCommandV2Service {
             return await this.dependencies.repository.create(
                 serializeEntityId(context.customerId), productId, input.rating, comment,
             );
-        } catch {
+        } catch (error) { reportDependencyFailure("review.review-command", error);
             return { kind: "review_unavailable" };
         }
     }

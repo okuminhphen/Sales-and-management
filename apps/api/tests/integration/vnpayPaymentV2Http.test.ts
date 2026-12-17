@@ -28,6 +28,8 @@ const setup = (options: {
     verification?: "verified" | "invalid";
     callbackResult?: "processed" | "replayed";
     outcome?: "completed" | "failed";
+    attemptStatus?: "pending" | "processing" | "completed" | "failed" | "cancelled";
+    expired?: boolean;
 } = {}) => {
     const createPaymentUrl = vi.fn((_input: VnPayPaymentUrlInput) => ({
         url: "https://sandbox.vnpayment.vn/payment?signature=opaque",
@@ -42,7 +44,7 @@ const setup = (options: {
         paymentId: serializeEntityId("42"),
         merchantReference: "vnpay:42:request-key",
         amount: serializeMoney("999000.0000"),
-        status: "pending" as const,
+        status: options.attemptStatus ?? "pending" as const,
         createdAt: new Date("2026-09-25T00:00:00.000Z"),
     }));
     const apply = vi.fn(async () => ({
@@ -60,6 +62,7 @@ const setup = (options: {
         }),
         requests: new VnPayPaymentRequestV2Service({
             attempts: { reserve }, gateway: { createPaymentUrl },
+            now: () => new Date(options.expired ? "2026-09-25T00:15:00.000Z" : "2026-09-25T00:05:00.000Z"),
         }),
         returns: new VnPayPaymentReturnV2Service({ gateway: { verifyCallback } }),
         callbacks: new VnPayPaymentCallbackV2Service({
@@ -70,6 +73,19 @@ const setup = (options: {
 };
 
 describe("VNPay V2 HTTP boundary", () => {
+    it.each([
+        ["failed", false, "PAYMENT_ATTEMPT_FAILED"],
+        ["cancelled", false, "PAYMENT_ATTEMPT_FAILED"],
+        ["pending", true, "PAYMENT_REDIRECT_EXPIRED"],
+        ["processing", false, "PAYMENT_IN_PROGRESS"],
+    ] as const)("reports %s/expired=%s with a safe recovery code", async (attemptStatus, expired, code) => {
+        const { app } = setup({ attemptStatus, expired });
+        const response = await request(app).post("/api/v1/create-payment-url").set("Authorization", "Bearer token")
+            .send({ orderId: "11", requestKey: "request-1" }).expect(409);
+        expect(response.body).toMatchObject({ EC: 1, DT: null, code });
+        expect(response.body).not.toHaveProperty("vnpUrl");
+    });
+
     it("requires authentication, rejects a browser-supplied price, and derives the client IP server-side", async () => {
         const { app, createPaymentUrl, reserve } = setup();
         await request(app).post("/api/v1/create-payment-url")

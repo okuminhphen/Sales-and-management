@@ -1,0 +1,18 @@
+.hs-surface {
+  background: var(--hs-color-surface);
+  border: 1px solid var(--hs-color-border);
+  border-radius: var(--hs-radius-md);
+  color: var(--hs-color-ink);
+}
+
+.hs-surface--none {
+  box-shadow: var(--hs-shadow-none);
+}
+
+.hs-surface--raised {
+  box-shadow: var(--hs-shadow-raised);
+}
+
+.hs-surface--overlay {
+  box-shadow: var(--hs-shadow-overlay);
+}

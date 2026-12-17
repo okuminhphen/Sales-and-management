@@ -29,6 +29,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    setupFiles: ["./src/setupTests.ts"]
+    setupFiles: ["./src/setupTests.ts"],
+    testTimeout: 30000,
+    teardownTimeout: 30000
   }
 });

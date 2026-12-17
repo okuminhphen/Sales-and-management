@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import type { CatalogBanner } from "./catalog-banner-query-v2.service.js";
 import {
@@ -39,7 +40,7 @@ export class CatalogBannerAdminQueryV2Service {
         if (!query) return { kind: "invalid_banner_query" };
         try {
             return { kind: "banners", page: await this.dependencies.repository.listAll(query) };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-banner-admin-query", error);
             return { kind: "catalog_unavailable" };
         }
     }

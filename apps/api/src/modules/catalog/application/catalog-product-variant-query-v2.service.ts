@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     serializeEntityId,
     type EntityId,
@@ -41,7 +42,7 @@ export class CatalogProductVariantQueryV2Service {
             return variants === null
                 ? { kind: "product_not_found" }
                 : { kind: "product_variants", variants };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-product-variant-query", error);
             return { kind: "catalog_unavailable" };
         }
     }

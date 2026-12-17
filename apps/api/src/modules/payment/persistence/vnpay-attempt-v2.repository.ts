@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type Money } from "../../../shared/contracts/database-scalars.js";
+import { hasUnresolvedVnPayFailure } from "../application/vnpay-payment-outcome.js";
 import type {
     ReserveVnPayAttempt, VnPayAttemptV2Repository, VnPayAttemptV2Result,
 } from "../application/vnpay-attempt-v2.service.js";
@@ -9,7 +10,7 @@ import type {
 type OrderRow = { customerId: unknown | null; branchId: unknown; channel: string; status: string;
     fulfillmentStatus: string; totalAmount: string };
 type PaymentRow = { id: unknown; merchantReference: string; amount: string; status: string;
-    provider: string; methodId: unknown; createdAt: Date | string };
+    provider: string; methodId: unknown; createdAt: Date | string; definitiveFailure?: unknown };
 const scaled = (value: string): bigint => BigInt(serializeMoney(value).replace(".", ""));
 const moneyFromScaled = (value: bigint): Money => {
     const digits = value.toString().padStart(5, "0");
@@ -54,13 +55,39 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         const merchantReference = `vnpay:${input.orderId}:${input.requestKey}`;
         const payments = await sql.query<PaymentRow>(
             `SELECT id, payment_method_id AS methodId, provider, merchant_reference AS merchantReference,
-                    amount, status, created_at AS createdAt FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
+                    amount, status, created_at AS createdAt,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
         );
+        const refunds = await sql.query<{ status: string }>(
+            `SELECT r.status FROM refunds r JOIN payments p ON p.id = r.payment_id
+             WHERE p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
+            { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
+        );
+        if (refunds.some(refund => refund.status === "completed")) return { kind: "order_not_payable" };
+        if (refunds.some(refund => !["failed", "cancelled"].includes(refund.status))) {
+            return { kind: "payment_in_progress" };
+        }
+        const total = scaled(order.totalAmount);
+        const paid = payments.reduce((sum, payment) => sum +
+            (payment.status === "completed" ? scaled(payment.amount) : 0n), 0n);
+        const pending = payments.filter(payment => ["pending", "processing"].includes(payment.status));
+        const remaining = total - paid;
+        if (payments.some(hasUnresolvedVnPayFailure)) return { kind: "payment_in_progress" };
         const existing = payments.find((payment) => payment.merchantReference === merchantReference);
         if (existing) {
             if (existing.provider !== "vnpay" || serializeDatabaseEntityId(existing.methodId) !== methodId) {
                 return { kind: "payment_unavailable" };
+            }
+            // Recovery must not re-sign an allocation invalidated by another payment or order adjustment.
+            if (existing.status === "pending" && (pending.length !== 1 || remaining <= 0n
+                || scaled(existing.amount) !== remaining)) return { kind: "payment_in_progress" };
+            if (existing.status === "failed" || existing.status === "cancelled") {
+                if (pending.length > 0) return { kind: "payment_in_progress" };
+                if (remaining <= 0n) return { kind: "order_not_payable" };
             }
             return { kind: "replayed", paymentId: serializeDatabaseEntityId(existing.id), merchantReference,
                 amount: serializeMoney(existing.amount), status: existing.status as Extract<VnPayAttemptV2Result,
@@ -69,13 +96,9 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         if (!(method.isActive === true || method.isActive === 1 || method.isActive === "1")) {
             return { kind: "payment_unavailable" };
         }
-        const total = scaled(order.totalAmount);
-        const committed = payments.reduce((sum, payment) => sum +
-            (["pending", "processing", "completed"].includes(payment.status) ? scaled(payment.amount) : 0n), 0n);
-        if (committed > total) throw new Error("Payment allocation exceeds order total.");
-        const remaining = total - committed;
-        if (remaining === 0n) return { kind: payments.some((payment) => payment.status === "pending"
-            || payment.status === "processing") ? "payment_in_progress" : "order_not_payable" };
+        // Never allocate a second attempt while any provider outcome remains uncertain, even for a partial amount.
+        if (pending.length > 0) return { kind: "payment_in_progress" };
+        if (remaining <= 0n) return { kind: "order_not_payable" };
         if (remaining % 10_000n !== 0n) return { kind: "payment_unavailable" };
         if (!await this.hasPayableHolds(input.orderId, serializeDatabaseEntityId(order.branchId), transaction)) {
             return { kind: "order_not_payable" };

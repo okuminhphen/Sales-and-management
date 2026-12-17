@@ -8,6 +8,7 @@ import type {
 } from "../application/order-confirmation-v2.service.js";
 import { SequelizeInventoryReservationV2Repository } from "../../inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { SequelizeVoucherTransitionV2Repository } from "./voucher-transition-v2.repository.js";
+import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
 
 type OrderRow = { id: unknown; branchId: unknown; status: string; fulfillmentStatus: string;
     totalAmount: string; discountAmount: string; fulfillmentType: string };
@@ -65,14 +66,19 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
         ))[0];
         if (redemption) await sql.query("SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
             { replacements: [redemption.voucherId], transaction, type: QueryTypes.SELECT });
-        const payments = await sql.query<{ amount: string; status: string }>(
-            "SELECT amount, status FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE",
+        const payments = await sql.query<{ amount: string; status: string; provider: string; definitiveFailure: unknown }>(
+            `SELECT amount, status, provider,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         );
         const paid = payments.reduce((sum, payment) => sum + (payment.status === "completed"
             ? BigInt(serializeMoney(payment.amount).replace(".", "")) : 0n), 0n);
         if (paid < BigInt(serializeMoney(order.totalAmount).replace(".", ""))
-            || payments.some((payment) => payment.status === "pending" || payment.status === "processing")) {
+            || payments.some((payment) => payment.status === "pending" || payment.status === "processing"
+                || hasUnresolvedVnPayFailure(payment))) {
             reject("payment_not_settled");
         }
         const refunds = await sql.query<{ status: string }>(

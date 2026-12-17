@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockNavigate = vi.fn();
@@ -7,7 +8,9 @@ let mockExecuteRecaptcha: any = null;
 let mockRecaptchaEnabled = true;
 
 vi.mock("react-router-dom", () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => mockNavigate,
+  useLocation: () => ({ state: undefined }),
 }));
 
 vi.mock("../../src/store/hooks", () => ({
@@ -21,6 +24,7 @@ vi.mock("react-google-recaptcha-v3", () => ({
 }));
 
 vi.mock("../../src/config/auth", () => ({
+  EMAIL_VERIFICATION_ENABLED: true,
   get RECAPTCHA_ENABLED() {
     return mockRecaptchaEnabled;
   },

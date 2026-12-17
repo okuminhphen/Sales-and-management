@@ -37,8 +37,9 @@ Các provider bên ngoài nằm trong `infrastructure`; middleware, security, co
 database là các boundary dùng chung. FastAPI dùng ports-and-adapters để application
 không phụ thuộc trực tiếp vào MySQL hoặc Gemini.
 
-Xem chi tiết tại [Kiến trúc](docs/architecture.md), [Database](docs/database.md) và
-[Triển khai](docs/deployment.md).
+Toàn bộ tài liệu (brief, PRD, spec tính năng, kiến trúc, API, vận hành, kiểm thử, bảo mật)
+được liệt kê tại [docs/README.md](docs/README.md). Xem nhanh [Kiến trúc](docs/architecture/overview.md), [Database](docs/database.md) và
+[Triển khai](docs/operations/deployment.md).
 
 ## Yêu cầu môi trường
 
@@ -277,15 +278,15 @@ xác minh email và reCAPTCHA ở API, đồng thời cấu hình các biến fr
 - `.github/workflows/release-images.yml`: publish image API, web và AI lên GHCR.
 
 Production nên public web/reverse proxy, chỉ expose API qua proxy và giữ AI/MySQL/Redis
-trong private network. Xem [hướng dẫn triển khai](docs/deployment.md).
+trong private network. Xem [hướng dẫn triển khai](docs/operations/deployment.md).
 
 ## Trạng thái kỹ thuật
 
 - Source ứng dụng đã chuyển sang TypeScript/TSX hoặc Python; không còn source JS.
 - API đã cutover hoàn toàn sang Database V2 typed; HTTP boundary dùng Zod DTO strict.
 - FastAPI strict với Mypy và có test bằng dependency injection.
-- Frontend còn 31 file `@ts-nocheck` và một số component quá lớn; đây là technical debt
-  đã được tách khỏi Database V2 cutover, không nên tăng thêm ở feature mới.
+- Frontend không còn `@ts-nocheck`/`any`; còn một số component lớn (ví dụ `Register.tsx`) và
+  cấu trúc thư mục chưa theo feature. Xem [kiến trúc frontend](docs/architecture/frontend.md).
 - Các UI chưa có policy V2 an toàn (quản trị account/customer, staff chat, xóa branch) đã
   được ẩn; không còn trình bày nút gọi endpoint 404. Voucher admin hiện là read-only.
 - Widget chatbot đã là TSX typed, có trạng thái loading/error và giữ kết quả sản phẩm theo

@@ -1,0 +1,32 @@
+import { QueryTypes } from "sequelize";
+import type { V2Persistence } from "../../../database/v2/persistence.js";
+import type { EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { PaymentStateRows, PaymentStatusRepository } from "../application/payment-status-v2.service.js";
+
+export class SequelizePaymentStatusV2Repository implements PaymentStatusRepository {
+    constructor(private readonly persistence: V2Persistence) {}
+    async orderForVnPayPayment(paymentId: EntityId): Promise<string | null> {
+        const rows = await this.persistence.sequelize.query<{ orderId: string }>(
+            "SELECT CAST(order_id AS CHAR) AS orderId FROM payments WHERE id = ? AND provider = 'vnpay'",
+            { replacements: [paymentId], type: QueryTypes.SELECT },
+        );
+        return rows[0]?.orderId ?? null;
+    }
+    async read(orderId: EntityId): Promise<PaymentStateRows> {
+        // One statement: payment and refund facts must come from the same DB snapshot.
+        const rows = await this.persistence.sequelize.query<{ kind: string; status: string; amount: string;
+            provider: string; merchantReference: string; createdAt: Date | string | null; definitiveFailure: number }>(
+            `SELECT 'payment' AS kind, status, amount, provider,
+                    merchant_reference AS merchantReference, created_at AS createdAt,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ?
+             UNION ALL
+             SELECT 'refund' AS kind, r.status, r.amount, NULL, NULL, NULL, NULL FROM refunds r
+             JOIN payments p ON p.id = r.payment_id WHERE p.order_id = ?`,
+            { replacements: [orderId, orderId], type: QueryTypes.SELECT },
+        );
+        return { payments: rows.filter(row => row.kind === "payment"), refunds: rows.filter(row => row.kind === "refund") };
+    }
+}

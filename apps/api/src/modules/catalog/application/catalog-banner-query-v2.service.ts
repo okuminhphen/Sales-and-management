@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { CatalogPublicImage } from "./catalog-public-media.js";
 
@@ -63,7 +64,7 @@ export class CatalogBannerQueryV2Service {
         if (!query) return { kind: "invalid_banner_query" };
         try {
             return { kind: "banners", page: await this.dependencies.repository.listActive(query) };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-banner-query", error);
             return { kind: "catalog_unavailable" };
         }
     }

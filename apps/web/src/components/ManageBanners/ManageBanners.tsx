@@ -1,493 +1,189 @@
-// @ts-nocheck
-import React, { useEffect, useState } from "react";
-import { FaEdit, FaTrash, FaPlus } from "react-icons/fa";
-import { toast } from "react-toastify";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { FaEdit, FaImage, FaPlus, FaTrash } from "react-icons/fa";
+import { isAxiosError } from "axios";
+
 import {
-  getActiveBannerService,
-  createBannerService,
-  updateBannerService,
-  deleteBanner,
-} from "../../services/bannerService";
+  AdminDialog,
+  AdminFormField,
+  AdminPageHeader,
+  AdminToolbar,
+  ConfirmDialog,
+  DataTableShell,
+} from "../admin/AdminOperations";
+import { Button, StatusBadge } from "../ui";
+import { createBannerService, deleteBanner, getAllBannersService, updateBannerService } from "../../services/bannerService";
+import type { ApiEnvelope } from "../../types/http";
+import "./ManageBannersOperations.scss";
+
+type BannerStatus = "active" | "inactive";
+export type BannerDto = { id: string; imageUrl: string; name: string; status: BannerStatus; url: string | null };
+export type BannerFormState = { name: string; status: BannerStatus; url: string };
+
+const EMPTY_FORM: BannerFormState = { name: "", status: "active", url: "" };
+
+const parseImageUrl = (value: unknown): string => {
+  let image = value;
+  if (typeof image === "string") {
+    const rawImage = image;
+    try { image = JSON.parse(rawImage); } catch { return /^https?:\/\//i.test(rawImage) ? rawImage : ""; }
+  }
+  if (typeof image !== "object" || image === null) return "";
+  const url = (image as Record<string, unknown>).url;
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "";
+};
+
+const parseBanner = (value: unknown): BannerDto | null => {
+  if (typeof value !== "object" || value === null) return null;
+  const item = value as Record<string, unknown>;
+  if (typeof item.id !== "string" || typeof item.name !== "string" || (item.status !== "active" && item.status !== "inactive")) return null;
+  if (item.url !== null && item.url !== undefined && typeof item.url !== "string") return null;
+  return { id: item.id, imageUrl: parseImageUrl(item.image), name: item.name, status: item.status, url: typeof item.url === "string" ? item.url : null };
+};
+
+export const buildBannerPayload = (form: BannerFormState, file: File | null): FormData => {
+  const payload = new FormData();
+  payload.append("name", form.name.trim());
+  payload.append("url", form.url.trim());
+  payload.append("status", form.status);
+  if (file) payload.append("banner", file);
+  return payload;
+};
+
+const requestError = (error: unknown, fallback: string): string =>
+  isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
 
 const ManageBanners = () => {
-  const [showModal, setShowModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [selectedBanner, setSelectedBanner] = useState(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [banners, setBanners] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [images, setImages] = useState([]);
-  const [previews, setPreviews] = useState([]);
-  const [formData, setFormData] = useState({
-    name: "",
-    url: "",
-    status: "active",
-  });
+  const [banners, setBanners] = useState<BannerDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<BannerDto | null>(null);
+  const [toDelete, setToDelete] = useState<BannerDto | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState<BannerFormState>(EMPTY_FORM);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const mutationBusy = useRef(false);
 
-  useEffect(() => {
-    fetchBanners();
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getAllBannersService();
+      const data = response.data as ApiEnvelope<unknown>;
+      if (+data.EC !== 0 || !Array.isArray(data.DT)) throw new TypeError("Invalid banner response");
+      const parsed = data.DT.map(parseBanner);
+      if (!parsed.every((banner): banner is BannerDto => banner !== null)) throw new TypeError("Invalid banner response");
+      setBanners(parsed);
+    } catch (loadError) {
+      setError(requestError(loadError, "Không thể tải danh sách banner."));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => {
-    return () => {
-      previews.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [previews]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => () => { if (previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
-  const handleImageChange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) {
-      setImages([]);
-      setPreviews([]);
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("vi");
+    return term ? banners.filter((banner) => banner.name.toLocaleLowerCase("vi").includes(term)) : banners;
+  }, [banners, search]);
+
+  const openForm = (banner: BannerDto | null = null) => {
+    if (mutationBusy.current) return;
+    setSelected(banner);
+    setForm(banner ? { name: banner.name, status: banner.status, url: banner.url ?? "" } : EMPTY_FORM);
+    setFile(null);
+    setPreviewUrl(banner?.imageUrl ?? "");
+    setFieldError(null);
+    setMutationError(null);
+    setFormOpen(true);
+  };
+
+  const handleInput = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    setFieldError(null);
+    setMutationError(null);
+  };
+
+  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const nextFile = event.target.files?.[0] ?? null;
+    setFile(nextFile);
+    setPreviewUrl(nextFile ? URL.createObjectURL(nextFile) : selected?.imageUrl ?? "");
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (mutationBusy.current) return;
+    if (!form.name.trim()) {
+      setFieldError("Vui lòng nhập tên banner");
       return;
     }
-
-    // Chỉ dùng 1 ảnh cho mỗi banner (field "banner" trên backend)
-    setImages([file]);
-    setPreviews([URL.createObjectURL(file)]);
-  };
-
-  const fetchBanners = async () => {
+    if (!selected && !file) {
+      setMutationError("Vui lòng chọn ảnh banner trước khi tạo.");
+      return;
+    }
+    mutationBusy.current = true; setSaving(true);
+    setMutationError(null);
     try {
-      setLoading(true);
-      const response = await getActiveBannerService();
-
-      const parsed = response.data.DT.map((banner) => ({
-        ...banner,
-        image:
-          typeof banner.image === "string"
-            ? JSON.parse(banner.image)
-            : banner.image,
-      }));
-
-      setBanners(parsed);
-    } catch (error) {
-      console.error("Lỗi khi lấy banner:", error);
-      toast.error("Không thể lấy danh sách banner.");
+      const payload = buildBannerPayload(form, file);
+      if (selected) await updateBannerService(selected.id, payload);
+      else await createBannerService(payload);
+      setFormOpen(false);
+      await load();
+    } catch (saveError) {
+      setMutationError(requestError(saveError, "Không thể lưu banner. Hãy kiểm tra ảnh và thông tin đã nhập."));
     } finally {
-      setLoading(false);
+      mutationBusy.current = false;
+      setSaving(false);
     }
   };
 
-  const filteredBanners = banners.filter((banner) =>
-    banner.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleAddEdit = (banner = null) => {
-    if (banner) {
-      setFormData({
-        name: banner.name,
-        url: banner.url,
-        status: banner.status,
-      });
-      // Preview ảnh đang lưu (Cloudinary) - lấy từ banner.image.url
-      setPreviews(banner.image?.url ? [banner.image.url] : []);
-    } else {
-      setFormData({
-        name: "",
-        url: "",
-        status: "active",
-      });
-      setPreviews([]);
-    }
-    setImages([]);
-    setSelectedBanner(banner);
-    setShowModal(true);
-  };
-
-  const handleSubmit = async () => {
+  const remove = async () => {
+    if (!toDelete || mutationBusy.current) return;
+    mutationBusy.current = true;
+    setDeleting(true);
     try {
-      setLoading(true);
-
-      // Tạo FormData giống như bên Products, gửi trực tiếp file cho endpoint /banner/create | /banner/update
-      const payload = new FormData();
-      payload.append("name", formData.name);
-      payload.append("url", formData.url);
-      payload.append("status", formData.status);
-
-      // Nếu có chọn ảnh mới thì gửi field "banner" (phù hợp upload.single("banner"))
-      if (images[0]) {
-        payload.append("banner", images[0]);
-      }
-
-      if (selectedBanner) {
-        await updateBannerService(selectedBanner.id, payload);
-        toast.success("Cập nhật banner thành công!");
-      } else {
-        await createBannerService(payload);
-        toast.success("Thêm banner mới thành công!");
-      }
-
-      await fetchBanners();
-      setShowModal(false);
-      setImages([]);
-      setPreviews([]);
-    } catch (error) {
-      console.error("Lỗi khi lưu banner:", error);
-      toast.error("Không thể lưu banner.");
+      await deleteBanner(toDelete.id);
+      setToDelete(current => current?.id === toDelete.id ? null : current);
+      await load();
+    } catch (deleteError) {
+      setMutationError(requestError(deleteError, "Không thể xóa banner."));
+      setToDelete(current => current?.id === toDelete.id ? null : current);
+      if (isAxiosError(deleteError) && deleteError.response?.status === 404) await load();
     } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDeleteClick = (banner) => {
-    setSelectedBanner(banner);
-    setShowDeleteModal(true);
-  };
-
-  const handleDelete = async (id) => {
-    try {
-      setLoading(true);
-      let response = await deleteBanner(selectedBanner.id);
-      if (!response && !response.data) {
-        toast.error("Fail to delete");
-        return;
-      }
-      await fetchBanners();
-      toast.success("Xóa banner thành công!");
-      setShowDeleteModal(false);
-    } catch (error) {
-      console.error("Lỗi khi xóa banner:", error);
-      toast.error("Không thể xóa banner.");
-    } finally {
-      setLoading(false);
+      mutationBusy.current = false;
+      setDeleting(false);
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto p-5">
-      <div className="bg-white shadow rounded-lg overflow-hidden">
-        <div className="bg-blue-600 text-white px-6 py-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold m-0">Quản lý Banner</h3>
-          <button
-            type="button"
-            onClick={() => handleAddEdit()}
-            className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 border border-white/30 rounded-md px-3 py-2 text-sm font-medium"
-          >
-            <FaPlus />
-            Thêm Banner
-          </button>
-        </div>
+    <section className="hs-banner-page">
+      <AdminPageHeader action={<Button onClick={() => openForm()}><FaPlus /> Thêm banner</Button>} description="Quản lý hình ảnh chiến dịch hiển thị trên trang chủ khách hàng." eyebrow="Nội dung" title="Quản lý banner" />
+      {mutationError && !formOpen && <div className="hs-banner-page__error" role="alert">{mutationError}</div>}
+      <AdminToolbar onClear={() => setSearch("")} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Tên banner" searchValue={search} />
+      <DataTableShell caption="Danh sách banner" empty={filtered.length === 0} error={error} loading={loading} onRetry={() => void load()}>
+        <thead><tr><th scope="col">Banner</th><th scope="col">Liên kết</th><th scope="col">Trạng thái</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
+        <tbody>{filtered.map((banner) => <tr key={banner.id}><td><div className="hs-banner-page__preview">{banner.imageUrl ? <img alt="" src={banner.imageUrl} /> : <span><FaImage /></span>}<strong>{banner.name}</strong></div></td><td>{banner.url ? <a href={banner.url} rel="noreferrer" target="_blank">{banner.url}</a> : "Không có liên kết"}</td><td><StatusBadge status={banner.status === "active" ? "success" : "neutral"}>{banner.status === "active" ? "Đang hiển thị" : "Đang ẩn"}</StatusBadge></td><td><div className="hs-banner-page__actions"><Button aria-label={`Sửa ${banner.name}`} onClick={() => openForm(banner)} size="sm" variant="secondary"><FaEdit /></Button><Button aria-label={`Xóa ${banner.name}`} onClick={() => setToDelete(banner)} size="sm" variant="danger"><FaTrash /></Button></div></td></tr>)}</tbody>
+      </DataTableShell>
 
-        <div className="px-6 py-4">
-          {/* Thanh tìm kiếm */}
-          <div className="mb-4">
-            <div className="flex w-full max-w-xl items-center gap-2">
-              <input
-                type="text"
-                placeholder="Tìm kiếm theo tên banner..."
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm hover:bg-gray-50"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          {/* Bảng danh sách banner */}
-          {loading ? (
-            <div className="text-center py-8">
-              <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-              <p className="mt-2 text-sm text-gray-600">Đang tải dữ liệu...</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      #
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Tên Banner
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Ảnh
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      URL
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Trạng thái
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 bg-white">
-                  {filteredBanners.length > 0 ? (
-                    filteredBanners.map((banner, index) => {
-                      return (
-                        <tr key={banner.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-sm text-gray-700">
-                            {index + 1}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-gray-900">
-                            {banner.name}
-                          </td>
-                          <td className="px-4 py-3">
-                            {banner.image?.url ? (
-                              <img
-                                src={banner.image.url}
-                                alt={banner.name}
-                                className="w-[100px] h-[50px] object-cover rounded"
-                              />
-                            ) : (
-                              <span className="text-sm text-gray-500">
-                                Không có ảnh
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-blue-700 break-all">
-                            {banner.url}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={
-                                banner.status === "active"
-                                  ? "inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800"
-                                  : "inline-flex items-center rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-medium text-gray-700"
-                              }
-                            >
-                              {banner.status === "active"
-                                ? "Đang hiển thị"
-                                : "Ẩn"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                className="inline-flex items-center justify-center rounded-md border border-blue-600 text-blue-600 hover:bg-blue-50 px-3 py-1 text-sm"
-                                onClick={() => handleAddEdit(banner)}
-                                title="Sửa"
-                              >
-                                <FaEdit />
-                              </button>
-                              <button
-                                type="button"
-                                className="inline-flex items-center justify-center rounded-md border border-red-600 text-red-600 hover:bg-red-50 px-3 py-1 text-sm"
-                                onClick={() => handleDeleteClick(banner)}
-                                title="Xóa"
-                              >
-                                <FaTrash />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan="6"
-                        className="px-4 py-6 text-center text-sm text-gray-600"
-                      >
-                        Không tìm thấy banner nào
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Modal thêm/sửa banner */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setShowModal(false)}
-          />
-          <div className="relative z-10 w-full max-w-2xl mx-4 bg-white rounded-lg shadow-lg">
-            <div className="flex items-center justify-between px-6 py-4 border-b">
-              <h3 className="text-lg font-semibold">
-                {selectedBanner ? "Sửa Banner" : "Thêm Banner Mới"}
-              </h3>
-              <button
-                type="button"
-                className="text-gray-500 hover:text-gray-700"
-                onClick={() => setShowModal(false)}
-                aria-label="Đóng"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="px-6 py-4">
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Tên Banner
-                  </label>
-                  <input
-                    type="text"
-                    name="name"
-                    placeholder="Nhập tên banner"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Ảnh Banner
-                  </label>
-                  <input
-                    type="file"
-                    name="banner"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  {previews.length > 0 && (
-                    <div className="mt-2">
-                      <small className="text-gray-600">Ảnh đã chọn:</small>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {previews.map((preview, index) => (
-                          <img
-                            key={index}
-                            src={preview}
-                            alt={`Preview ${index + 1}`}
-                            className="w-[100px] h-[50px] object-cover rounded"
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    URL
-                  </label>
-                  <input
-                    type="text"
-                    name="url"
-                    placeholder="Nhập URL"
-                    value={formData.url}
-                    onChange={handleInputChange}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Trạng thái
-                  </label>
-                  <select
-                    name="status"
-                    value={formData.status}
-                    onChange={handleInputChange}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="active">Đang hiển thị</option>
-                    <option value="inactive">Ẩn</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t">
-              <button
-                type="button"
-                className="rounded-md px-4 py-2 text-sm border border-gray-300 bg-white hover:bg-gray-50"
-                onClick={() => setShowModal(false)}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60"
-              >
-                {loading && (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                )}
-                {selectedBanner ? "Cập nhật" : "Thêm mới"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal xác nhận xóa */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setShowDeleteModal(false)}
-          />
-          <div className="relative z-10 w-full max-w-md mx-4 bg-white rounded-lg shadow-lg">
-            <div className="flex items-center justify-between px-6 py-4 border-b">
-              <h3 className="text-lg font-semibold">Xác nhận xóa</h3>
-              <button
-                type="button"
-                className="text-gray-500 hover:text-gray-700"
-                onClick={() => setShowDeleteModal(false)}
-                aria-label="Đóng"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="px-6 py-4">
-              <p className="text-sm text-gray-700">
-                Bạn có chắc chắn muốn xóa banner "{selectedBanner?.name}"?
-              </p>
-              {selectedBanner?.image?.url && (
-                <div className="mt-3">
-                  <small className="text-gray-600">Ảnh banner sẽ bị xóa:</small>
-                  <div className="mt-2">
-                    <img
-                      src={selectedBanner.image.url}
-                      alt={selectedBanner.name}
-                      className="w-[200px] h-[100px] object-cover rounded"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="flex items-center justify-end gap-2 px-6 py-4 border-t">
-              <button
-                type="button"
-                className="rounded-md px-4 py-2 text-sm border border-gray-300 bg-white hover:bg-gray-50"
-                onClick={() => setShowDeleteModal(false)}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(selectedBanner?.id)}
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm bg-red-600 text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {loading && (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                )}
-                Xóa
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <AdminDialog description="Ảnh mới chỉ được tải lên khi bạn chọn tệp; lúc sửa có thể giữ nguyên ảnh hiện tại." footer={<><Button data-autofocus disabled={saving} onClick={() => setFormOpen(false)} variant="secondary">Hủy</Button><Button form="banner-form" loading={saving} type="submit">{selected ? "Lưu thay đổi" : "Tạo banner"}</Button></>} onClose={() => !saving && setFormOpen(false)} open={formOpen} title={selected ? "Sửa banner" : "Thêm banner"}>
+        <form className="hs-banner-page__form" id="banner-form" onSubmit={save}>
+          {mutationError && <div className="hs-banner-page__error" role="alert">{mutationError}</div>}
+          <AdminFormField error={fieldError ?? undefined} label="Tên banner" name="name" onChange={handleInput} required value={form.name} />
+          <div className="hs-banner-page__file"><label htmlFor="banner-image">Ảnh banner{!selected && <span aria-hidden="true"> *</span>}</label><input accept="image/*" id="banner-image" name="banner" onChange={handleFile} required={!selected} type="file" />{previewUrl && <img alt="Xem trước banner" onError={() => setPreviewUrl("")} src={previewUrl} />}</div>
+          <AdminFormField label="URL đích" name="url" onChange={handleInput} placeholder="https://..." type="text" value={form.url} />
+          <AdminFormField label="Trạng thái" name="status" onChange={handleInput} options={[{ label: "Đang hiển thị", value: "active" }, { label: "Ẩn", value: "inactive" }]} type="select" value={form.status} />
+        </form>
+      </AdminDialog>
+      <ConfirmDialog confirmLabel="Xóa banner" description={`Xóa banner ${toDelete?.name ?? "đã chọn"} khỏi hệ thống?`} loading={deleting} onCancel={() => setToDelete(null)} onConfirm={remove} open={Boolean(toDelete)} title="Xác nhận xóa banner" />
+    </section>
   );
 };
 

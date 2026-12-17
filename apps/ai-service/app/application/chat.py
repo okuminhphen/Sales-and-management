@@ -1,6 +1,10 @@
+"""Điều phối tìm sản phẩm, gọi model và đối chiếu kết quả với catalog."""
+
+from app.application.contracts.chat_result import ChatReply
 from app.application.ports import ChatModel, ChatTurn
+from app.application.product_mapper import to_public_product
 from app.application.recommendations import RecommendationService
-from app.domain.models import ChatReply, Product
+from app.domain.models import Product
 
 _FALLBACK_REPLY = "Mình chưa tìm được câu trả lời phù hợp."
 
@@ -39,7 +43,7 @@ def canonicalize_chat_result(
         if product is None or product_id in selected_ids:
             continue
         selected_ids.add(product_id)
-        selected_products.append(product.to_public_dict())
+        selected_products.append(to_public_product(product))
 
     return {"reply": reply, "products": selected_products}
 

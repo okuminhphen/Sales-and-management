@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "./access-context.js";
 
 export type ManagedRole = {
@@ -146,7 +147,7 @@ export class RoleManagementV2Service {
         if (!hasGlobalPermission(context, managementReadPermission)) return { kind: "forbidden" };
         try {
             return { kind: "roles", roles: await this.dependencies.repository.listRoles() };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.role-management", error);
             return { kind: "role_management_unavailable" };
         }
     }
@@ -155,7 +156,7 @@ export class RoleManagementV2Service {
         if (!hasGlobalPermission(context, managementReadPermission)) return { kind: "forbidden" };
         try {
             return { kind: "permissions", permissions: await this.dependencies.repository.listPermissions() };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.role-management", error);
             return { kind: "role_management_unavailable" };
         }
     }
@@ -201,7 +202,7 @@ export class RoleManagementV2Service {
                     : { kind: "updated", role: result };
             }
             return result;
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.role-management", error);
             return { kind: "role_management_unavailable" };
         }
     }

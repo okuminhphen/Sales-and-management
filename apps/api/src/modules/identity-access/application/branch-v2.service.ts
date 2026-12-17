@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     serializeEntityId,
     type EntityId,
@@ -174,7 +175,7 @@ export class BranchV2Service {
         if (!query) return { kind: "invalid_branch_input" };
         try {
             return { kind: "branches", page: await this.dependencies.repository.listBranches(query) };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.branch", error);
             return { kind: "branch_unavailable" };
         }
     }
@@ -199,7 +200,7 @@ export class BranchV2Service {
                     totalPages: page.totalPages,
                 },
             };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.branch", error);
             return { kind: "branch_unavailable" };
         }
     }
@@ -211,7 +212,7 @@ export class BranchV2Service {
         try {
             const branch = await this.dependencies.repository.findById(branchId);
             return branch ? { kind: "branch", branch } : { kind: "branch_not_found" };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.branch", error);
             return { kind: "branch_unavailable" };
         }
     }
@@ -297,7 +298,7 @@ export class BranchV2Service {
             return success === "created"
                 ? { kind: "created", branch: result }
                 : { kind: "updated", branch: result };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.branch", error);
             return { kind: "branch_unavailable" };
         }
     }

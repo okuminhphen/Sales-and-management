@@ -28,6 +28,7 @@ describe("VnPayPaymentRequestV2Service", () => {
         const service = new VnPayPaymentRequestV2Service({
             attempts: { reserve },
             gateway: { createPaymentUrl },
+            now: () => new Date("2026-09-25T00:05:00.000Z"),
         });
 
         await expect(service.create(context, {

@@ -1,0 +1,48 @@
+.hs-status-badge {
+  align-items: center;
+  background: var(--hs-color-canvas-subtle);
+  border: 1px solid var(--hs-color-border);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-color-ink-muted);
+  display: inline-flex;
+  font-size: var(--hs-font-size-xs);
+  font-weight: var(--hs-font-weight-semibold);
+  gap: var(--hs-space-1);
+  line-height: 1.25;
+  padding: var(--hs-space-1) var(--hs-space-2);
+}
+
+.hs-status-badge--info {
+  background: var(--hs-color-info-subtle);
+  border-color: var(--hs-color-info-border);
+  color: var(--hs-color-info);
+}
+
+.hs-status-badge--success {
+  background: var(--hs-color-success-subtle);
+  border-color: var(--hs-color-success-border);
+  color: var(--hs-color-success);
+}
+
+.hs-status-badge--warning {
+  background: var(--hs-color-warning-subtle);
+  border-color: var(--hs-color-warning-border);
+  color: var(--hs-color-warning);
+}
+
+.hs-status-badge--danger {
+  background: var(--hs-color-danger-subtle);
+  border-color: var(--hs-color-danger-border);
+  color: var(--hs-color-danger);
+}
+
+.hs-status-badge__icon {
+  align-items: center;
+  display: inline-flex;
+  line-height: 1;
+
+  > :where(svg) {
+    block-size: 1em;
+    inline-size: 1em;
+  }
+}

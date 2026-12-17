@@ -1,53 +1,33 @@
-import type { RequestPayload } from "./http";
+import type { V2CatalogImage } from "./catalog-v2";
+import type { V2Order, V2OrderItem, V2OrderStatus } from "./order-v2";
 
-export type OrderStatus =
-  | "PENDING"
-  | "CONFIRMED"
-  | "SHIPPING"
-  | "COMPLETED"
-  | "DELIVERED"
-  | "CANCELLED";
-
-export interface OrderDetailDto {
-  id: string;
-  orderId: string;
-  productId: string;
-  productName: string;
-  productImage?: string | string[];
-  productSize?: string;
-  quantity: number;
-  priceAtOrder: number | string;
-  totalPrice: number | string;
+/** Compatibility names used by existing screens; the data shape is the strict V2 read model. */
+export type OrderStatus = V2OrderStatus;
+export interface OrderDetailDto extends Omit<V2OrderItem, "productImage"> {
+  productImage: V2CatalogImage[] | null;
+}
+export interface OrderDto extends Omit<V2Order, "ordersDetails"> {
+  ordersDetails: OrderDetailDto[];
 }
 
-export interface OrderDto {
-  id: string;
-  userId?: string | null;
-  branchId?: string | null;
-  code?: string;
-  orderDate?: string;
-  createdAt?: string;
-  totalPrice: number | string;
-  status: OrderStatus;
-  customerName?: string;
-  customerPhone?: string;
-  customerEmail?: string;
-  shippingAddress?: string;
-  message?: string;
-  ordersDetails?: OrderDetailDto[];
-  payment?: PaymentDto;
-}
-
-export interface PaymentDto extends RequestPayload {
-  id?: string;
-  amount?: number | string;
-  status?: string;
-  transactionId?: string | null;
-}
-
+/** Receipt returned after a successful online-pickup checkout. */
 export interface CreatedOrderDto {
   orderId: string;
-  code: string;
+}
+
+export interface CheckoutItemInput {
+  variantId: string;
+  quantity: number;
+}
+
+/** Strict command accepted by POST /order/create. */
+export interface CreateOrderInput {
+  checkoutKey: string;
+  branchId: string;
+  recipientName: string;
+  recipientPhone: string;
+  voucherCode: string | null;
+  items: CheckoutItemInput[];
 }
 
 export interface FetchOrdersInput {
@@ -59,5 +39,3 @@ export interface UpdateOrderStatusInput {
   orderId: number | string;
   updatedData: { status: OrderStatus };
 }
-
-export type CreateOrderInput = RequestPayload;

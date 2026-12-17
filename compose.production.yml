@@ -79,6 +79,7 @@ services:
       EMAIL_TIMEOUT_MS: "${EMAIL_TIMEOUT_MS:-5000}"
       GHN_BASE_URL: "${GHN_BASE_URL:-https://online-gateway.ghn.vn/shiip/public-api}"
       GHN_TOKEN: "${GHN_TOKEN:-}"
+      GHN_TIMEOUT_MS: "${GHN_TIMEOUT_MS:-5000}"
       GHN_SHOP_ID: "${GHN_SHOP_ID:-}"
       GHN_BRANCH_ID: "${GHN_BRANCH_ID:-}"
       GHN_BRANCH_DISTRICT_ID: "${GHN_BRANCH_DISTRICT_ID:-}"

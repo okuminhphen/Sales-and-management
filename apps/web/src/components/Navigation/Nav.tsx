@@ -1,224 +1,271 @@
-// @ts-nocheck
-import React, { useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
 import {
-  Navbar,
-  Nav,
-  Container,
-  Button,
-  Badge,
-  Form,
-  InputGroup,
-} from "react-bootstrap";
-import "./Nav.scss";
-import "@fortawesome/fontawesome-free/css/all.min.css";
+  type FormEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  FaBars,
+  FaClipboardList,
+  FaRegUser,
+  FaSearch,
+  FaShoppingBag,
+  FaSignOutAlt,
+  FaStore,
+  FaTimes,
+  FaUserCircle,
+} from "react-icons/fa";
+import { NavLink, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+
 import { logoutUser } from "../../services/userService";
-import { useSelector, useDispatch } from "react-redux";
-import { fetchCart } from "../../store/slices/cartSlice";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { logout } from "../../store/slices/userSlice";
+import { IconButton } from "../ui";
+import "./Nav.scss";
+import NotificationInbox from "../NotificationInbox/NotificationInbox";
+
+const navClassName = ({ isActive }: { isActive: boolean }) =>
+  `hs-store-nav__link${isActive ? " hs-store-nav__link--active" : ""}`;
 
 const Navigation = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch<any>();
-  const cartItems = useSelector((state: any) => state.cart.cartItems);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dispatch = useAppDispatch();
+  const totalQuantity = useAppSelector((state) => state.cart.totalQuantity);
+  const currentUser = useAppSelector((state) => state.user.currentUser);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const userId = JSON.parse(sessionStorage.getItem("user"))?.userId;
-  const user = JSON.parse(sessionStorage.getItem("user"));
-  const isAdmin =
-    Array.isArray(user?.userRole) && user.userRole[0]?.name === "admin";
-  useEffect(() => {
-    // Lấy giỏ hàng khi component Navigation mount lần đầu
-    dispatch(fetchCart());
-    // console.log(isAdmin);
-  }, [dispatch]);
+  const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const logoutBusy = useRef(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const userId = currentUser?.userId;
+  const roleName = currentUser?.userRole.name.toUpperCase() ?? "";
+  const isAdmin = roleName.includes("ADMIN");
+  const cartLabel = `Giỏ hàng, ${totalQuantity} sản phẩm`;
 
   useEffect(() => {
-    const closeDropdown = (e) => {
-      if (!e.target.closest(".user-dropdown")) {
-        setIsDropdownOpen(false);
-      }
+    const handlePointerDown = (event: MouseEvent) => {
+      if (navRef.current?.contains(event.target as Node)) return;
+      setIsAccountOpen(false);
+      setIsSearchOpen(false);
+      setIsMenuOpen(false);
     };
 
-    const closeSearch = (e) => {
-      if (!e.target.closest(".search-container")) {
-        setIsSearchOpen(false);
-      }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isSearchOpen) searchButtonRef.current?.focus();
+      if (isAccountOpen) accountButtonRef.current?.focus();
+      setIsSearchOpen(false);
+      setIsAccountOpen(false);
+      setIsMenuOpen(false);
     };
 
-    document.addEventListener("click", closeDropdown);
-    document.addEventListener("click", closeSearch);
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("click", closeDropdown);
-      document.removeEventListener("click", closeSearch);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [isAccountOpen, isSearchOpen]);
+
+  const closeNavigation = () => {
+    setIsMenuOpen(false);
+    setIsAccountOpen(false);
+    setIsSearchOpen(false);
+  };
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = searchQuery.trim();
+    if (!query) return;
+    navigate(`/products?search=${encodeURIComponent(query)}`);
+    setSearchQuery("");
+    setIsSearchOpen(false);
+    setIsMenuOpen(false);
+  };
 
   const handleLogout = async () => {
+    if (logoutBusy.current) return;
+    const issuingToken = sessionStorage.getItem("token");
+    logoutBusy.current = true; setLoggingOut(true);
     try {
-      let response = await logoutUser();
-      console.log("check res", response);
-      if (response.status === 200) {
-        sessionStorage.clear();
-      }
-    } catch (error) {
-      console.error("Lỗi khi đăng xuất:", error);
-    }
-  };
-
-  const handleAdminClick = () => {
-    navigate("/admin"); // Đường dẫn đến trang admin
-  };
-
-  const toggleDropdown = (e) => {
-    e.preventDefault();
-    setIsDropdownOpen(!isDropdownOpen);
-  };
-
-  const toggleSearch = (e) => {
-    e.preventDefault();
-    setIsSearchOpen(!isSearchOpen);
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/products?search=${encodeURIComponent(searchQuery.trim())}`);
-      setIsSearchOpen(false);
-      setSearchQuery("");
+      await logoutUser();
+      if (sessionStorage.getItem("token") !== issuingToken) return;
+      dispatch(logout());
+      closeNavigation();
+      navigate("/login");
+    } catch {
+      if (sessionStorage.getItem("token") === issuingToken) toast.error("Không thể đăng xuất. Vui lòng thử lại.");
+    } finally {
+      logoutBusy.current = false; setLoggingOut(false);
     }
   };
 
   return (
-    <>
-      <Navbar bg="light" expand="lg" className="border-bottom px-4 py-3">
-        <Container>
-          <Navbar.Brand className="fw-bold fs-3" as={NavLink} to="/">
-            HappyShop
-          </Navbar.Brand>
-          <Navbar.Toggle aria-controls="navbarNav" />
-          <Navbar.Collapse id="navbarNav">
-            <Nav className="ms-auto">
-              <NavLink to="/" className="nav-link">
-                Trang chủ
-              </NavLink>
-              <NavLink to="/products" className="nav-link">
-                Sản phẩm
-              </NavLink>
+    <nav
+      aria-label="Điều hướng chính"
+      className="hs-store-nav"
+      ref={navRef}
+    >
+      <div className="hs-store-nav__inner">
+        <NavLink
+          aria-label="HappyShop — Trang chủ"
+          className="hs-store-nav__brand"
+          onClick={closeNavigation}
+          to="/"
+        >
+          <span>Happy</span>Shop
+        </NavLink>
 
-              {isAdmin && (
-                <Button
-                  variant="outline-dark"
-                  className="rounded-pill ms-3"
-                  onClick={handleAdminClick}
-                >
-                  Quản lý
-                </Button>
-              )}
-            </Nav>
-            <div className="ms-3 d-flex align-items-center">
-              <div className="search-container">
-                <NavLink
-                  to="#"
-                  className={`nav-link text-dark mx-3 search-icon ${
-                    isSearchOpen ? "active" : ""
-                  }`}
-                  onClick={toggleSearch}
-                >
-                  <i className="fa-solid fa-magnifying-glass"></i>
-                </NavLink>
-                <div
-                  className={`search-dropdown ${isSearchOpen ? "show" : ""}`}
-                >
-                  <Form onSubmit={handleSearch} className="search-form">
-                    <InputGroup className="search-input-group">
-                      <Form.Control
-                        type="text"
-                        placeholder="Tìm kiếm sản phẩm..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+        <IconButton
+          aria-controls="store-navigation-menu"
+          aria-expanded={isMenuOpen}
+          className="hs-store-nav__menu-button"
+          label={isMenuOpen ? "Đóng menu" : "Mở menu"}
+          onClick={() => setIsMenuOpen((open) => !open)}
+        >
+          {isMenuOpen ? <FaTimes /> : <FaBars />}
+        </IconButton>
+
+        <div
+          className={`hs-store-nav__content${
+            isMenuOpen ? " hs-store-nav__content--open" : ""
+          }`}
+          id="store-navigation-menu"
+        >
+          <div className="hs-store-nav__links">
+            {currentUser && <NotificationInbox key={currentUser.userId} scope="customer" />}
+            <NavLink className={navClassName} onClick={closeNavigation} to="/">
+              Trang chủ
+            </NavLink>
+            <NavLink className={navClassName} onClick={closeNavigation} to="/products">
+              Sản phẩm
+            </NavLink>
+            {currentUser && <NavLink className={navClassName} onClick={closeNavigation} to="/favorites">Yêu thích</NavLink>}
+            <NavLink className={navClassName} onClick={closeNavigation} to="/about">
+              Câu chuyện
+            </NavLink>
+            <NavLink className={navClassName} onClick={closeNavigation} to="/contact">
+              Liên hệ
+            </NavLink>
+          </div>
+
+          <div className="hs-store-nav__actions">
+            {isAdmin && (
+              <NavLink className="hs-store-nav__admin-link" onClick={closeNavigation} to="/admin">
+                <FaStore aria-hidden="true" />
+                Quản lý
+              </NavLink>
+            )}
+
+            <div className="hs-store-nav__disclosure">
+              <IconButton
+                aria-controls="store-search-panel"
+                aria-expanded={isSearchOpen}
+                label="Tìm kiếm"
+                onClick={() => {
+                  setIsSearchOpen((open) => !open);
+                  setIsAccountOpen(false);
+                }}
+                ref={searchButtonRef}
+              >
+                <FaSearch />
+              </IconButton>
+              {isSearchOpen && (
+                <div className="hs-store-nav__panel hs-store-nav__search-panel" id="store-search-panel">
+                  <form aria-label="Tìm kiếm sản phẩm" onSubmit={handleSearch} role="search">
+                    <label className="hs-store-nav__search-label" htmlFor="store-search-input">
+                      Tìm sản phẩm
+                    </label>
+                    <div className="hs-store-nav__search-row">
+                      <input
                         autoFocus
-                        className="search-input"
+                        id="store-search-input"
+                        onChange={(event) => setSearchQuery(event.target.value)}
+                        placeholder="Áo sơ mi, váy, phụ kiện..."
+                        type="search"
+                        value={searchQuery}
+                        aria-label="Từ khóa sản phẩm"
                       />
-                      <Button
-                        variant="primary"
-                        type="submit"
-                        className="search-submit-btn"
-                      >
-                        <i className="fa-solid fa-magnifying-glass"></i>
-                      </Button>
-                    </InputGroup>
-                  </Form>
+                      <IconButton label="Gửi tìm kiếm" type="submit">
+                        <FaSearch />
+                      </IconButton>
+                    </div>
+                  </form>
                 </div>
-              </div>
-              <div className="user-dropdown">
-                <NavLink
-                  to="#"
-                  className="nav-link text-dark mx-3"
-                  onClick={toggleDropdown}
-                >
-                  <i className="fa-solid fa-user"></i>
-                </NavLink>
+              )}
+            </div>
+
+            <div className="hs-store-nav__disclosure">
+              <IconButton
+                aria-controls="store-account-menu"
+                aria-expanded={isAccountOpen}
+                label="Tài khoản"
+                onClick={() => {
+                  setIsAccountOpen((open) => !open);
+                  setIsSearchOpen(false);
+                }}
+                ref={accountButtonRef}
+              >
+                <FaRegUser />
+              </IconButton>
+              {isAccountOpen && (
                 <div
-                  className={`dropdown-menu ${isDropdownOpen ? "show" : ""}`}
+                  aria-label="Menu tài khoản"
+                  className="hs-store-nav__panel hs-store-nav__account-panel"
+                  id="store-account-menu"
                 >
                   {userId ? (
                     <>
-                      <NavLink
-                        to={`/user-account/${userId}`}
-                        className="dropdown-item"
-                      >
-                        <i className="fa-solid fa-user-circle me-2"></i>
+                      <NavLink onClick={closeNavigation} to={`/user-account/${userId}`}>
+                        <FaUserCircle aria-hidden="true" />
                         Tài khoản
                       </NavLink>
-                      <NavLink
-                        to={`/orders/user/${userId}`}
-                        className="dropdown-item"
-                      >
-                        <i className="fa-solid fa-clipboard-list me-2"></i>
+                      <NavLink onClick={closeNavigation} to={`/orders/user/${userId}`}>
+                        <FaClipboardList aria-hidden="true" />
                         Đơn hàng
                       </NavLink>
-                      <div className="dropdown-divider"></div>
-                      <NavLink
-                        to="/login"
-                        className="dropdown-item text-danger"
-                        onClick={handleLogout}
-                      >
-                        <i className="fa-solid fa-sign-out-alt me-2"></i>
+                      <button className="hs-store-nav__logout" disabled={loggingOut} onClick={handleLogout} type="button">
+                        <FaSignOutAlt aria-hidden="true" />
                         Đăng xuất
-                      </NavLink>
+                      </button>
                     </>
                   ) : (
                     <>
-                      <NavLink to="/login" className="dropdown-item">
-                        <i className="fa-solid fa-sign-in-alt me-2"></i>
+                      <NavLink onClick={closeNavigation} to="/login">
                         Đăng nhập
                       </NavLink>
-                      <NavLink to="/register" className="dropdown-item">
-                        <i className="fa-solid fa-user-plus me-2"></i>
+                      <NavLink onClick={closeNavigation} to="/register">
                         Đăng ký
                       </NavLink>
                     </>
                   )}
                 </div>
-              </div>
-              <NavLink
-                to="/cart"
-                className="nav-link text-dark position-relative mx-3"
-              >
-                <i className="fa-solid fa-bag-shopping"></i>
-                <Badge
-                  bg="danger"
-                  className="position-absolute top-0 start-100 translate-middle"
-                >
-                  {cartItems.length}
-                </Badge>
-              </NavLink>
+              )}
             </div>
-          </Navbar.Collapse>
-        </Container>
-      </Navbar>
-    </>
+
+            <NavLink
+              aria-label={cartLabel}
+              className="hs-store-nav__cart-link"
+              onClick={closeNavigation}
+              to="/cart"
+            >
+              <FaShoppingBag aria-hidden="true" />
+              {totalQuantity > 0 && (
+                <span aria-hidden="true" className="hs-store-nav__cart-count">
+                  {totalQuantity > 99 ? "99+" : totalQuantity}
+                </span>
+              )}
+            </NavLink>
+          </div>
+        </div>
+      </div>
+    </nav>
   );
 };
 

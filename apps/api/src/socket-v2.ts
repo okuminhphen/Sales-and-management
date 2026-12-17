@@ -12,6 +12,7 @@ import type { V2AccessContext } from "./modules/identity-access/application/acce
 import { SequelizeV2AccessContextRepository } from "./modules/identity-access/persistence/v2-access-context.repository.js";
 import { verifyV2AccessToken, type V2AccessTokenClaims } from "./security/v2-access-token.js";
 import { serializeEntityId } from "./shared/contracts/database-scalars.js";
+import { logger } from "./observability/logger.js";
 
 interface MessagePayload { conversationId: number | string; message: string; clientMessageId?: string }
 interface ClientEvents {
@@ -41,6 +42,11 @@ export const displaySocketMessage = (message: MessageViewV2) => ({
     message: message.content,
     createdAt: message.createdAt,
 });
+
+/** Only the shared writer calls this with an authorized, committed new message. */
+export const publishCommittedConversationMessage = (message: MessageViewV2): void => {
+    io?.to(message.conversationId).emit("newMessage", displaySocketMessage(message));
+};
 
 const tokenFromCookie = (cookieHeader: string | undefined): string | undefined => {
     if (!cookieHeader) return undefined;
@@ -96,6 +102,7 @@ export const initV2Socket = async (
     const contexts = new SequelizeV2AccessContextRepository(persistence);
     const messages = new ConversationMessageV2Service({
         repository: new SequelizeConversationMessageV2Repository(persistence),
+        publishCommittedMessage: publishCommittedConversationMessage,
     });
     io = new Server<ClientEvents, ServerEvents, Record<string, never>, SocketData>(server, {
         cors: { origin: env.FRONTEND_URL.split(",").map((origin) => origin.trim()), credentials: true },
@@ -109,6 +116,7 @@ export const initV2Socket = async (
     });
     if (publisher) {
         subscriber = publisher.duplicate();
+        subscriber.on("error", error => logger.error("socket.redis_subscriber_error", { error }));
         await subscriber.connect();
         io.adapter(createAdapter(publisher, subscriber));
     }
@@ -152,7 +160,9 @@ export const initV2Socket = async (
                     content: payload.message,
                 });
                 if (result.kind === "message") {
-                    io?.to(result.message.conversationId).emit("newMessage", displaySocketMessage(result.message));
+                    // Fresh messages were broadcast once by the shared writer.
+                    // A retry still acknowledges its sender without replaying to all tabs.
+                    if (result.replayed) socket.emit("newMessage", displaySocketMessage(result.message));
                     return;
                 }
             } catch { /* fail closed without exposing database details */ }

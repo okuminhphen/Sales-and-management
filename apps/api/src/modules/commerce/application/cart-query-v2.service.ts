@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import {
     serializeEntityId,
@@ -67,7 +68,7 @@ export class CartQueryV2Service {
                     query,
                 ),
             };
-        } catch {
+        } catch (error) { reportDependencyFailure("commerce.cart-query", error);
             return { kind: "cart_unavailable" };
         }
     }

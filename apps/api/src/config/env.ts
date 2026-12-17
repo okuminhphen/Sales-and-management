@@ -18,6 +18,9 @@ const envSchema = databaseEnvSchema
     OUTBOX_BATCH_SIZE: z.coerce.number().int().positive().max(500).default(100),
     AI_SERVICE_URL: z.string().url().default("http://localhost:8000"),
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(10_000),
+    GHN_BASE_URL: z.string().url().default("https://dev-online-gateway.ghn.vn"),
+    GHN_TOKEN: z.string().default(""),
+    GHN_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),
     CHAT_RATE_LIMIT_MAX: z.coerce.number().int().positive().max(1_000).default(30),
     CHAT_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().max(3_600).default(60),
     RECAPTCHA_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
@@ -78,12 +81,12 @@ const envSchema = databaseEnvSchema
     }
     if (
       value.NODE_ENV === "production" &&
-      value.JWT_SECRET === "development-only-secret"
+      (value.JWT_SECRET === "development-only-secret" || value.JWT_SECRET.length < 32)
     ) {
       context.addIssue({
         code: "custom",
         path: ["JWT_SECRET"],
-        message: "JWT_SECRET must be set in production"
+        message: "JWT_SECRET must be a random secret of at least 32 characters in production"
       });
     }
     if (

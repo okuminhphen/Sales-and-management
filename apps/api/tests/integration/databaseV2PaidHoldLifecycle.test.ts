@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { QueryTypes, type Sequelize } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
@@ -7,11 +7,15 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { OrderCheckoutV2Service } from "../../src/modules/commerce/application/order-checkout-v2.service.js";
 import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
+import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
 import { SequelizeOrderCheckoutV2Repository } from "../../src/modules/commerce/persistence/order-checkout-v2.repository.js";
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
+import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
 import { VnPayAttemptV2Service } from "../../src/modules/payment/application/vnpay-attempt-v2.service.js";
+import { VnPayPaymentCallbackV2Service } from "../../src/modules/payment/application/vnpay-payment-callback-v2.service.js";
+import { VnPayGatewayV2 } from "../../src/infrastructure/payment/vnpay-gateway-v2.js";
 import type { ApplyVnPayCallback } from "../../src/modules/payment/application/vnpay-payment-callback-v2.service.js";
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
@@ -21,6 +25,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     let db: Sequelize;
     let checkout: OrderCheckoutV2Service;
     let confirmation: OrderConfirmationV2Service;
+    let cancellation: OrderCancellationV2Service;
+    let signedCallbacks: VnPayPaymentCallbackV2Service;
     let attempts: VnPayAttemptV2Service;
     let callbacks: SequelizeVnPayPaymentCallbackV2Repository;
     let expiry: SequelizeInventoryReservationExpiryV2Repository;
@@ -29,6 +35,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     let branchId: string;
     let variantId: string;
     let methodId: string;
+    let voucherCode: string;
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
 
     const one = async <Row extends object>(sql: string, replacements: unknown[] = []): Promise<Row> => {
@@ -37,9 +44,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         return rows[0];
     };
 
-    const createPickup = async (label: string) => {
+    const createPickup = async (label: string, useVoucher = false) => {
         const result = await checkout.checkoutOnlinePickup(buyer, {
-            checkoutKey: `paid-hold:${suffix}:${label}`, branchId, voucherCode: null,
+            checkoutKey: `paid-hold:${suffix}:${label}`, branchId, voucherCode: useVoucher ? voucherCode : null,
             recipientName: "Paid hold test buyer", recipientPhone: "0900000000",
             items: [{ variantId, quantity: 1 }],
         });
@@ -70,6 +77,58 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         eventKey: `vnpay:paid-hold:${payment.paymentId}`,
     });
 
+    // Synthetic merchant credentials exercise real signature validation locally;
+    // this does not contact VNPay or claim merchant sandbox/live validation.
+    const signedPayload = (payment: Awaited<ReturnType<typeof reservePayment>>, outcome: "completed" | "failed") => {
+        const fields = {
+            vnp_TmnCode: "AORD02TEST", vnp_Amount: (BigInt(payment.amount.split(".")[0]) * 100n).toString(),
+            vnp_TxnRef: `V2${payment.paymentId}`, vnp_ResponseCode: outcome === "completed" ? "00" : "24",
+            vnp_TransactionStatus: outcome === "completed" ? "00" : "02",
+            vnp_TransactionNo: outcome === "completed" ? `8${payment.paymentId}` : "",
+        };
+        const canonical = new URLSearchParams(Object.fromEntries(Object.entries(fields)
+            .sort(([left], [right]) => left.localeCompare(right)))).toString();
+        return { ...fields, vnp_SecureHash: createHmac("sha512", "aord02-local-test-secret")
+            .update(canonical, "utf8").digest("hex") };
+    };
+
+    const assertCancellationInvariants = async (orderId: string, cancelled: boolean) => {
+        const status = cancelled ? "cancelled" : "pending";
+        expect(await one<{ status: string; fulfillmentStatus: string }>(
+            "SELECT status, fulfillment_status AS fulfillmentStatus FROM orders WHERE id = ?", [orderId]))
+            .toEqual({ status, fulfillmentStatus: cancelled ? "cancelled" : "unfulfilled" });
+        expect((await one<{ status: string }>(`SELECT r.status FROM inventory_reservations r
+            JOIN order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = ?`, [orderId])).status)
+            .toBe(cancelled ? "released" : "active");
+        expect((await one<{ status: string }>("SELECT status FROM voucher_redemptions WHERE order_id = ?", [orderId])).status)
+            .toBe(cancelled ? "released" : "reserved");
+        expect((await one<{ stock: number }>("SELECT stock FROM inventories WHERE branch_id = ? AND product_variant_id = ?",
+            [branchId, variantId])).stock).toBe(100);
+        for (const table of ["inventory_movements", "refunds"]) {
+            const query = table === "inventory_movements"
+                ? "SELECT COUNT(*) AS n FROM inventory_movements m JOIN order_items oi ON oi.id = m.order_item_id WHERE oi.order_id = ?"
+                : "SELECT COUNT(*) AS n FROM refunds r JOIN payments p ON p.id = r.payment_id WHERE p.order_id = ?";
+            expect(Number((await one<{ n: string }>(query, [orderId])).n)).toBe(0);
+        }
+        expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM order_status_history WHERE order_id = ? AND to_status = 'cancelled'", [orderId])).n))
+            .toBe(cancelled ? 1 : 0);
+        expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM outbox_events WHERE aggregate_type = 'order' AND aggregate_id = ? AND event_type = 'commerce.order.cancelled'", [orderId])).n))
+            .toBe(cancelled ? 1 : 0);
+        if (cancelled) {
+            expect(await one<{ actor: string; reason: string }>(
+                "SELECT cancelled_by_account_id AS actor, cancellation_reason AS reason FROM orders WHERE id = ?", [orderId]))
+                .toEqual({ actor: manager.accountId, reason: "AORD02 cancellation" });
+            expect(await one<{ fromStatus: string; toStatus: string; actor: string; note: string }>(
+                `SELECT from_status AS fromStatus, to_status AS toStatus, changed_by_account_id AS actor, note
+                 FROM order_status_history WHERE order_id = ? AND to_status = 'cancelled'`, [orderId]))
+                .toEqual({ fromStatus: "pending", toStatus: "cancelled", actor: manager.accountId, note: "AORD02 cancellation" });
+            const event = await one<{ payload: string }>(
+                `SELECT CAST(payload AS CHAR) AS payload FROM outbox_events
+                 WHERE aggregate_type = 'order' AND aggregate_id = ? AND event_type = 'commerce.order.cancelled'`, [orderId]);
+            expect(JSON.parse(event.payload)).toEqual({ orderId, branchId });
+        }
+    };
+
     const addPayment = async (orderId: string, status: string, amount: string) => {
         await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference,
             amount, status, paid_at, created_at, updated_at)
@@ -90,6 +149,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     beforeAll(async () => {
         const target = env.V2_MIGRATIONS_TARGET_DATABASE;
         if (!target?.endsWith("_test")) throw new Error("Explicit _test database required before any write.");
+        if (target !== env.MYSQL_DATABASE) throw new Error("Migration and runtime test database must match before any write.");
         await runV2Migrations("up");
         db = createV2Sequelize(target);
         await db.authenticate();
@@ -98,8 +158,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const persistence = createSalesV2Persistence(db);
         checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
         confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
+        cancellation = new OrderCancellationV2Service({ repository: new SequelizeOrderCancellationV2Repository(persistence) });
         attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });
         callbacks = new SequelizeVnPayPaymentCallbackV2Repository(persistence);
+        signedCallbacks = new VnPayPaymentCallbackV2Service({ repository: callbacks, gateway: new VnPayGatewayV2({
+            tmnCode: "AORD02TEST", hashSecret: "aord02-local-test-secret",
+            paymentUrl: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
+            returnUrl: "http://localhost/aord02-test-return",
+        }) });
         expiry = new SequelizeInventoryReservationExpiryV2Repository(persistence);
 
         const email = `paid-hold-${suffix}@example.test`;
@@ -131,6 +197,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             { replacements: [branchId, variantId] });
         await db.query("INSERT IGNORE INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES ('VNPAY', 'VNPAY', TRUE, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))");
         methodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = 'VNPAY'")).id;
+        voucherCode = `PH-${suffix}`;
+        await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+            applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
+            VALUES (?, 'fixed', '10.0000', '0.0000', 'online', 'all', UTC_TIMESTAMP(3) - INTERVAL 1 DAY,
+            UTC_TIMESTAMP(3) + INTERVAL 1 DAY, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+        { replacements: [voucherCode] });
     });
     afterAll(async () => {
         if (!db) return;
@@ -140,6 +212,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             await db.transaction(async (transaction) => {
                 const replacements = [`paid-hold:${suffix}:%`];
                 for (const sql of [
+                    "DELETE v FROM voucher_redemptions v JOIN orders o ON o.id = v.order_id WHERE o.checkout_key LIKE ?",
                     "DELETE e FROM payment_events e JOIN payments p ON p.id = e.payment_id JOIN orders o ON o.id = p.order_id WHERE o.checkout_key LIKE ?",
                     "DELETE p FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.checkout_key LIKE ?",
                     "DELETE h FROM order_status_history h JOIN orders o ON o.id = h.order_id WHERE o.checkout_key LIKE ?",
@@ -148,6 +221,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
                     "DELETE oi FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.checkout_key LIKE ?",
                     "DELETE FROM orders WHERE checkout_key LIKE ?",
                 ]) await db.query(sql, { replacements, transaction });
+                await db.query("DELETE FROM vouchers WHERE code IN (?, ?)", { replacements: [voucherCode, `${voucherCode}-ZERO`], transaction });
                 await db.query("DELETE i FROM inventories i JOIN branches b ON b.id = i.branch_id WHERE b.code = ?",
                     { replacements: [`PH-${suffix}`], transaction });
                 await db.query("DELETE FROM product_variants WHERE sku = ?", { replacements: [`PH-${suffix}`], transaction });
@@ -161,6 +235,35 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
                     { replacements: [`paid-hold-${suffix}@example.test`], transaction });
             });
         } finally { await db.close(); }
+    });
+
+    it("keeps a fully discounted pickup reserved beyond the payment deadline without a provider payment", async () => {
+        const zeroVoucherCode = `${voucherCode}-ZERO`;
+        await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+            applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
+            VALUES (?, 'fixed', '100.0000', '0.0000', 'online', 'all', UTC_TIMESTAMP(3) - INTERVAL 1 DAY,
+            UTC_TIMESTAMP(3) + INTERVAL 1 DAY, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+        { replacements: [zeroVoucherCode] });
+        const result = await checkout.checkoutOnlinePickup(buyer, {
+            checkoutKey: `paid-hold:${suffix}:zero`, branchId, voucherCode: zeroVoucherCode,
+            recipientName: "Zero total test buyer", recipientPhone: "0900000000",
+            items: [{ variantId, quantity: 1 }],
+        });
+        expect(result.kind).toBe("created");
+        if (result.kind !== "created") throw new Error(`Zero total fixture failed: ${result.kind}`);
+        const { orderId } = result;
+        expect((await one<{ total: string }>("SELECT total_amount AS total FROM orders WHERE id = ?", [orderId])).total).toBe("0.0000");
+        const holdId = serializeEntityId((await one<{ id: string }>(`SELECT r.id FROM inventory_reservations r
+            JOIN order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = ?`, [orderId])).id);
+        await advancePastPaymentDeadline(holdId);
+        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        await assertPendingActive(orderId, holdId);
+        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
+        expect(await one<{ status: string; confirmedAt: Date | null; expiresAt: Date | null }>(
+            "SELECT status, confirmed_at AS confirmedAt, expires_at AS expiresAt FROM inventory_reservations WHERE id = ?", [holdId]))
+            .toEqual({ status: "active", confirmedAt: expect.any(Date), expiresAt: null });
+        expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payments WHERE order_id = ?", [orderId])).n)).toBe(0);
+        expect((await one<{ stock: number }>("SELECT stock FROM inventories WHERE branch_id = ? AND product_variant_id = ?", [branchId, variantId])).stock).toBe(100);
     });
 
     it("confirms a fully verified paid pickup after its deadline and replays without duplicate history or events", async () => {
@@ -182,6 +285,76 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM outbox_events WHERE aggregate_type = 'order' AND aggregate_id = ? AND event_type = 'commerce.order.confirmed'", [orderId])).n)).toBe(1);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(1);
     });
+
+    it("AORD02 serializes staff cancellation with a signed successful callback without releasing stock or voucher", async () => {
+        const { orderId } = await createPickup("cancel-success-race", true);
+        const payment = await reservePayment(orderId);
+        const payload = signedPayload(payment, "completed");
+        const [cancelled, paid] = await Promise.all([
+            cancellation.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(payload),
+        ]);
+        expect(cancelled).toEqual({ kind: "payment_unresolved" });
+        expect(paid).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
+        expect(await signedCallbacks.handle(payload)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
+        expect(await one<{ status: string; amount: string; paidAt: Date | null }>(
+            "SELECT status, amount, paid_at AS paidAt FROM payments WHERE id = ?", [payment.paymentId]))
+            .toEqual({ status: "completed", amount: "90.0000", paidAt: expect.any(Date) });
+        await assertCancellationInvariants(orderId, false);
+        expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(1);
+    });
+
+    it("AORD02 serializes terminal failure against cancellation and releases each hold and voucher once on retry", async () => {
+        const { orderId } = await createPickup("cancel-failure-race", true);
+        const payment = await reservePayment(orderId);
+        const payload = signedPayload(payment, "failed");
+        const [cancelled, failed] = await Promise.all([
+            cancellation.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(payload),
+        ]);
+        expect(["payment_unresolved", "cancelled"]).toContain(cancelled.kind);
+        expect(failed).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "failed" });
+        expect(await cancellation.cancel(manager, orderId, "AORD02 cancellation"))
+            .toEqual({ kind: cancelled.kind === "cancelled" ? "replayed" : "cancelled", orderId });
+        expect(await cancellation.cancel(manager, orderId, "AORD02 cancellation")).toEqual({ kind: "replayed", orderId });
+        expect(await signedCallbacks.handle(payload)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "failed" });
+        expect(await one<{ status: string; paidAt: Date | null }>(
+            "SELECT status, paid_at AS paidAt FROM payments WHERE id = ?", [payment.paymentId]))
+            .toEqual({ status: "failed", paidAt: null });
+        await assertCancellationInvariants(orderId, true);
+        expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(1);
+    });
+
+    it.each(["cancel-first", "success-first", "concurrent"] as const)(
+        "AORD02 keeps terminal provider facts and cancellation invariants when late success is %s", async (ordering) => {
+            const { orderId } = await createPickup(`late-success-${ordering}`, true);
+            const payment = await reservePayment(orderId);
+            expect(await signedCallbacks.handle(signedPayload(payment, "failed")))
+                .toMatchObject({ kind: "processed", status: "failed" });
+            const success = signedPayload(payment, "completed");
+            let cancelled: Awaited<ReturnType<typeof cancellation.cancel>>;
+            let paid: Awaited<ReturnType<typeof signedCallbacks.handle>>;
+            if (ordering === "cancel-first") {
+                cancelled = await cancellation.cancel(manager, orderId, "AORD02 cancellation");
+                paid = await signedCallbacks.handle(success);
+                expect(cancelled.kind).toBe("cancelled");
+            } else if (ordering === "success-first") {
+                paid = await signedCallbacks.handle(success);
+                cancelled = await cancellation.cancel(manager, orderId, "AORD02 cancellation");
+                expect(cancelled.kind).toBe("payment_unresolved");
+            } else {
+                [cancelled, paid] = await Promise.all([
+                    cancellation.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(success),
+                ]);
+                expect(["cancelled", "payment_unresolved"]).toContain(cancelled.kind);
+            }
+            expect(paid).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
+            expect(await signedCallbacks.handle(success)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
+            expect((await one<{ status: string; paidAt: Date | null }>("SELECT status, paid_at AS paidAt FROM payments WHERE id = ?", [payment.paymentId])))
+                .toEqual({ status: "completed", paidAt: expect.any(Date) });
+            expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(2);
+            // Provider facts never implicitly uncancel an order, reclaim a released
+            // voucher/hold, move stock or invent a refund under the existing policy.
+            await assertCancellationInvariants(orderId, cancelled.kind === "cancelled");
+        });
 
     it("serializes expired paid confirmation against the expiry worker without releasing the hold", async () => {
         const { orderId, holdId } = await createPickup("race");

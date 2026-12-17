@@ -1,24 +1,30 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
+import { isAxiosError } from "axios";
 import {
   getAllTransferReceipts,
   getTransferReceiptDetail,
   approveTransferReceipt,
   rejectTransferReceipt,
-  completeTransferReceipt,
   cancelTransferReceipt,
 } from "../../services/transferReceiptService";
 import { toast } from "react-toastify";
-import type { TransferReceiptDto, TransferReceiptStatus } from "../../types/inventory";
+import type { TransferReceiptDto } from "../../types/inventory";
+import type { ApiEnvelope } from "../../types/http";
+
+const requestError = (error: unknown, fallback: string): string =>
+  isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
 
 interface TransferReceiptState {
   receipts: TransferReceiptDto[];
   selectedReceipt: TransferReceiptDto | null;
   loading: boolean;
   error: string | null;
+  listRequestId: string | null;
+  detailRequestId: string | null;
 }
 
 interface RejectTransferInput {
-  id: number;
+  id: string;
   reason: string;
 }
 
@@ -34,9 +40,8 @@ export const fetchTransferReceipts = createAsyncThunk<
       const res = await getAllTransferReceipts();
       if (+res.data.EC === 0) return res.data.DT;
       return rejectWithValue(res.data.EM);
-    } catch (e) {
-      console.log(e);
-      return rejectWithValue("Không thể tải danh sách phiếu chuyển kho");
+    } catch (error: unknown) {
+      return rejectWithValue(requestError(error, "Không thể tải danh sách phiếu chuyển kho"));
     }
   }
 );
@@ -44,7 +49,7 @@ export const fetchTransferReceipts = createAsyncThunk<
 // Lấy chi tiết phiếu chuyển kho
 export const fetchTransferReceiptDetail = createAsyncThunk<
   TransferReceiptDto,
-  number,
+  string,
   { rejectValue: string }
 >(
   "transferReceipt/fetchDetail",
@@ -53,17 +58,16 @@ export const fetchTransferReceiptDetail = createAsyncThunk<
       const res = await getTransferReceiptDetail(id);
       if (+res.data.EC === 0) return res.data.DT;
       return rejectWithValue(res.data.EM);
-    } catch (e) {
-      console.log(e);
-      return rejectWithValue("Không thể tải chi tiết phiếu chuyển kho");
+    } catch (error: unknown) {
+      return rejectWithValue(requestError(error, "Không thể tải chi tiết phiếu chuyển kho"));
     }
   }
 );
 
 // Duyệt phiếu chuyển kho
 export const approveTransferReceiptThunk = createAsyncThunk<
-  number,
-  number,
+  string,
+  string,
   { rejectValue: string }
 >(
   "transferReceipt/approve",
@@ -76,16 +80,17 @@ export const approveTransferReceiptThunk = createAsyncThunk<
       }
       toast.error(res.data.EM);
       return rejectWithValue(res.data.EM);
-    } catch (e) {
-      toast.error("Lỗi khi duyệt phiếu chuyển kho");
-      return rejectWithValue("Lỗi khi duyệt phiếu chuyển kho");
+    } catch (error: unknown) {
+      const message = requestError(error, "Lỗi khi duyệt phiếu chuyển kho");
+      toast.error(message);
+      return rejectWithValue(message);
     }
   }
 );
 
 // Từ chối phiếu chuyển kho
 export const rejectTransferReceiptThunk = createAsyncThunk<
-  number,
+  string,
   RejectTransferInput,
   { rejectValue: string }
 >(
@@ -99,40 +104,18 @@ export const rejectTransferReceiptThunk = createAsyncThunk<
       }
       toast.error(res.data.EM);
       return rejectWithValue(res.data.EM);
-    } catch (e) {
-      toast.error("Lỗi khi từ chối phiếu chuyển kho");
-      return rejectWithValue("Lỗi khi từ chối phiếu chuyển kho");
-    }
-  }
-);
-
-// Hoàn thành phiếu chuyển kho
-export const completeTransferReceiptThunk = createAsyncThunk<
-  number,
-  number,
-  { rejectValue: string }
->(
-  "transferReceipt/complete",
-  async (id, { rejectWithValue }) => {
-    try {
-      const res = await completeTransferReceipt(id);
-      if (+res.data.EC === 0) {
-        toast.success(res.data.EM || "Đã hoàn thành phiếu chuyển kho");
-        return id;
-      }
-      toast.error(res.data.EM);
-      return rejectWithValue(res.data.EM);
-    } catch (e) {
-      toast.error("Lỗi khi hoàn thành phiếu chuyển kho");
-      return rejectWithValue("Lỗi khi hoàn thành phiếu chuyển kho");
+    } catch (error: unknown) {
+      const message = requestError(error, "Lỗi khi từ chối phiếu chuyển kho");
+      toast.error(message);
+      return rejectWithValue(message);
     }
   }
 );
 
 // Hủy phiếu chuyển kho
 export const cancelTransferReceiptThunk = createAsyncThunk<
-  number,
-  number,
+  string,
+  string,
   { rejectValue: string }
 >(
   "transferReceipt/cancel",
@@ -145,9 +128,10 @@ export const cancelTransferReceiptThunk = createAsyncThunk<
       }
       toast.error(res.data.EM);
       return rejectWithValue(res.data.EM);
-    } catch (e) {
-      toast.error("Lỗi khi hủy phiếu chuyển kho");
-      return rejectWithValue("Lỗi khi hủy phiếu chuyển kho");
+    } catch (error: unknown) {
+      const message = requestError(error, "Lỗi khi hủy phiếu chuyển kho");
+      toast.error(message);
+      return rejectWithValue(message);
     }
   }
 );
@@ -157,6 +141,8 @@ const initialState: TransferReceiptState = {
   selectedReceipt: null,
   loading: false,
   error: null,
+  listRequestId: null,
+  detailRequestId: null,
 };
 
 const transferReceiptSlice = createSlice({
@@ -165,39 +151,56 @@ const transferReceiptSlice = createSlice({
   reducers: {
     setSelectedReceipt: (state, action: PayloadAction<TransferReceiptDto>) => {
       state.selectedReceipt = action.payload;
+      state.detailRequestId = null;
     },
     clearSelectedReceipt: (state) => {
       state.selectedReceipt = null;
+      state.detailRequestId = null;
+      state.loading = Boolean(state.listRequestId);
     },
   },
   extraReducers: (builder) => {
     builder
       // Fetch all
-      .addCase(fetchTransferReceipts.pending, (state) => {
+      .addCase(fetchTransferReceipts.pending, (state, action) => {
+        state.listRequestId = action.meta.requestId;
+        state.error = null;
         state.loading = true;
       })
       .addCase(fetchTransferReceipts.fulfilled, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = null;
         state.loading = false;
         state.receipts = action.payload || [];
       })
       .addCase(fetchTransferReceipts.rejected, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = null;
         state.loading = false;
         state.error = action.payload ?? "Không thể tải danh sách phiếu chuyển kho";
       })
       // Fetch detail
-      .addCase(fetchTransferReceiptDetail.pending, (state) => {
+      .addCase(fetchTransferReceiptDetail.pending, (state, action) => {
+        state.detailRequestId = action.meta.requestId;
+        state.selectedReceipt = null;
+        state.error = null;
         state.loading = true;
       })
       .addCase(fetchTransferReceiptDetail.fulfilled, (state, action) => {
+        if (state.detailRequestId !== action.meta.requestId) return;
+        state.detailRequestId = null;
         state.loading = false;
         state.selectedReceipt = action.payload;
       })
       .addCase(fetchTransferReceiptDetail.rejected, (state, action) => {
+        if (state.detailRequestId !== action.meta.requestId) return;
+        state.detailRequestId = null;
         state.loading = false;
         state.error = action.payload ?? "Không thể tải chi tiết phiếu chuyển kho";
       })
       // Approve
       .addCase(approveTransferReceiptThunk.fulfilled, (state, action) => {
+        state.listRequestId = null; state.detailRequestId = null; state.loading = false;
         const id = action.payload;
         state.receipts = state.receipts.map((r) =>
           r.id === id ? { ...r, status: "approved" } : r
@@ -211,6 +214,7 @@ const transferReceiptSlice = createSlice({
       })
       // Reject
       .addCase(rejectTransferReceiptThunk.fulfilled, (state, action) => {
+        state.listRequestId = null; state.detailRequestId = null; state.loading = false;
         const id = action.payload;
         state.receipts = state.receipts.map((r) =>
           r.id === id ? { ...r, status: "rejected" } : r
@@ -222,21 +226,9 @@ const transferReceiptSlice = createSlice({
           };
         }
       })
-      // Complete
-      .addCase(completeTransferReceiptThunk.fulfilled, (state, action) => {
-        const id = action.payload;
-        state.receipts = state.receipts.map((r) =>
-          r.id === id ? { ...r, status: "completed" } : r
-        );
-        if (state.selectedReceipt?.id === id) {
-          state.selectedReceipt = {
-            ...state.selectedReceipt,
-            status: "completed",
-          };
-        }
-      })
       // Cancel
       .addCase(cancelTransferReceiptThunk.fulfilled, (state, action) => {
+        state.listRequestId = null; state.detailRequestId = null; state.loading = false;
         const id = action.payload;
         state.receipts = state.receipts.map((r) =>
           r.id === id ? { ...r, status: "cancelled" } : r

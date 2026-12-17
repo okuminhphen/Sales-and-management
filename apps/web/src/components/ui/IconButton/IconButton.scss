@@ -1,0 +1,55 @@
+.hs-icon-button {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-color-ink);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0;
+  transition:
+    background-color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard),
+    border-color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard),
+    color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard);
+
+  &:not(:disabled):hover {
+    background: var(--hs-color-canvas-subtle);
+    border-color: var(--hs-color-border);
+  }
+
+  &:disabled {
+    color: var(--hs-color-disabled);
+    cursor: not-allowed;
+    opacity: 0.64;
+  }
+}
+
+.hs-icon-button--sm {
+  block-size: var(--hs-control-height-sm);
+  inline-size: var(--hs-control-height-sm);
+}
+
+.hs-icon-button--md {
+  block-size: var(--hs-control-height-md);
+  inline-size: var(--hs-control-height-md);
+}
+
+.hs-icon-button--lg {
+  block-size: var(--hs-control-height-lg);
+  inline-size: var(--hs-control-height-lg);
+}
+
+.hs-icon-button__icon {
+  align-items: center;
+  display: inline-flex;
+  font-size: 1.25em;
+  justify-content: center;
+  line-height: 1;
+
+  > :where(svg) {
+    block-size: 1em;
+    inline-size: 1em;
+  }
+}

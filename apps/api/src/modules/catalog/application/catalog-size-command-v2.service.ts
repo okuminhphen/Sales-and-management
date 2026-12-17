@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -30,7 +31,7 @@ export class CatalogSizeCommandV2Service {
         const name = parseName(nameInput);
         if (!name) return { kind: "invalid_size_input" };
         try { return await this.dependencies.repository.create(name); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-size-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async update(context: V2AccessContext, idInput: unknown, nameInput: unknown): Promise<SizeCommandResult> {
@@ -39,7 +40,7 @@ export class CatalogSizeCommandV2Service {
         const name = parseName(nameInput);
         if (!id || !name) return { kind: "invalid_size_input" };
         try { return await this.dependencies.repository.update(id, name); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-size-command", error); return { kind: "catalog_unavailable" }; }
     }
 
     async remove(context: V2AccessContext, idInput: unknown): Promise<SizeCommandResult> {
@@ -47,6 +48,6 @@ export class CatalogSizeCommandV2Service {
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_size_input" };
         try { return await this.dependencies.repository.remove(id); }
-        catch { return { kind: "catalog_unavailable" }; }
+        catch (error) { reportDependencyFailure("catalog.catalog-size-command", error); return { kind: "catalog_unavailable" }; }
     }
 }

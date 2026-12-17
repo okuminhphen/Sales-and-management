@@ -10,6 +10,7 @@ interface InventoryState {
   status: RequestStatus;
   error: string | null;
   selectedBranchId: EntityId | null;
+  requestId: string | null;
 }
 
 export const fetchInventoryByBranch = createAsyncThunk<
@@ -24,7 +25,6 @@ export const fetchInventoryByBranch = createAsyncThunk<
     }
     try {
       const response = await getInventoryByBranch(branchId);
-      console.log("response inventory by branch", response.data.DT);
       if (response?.data && +response.data.EC === 0) {
         return response.data.DT || [];
       }
@@ -46,6 +46,7 @@ const initialState: InventoryState = {
   status: "idle",
   error: null,
   selectedBranchId: null,
+  requestId: null,
 };
 
 const inventorySlice = createSlice({
@@ -54,26 +55,37 @@ const inventorySlice = createSlice({
   reducers: {
     setSelectedBranchId: (state, action: PayloadAction<EntityId | null>) => {
       state.selectedBranchId = action.payload;
+      state.requestId = null;
+      state.items = [];
+      state.status = "idle";
+      state.error = null;
     },
     clearInventoryState: (state) => {
       state.items = [];
       state.status = "idle";
       state.error = null;
       state.selectedBranchId = null;
+      state.requestId = null;
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchInventoryByBranch.pending, (state) => {
+      .addCase(fetchInventoryByBranch.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
+        state.selectedBranchId = action.meta.arg;
         state.status = "loading";
         state.error = null;
         state.items = [];
       })
       .addCase(fetchInventoryByBranch.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId || state.selectedBranchId !== action.meta.arg) return;
+        state.requestId = null;
         state.status = "succeeded";
         state.items = action.payload || [];
       })
       .addCase(fetchInventoryByBranch.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.status = "failed";
         state.error = action.payload ?? "Không thể tải dữ liệu tồn kho";
       });

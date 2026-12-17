@@ -18,6 +18,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
     let customerToken: string;
     let branchId: string;
     let variantId: string;
+    let productId: string;
     const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
 
     const insert = async (sql: string, replacements: unknown[]): Promise<string> => {
@@ -54,7 +55,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         customerToken = token(customer.accountId);
         branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Inventory', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INV-${suffix}`]);
         const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Inventory', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INVCAT-${suffix}`, `invcat-${suffix}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Inventory product', ?, '25000.0000', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [categoryId, `invproduct-${suffix}`]);
+        productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Inventory product', ?, '25000.0000', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [categoryId, `invproduct-${suffix}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INVSIZE-${suffix}`]);
         variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [productId, sizeId, `INVSKU-${suffix}`]);
         const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [branchId, variantId]);
@@ -79,5 +80,23 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         expect(typeof result.body.DT[0].id).toBe("string");
         await request(app).get("/api/v1/inventory/0").set("Authorization", `Bearer ${adminToken}`).expect(400);
         await request(app).get("/api/v1/inventory/999999999999999999").set("Authorization", `Bearer ${adminToken}`).expect(404);
+    });
+
+    it("publishes max single-location availability, subtracts active holds and hides inactive catalog", async () => {
+        const endpoint = `/api/v1/product/${productId}/availability`;
+        // The fixture has stock 3, with 2 active holds whose expiry is in the past.
+        const held = await request(app).get(endpoint).expect(200);
+        expect(held.body.DT).toEqual([{ variantId, available: 1 }]);
+        expect(held.headers["cache-control"]).toBe("no-store");
+        const secondBranch = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Second pickup', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INV2-${suffix}`]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [secondBranch, variantId]);
+        const multi = await request(app).get(endpoint).expect(200);
+        expect(multi.body.DT).toEqual([{ variantId, available: 5 }]);
+        await sequelize.query("UPDATE product_variants SET status = 'inactive' WHERE id = ?", { replacements: [variantId] });
+        expect((await request(app).get(endpoint).expect(200)).body.DT).toEqual([]);
+        await sequelize.query("UPDATE product_variants SET status = 'active' WHERE id = ?", { replacements: [variantId] });
+        await sequelize.query("UPDATE products SET status = 'inactive' WHERE id = ?", { replacements: [productId] });
+        await request(app).get(endpoint).expect(404);
+        await sequelize.query("UPDATE products SET status = 'active' WHERE id = ?", { replacements: [productId] });
     });
 });

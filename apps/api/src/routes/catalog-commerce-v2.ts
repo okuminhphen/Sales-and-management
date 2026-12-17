@@ -1,4 +1,7 @@
 import { Router } from "express";
+import { OwnReviewV2Service } from "../modules/review/application/own-review-v2.service.js";
+import { SequelizeOwnReviewV2Repository } from "../modules/review/persistence/own-review-v2.repository.js";
+import { createOwnReviewV2Router } from "../modules/review/interfaces/http/own-review-v2.routes.js";
 import type { V2Persistence } from "../database/v2/persistence.js";
 import type { V2HttpAuditWriter } from "../observability/v2-http-audit.js";
 import { createV2AuthMiddleware } from "../modules/identity-access/interfaces/http/v2-auth.middleware.js";
@@ -34,6 +37,7 @@ export const createCatalogCommerceV2Router = (dependencies: {
     const bannerMedia = createCatalogBannerMediaV2(persistence, dependencies);
     const banners = new SequelizeCatalogBannerV2Repository(persistence);
     const router = Router();
+    router.use(createOwnReviewV2Router({ auth, audit, service: new OwnReviewV2Service(new SequelizeOwnReviewV2Repository(persistence)) }));
     router.use(createBannerV2Router({ auth, audit, command: bannerMedia.command,
         query: new CatalogBannerQueryV2Service({ repository: banners }),
         adminQuery: new CatalogBannerAdminQueryV2Service({ repository: banners }) }));

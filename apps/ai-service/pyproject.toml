@@ -21,10 +21,22 @@ sales-ai-sync-catalog = "app.scripts.sync_catalog:main"
 sales-ai-consume-catalog-events = "app.scripts.consume_catalog_events:main"
 
 [project.optional-dependencies]
+agent = [
+  "google-genai==1.75.0",
+  "langchain[mcp]==1.4.6",
+  "langchain-core==1.6.12",
+  "langchain-google-genai==4.3.0",
+  "langchain-qdrant==1.1.0",
+  "langchain-text-splitters==1.1.3",
+  "langgraph==1.2.16",
+  "fastmcp==4.1.2",
+  "mcp==2.3.0",
+  "pypdf==6.21.1",
+]
 dev = [
   "httpx>=0.28,<1",
   "mypy>=1.17,<2",
-  "pytest>=8.4,<9",
+  "pytest>=9.0.3,<10",
   "pytest-asyncio>=1.1,<2",
   "ruff>=0.12,<1",
 ]

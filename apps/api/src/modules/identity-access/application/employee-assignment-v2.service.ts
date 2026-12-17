@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import { hasGlobalPermission, type V2AccessContext } from "./access-context.js";
 import type { EmployeeProfile } from "./employee-v2.service.js";
@@ -27,7 +28,7 @@ export class EmployeeAssignmentV2Service {
         const accountId = rawAccountId === null ? null : id(rawAccountId);
         if (!employeeId || (rawAccountId !== null && !accountId)) return { kind: "invalid_input" };
         try { return await this.dependencies.repository.linkAccount(employeeId, accountId); }
-        catch { return { kind: "assignment_unavailable" }; }
+        catch (error) { reportDependencyFailure("identity-access.employee-assignment", error); return { kind: "assignment_unavailable" }; }
     }
 
     async transfer(context: V2AccessContext, rawEmployeeId: string, rawBranchId: string): Promise<EmployeeAssignmentResult> {
@@ -36,6 +37,6 @@ export class EmployeeAssignmentV2Service {
         const branchId = id(rawBranchId);
         if (!employeeId || !branchId) return { kind: "invalid_input" };
         try { return await this.dependencies.repository.transfer(employeeId, branchId); }
-        catch { return { kind: "assignment_unavailable" }; }
+        catch (error) { reportDependencyFailure("identity-access.employee-assignment", error); return { kind: "assignment_unavailable" }; }
     }
 }

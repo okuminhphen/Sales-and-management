@@ -1,340 +1,158 @@
-// @ts-nocheck
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { FaEdit, FaPlus, FaTags, FaTrash } from "react-icons/fa";
+import { isAxiosError } from "axios";
+
 import {
-  Container,
-  Row,
-  Col,
-  Table,
-  Button,
-  Modal,
-  Form,
-  Card,
-} from "react-bootstrap";
-import axios from "axios";
-import { FaPlus, FaEdit, FaTrash, FaTags, FaLayerGroup } from "react-icons/fa";
-import "./Category.scss";
-import {
-  createCategory,
-  deleteCategory,
-  getAllCategorys,
-  updateCategory,
-} from "../../services/categoryService";
+  AdminDialog,
+  AdminFormField,
+  AdminPageHeader,
+  AdminToolbar,
+  ConfirmDialog,
+  DataTableShell,
+} from "../../components/admin/AdminOperations";
+import { Button } from "../../components/ui";
+import { createCategory, deleteCategory, getAllCategorys, updateCategory } from "../../services/categoryService";
+import type { ApiEnvelope } from "../../types/http";
+import "./CategoryOperations.scss";
+
+export type CategoryDto = { description: string | null; id: string; name: string };
+export type CategoryFormState = { description: string; name: string };
+
+const EMPTY_FORM: CategoryFormState = { description: "", name: "" };
+
+const isCategory = (value: unknown): value is CategoryDto => {
+  if (typeof value !== "object" || value === null) return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === "string" && typeof item.name === "string"
+    && (item.description === null || typeof item.description === "string");
+};
+
+export const normalizeCategoryPayload = (form: CategoryFormState): CategoryFormState => ({
+  description: form.description.trim(),
+  name: form.name.trim(),
+});
+
+const requestError = (error: unknown, fallback: string): string =>
+  isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
 
 const Category = () => {
-  const [categorys, setCategorys] = useState([]);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-  });
+  const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [selected, setSelected] = useState<CategoryDto | null>(null);
+  const [toDelete, setToDelete] = useState<CategoryDto | null>(null);
+  const [form, setForm] = useState<CategoryFormState>(EMPTY_FORM);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const mutationBusy = useRef(false);
 
-  useEffect(() => {
-    fetchCategorys();
-  }, []);
-
-  const fetchCategorys = async () => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const response = await getAllCategorys();
-      if (+response.data.EC === 0) {
-        setCategorys(response.data.DT);
-      }
-      console.log(response.data.DT);
-    } catch (error) {
-      console.error("Error fetching categorys:", error);
+      const data = response.data as ApiEnvelope<unknown>;
+      if (+data.EC !== 0 || !Array.isArray(data.DT) || !data.DT.every(isCategory)) throw new TypeError("Invalid category response");
+      setCategories(data.DT);
+    } catch (loadError) {
+      setError(requestError(loadError, "Không thể tải danh sách danh mục."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("vi");
+    if (!term) return categories;
+    return categories.filter((category) => [category.name, category.description ?? ""].some((value) => value.toLocaleLowerCase("vi").includes(term)));
+  }, [categories, search]);
+
+  const openCreate = () => {
+    if (mutationBusy.current) return;
+    setSelected(null);
+    setForm(EMPTY_FORM);
+    setFieldError(null);
+    setMutationError(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (category: CategoryDto) => {
+    if (mutationBusy.current) return;
+    setSelected(category);
+    setForm({ description: category.description ?? "", name: category.name });
+    setFieldError(null);
+    setMutationError(null);
+    setFormOpen(true);
+  };
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    setFieldError(null);
+    setMutationError(null);
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (mutationBusy.current) return;
+    const payload = normalizeCategoryPayload(form);
+    if (!payload.name) {
+      setFieldError("Vui lòng nhập tên danh mục");
+      return;
+    }
+    mutationBusy.current = true; setSaving(true);
+    setMutationError(null);
+    try {
+      if (selected) await updateCategory(selected.id, payload);
+      else await createCategory(payload);
+      setFormOpen(false);
+      await load();
+    } catch (saveError) {
+      setMutationError(requestError(saveError, "Không thể lưu danh mục. Hãy kiểm tra lại thông tin."));
+    } finally {
+      mutationBusy.current = false;
+      setSaving(false);
     }
   };
 
-  const handleShowAdd = () => {
-    setFormData({
-      name: "",
-      description: "",
-    });
-    setShowAddModal(true);
-  };
-
-  const handleShowEdit = (category) => {
-    setSelectedCategory(category);
-    setFormData({
-      name: category.name,
-      description: category.description,
-    });
-    setShowEditModal(true);
-  };
-
-  const handleShowDelete = (category) => {
-    setSelectedCategory(category);
-    setShowDeleteModal(true);
-  };
-
-  const handleCloseAdd = () => {
-    setShowAddModal(false);
-    setFormData({
-      name: "",
-      description: "",
-    });
-  };
-
-  const handleCloseEdit = () => {
-    setShowEditModal(false);
-    setSelectedCategory(null);
-  };
-
-  const handleCloseDelete = () => {
-    setShowDeleteModal(false);
-    setSelectedCategory(null);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const remove = async () => {
+    if (!toDelete || mutationBusy.current) return;
+    mutationBusy.current = true;
+    setDeleting(true);
     try {
-      if (selectedCategory) {
-        await updateCategory(selectedCategory.id, formData); // <-- dùng formData
-        handleCloseEdit();
-      } else {
-        await createCategory(formData);
-        handleCloseAdd();
-      }
-      fetchCategorys();
-    } catch (error) {
-      console.error("Error saving Category:", error);
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      await deleteCategory(selectedCategory.id);
-      handleCloseDelete();
-      fetchCategorys();
-    } catch (error) {
-      console.error("Error deleting Category:", error);
+      await deleteCategory(toDelete.id);
+      setToDelete(current => current?.id === toDelete.id ? null : current);
+      await load();
+    } catch (deleteError) {
+      setMutationError(requestError(deleteError, "Không thể xóa danh mục vì đang được sử dụng hoặc bạn không có quyền."));
+      setToDelete(current => current?.id === toDelete.id ? null : current);
+      if (isAxiosError(deleteError) && deleteError.response?.status === 404) await load();
+    } finally {
+      setDeleting(false);
+      mutationBusy.current = false;
     }
   };
 
   return (
-    <div className="category-page">
-      <Container>
-        <div className="page-header">
-          <div className="header-content">
-            <div className="header-icon">
-              <FaTags />
-            </div>
-            <div>
-              <h2>Quản lý Danh mục</h2>
-              <p>Quản lý các danh mục sản phẩm</p>
-            </div>
-          </div>
-          <Button className="btn-add" onClick={handleShowAdd}>
-            <FaPlus className="me-2" />
-            Thêm Danh mục
-          </Button>
-        </div>
+    <section className="hs-category-page">
+      <AdminPageHeader action={<Button onClick={openCreate}><FaPlus /> Thêm danh mục</Button>} description="Tổ chức sản phẩm thành các nhóm dễ tìm và dễ quản lý." eyebrow="Danh mục sản phẩm" title="Quản lý danh mục" />
+      {mutationError && <div className="hs-category-page__error" role="alert">{mutationError}</div>}
+      <AdminToolbar onClear={() => setSearch("")} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Tên hoặc mô tả danh mục" searchValue={search} />
+      <DataTableShell caption="Danh sách danh mục" empty={filtered.length === 0} error={error} loading={loading} onRetry={() => void load()}>
+        <thead><tr><th scope="col">Danh mục</th><th scope="col">Mô tả</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
+        <tbody>{filtered.map((category) => <tr key={category.id}><td><div className="hs-category-page__name"><FaTags /><strong>{category.name}</strong></div></td><td>{category.description || "Chưa có mô tả"}</td><td><div className="hs-category-page__actions"><Button aria-label={`Sửa ${category.name}`} onClick={() => openEdit(category)} size="sm" variant="secondary"><FaEdit /></Button><Button aria-label={`Xóa ${category.name}`} onClick={() => setToDelete(category)} size="sm" variant="danger"><FaTrash /></Button></div></td></tr>)}</tbody>
+      </DataTableShell>
 
-        <div className="category-stats">
-          <div className="stat-card">
-            <div className="stat-icon">
-              <FaLayerGroup />
-            </div>
-            <div className="stat-info">
-              <h4>{categorys.length}</h4>
-              <p>Tổng danh mục</p>
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-icon">
-              <FaTags />
-            </div>
-            <div className="stat-info">
-              <h4>{categorys.filter((c) => c.name).length}</h4>
-              <p>Đã kích hoạt</p>
-            </div>
-          </div>
-        </div>
-
-        <Card className="category-table-card">
-          <Card.Body>
-            <div className="table-responsive">
-              <Table hover className="category-table">
-                <thead>
-                  <tr>
-                    <th>Tên danh mục</th>
-                    <th>Mô tả</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {categorys.length > 0 ? (
-                    categorys.map((category) => (
-                      <tr key={category.id}>
-                        <td className="category-name">
-                          <div className="category-info">
-                            <FaTags className="category-icon" />
-                            <span>{category.name}</span>
-                          </div>
-                        </td>
-                        <td className="category-desc">
-                          {category.description}
-                        </td>
-                        <td>
-                          <div className="action-buttons">
-                            <Button
-                              variant="outline-primary"
-                              size="sm"
-                              onClick={() => handleShowEdit(category)}
-                              title="Chỉnh sửa danh mục"
-                            >
-                              <FaEdit />
-                            </Button>
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              onClick={() => handleShowDelete(category)}
-                              title="Xóa danh mục"
-                            >
-                              <FaTrash />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan="3" className="text-center py-4">
-                        <div className="empty-state">
-                          <FaTags size={48} className="text-muted mb-3" />
-                          <h5>Chưa có danh mục nào</h5>
-                          <p className="text-muted">
-                            Tạo danh mục đầu tiên để phân loại sản phẩm
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </Table>
-            </div>
-          </Card.Body>
-        </Card>
-
-        {/* Modal Thêm mới */}
-        <Modal show={showAddModal} onHide={handleCloseAdd} size="lg">
-          <Modal.Header closeButton>
-            <Modal.Title>Thêm Category Mới</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Form onSubmit={handleSubmit}>
-              <Row>
-                <Col md={6}>
-                  <Form.Group className="mb-3">
-                    <Form.Label> Category Name</Form.Label>
-                    <Form.Control
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
-                      required
-                    />
-                  </Form.Group>
-                </Col>
-              </Row>
-
-              <Form.Group className="mb-3">
-                <Form.Label>Mô tả</Form.Label>
-                <Form.Control
-                  type="text"
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  required
-                />
-              </Form.Group>
-            </Form>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={handleCloseAdd}>
-              Hủy
-            </Button>
-            <Button variant="primary" onClick={handleSubmit}>
-              Tạo mới
-            </Button>
-          </Modal.Footer>
-        </Modal>
-
-        {/* Modal Chỉnh sửa */}
-        <Modal show={showEditModal} onHide={handleCloseEdit} size="lg">
-          <Modal.Header closeButton>
-            <Modal.Title>Chỉnh sửa Category</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <Form onSubmit={handleSubmit}>
-              <Row>
-                <Col md={6}>
-                  <Form.Group className="mb-3">
-                    <Form.Label>Category Name</Form.Label>
-                    <Form.Control
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
-                      required
-                    />
-                  </Form.Group>
-                </Col>
-              </Row>
-
-              <Form.Group className="mb-3">
-                <Form.Label>Mô tả</Form.Label>
-                <Form.Control
-                  type="text"
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  required
-                />
-              </Form.Group>
-            </Form>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={handleCloseEdit}>
-              Hủy
-            </Button>
-            <Button variant="primary" onClick={handleSubmit}>
-              Cập nhật
-            </Button>
-          </Modal.Footer>
-        </Modal>
-
-        {/* Modal Xóa */}
-        <Modal show={showDeleteModal} onHide={handleCloseDelete} centered>
-          <Modal.Header closeButton>
-            <Modal.Title>Xác nhận xóa</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <p>
-              Bạn có chắc chắn muốn xóa category{" "}
-              <strong>{selectedCategory?.name}</strong> này không?
-            </p>
-            <p className="text-danger mb-0">
-              Lưu ý: Hành động này không thể hoàn tác.
-            </p>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={handleCloseDelete}>
-              Hủy
-            </Button>
-            <Button variant="danger" onClick={handleDelete}>
-              Xóa
-            </Button>
-          </Modal.Footer>
-        </Modal>
-      </Container>
-    </div>
+      <AdminDialog description="Tên danh mục được hiển thị trong bộ lọc sản phẩm của khách hàng." footer={<><Button data-autofocus disabled={saving} onClick={() => setFormOpen(false)} variant="secondary">Hủy</Button><Button form="category-form" loading={saving} type="submit">{selected ? "Lưu thay đổi" : "Tạo danh mục"}</Button></>} onClose={() => !saving && setFormOpen(false)} open={formOpen} title={selected ? "Sửa danh mục" : "Thêm danh mục"}>
+        <form className="hs-category-page__form" id="category-form" onSubmit={save}><AdminFormField error={fieldError ?? undefined} label="Tên danh mục" name="name" onChange={handleChange} required value={form.name} /><AdminFormField label="Mô tả" name="description" onChange={handleChange} rows={4} type="textarea" value={form.description} />{mutationError && <div className="hs-category-page__error" role="alert">{mutationError}</div>}</form>
+      </AdminDialog>
+      <ConfirmDialog confirmLabel="Xóa danh mục" description={`Xóa danh mục ${toDelete?.name ?? "đã chọn"}? Sản phẩm đang liên kết có thể khiến thao tác bị từ chối.`} loading={deleting} onCancel={() => setToDelete(null)} onConfirm={remove} open={Boolean(toDelete)} title="Xác nhận xóa danh mục" />
+    </section>
   );
 };
 

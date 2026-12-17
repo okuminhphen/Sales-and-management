@@ -1,0 +1,43 @@
+# Bảo mật
+
+Cập nhật: 2026-12-17.
+
+## Tài sản cần bảo vệ
+
+Tài khoản và mật khẩu, dữ liệu cá nhân khách (email, SĐT, địa chỉ), tiền và trạng thái thanh
+toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini, Cloudinary).
+
+## Kiểm soát hiện có
+
+| Rủi ro | Kiểm soát |
+| --- | --- |
+| Đánh cắp phiên | JWT trong cookie `httpOnly`, `sameSite=lax`, `secure` ở production; hết hạn 15 phút |
+| Giả mạo token | HS256 cố định thuật toán khi ký và verify; issuer/audience; claims kiểm bằng Zod; production yêu cầu `JWT_SECRET` ≥ 32 ký tự |
+| Leo thang quyền | Quyền đọc lại từ DB mỗi request; quyền theo chi nhánh; kiểm tra chính chủ |
+| Brute force / spam | Rate limit Redis cho auth (fail-closed), OTP tối đa 5 lần sai, reCAPTCHA v3 |
+| Mass assignment | Zod `.strict()`; client không gửi giá, customerId, trạng thái thanh toán |
+| Giả mạo thanh toán | Chữ ký HMAC-SHA512 so sánh constant-time, đối soát số tiền, IPN idempotent, không lùi trạng thái `completed` |
+| Upload độc hại | Giới hạn kích thước, kiểm magic bytes, lưu Cloudinary |
+| Rò rỉ log | Logger che key nhạy cảm, email, OTP; không log body; bỏ stack ở production |
+| Clickjacking/MIME sniff | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` |
+| Lộ dịch vụ nội bộ | AI, MySQL, Redis, Qdrant, RabbitMQ chỉ trong private network |
+
+## Rủi ro còn mở
+
+| Rủi ro | Mức | Đề xuất |
+| --- | --- | --- |
+| Không có refresh token; không thu hồi được JWT trước hạn | Trung bình | Refresh token lưu DB, xoay vòng, thu hồi khi đổi mật khẩu |
+| API → AI không xác thực | Trung bình | Header token nội bộ |
+| AI dùng chung user MySQL với API | Trung bình | User chỉ-đọc riêng |
+| Thiếu `Content-Security-Policy`, `Strict-Transport-Security` | Thấp | Đặt ở reverse proxy/Nginx |
+| Dependency: advisory `cloudinary`, `multer-storage-cloudinary` (high) theo `tasks/followups.md` | Cao trước production | Nâng cấp kèm regression test |
+| `/voucher/read` công khai | Thấp | Xác nhận không trả voucher nội bộ/riêng tư |
+
+## Checklist release
+
+- [ ] Không có secret trong Git (`.env*` bị ignore, trừ `*.example`).
+- [ ] `npm audit --omit=dev` không còn high/critical chưa xử lý.
+- [ ] `NODE_ENV=production`: env schema pass (JWT, OTP, VNPay, reCAPTCHA, email).
+- [ ] HTTPS, HSTS, CSP ở proxy.
+- [ ] Chỉ Web/proxy public; API qua proxy; AI/DB/Redis/broker private.
+- [ ] Backup DB đã thử khôi phục.

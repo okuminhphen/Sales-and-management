@@ -1,303 +1,203 @@
-// @ts-nocheck
-import React, { useEffect, useState } from "react";
-import {
-  Container,
-  Card,
-  Row,
-  Col,
-  Badge,
-  Button,
-  Alert,
-  Modal,
-} from "react-bootstrap";
-import { useDispatch, useSelector } from "react-redux";
-import {
-  fetchOrdersUserThunk,
-  updateOrderStatusThunk,
-} from "../../store/slices/orderSlice";
-import { useParams, useNavigate } from "react-router-dom";
-import "./OrderDetailsPage.scss";
+import { useEffect, useState } from "react";
+import { FiArrowLeft, FiImage, FiMapPin, FiPackage } from "react-icons/fi";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+
+import { BACKEND_URL } from "../../config/constants";
+import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { fetchOrderDetailThunk, updateOrderStatusThunk } from "../../store/slices/orderSlice";
+import type { OrderStatus } from "../../types/order";
+import type { V2FulfillmentStatus, V2FulfillmentType } from "../../types/order-v2";
+import { Button, FeedbackState, StatusBadge, Surface, type UiStatus } from "../ui";
+import PickupLocation from "./PickupLocation";
+
+import "./OrderDetailsPage.scss";
+
+const ORDER_STATUS: Record<OrderStatus, { label: string; status: UiStatus }> = {
+  PENDING: { label: "Chờ xác nhận", status: "warning" },
+  CONFIRMED: { label: "Đã xác nhận", status: "info" },
+  COMPLETED: { label: "Đã hoàn tất", status: "success" },
+  CANCELLED: { label: "Đã hủy", status: "danger" },
+};
+const FULFILLMENT_TYPE: Record<V2FulfillmentType, string> = {
+  delivery: "Giao hàng",
+  store_pickup: "Nhận tại cửa hàng",
+  carry_out: "Nhận trực tiếp tại quầy",
+};
+const FULFILLMENT_STATUS: Record<V2FulfillmentStatus, string> = {
+  unfulfilled: "Chưa xử lý",
+  preparing: "Đang chuẩn bị",
+  ready_for_pickup: "Sẵn sàng nhận hàng",
+  shipping: "Đang giao",
+  fulfilled: "Đã bàn giao",
+  exception: "Có sự cố",
+  cancelled: "Đã hủy",
+};
+
+const formatPrice = (value: unknown): string => {
+  const money = formatV2Money(value);
+  return money ? `${money} ₫` : "—";
+};
+const formatDate = (value: string): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+};
+const resolveImageUrl = (url?: string): string | null => {
+  if (!url?.trim()) return null;
+  return url.startsWith("/") ? `${BACKEND_URL}${url}` : url;
+};
 
 const OrderDetailsPage = () => {
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const [order, setOrder] = useState(null);
-  const [showCancelModal, setShowCancelModal] = useState(false);
-  const [cancelError, setCancelError] = useState(null);
-  const userId = JSON.parse(sessionStorage.getItem("user")).userId;
-  const dispatch = useDispatch<any>();
-  const { orders = [], status } = useSelector((state: any) => state.orders);
-
-  const loading = status === "loading";
-  const orderById = orders.find((order) => order.id === Number(orderId));
-
-  const shippingFee = 30000;
-  useEffect(() => {
-    if (orderById) {
-      setOrder(orderById);
-    }
-  }, [orderById]);
+  const dispatch = useAppDispatch();
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const { orders, status, error, cacheScope } = useAppSelector((state) => state.orders);
+  const validOrderId = parseV2EntityId(orderId);
+  const order = validOrderId && cacheScope !== "admin" ? orders.find((item) => item.id === validOrderId) ?? null : null;
 
   useEffect(() => {
-    dispatch(fetchOrdersUserThunk()); // ✅ Gọi API lấy danh sách đơn hàng
-  }, [dispatch]);
+    if (validOrderId) void dispatch(fetchOrderDetailThunk(validOrderId));
+  }, [dispatch, validOrderId]);
 
-  const getStatusBadge = (status) => {
-    const statusConfig = {
-      PENDING: { variant: "warning", text: "Chờ xác nhận" },
-      CONFIRMED: { variant: "info", text: "Đã xác nhận" },
-      SHIPPING: { variant: "primary", text: "Đang giao" },
-      COMPLETED: { variant: "success", text: "Đã giao" },
-      CANCELLED: { variant: "danger", text: "Đã hủy" },
+  useEffect(() => {
+    if (!showCancelDialog) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !cancelling) setShowCancelDialog(false);
     };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [cancelling, showCancelDialog]);
 
-    const config = statusConfig[status] || {
-      variant: "secondary",
-      text: "Không xác định",
-    };
-    return <Badge bg={config.variant}>{config.text}</Badge>;
-  };
-  const getPaymentStatusBadge = (status) => {
-    const statusConfig = {
-      PENDING: { variant: "warning", text: "Chờ thanh toán" },
-      COMPLETED: { variant: "info", text: "Đã thanh toán" },
-      FAILED: { variant: "primary", text: "Thanh toán thất bại" },
-      REFUNDED: { variant: "success", text: "Đã hoàn tiền" },
-      CANCELLED: { variant: "danger", text: "Thanh toán bị hủy" },
-    };
-
-    const config = statusConfig[status] || {
-      variant: "secondary",
-      text: "Không xác định",
-    };
-    return <Badge bg={config.variant}>{config.text}</Badge>;
-  };
-  const getProductImages = (images) => {
-    if (!images) return [];
-
-    let parsed = images;
-
-    try {
-      // parse nhiều lần nếu cần
-      while (typeof parsed === "string") {
-        parsed = JSON.parse(parsed);
-      }
-    } catch (e) {
-      console.error("Parse images error:", e);
-      return [];
-    }
-
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed
-      .map((img) => {
-        if (typeof img === "string") return { url: img };
-        if (img?.url) return { url: img.url };
-        return null;
-      })
-      .filter(Boolean);
-  };
   const handleCancelOrder = async () => {
+    if (!validOrderId || cancelling) return;
+    setCancelling(true);
+    setCancelError(null);
     try {
-      await dispatch(
-        updateOrderStatusThunk({
-          orderId,
-          updatedData: { status: "CANCELLED" },
-        })
-      ).unwrap(); // Đợi action hoàn thành
-
-      // 🔄 Cập nhật lại danh sách đơn hàng trong Redux
-      await dispatch(fetchOrdersUserThunk());
-      toast.success("Đơn hàng đã được hủy thành công!");
-      setShowCancelModal(false);
-      setCancelError(null);
-    } catch (error) {
-      console.error("❌ Lỗi khi hủy đơn hàng:", error);
-
-      setCancelError(
-        error.message || "Không thể hủy đơn hàng. Vui lòng thử lại sau."
-      );
+      await dispatch(updateOrderStatusThunk({
+        orderId: validOrderId,
+        updatedData: { status: "CANCELLED" },
+      })).unwrap();
+      toast.success("Đơn hàng đã được hủy.");
+      setShowCancelDialog(false);
+    } catch (failure) {
+      setCancelError(typeof failure === "string" ? failure : "Không thể hủy đơn hàng. Vui lòng thử lại.");
+    } finally {
+      setCancelling(false);
     }
   };
 
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(price);
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleString("vi-VN");
-  };
-
-  if (loading) {
-    return (
-      <Container className="py-5">
-        <div className="text-center">Đang tải...</div>
-      </Container>
-    );
+  if (status === "loading" && !order) {
+    return <FeedbackState state="loading" title="Đang tải chi tiết đơn" message="Thông tin đơn hàng đang được chuẩn bị." />;
+  }
+  if (validOrderId && !order && status === "failed") {
+    return <FeedbackState state="error" title="Chưa tải được chi tiết đơn hàng" message={error || "Vui lòng kiểm tra kết nối và thử lại."}
+      action={<Button onClick={() => void dispatch(fetchOrderDetailThunk(validOrderId))}>Thử tải lại đơn hàng</Button>} />;
+  }
+  if (!validOrderId || !order) {
+    return <FeedbackState state="error" title="Không tìm thấy đơn hàng" message={error || "Đơn hàng này không tồn tại hoặc bạn không có quyền truy cập."} />;
   }
 
-  if (!order) {
-    return (
-      <Container className="py-5">
-        <Alert variant="danger">Không tìm thấy đơn hàng</Alert>
-      </Container>
-    );
-  }
+  const orderStatus = ORDER_STATUS[order.status];
 
   return (
-    <>
-      <Container className="order-details-page py-5">
-        <div className="d-flex justify-content-between align-items-center mb-4">
-          <h2>Chi tiết đơn hàng</h2>
-          <Button
-            variant="outline-primary"
-            onClick={() => window.history.back()}
-          >
-            Quay lại
-          </Button>
+    <main className="hs-order-detail">
+      {status === "failed" && <FeedbackState state="error" title="Chưa cập nhật được đơn hàng"
+        message="Đang hiển thị chi tiết từ lần tải trước. Vui lòng tải lại để xem trạng thái mới nhất."
+        action={<Button onClick={() => void dispatch(fetchOrderDetailThunk(validOrderId!))}>Thử tải lại đơn hàng</Button>} />}
+      <header className="hs-order-detail__header">
+        <Button onClick={() => navigate(-1)} size="sm" variant="ghost"><FiArrowLeft aria-hidden="true" /> Quay lại</Button>
+        <div>
+          <p className="hs-order-detail__eyebrow">Chi tiết đơn hàng</p>
+          <h1>Đơn hàng {order.code}</h1>
+          <p>Đặt lúc {formatDate(order.orderDate)}</p>
+        </div>
+        <StatusBadge status={orderStatus.status}>{orderStatus.label}</StatusBadge>
+      </header>
+
+      {cancelError && <p className="hs-order-detail__error" role="alert">{cancelError}</p>}
+
+      <div className="hs-order-detail__layout">
+        <div className="hs-order-detail__content">
+          <Surface as="section" className="hs-order-detail__section" elevation="raised">
+            <div className="hs-order-detail__section-title"><FiPackage aria-hidden="true" /><h2>Sản phẩm</h2></div>
+            <div className="hs-order-detail__items">
+              {order.ordersDetails.map((item) => {
+                const imageUrl = resolveImageUrl(item.productImage?.[0]?.url);
+                return (
+                  <article className="hs-order-item" key={item.id}>
+                    {imageUrl && !failedImages.includes(imageUrl) ? (
+                      <img alt={item.productName} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} />
+                    ) : (
+                      <div aria-label="Không có ảnh sản phẩm" className="hs-order-item__image-placeholder" role="img"><FiImage aria-hidden="true" /></div>
+                    )}
+                    <div className="hs-order-item__info">
+                      <h3>{item.productName}</h3>
+                      <p>Size {item.productSize} · {formatPrice(item.priceAtOrder)} × {item.quantity}</p>
+                      {formatV2Money(item.discountAmount) !== "0" && <p className="hs-order-item__discount">Giảm {formatPrice(item.discountAmount)}</p>}
+                    </div>
+                    <strong>{formatPrice(item.totalPrice)}</strong>
+                  </article>
+                );
+              })}
+            </div>
+          </Surface>
+
+          <Surface as="section" className="hs-order-detail__section" elevation="raised">
+            <div className="hs-order-detail__section-title"><FiMapPin aria-hidden="true" /><h2>Nhận hàng</h2></div>
+            <dl className="hs-order-detail__facts">
+              <div><dt>Người nhận</dt><dd>{order.customerName || "—"}</dd></div>
+              <div><dt>Số điện thoại</dt><dd>{order.customerPhone || "—"}</dd></div>
+              <div><dt>Hình thức</dt><dd>{FULFILLMENT_TYPE[order.fulfillmentType]}</dd></div>
+              <div><dt>Trạng thái</dt><dd>{FULFILLMENT_STATUS[order.fulfillmentStatus]}</dd></div>
+              <div><dt>{order.fulfillmentType === "store_pickup" ? "Điểm nhận hàng" : "Chi nhánh xử lý"}</dt><dd>{order.fulfillmentType === "store_pickup" ? <PickupLocation key={order.branchId} branchId={order.branchId} /> : `#${order.branchId}`}</dd></div>
+              {order.shipment && <div><dt>Vận chuyển</dt><dd>{order.shipment.provider}{order.shipment.trackingNumber ? ` · ${order.shipment.trackingNumber}` : ""}</dd></div>}
+            </dl>
+          </Surface>
         </div>
 
-        {cancelError && (
-          <Alert variant="danger" className="mb-4">
-            {cancelError}
-          </Alert>
-        )}
+        <Surface as="aside" className="hs-order-detail__summary" elevation="raised">
+          <p className="hs-order-detail__eyebrow">Thanh toán</p>
+          <h2>Tổng quan</h2>
+          <dl>
+            <div><dt>Tạm tính</dt><dd>{formatPrice(order.subtotalAmount)}</dd></div>
+            <div><dt>Giảm giá</dt><dd>− {formatPrice(order.discountAmount)}</dd></div>
+            <div><dt>Phí vận chuyển</dt><dd>{formatPrice(order.shippingFee)}</dd></div>
+            <div className="hs-order-detail__total"><dt>Tổng cộng</dt><dd>{formatPrice(order.totalPrice)}</dd></div>
+          </dl>
+          {order.channel === "online" && <Button onClick={() => navigate(`/payment-status?orderId=${order.id}`)} variant="secondary">Kiểm tra thanh toán</Button>}
+          {order.status === "PENDING" && <p>Muốn hủy đơn, vui lòng liên hệ hỗ trợ để kiểm tra thanh toán và hàng đã giữ.</p>}
+        </Surface>
+      </div>
 
-        <Row>
-          <Col lg={8}>
-            {/* Thông tin sản phẩm */}
-            <Card className="mb-4">
-              <Card.Header className="bg-white">
-                <div className="d-flex justify-content-between align-items-center">
-                  <h5 className="mb-0">Sản phẩm</h5>
-                  {getStatusBadge(order.status)}
-                </div>
-              </Card.Header>
-              <Card.Body>
-                {order.ordersDetails.map((item) => {
-                  const images = getProductImages(item.productImage);
-                  return (
-                    <div key={item.id} className="order-item">
-                      <div className="d-flex">
-                        <img
-                          src={images[0]?.url || ""}
-                          alt={item.productName}
-                          className="item-image"
-                        />
-                        <div className="item-info">
-                          <h6>{item.productName}</h6>
-                          <h6>{item.productSize}</h6>
-                          <div className="text-muted">
-                            {formatPrice(item.priceAtOrder)} x {item.quantity}
-                          </div>
-                        </div>
-                        <div className="item-total">
-                          {formatPrice(item.priceAtOrder * item.quantity)}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </Card.Body>
-            </Card>
-
-            {/* Thông tin giao hàng */}
-            <Card>
-              <Card.Header className="bg-white">
-                <h5 className="mb-0">Thông tin giao hàng</h5>
-              </Card.Header>
-              <Card.Body>
-                <Row>
-                  <Col md={6}>
-                    <div className="mb-3">
-                      <div className="text-muted">Người nhận</div>
-                      <div>{order.customerName}</div>
-                    </div>
-                    <div className="mb-3">
-                      <div className="text-muted">Số điện thoại</div>
-                      <div>{order.customerPhone}</div>
-                    </div>
-                  </Col>
-                  <Col md={6}>
-                    <div className="mb-3">
-                      <div className="text-muted">Địa chỉ</div>
-                      <div>{order.shippingAddress}</div>
-                    </div>
-                  </Col>
-                </Row>
-              </Card.Body>
-            </Card>
-          </Col>
-
-          <Col lg={4}>
-            {/* Tổng quan đơn hàng */}
-            <Card className="order-summary">
-              <Card.Header className="bg-white">
-                <h5 className="mb-0">Tổng quan đơn hàng</h5>
-              </Card.Header>
-              <Card.Body>
-                <div className="summary-item">
-                  <span>Ngày đặt</span>
-                  <span>{formatDate(order.orderDate)}</span>
-                </div>
-                <div className="summary-item">
-                  <span>Phương thức thanh toán</span>
-                  <span>{order.payment.paymentMethod.description}</span>
-                </div>
-                <div className="summary-item">
-                  <span>Trạng thái thanh toán</span>
-                  <span>{getPaymentStatusBadge(order.payment.status)}</span>
-                </div>
-                <div className="summary-item">
-                  <span>Tạm tính</span>
-                  <span>{formatPrice(order.totalPrice)}</span>
-                </div>
-                <div className="summary-item">
-                  <span>Phí vận chuyển</span>
-                  <span>{formatPrice(shippingFee)}</span>
-                </div>
-                <div className="summary-item total">
-                  <span>Tổng cộng</span>
-                  <span>{formatPrice(order.payment.amount)}</span>
-                </div>
-
-                {orderById.status === "PENDING" &&
-                  orderById.payment.status === "PENDING" && (
-                    <Button
-                      variant="danger"
-                      className="w-100 mt-3"
-                      onClick={() => setShowCancelModal(true)}
-                    >
-                      Hủy đơn hàng
-                    </Button>
-                  )}
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      </Container>
-      {/* 🔥 Modal xác nhận hủy đơn hàng */}
-      <Modal show={showCancelModal} onHide={() => setShowCancelModal(false)}>
-        <Modal.Header closeButton>
-          <Modal.Title>Xác nhận hủy đơn hàng</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          Bạn có chắc chắn muốn hủy đơn hàng #{order.id} không?
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowCancelModal(false)}>
-            Đóng
-          </Button>
-          <Button variant="danger" onClick={handleCancelOrder}>
-            Xác nhận hủy đơn
-          </Button>
-        </Modal.Footer>
-      </Modal>
-    </>
+      {showCancelDialog && (
+        <div className="hs-confirm-overlay" onMouseDown={(event) => event.target === event.currentTarget && !cancelling && setShowCancelDialog(false)}>
+          <Surface aria-labelledby="cancel-order-title" aria-modal="true" className="hs-confirm-dialog" elevation="overlay" role="dialog">
+            <p className="hs-order-detail__eyebrow">Thao tác không thể hoàn tác</p>
+            <h2 id="cancel-order-title">Xác nhận hủy đơn</h2>
+            <p>Bạn có chắc muốn hủy đơn {order.code}? Hàng trong đơn sẽ được hoàn lại kho.</p>
+            {cancelError && <p className="hs-order-detail__error" role="alert">{cancelError}</p>}
+            <div className="hs-confirm-dialog__actions">
+              <Button disabled={cancelling} onClick={() => setShowCancelDialog(false)} variant="secondary">Giữ đơn hàng</Button>
+              <Button loading={cancelling} onClick={handleCancelOrder} variant="danger">Xác nhận hủy đơn</Button>
+            </div>
+          </Surface>
+        </div>
+      )}
+    </main>
   );
 };
 

@@ -2,9 +2,12 @@ import { z } from "zod";
 import { v2EntityId as entityId } from "../../../../shared/contracts/v2-entity-id.dto.js";
 
 const password = z.string().min(8).max(128);
+const phone = z.string().trim().min(8).max(30)
+    .regex(/^\+?\d[\d ()-]*$/, "Invalid phone format")
+    .refine(value => value.replace(/\D/g, "").length >= 8, "Phone requires at least 8 digits");
 export const createRegisterV2Body = (emailVerificationRequired = true) => z.object({
     email: z.string().trim().email().max(255),
-    phone: z.string().trim().min(8).max(30),
+    phone,
     username: z.string().trim().min(3).max(100),
     password,
     emailVerificationToken: emailVerificationRequired
@@ -27,7 +30,7 @@ export const ownCustomerUpdateParamsV2 = z.object({ userId: entityId }).strict()
 export const ownCustomerPatchV2 = z.object({
     username: z.string().trim().min(3).max(100).optional(),
     fullname: z.string().trim().min(1).max(255).optional(),
-    phone: z.string().trim().min(8).max(30).optional(),
+    phone: phone.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0);
 export const ownPasswordChangeV2 = z.object({
     currentPassword: z.string().min(1).max(128),

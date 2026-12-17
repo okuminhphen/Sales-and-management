@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     canAccessBranch, hasGlobalPermission, hasPermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
@@ -38,13 +39,17 @@ const pageIsValid = (page: number, limit: number): boolean =>
     Number.isSafeInteger(page) && page > 0 && Number.isSafeInteger(limit)
     && limit > 0 && limit <= 100 && Number.isSafeInteger((page - 1) * limit);
 
+const canReadOwn = (context: V2AccessContext): boolean => Boolean(context.customerId)
+    && (hasPermission(context, "order.read.own") || context.grants.some(grant =>
+        grant.roleCode === "CUSTOMER" && grant.scope.type === "global"));
+
 /** Read access is based on current DB grants; a CUSTOMER global role never grants all orders. */
 export class OrderQueryV2Service {
     constructor(private readonly dependencies: { repository: OrderQueryV2Repository }) {}
 
     async listOwn(context: V2AccessContext, page: number, limit: number): Promise<OrderListV2Result> {
         if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
-        if (!context.customerId || !hasPermission(context, "order.read.own")) return { kind: "forbidden" };
+        if (!canReadOwn(context)) return { kind: "forbidden" };
         return this.list({ customerId: serializeEntityId(context.customerId), branchIds: [] }, page, limit);
     }
 
@@ -72,12 +77,12 @@ export class OrderQueryV2Service {
         try {
             const order = await this.dependencies.repository.detail(id, scope);
             return order ? { kind: "order", order } : { kind: "order_not_found" };
-        } catch { return { kind: "order_unavailable" }; }
+        } catch (error) { reportDependencyFailure("commerce.order-query", error); return { kind: "order_unavailable" }; }
     }
 
     private visibleScope(context: V2AccessContext): OrderReadScope {
         if (hasGlobalPermission(context, "order.read.global")) return { customerId: null, branchIds: null };
-        const customerId = context.customerId && hasPermission(context, "order.read.own")
+        const customerId = canReadOwn(context)
             ? serializeEntityId(context.customerId) : null;
         const branchIds = new Set<EntityId>();
         for (const grant of context.grants) {
@@ -90,6 +95,6 @@ export class OrderQueryV2Service {
 
     private async list(scope: OrderReadScope, page: number, limit: number): Promise<OrderListV2Result> {
         try { return { kind: "orders", page: await this.dependencies.repository.list(scope, page, limit) }; }
-        catch { return { kind: "order_unavailable" }; }
+        catch (error) { reportDependencyFailure("commerce.order-query", error); return { kind: "order_unavailable" }; }
     }
 }

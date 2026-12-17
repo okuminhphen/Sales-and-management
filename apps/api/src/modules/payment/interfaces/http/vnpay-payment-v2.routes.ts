@@ -4,7 +4,7 @@ import { validateRequest } from "../../../../middlewares/validateRequest.js";
 import type { VnPayPaymentCallbackV2Service } from "../../application/vnpay-payment-callback-v2.service.js";
 import type { VnPayPaymentRequestV2Service } from "../../application/vnpay-payment-request-v2.service.js";
 import type { VnPayPaymentReturnV2Service } from "../../application/vnpay-payment-return-v2.service.js";
-import { createVnPayPaymentV2Controller } from "./vnpay-payment-v2.controller.js";
+import { createVnPayPaymentV2Controller, type PaymentBrowserRedirect } from "./vnpay-payment-v2.controller.js";
 import { createVnPayPaymentBodyV2 } from "./vnpay-payment-v2.dto.js";
 
 /**
@@ -17,6 +17,7 @@ export const createVnPayPaymentV2Router = (dependencies: {
     returns: VnPayPaymentReturnV2Service;
     callbacks: VnPayPaymentCallbackV2Service;
     audit?: V2HttpAuditWriter;
+    browserRedirect?: PaymentBrowserRedirect;
 }): Router => {
     const router = Router();
     const controller = createVnPayPaymentV2Controller(dependencies);

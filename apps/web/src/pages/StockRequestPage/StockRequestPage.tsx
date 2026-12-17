@@ -1,993 +1,271 @@
-// @ts-nocheck
-import React, { useEffect, useState, useMemo } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { FaEye, FaPen, FaPlus, FaTrash } from "react-icons/fa";
+
+import type { AdminTab } from "../../components/AdminShell/adminNavigation";
 import {
-  fetchMyStockRequests,
-  updateStockRequestInfoThunk,
-  deleteStockRequestThunk,
-  setSelectedRequest,
-  clearSelectedRequest,
-} from "../../store/slices/stockRequestSlice";
+  AdminDialog,
+  AdminFormField,
+  AdminPageHeader,
+  AdminToolbar,
+  ConfirmDialog,
+  DataTableShell,
+} from "../../components/admin/AdminOperations";
+import { Button, StatusBadge, type UiStatus } from "../../components/ui";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchBranches } from "../../store/slices/branchSlice";
 import { fetchInventoryByBranch } from "../../store/slices/inventorySlice";
 import {
-  FaPlus,
-  FaSearch,
-  FaEye,
-  FaEdit,
-  FaTrash,
-  FaHistory,
-  FaFilter,
-  FaTimes,
-  FaClock,
-} from "react-icons/fa";
-import "./StockRequestPage.scss";
+  deleteStockRequestThunk,
+  fetchMyStockRequests,
+  updateStockRequestInfoThunk,
+} from "../../store/slices/stockRequestSlice";
+import type {
+  StockRequestDto,
+  StockRequestStatus,
+  UpdateStockRequestInput,
+} from "../../types/inventory";
+import { mapInventoryVariants } from "../StockRequestCreatePage/StockRequestCreatePage";
+import { hasUncertainStockRequest, resolveStockRequestAttempt } from "../../services/stockRequestRecovery";
+import "../StockOperations.scss";
 
-const StockRequestPage = ({ setActiveTab }) => {
-  const dispatch = useDispatch<any>();
-  const { requests, loading } = useSelector((state: any) => state.stockRequest);
-  const { branches } = useSelector((state: any) => state.branch);
-  const { items: inventoryItems } = useSelector((state: any) => state.inventory);
-  const { adminInfo } = useSelector((state: any) => state.admin);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showDetailModal, setShowDetailModal] = useState(false);
-  const [showHistoryModal, setShowHistoryModal] = useState(false);
-  const [showAllHistoryModal, setShowAllHistoryModal] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [selectedRequestId, setSelectedRequestId] = useState(null);
-  const [searchCode, setSearchCode] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [editingRequest, setEditingRequest] = useState(null);
-  // Form state for create/edit
-  const [formData, setFormData] = useState({
-    fromBranchId: "",
-    toBranchId: "",
-    note: "",
-    items: [{ productSizeId: "", quantity: 1, note: "" }],
+type StockRequestPageProps = { setActiveTab: (tab: AdminTab) => void };
+type RequestItemView = { note: string | null; productSizeId: string; quantity: number };
+type EditableRequestItem = { note: string; productSizeId: string; quantity: string };
+type RequestHistoryView = { action: string; createdAt: string | null; note: string | null };
+
+const EMPTY_ITEM: EditableRequestItem = { note: "", productSizeId: "", quantity: "1" };
+
+export const STOCK_REQUEST_STATUS: Record<StockRequestStatus, { label: string; status: UiStatus }> = {
+  approved: { label: "Đã duyệt", status: "success" },
+  cancelled: { label: "Đã hủy", status: "neutral" },
+  fulfilled: { label: "Đã đáp ứng", status: "success" },
+  pending: { label: "Chờ duyệt", status: "warning" },
+  rejected: { label: "Từ chối", status: "danger" },
+};
+
+export const readRequestItems = (value: unknown): RequestItemView[] => {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (typeof item !== "object" || item === null) return null;
+    const row = item as Record<string, unknown>;
+    const productSizeId = typeof row.productSizeId === "string" ? row.productSizeId : "";
+    const quantity = Number(row.quantity);
+    if (!productSizeId || !Number.isSafeInteger(quantity) || quantity < 1) return null;
+    return { productSizeId, quantity, note: typeof row.note === "string" ? row.note : null };
+  }).filter((item): item is RequestItemView => item !== null);
+};
+
+export const readRequestHistories = (value: unknown): RequestHistoryView[] => {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item !== "object" || item === null) return [];
+    const row = item as Record<string, unknown>;
+    if (typeof row.action !== "string" || !row.action) return [];
+    return [{
+      action: row.action,
+      createdAt: typeof row.createdAt === "string" ? row.createdAt : null,
+      note: typeof row.note === "string" ? row.note : null,
+    }];
   });
+};
 
-  // Keep fromBranchId in sync with admin branch when creating
+export const buildStockRequestUpdatePayload = (
+  toBranchId: string,
+  items: readonly EditableRequestItem[],
+): UpdateStockRequestInput => ({
+  toBranchId,
+  items: items
+    .filter((item) => item.productSizeId && Number.isSafeInteger(Number(item.quantity)) && Number(item.quantity) > 0)
+    .map((item) => ({
+      productSizeId: item.productSizeId,
+      quantity: Number(item.quantity),
+      note: item.note.trim() || null,
+    })),
+});
+
+const formatDate = (value?: string | null): string => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
+};
+
+export const StockRequestRecoveryPanel = ({ branchId }: { branchId: string }) => {
+  const dispatch = useAppDispatch();
+  const [uncertain, setUncertain] = useState(() => hasUncertainStockRequest(branchId));
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+  const refresh = async () => {
+    if (checking) return;
+    setChecking(true); setChecked(false); setError("");
+    try { await dispatch(fetchMyStockRequests(branchId)).unwrap(); setChecked(true); }
+    catch { setError("Không thể tải danh sách để đối chiếu. Hãy thử lại."); }
+    finally { setChecking(false); }
+  };
+  if (!uncertain) return null;
+  return <div className="hs-stock-operation__error" role="status">
+    <p>Lần gửi trước chưa rõ kết quả. Hãy tải lại, bỏ bộ lọc và đối chiếu mã, thời gian, tuyến kho và các dòng hàng. Nếu đã có yêu cầu, tiếp tục xử lý yêu cầu đó.</p>
+    <Button loading={checking} onClick={() => void refresh()} variant="secondary">Tải lại để đối chiếu</Button>
+    {error && <p role="alert">{error}</p>}
+    {checked && <Button onClick={() => setConfirming(true)} variant="secondary">Mở khóa tạo mới</Button>}
+    <ConfirmDialog open={confirming} title="Xác nhận đã đối chiếu" description="Chỉ mở khóa sau khi đã đối chiếu với máy chủ và xác nhận lệnh cũ không còn đang xử lý. Mở khóa không hủy lệnh cũ và không tự gửi yêu cầu mới." confirmLabel="Đã đối chiếu, mở khóa" onCancel={() => setConfirming(false)} onConfirm={() => {
+      resolveStockRequestAttempt(branchId); setConfirming(false); setUncertain(false);
+    }} />
+  </div>;
+};
+
+const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
+  const dispatch = useAppDispatch();
+  const { requests, loading, error } = useAppSelector((state) => state.stockRequest);
+  const { branches } = useAppSelector((state) => state.branch);
+  const inventoryItems = useAppSelector((state) => state.inventory.items);
+  const { adminInfo } = useAppSelector((state) => state.admin);
+  const branchId = adminInfo?.branchId ?? null;
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | StockRequestStatus>("all");
+  const [detail, setDetail] = useState<StockRequestDto | null>(null);
+  const [toDelete, setToDelete] = useState<StockRequestDto | null>(null);
+  const [toEdit, setToEdit] = useState<StockRequestDto | null>(null);
+  const [editBranchId, setEditBranchId] = useState("");
+  const [editItems, setEditItems] = useState<EditableRequestItem[]>([{ ...EMPTY_ITEM }]);
+  const [deleting, setDeleting] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const mutationBusy = useRef(false);
+
   useEffect(() => {
-    if (!editingRequest && adminInfo?.branchId) {
-      setFormData((prev) => ({
-        ...prev,
-        fromBranchId: String(adminInfo.branchId),
-      }));
+    void dispatch(fetchBranches());
+    if (branchId) {
+      void dispatch(fetchMyStockRequests(branchId));
+      void dispatch(fetchInventoryByBranch(branchId));
     }
-  }, [adminInfo?.branchId, editingRequest]);
+  }, [branchId, dispatch]);
 
-  useEffect(() => {
-    dispatch(fetchBranches());
-    if (adminInfo?.adminId) {
-      dispatch(fetchMyStockRequests(Number(adminInfo.branchId)));
-      dispatch(fetchInventoryByBranch(String(adminInfo.branchId)));
-    }
-  }, [dispatch, adminInfo?.adminId, adminInfo?.branchId]);
+  const filtered = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("vi");
+    return requests.filter((request) =>
+      (filter === "all" || request.status === filter)
+      && (!term || request.code.toLocaleLowerCase("vi").includes(term)));
+  }, [filter, requests, search]);
 
-  // Get current branch ID
-  const currentBranchId = adminInfo?.branchId || null;
-
-  // Filter requests
-  const filteredRequests = useMemo(() => {
-    let filtered = (requests || []).filter(
-      (req) => req && typeof req === "object" && req.id && req.code
-    ); // loại bỏ null/undefined và object không hợp lệ
-
-    if (searchCode.trim()) {
-      filtered = filtered.filter((req) =>
-        req.code?.toLowerCase().includes(searchCode.toLowerCase().trim())
-      );
-    }
-
-    if (statusFilter !== "all") {
-      filtered = filtered.filter((req) => req.status === statusFilter);
-    }
-
-    return filtered;
-  }, [requests, searchCode, statusFilter]);
-
-  // Get status badge color
-  const getStatusBadge = (status) => {
-    const statusMap = {
-      pending: {
-        bg: "bg-yellow-100",
-        text: "text-yellow-800",
-        label: "Chờ duyệt",
-      },
-      approved: {
-        bg: "bg-green-100",
-        text: "text-green-800",
-        label: "Đã duyệt",
-      },
-      rejected: { bg: "bg-red-100", text: "text-red-800", label: "Từ chối" },
-      transferred: {
-        bg: "bg-blue-100",
-        text: "text-blue-800",
-        label: "Đã chuyển",
-      },
-      received: {
-        bg: "bg-purple-100",
-        text: "text-purple-800",
-        label: "Đã nhận",
-      },
-    };
-    const statusInfo = statusMap[status] || {
-      bg: "bg-gray-100",
-      text: "text-gray-800",
-      label: status,
-    };
-    return (
-      <span
-        className={`px-3 py-1 rounded-full text-xs font-semibold ${statusInfo.bg} ${statusInfo.text}`}
-      >
-        {statusInfo.label}
-      </span>
-    );
-  };
-
-  // Handle create - switch to create page component
-  const handleCreate = () => {
-    if (!currentBranchId) {
-      alert("Không tìm thấy thông tin chi nhánh. Vui lòng đăng nhập lại.");
-      return;
-    }
-    if (setActiveTab) {
-      setActiveTab("stock-request-create");
-    }
-  };
-
-  // Handle edit
-  const handleEdit = (request) => {
-    setEditingRequest(request);
-    setFormData({
-      fromBranchId: request.fromBranchId || currentBranchId || "",
-      toBranchId: request.toBranchId || "",
-      note: request.note || "",
-      items:
-        request.items?.length > 0
-          ? request.items.map((item) => ({
-              productSizeId: item.productSizeId,
-              quantity: item.quantity,
-              note: item.note || "",
-            }))
-          : [{ productSizeId: "", quantity: 1, note: "" }],
-    });
-    setShowCreateModal(true);
-  };
-
-  // Lấy tên chi nhánh nguồn khi edit
-  const getFromBranchNameForEdit = () => {
-    if (!editingRequest) return fromBranchName;
-    const branch = branches.find(
-      (b) => b.id === Number(editingRequest.fromBranchId)
-    );
-    return branch?.name || `Chi nhánh ${editingRequest.fromBranchId}`;
-  };
-
-  // Handle view detail
-  const handleViewDetail = (request) => {
-    dispatch(setSelectedRequest(request));
-    setShowDetailModal(true);
-  };
-
-  // Handle view history
-  const handleViewHistory = (request) => {
-    dispatch(setSelectedRequest(request));
-    setShowHistoryModal(true);
-  };
-
-  // Handle delete
-  const handleDelete = (id) => {
-    setSelectedRequestId(id);
-    setShowDeleteConfirm(true);
-  };
-
-  const confirmDelete = () => {
-    if (selectedRequestId) {
-      dispatch(
-        deleteStockRequestThunk(selectedRequestId)
-      ).then(() => {
-        setShowDeleteConfirm(false);
-        setSelectedRequestId(null);
-        dispatch(fetchMyStockRequests(Number(adminInfo.branchId)));
-      });
-    }
-  };
-
-  // Handle submit form
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (
-      !(formData.fromBranchId || currentBranchId) ||
-      !formData.toBranchId ||
-      !formData.items?.length
-    ) {
-      alert("Vui lòng điền đầy đủ thông tin");
-      return;
-    }
-
-    // Kiểm tra chi nhánh đích phải là kho tổng
-    const selectedToBranch = centralBranches.find(
-      (b) => b.id === Number(formData.toBranchId)
-    );
-    if (!selectedToBranch) {
-      alert("Chi nhánh đích phải là kho tổng (central)");
-      return;
-    }
-
-    const validItems = formData.items
-      .filter((item) => item.productSizeId && Number(item.quantity) > 0)
-      .map((item) => ({
-        productSizeId: Number(item.productSizeId),
-        quantity: Number(item.quantity),
-        note: item.note || "",
-      }));
-
-    if (validItems.length === 0) {
-      alert("Vui lòng chọn ít nhất một sản phẩm với số lượng hợp lệ");
-      return;
-    }
-
-    // Chỉ gửi các field có thể update
-    const updateData = {
-      toBranchId: Number(formData.toBranchId),
-      note: formData.note || "",
-      items: validItems,
-    };
-    dispatch(
-      updateStockRequestInfoThunk({
-        id: editingRequest.id,
-        data: updateData,
-      })
-    ).then(() => {
-      setShowCreateModal(false);
-      setEditingRequest(null);
-      dispatch(fetchMyStockRequests(Number(adminInfo.branchId)));
-    });
-  };
-
-  // Add item to form
-  const addItem = () => {
-    setFormData({
-      ...formData,
-      items: [...formData.items, { productSizeId: "", quantity: 1, note: "" }],
-    });
-  };
-
-  // Remove item from form
-  const removeItem = (index) => {
-    setFormData({
-      ...formData,
-      items: formData.items.filter((_, i) => i !== index),
-    });
-  };
-
-  // Update item in form
-  const updateItem = (index, field, value) => {
-    const newItems = [...formData.items];
-    newItems[index] = { ...newItems[index], [field]: value };
-    setFormData({ ...formData, items: newItems });
-  };
-
-  // Get product sizes from inventory
-  const getProductSizes = () => {
-    if (!inventoryItems || !Array.isArray(inventoryItems)) return [];
-
-    const sizes = [];
-    inventoryItems.forEach((product) => {
-      if (product.sizes && Array.isArray(product.sizes)) {
-        product.sizes.forEach((size) => {
-          if (size.productSizeId || size.id) {
-            sizes.push({
-              id: size.productSizeId || size.id,
-              productId: product.id,
-              productName: product.name,
-              sizeId: size.sizeId,
-              sizeName: size.sizeName || size.name || size.size?.name || "N/A",
-              stock: size.stock || size.inventories?.[0]?.stock || 0,
-            });
-          }
-        });
-      }
-    });
-    return sizes;
-  };
-
-  const productSizes = getProductSizes();
-  const selectedRequest = useSelector(
-    (state) => state.stockRequest.selectedRequest
+  const centralBranches = useMemo(
+    () => branches.filter((branch) => branch.type === "central" && branch.id !== branchId),
+    [branchId, branches],
   );
+  const variants = useMemo(() => mapInventoryVariants(inventoryItems), [inventoryItems]);
+  const branchName = (id: string) => branches.find((branch) => branch.id === id)?.name ?? `Chi nhánh #${id}`;
+  const editable = toEdit !== null && !loading && !error && requests.some(request => request.id === toEdit.id && request.status === "pending");
 
-  // Lọc branches để chỉ lấy kho tổng (type === "central")
-  const centralBranches = useMemo(() => {
-    return branches.filter((branch) => branch.type === "central");
-  }, [branches]);
+  const openEdit = (request: StockRequestDto) => {
+    const existingItems = readRequestItems(request.items);
+    setToEdit(request);
+    setEditBranchId(request.toBranchId);
+    setEditItems(existingItems.length > 0
+      ? existingItems.map((item) => ({ ...item, quantity: String(item.quantity), note: item.note ?? "" }))
+      : [{ ...EMPTY_ITEM }]);
+    setMutationError(null);
+  };
 
-  // Lấy tên chi nhánh nguồn từ adminInfo
-  const fromBranchName = useMemo(() => {
-    if (!currentBranchId) return "";
-    const branch = branches.find((b) => b.id === Number(currentBranchId));
-    return branch?.name || `Chi nhánh ${currentBranchId}`;
-  }, [branches, currentBranchId]);
+  const closeEdit = () => {
+    if (updating) return;
+    setToEdit(null);
+    setMutationError(null);
+  };
+
+  const updateEditItem = (index: number, field: keyof EditableRequestItem, value: string) => {
+    setEditItems((current) => current.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, [field]: value } : item));
+    setMutationError(null);
+  };
+
+  const submitEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!toEdit || !branchId || !editable || mutationBusy.current) return;
+    if (!centralBranches.some((branch) => branch.id === editBranchId)) {
+      setMutationError("Vui lòng chọn một kho tổng hợp lệ.");
+      return;
+    }
+    const payload = buildStockRequestUpdatePayload(editBranchId, editItems);
+    if (payload.items.length === 0 || payload.items.length !== editItems.length) {
+      setMutationError("Mỗi dòng cần có sản phẩm và số lượng nguyên lớn hơn 0.");
+      return;
+    }
+    if (new Set(payload.items.map((item) => item.productSizeId)).size !== payload.items.length) {
+      setMutationError("Không thể thêm trùng một biến thể sản phẩm.");
+      return;
+    }
+    mutationBusy.current = true; setUpdating(true);
+    setMutationError(null);
+    try {
+      await dispatch(updateStockRequestInfoThunk({ id: toEdit.id, data: payload })).unwrap();
+      setToEdit(current => current?.id === toEdit.id ? null : current);
+      // A failed read must not turn an acknowledged write back into a retryable mutation.
+      void dispatch(fetchMyStockRequests(branchId));
+    } catch (updateError) {
+      setMutationError(typeof updateError === "string" ? updateError : "Không thể cập nhật yêu cầu tồn kho.");
+      void dispatch(fetchMyStockRequests(branchId));
+    } finally {
+      mutationBusy.current = false;
+      setUpdating(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!toDelete || mutationBusy.current) return;
+    mutationBusy.current = true; setDeleting(true);
+    setMutationError(null);
+    try {
+      await dispatch(deleteStockRequestThunk(toDelete.id)).unwrap();
+      setToDelete(current => current?.id === toDelete.id ? null : current);
+    } catch (deleteError) {
+      setMutationError(typeof deleteError === "string" ? deleteError : "Không thể xóa yêu cầu tồn kho.");
+      setToDelete(current => current?.id === toDelete.id ? null : current);
+      if (branchId) void dispatch(fetchMyStockRequests(branchId));
+    } finally {
+      mutationBusy.current = false;
+      setDeleting(false);
+    }
+  };
 
   return (
-    <div className="stock-request-page min-h-screen bg-gray-50 p-6">
-      <div className="mx-auto max-w-7xl">
-        {/* Header */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">
-              Yêu cầu tồn kho
-            </h1>
-            <p className="mt-1 text-sm text-gray-500">
-              Quản lý các yêu cầu nhập hàng và chuyển kho
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <button
-              onClick={() => setShowAllHistoryModal(true)}
-              className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-700 transition hover:bg-gray-50"
-            >
-              <FaHistory /> Xem lịch sử yêu cầu
-            </button>
-            <button
-              onClick={handleCreate}
-              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-white transition hover:bg-indigo-700"
-            >
-              <FaPlus /> Tạo yêu cầu mới
-            </button>
-          </div>
-        </div>
+    <section className="hs-stock-operation">
+      <AdminPageHeader action={<Button disabled={!branchId} onClick={() => setActiveTab("stock-request-create")}><FaPlus /> Tạo yêu cầu</Button>} description="Theo dõi các yêu cầu bổ sung tồn kho do chi nhánh của bạn tạo." eyebrow="Vận hành kho" title="Yêu cầu tồn kho" />
+      {!branchId && <div className="hs-stock-operation__error" role="alert">Tài khoản hiện tại không có phạm vi chi nhánh.</div>}
+      {branchId && <StockRequestRecoveryPanel branchId={branchId} key={branchId} />}
+      {mutationError && !toEdit && <div className="hs-stock-operation__error" role="alert">{mutationError}</div>}
+      <AdminToolbar onClear={() => { setSearch(""); setFilter("all"); }} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Mã yêu cầu" searchValue={search}>
+        <AdminFormField label="Trạng thái" name="status" onChange={(event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setFilter(event.target.value as typeof filter)} options={[{ label: "Tất cả trạng thái", value: "all" }, ...Object.entries(STOCK_REQUEST_STATUS).map(([value, view]) => ({ label: view.label, value }))]} type="select" value={filter} />
+      </AdminToolbar>
+      <DataTableShell caption="Danh sách yêu cầu tồn kho" empty={filtered.length === 0} error={error} loading={loading} onRetry={() => branchId && void dispatch(fetchMyStockRequests(branchId))}>
+        <thead><tr><th scope="col">Yêu cầu</th><th scope="col">Tuyến kho</th><th scope="col">Sản phẩm</th><th scope="col">Trạng thái</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
+        <tbody>{filtered.map((request) => {
+          const items = readRequestItems(request.items);
+          const statusView = STOCK_REQUEST_STATUS[request.status];
+          return <tr key={request.id}><td><strong>{request.code}</strong><small>{formatDate(request.createdAt)}</small></td><td><span>{branchName(request.fromBranchId)}</span><small>Đến {branchName(request.toBranchId)}</small></td><td>{items.length} dòng · {items.reduce((sum, item) => sum + item.quantity, 0)} sản phẩm</td><td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge></td><td><div className="hs-stock-operation__actions"><Button aria-label={`Xem ${request.code}`} onClick={() => setDetail(request)} size="sm" variant="secondary"><FaEye /></Button>{request.status === "pending" && <><Button aria-label={`Sửa ${request.code}`} onClick={() => openEdit(request)} size="sm" variant="secondary"><FaPen /></Button><Button aria-label={`Xóa ${request.code}`} onClick={() => setToDelete(request)} size="sm" variant="danger"><FaTrash /></Button></>}</div></td></tr>;
+        })}</tbody>
+      </DataTableShell>
 
-        {/* Filters */}
-        <div className="mb-6 flex flex-col gap-4 rounded-lg bg-white p-4 shadow sm:flex-row">
-          <div className="flex flex-1 items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
-            <FaSearch className="text-gray-400" />
-            <input
-              type="text"
-              placeholder="Tìm theo mã yêu cầu..."
-              value={searchCode}
-              onChange={(e) => setSearchCode(e.target.value)}
-              className="flex-1 border-none outline-none"
-            />
-          </div>
-          <div className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
-            <FaFilter className="text-gray-400" />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="border-none outline-none"
-            >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="pending">Chờ duyệt</option>
-              <option value="approved">Đã duyệt</option>
-              <option value="rejected">Từ chối</option>
-              <option value="transferred">Đã chuyển</option>
-              <option value="received">Đã nhận</option>
-            </select>
-          </div>
-        </div>
+      <AdminDialog onClose={() => setDetail(null)} open={Boolean(detail)} title={detail ? `Chi tiết ${detail.code}` : "Chi tiết yêu cầu"}>
+        {detail && <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh yêu cầu</dt><dd>{branchName(detail.fromBranchId)}</dd></div><div><dt>Kho cung cấp</dt><dd>{branchName(detail.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={STOCK_REQUEST_STATUS[detail.status].status}>{STOCK_REQUEST_STATUS[detail.status].label}</StatusBadge></dd></div></dl><ul>{readRequestItems(detail.items).map((item) => <li key={item.productSizeId}><div><strong>Biến thể #{item.productSizeId}</strong><span>{item.note || "Không có ghi chú"}</span></div><strong>{item.quantity}</strong></li>)}</ul>{readRequestHistories(detail.histories).length > 0 && <section aria-labelledby="stock-request-history"><h3 id="stock-request-history">Lịch sử xử lý</h3><ul>{readRequestHistories(detail.histories).map((history, index) => <li key={`${history.action}-${history.createdAt ?? index}`}><div><strong>{history.action}</strong><span>{history.note || "Không có ghi chú"}</span></div><time>{formatDate(history.createdAt)}</time></li>)}</ul></section>}</div>}
+      </AdminDialog>
 
-        {/* Table */}
-        <div className="overflow-hidden rounded-lg bg-white shadow">
-          {loading ? (
-            <div className="p-8 text-center">Đang tải...</div>
-          ) : filteredRequests.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">
-              Không có yêu cầu nào
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                      Mã yêu cầu
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                      Chi nhánh đích
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                      Trạng thái
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                      Số lượng sản phẩm
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                      Ngày tạo
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 bg-white">
-                  {filteredRequests.map((request) => (
-                    <tr key={request.id} className="hover:bg-gray-50">
-                      <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900">
-                        {request.code}
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                        {request.toBranch?.name ||
-                          `Chi nhánh ${request.toBranchId}`}
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm">
-                        {getStatusBadge(request.status)}
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                        {request.items?.length || 0} sản phẩm
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                        {request.createdAt
-                          ? new Date(request.createdAt).toLocaleDateString(
-                              "vi-VN"
-                            )
-                          : "N/A"}
-                      </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => handleViewDetail(request)}
-                            className="text-indigo-600 hover:text-indigo-900"
-                            title="Xem chi tiết"
-                          >
-                            <FaEye />
-                          </button>
-                          <button
-                            onClick={() => handleEdit(request)}
-                            className="text-yellow-600 hover:text-yellow-900"
-                            title="Sửa"
-                          >
-                            <FaEdit />
-                          </button>
-                          <button
-                            onClick={() => handleViewHistory(request)}
-                            className="text-blue-600 hover:text-blue-900"
-                            title="Lịch sử"
-                          >
-                            <FaHistory />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(request.id)}
-                            className="text-red-600 hover:text-red-900"
-                            title="Xóa"
-                          >
-                            <FaTrash />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+      <AdminDialog onClose={closeEdit} open={Boolean(toEdit)} title={toEdit ? `Sửa ${toEdit.code}` : "Sửa yêu cầu"}>
+        {toEdit && <form className="hs-stock-operation__form" onSubmit={submitEdit}>
+          {mutationError && <div className="hs-stock-operation__error" role="alert">{mutationError}</div>}
+          <AdminFormField label="Kho tổng cung cấp" name="editToBranchId" onChange={(event) => { setEditBranchId(event.target.value); setMutationError(null); }} options={[{ label: "Chọn kho tổng", value: "" }, ...centralBranches.map((branch) => ({ label: `${branch.code} · ${branch.name}`, value: branch.id }))]} required type="select" value={editBranchId} />
+          <fieldset className="hs-stock-operation__items"><legend>Sản phẩm yêu cầu</legend>{editItems.map((item, index) => {
+            const itemOptions = !item.productSizeId || variants.some((variant) => variant.id === item.productSizeId)
+              ? variants
+              : [{ id: item.productSizeId, label: `Biến thể #${item.productSizeId}`, stock: 0 }, ...variants];
+            return <div className="hs-stock-operation__form-row" key={`${item.productSizeId}-${index}`}><AdminFormField label={`Biến thể ${index + 1}`} name={`editProductSizeId-${index}`} onChange={(event) => updateEditItem(index, "productSizeId", event.target.value)} options={[{ label: "Chọn sản phẩm · kích thước", value: "" }, ...itemOptions.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productSizeId} /><AdminFormField label="Số lượng" name={`editQuantity-${index}`} onChange={(event) => updateEditItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`editNote-${index}`} onChange={(event) => updateEditItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>;
+          })}</fieldset>
+          <div className="hs-stock-operation__form-actions"><Button onClick={() => setEditItems((current) => [...current, { ...EMPTY_ITEM }])} size="sm" variant="secondary"><FaPlus /> Thêm dòng</Button><Button disabled={!editable} loading={updating} type="submit">Lưu thay đổi</Button></div>
+        </form>}
+      </AdminDialog>
 
-        {/* Edit Modal */}
-        {showCreateModal && editingRequest && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-2xl font-bold">Sửa yêu cầu</h2>
-                <button
-                  onClick={() => {
-                    setShowCreateModal(false);
-                    setEditingRequest(null);
-                  }}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <FaTimes />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit}>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Chi nhánh nguồn
-                    </label>
-                    <input
-                      type="text"
-                      value={
-                        editingRequest
-                          ? getFromBranchNameForEdit()
-                          : fromBranchName
-                      }
-                      disabled
-                      className="mt-1 block w-full rounded-md border border-gray-300 bg-gray-100 px-3 py-2 text-gray-600 cursor-not-allowed"
-                    />
-                    <p className="mt-1 text-xs text-gray-500">
-                      {editingRequest
-                        ? "Chi nhánh nguồn không thể thay đổi"
-                        : "Chi nhánh nguồn được tự động lấy từ chi nhánh của bạn"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Chi nhánh đích (Kho tổng){" "}
-                      <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={formData.toBranchId}
-                      onChange={(e) =>
-                        setFormData({ ...formData, toBranchId: e.target.value })
-                      }
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2"
-                      required
-                    >
-                      <option value="">Chọn kho tổng</option>
-                      {centralBranches.map((branch) => (
-                        <option key={branch.id} value={branch.id}>
-                          {branch.name}
-                        </option>
-                      ))}
-                    </select>
-                    {centralBranches.length === 0 && (
-                      <p className="mt-1 text-xs text-red-500">
-                        Không có kho tổng nào trong hệ thống
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Ghi chú yêu cầu
-                    </label>
-                    <textarea
-                      value={formData.note}
-                      onChange={(e) =>
-                        setFormData({ ...formData, note: e.target.value })
-                      }
-                      rows={2}
-                      placeholder="Thông tin thêm cho yêu cầu"
-                      className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <label className="block text-sm font-medium text-gray-700">
-                        Sản phẩm
-                      </label>
-                      <button
-                        type="button"
-                        onClick={addItem}
-                        className="text-sm text-indigo-600 hover:text-indigo-800"
-                      >
-                        + Thêm sản phẩm
-                      </button>
-                    </div>
-                    {formData.items.map((item, index) => (
-                      <div
-                        key={index}
-                        className="mb-3 flex gap-2 rounded-lg border border-gray-200 p-3"
-                      >
-                        <div className="flex-1">
-                          <select
-                            value={item.productSizeId}
-                            onChange={(e) =>
-                              updateItem(index, "productSizeId", e.target.value)
-                            }
-                            className="block w-full rounded-md border border-gray-300 px-3 py-2"
-                            required
-                          >
-                            <option value="">Chọn sản phẩm - Size</option>
-                            {productSizes.map((ps) => (
-                              <option key={ps.id} value={ps.id}>
-                                {ps.productName} - {ps.sizeName} (Tồn:{" "}
-                                {ps.stock})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="w-24">
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) =>
-                              updateItem(index, "quantity", e.target.value)
-                            }
-                            placeholder="Số lượng"
-                            className="block w-full rounded-md border border-gray-300 px-3 py-2"
-                            required
-                          />
-                        </div>
-                        <div className="flex-1">
-                          <input
-                            type="text"
-                            value={item.note}
-                            onChange={(e) =>
-                              updateItem(index, "note", e.target.value)
-                            }
-                            placeholder="Ghi chú"
-                            className="block w-full rounded-md border border-gray-300 px-3 py-2"
-                          />
-                        </div>
-                        {formData.items.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeItem(index)}
-                            className="text-red-600 hover:text-red-800"
-                          >
-                            <FaTimes />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-6 flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowCreateModal(false);
-                      setEditingRequest(null);
-                    }}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700"
-                  >
-                    {editingRequest ? "Cập nhật" : "Tạo"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* Detail Modal */}
-        {showDetailModal && selectedRequest && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-2xl font-bold">Chi tiết yêu cầu</h2>
-                <button
-                  onClick={() => {
-                    setShowDetailModal(false);
-                    dispatch(clearSelectedRequest());
-                  }}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <FaTimes />
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">
-                      Mã yêu cầu
-                    </label>
-                    <p className="text-lg font-semibold">
-                      {selectedRequest.code}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">
-                      Trạng thái
-                    </label>
-                    <div className="mt-1">
-                      {getStatusBadge(selectedRequest.status)}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">
-                      Chi nhánh nguồn
-                    </label>
-                    <p>
-                      {selectedRequest.fromBranch?.name ||
-                        `Chi nhánh ${selectedRequest.fromBranchId}`}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">
-                      Chi nhánh đích
-                    </label>
-                    <p>
-                      {selectedRequest.toBranch?.name ||
-                        `Chi nhánh ${selectedRequest.toBranchId}`}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">
-                      Ngày tạo
-                    </label>
-                    <p>
-                      {selectedRequest.createdAt
-                        ? new Date(selectedRequest.createdAt).toLocaleString(
-                            "vi-VN"
-                          )
-                        : "N/A"}
-                    </p>
-                  </div>
-                  {selectedRequest.approvedByUser && (
-                    <div>
-                      <label className="text-sm font-medium text-gray-500">
-                        Người duyệt
-                      </label>
-                      <p>{selectedRequest.approvedByUser.fullname}</p>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-gray-500">
-                    Danh sách sản phẩm
-                  </label>
-                  <div className="mt-2 space-y-2">
-                    {selectedRequest.items?.map((item, index) => (
-                      <div
-                        key={index}
-                        className="rounded-lg border border-gray-200 p-3"
-                      >
-                        <div className="flex justify-between">
-                          <span className="font-medium">
-                            Sản phẩm ID: {item.productSizeId}
-                          </span>
-                          <span className="text-indigo-600">
-                            Số lượng: {item.quantity}
-                          </span>
-                        </div>
-                        {item.note && (
-                          <p className="mt-1 text-sm text-gray-500">
-                            Ghi chú: {item.note}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 flex justify-end">
-                <button
-                  onClick={() => {
-                    setShowDetailModal(false);
-                    dispatch(clearSelectedRequest());
-                  }}
-                  className="rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* History Modal */}
-        {showHistoryModal && selectedRequest && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-2xl font-bold">Lịch sử yêu cầu</h2>
-                <button
-                  onClick={() => {
-                    setShowHistoryModal(false);
-                    dispatch(clearSelectedRequest());
-                  }}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <FaTimes />
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {selectedRequest.histories?.length > 0 ? (
-                  selectedRequest.histories.map((history, index) => (
-                    <div
-                      key={index}
-                      className="flex items-start gap-3 rounded-lg border border-gray-200 p-4"
-                    >
-                      <div className="flex-shrink-0">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100">
-                          <FaClock className="text-indigo-600" />
-                        </div>
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-gray-900">
-                            {history.action}
-                          </span>
-                          <span className="text-sm text-gray-500">
-                            {history.createdAt
-                              ? new Date(history.createdAt).toLocaleString(
-                                  "vi-VN"
-                                )
-                              : "N/A"}
-                          </span>
-                        </div>
-                        {history.note && (
-                          <p className="mt-1 text-sm text-gray-600">
-                            {history.note}
-                          </p>
-                        )}
-                        {history.actor && (
-                          <p className="mt-1 text-xs text-gray-500">
-                            Thực hiện bởi: {history.actor.fullname || "N/A"}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-center text-gray-500">Chưa có lịch sử</p>
-                )}
-              </div>
-
-              <div className="mt-6 flex justify-end">
-                <button
-                  onClick={() => {
-                    setShowHistoryModal(false);
-                    dispatch(clearSelectedRequest());
-                  }}
-                  className="rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* All History Modal */}
-        {showAllHistoryModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-2xl font-bold">Lịch sử tất cả yêu cầu</h2>
-                <button
-                  onClick={() => setShowAllHistoryModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <FaTimes />
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {(() => {
-                  // Lấy tất cả lịch sử từ tất cả requests
-                  const allHistories = [];
-                  requests.forEach((request) => {
-                    if (request.histories && Array.isArray(request.histories)) {
-                      request.histories.forEach((history) => {
-                        allHistories.push({
-                          ...history,
-                          requestCode: request.code,
-                          requestId: request.id,
-                          fromBranch:
-                            request.fromBranch?.name ||
-                            `Chi nhánh ${request.fromBranchId}`,
-                          toBranch:
-                            request.toBranch?.name ||
-                            `Chi nhánh ${request.toBranchId}`,
-                        });
-                      });
-                    }
-                  });
-
-                  // Sắp xếp theo thời gian (mới nhất trước)
-                  allHistories.sort((a, b) => {
-                    const dateA = a.createdAt
-                      ? new Date(a.createdAt)
-                      : new Date(0);
-                    const dateB = b.createdAt
-                      ? new Date(b.createdAt)
-                      : new Date(0);
-                    return dateB - dateA;
-                  });
-
-                  if (allHistories.length === 0) {
-                    return (
-                      <p className="text-center text-gray-500 py-8">
-                        Chưa có lịch sử nào
-                      </p>
-                    );
-                  }
-
-                  return allHistories.map((history, index) => (
-                    <div
-                      key={`${history.requestId}-${index}`}
-                      className="flex items-start gap-3 rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition"
-                    >
-                      <div className="flex-shrink-0">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100">
-                          <FaClock className="text-indigo-600" />
-                        </div>
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-2">
-                          <div>
-                            <span className="font-semibold text-gray-900">
-                              {history.action}
-                            </span>
-                            <span className="ml-2 text-sm text-gray-500">
-                              - Mã yêu cầu:{" "}
-                              <span className="font-medium text-indigo-600">
-                                {history.requestCode}
-                              </span>
-                            </span>
-                          </div>
-                          <span className="text-sm text-gray-500">
-                            {history.createdAt
-                              ? new Date(history.createdAt).toLocaleString(
-                                  "vi-VN"
-                                )
-                              : "N/A"}
-                          </span>
-                        </div>
-                        <div className="text-sm text-gray-600 mb-1">
-                          <span className="font-medium">Chi nhánh đích:</span>{" "}
-                          {history.toBranch}
-                        </div>
-                        {history.note && (
-                          <p className="mt-1 text-sm text-gray-600">
-                            <span className="font-medium">Ghi chú:</span>{" "}
-                            {history.note}
-                          </p>
-                        )}
-                        {history.actor && (
-                          <p className="mt-1 text-xs text-gray-500">
-                            Thực hiện bởi: {history.actor.fullname || "N/A"}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  ));
-                })()}
-              </div>
-
-              <div className="mt-6 flex justify-end">
-                <button
-                  onClick={() => setShowAllHistoryModal(false)}
-                  className="rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Delete Confirm Modal */}
-        {showDeleteConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="rounded-lg bg-white p-6 shadow-xl">
-              <h3 className="mb-4 text-lg font-semibold">Xác nhận xóa</h3>
-              <p className="mb-6 text-gray-600">
-                Bạn có chắc chắn muốn xóa yêu cầu này? Hành động này không thể
-                hoàn tác.
-              </p>
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={() => {
-                    setShowDeleteConfirm(false);
-                    setSelectedRequestId(null);
-                  }}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  onClick={confirmDelete}
-                  className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700"
-                >
-                  Xóa
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+      <ConfirmDialog confirmLabel="Xóa yêu cầu" description={`Xóa yêu cầu ${toDelete?.code ?? "đã chọn"}? Chỉ yêu cầu đang chờ duyệt mới có thể xóa.`} loading={deleting} onCancel={() => setToDelete(null)} onConfirm={remove} open={Boolean(toDelete)} title="Xác nhận xóa yêu cầu" />
+    </section>
   );
 };
 

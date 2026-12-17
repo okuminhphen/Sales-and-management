@@ -5,6 +5,8 @@ import { serializeEntityId, type EntityId } from "../shared/contracts/database-s
 
 const JWT_ISSUER = "sales-and-management-api";
 const JWT_AUDIENCE = "sales-and-management-web";
+// Pin the algorithm so a token header can never choose how it is verified.
+const JWT_ALGORITHM = "HS256" as const;
 
 const entityIdSchema = z.string().transform((value, context): EntityId => {
     try {
@@ -58,6 +60,7 @@ export type V2AccessTokenInput = z.input<typeof v2AccessTokenClaimsSchema>;
 
 export const signV2AccessToken = (claims: V2AccessTokenInput): string =>
     jwt.sign(v2AccessTokenClaimsSchema.parse(claims), env.JWT_SECRET, {
+        algorithm: JWT_ALGORITHM,
         expiresIn: "15m",
         issuer: JWT_ISSUER,
         audience: JWT_AUDIENCE,
@@ -65,6 +68,7 @@ export const signV2AccessToken = (claims: V2AccessTokenInput): string =>
 
 export const verifyV2AccessToken = (token: string): V2AccessTokenClaims =>
     v2AccessTokenClaimsSchema.parse(jwt.verify(token, env.JWT_SECRET, {
+        algorithms: [JWT_ALGORITHM],
         issuer: JWT_ISSUER,
         audience: JWT_AUDIENCE,
     }));

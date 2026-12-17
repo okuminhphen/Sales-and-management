@@ -1,0 +1,26 @@
+:root {
+  --bs-body-bg: var(--hs-color-canvas);
+  --bs-body-color: var(--hs-color-ink);
+  --bs-body-font-family: var(--hs-font-body);
+  --bs-border-color: var(--hs-color-border);
+  --bs-border-radius: var(--hs-radius-sm);
+  --bs-border-radius-lg: var(--hs-radius-md);
+  --bs-primary: var(--hs-color-brand);
+  --bs-primary-rgb: 138, 90, 22;
+  --bs-danger: var(--hs-color-danger);
+  --bs-danger-rgb: 185, 28, 28;
+  --bs-success: var(--hs-color-success);
+  --bs-success-rgb: 22, 101, 52;
+  --bs-warning: var(--hs-color-warning);
+  --bs-warning-rgb: 146, 64, 14;
+}
+
+:where(.btn, .form-control, .form-select) {
+  transition-duration: var(--hs-motion-duration-fast);
+  transition-timing-function: var(--hs-motion-easing-standard);
+}
+
+:where(.form-control, .form-select):focus {
+  border-color: var(--hs-color-focus);
+  box-shadow: 0 0 0 0.2rem rgb(var(--hs-color-focus-rgb) / 22%);
+}

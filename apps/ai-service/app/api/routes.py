@@ -1,27 +1,15 @@
+"""Endpoint HTTP: nhận DTO, gọi application service và trả kết quả."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
 
+from app.api.chat_dto import ChatResponse, LegacyChatRequest
 from app.application.chat import ChatService
+from app.application.contracts.chat_result import ChatReply, PublicProduct
 from app.application.ports import ChatTurn
+from app.application.product_mapper import to_public_product
 from app.application.recommendations import RecommendationService
-from app.domain.models import ChatReply, PublicProduct
-
-
-class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2_000)
-    history: list["ChatHistoryItem"] = Field(default_factory=list, max_length=6)
-
-
-class ChatHistoryItem(BaseModel):
-    role: str = Field(pattern="^(user|assistant)$")
-    content: str = Field(min_length=1, max_length=1_000)
-
-
-class ChatResponse(BaseModel):
-    reply: str
-    products: list[PublicProduct] = Field(default_factory=list)
 
 
 def create_router(
@@ -43,7 +31,7 @@ def create_router(
             products = await recommendations.similar_products(product_id, limit)
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
-        return [product.to_public_dict() for product in products]
+        return [to_public_product(product) for product in products]
 
     @router.get("/recommend-product-for-user", tags=["recommendations"])
     async def recommend_for_user(
@@ -53,11 +41,11 @@ def create_router(
         products = await recommendations.products_for_user(user_id, limit)
         return {
             "user_id": str(user_id),
-            "recommendations": [product.to_public_dict() for product in products],
+            "recommendations": [to_public_product(product) for product in products],
         }
 
     @router.post("/chat", response_model=ChatResponse, tags=["chat"])
-    async def chat_with_customer(payload: ChatRequest) -> ChatReply:
+    async def chat_with_customer(payload: LegacyChatRequest) -> ChatReply:
         history = [ChatTurn(item.role, item.content.strip()) for item in payload.history]
         return await chat.reply(payload.message.strip(), history)
 

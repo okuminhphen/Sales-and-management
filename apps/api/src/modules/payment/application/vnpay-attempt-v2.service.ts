@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 
@@ -33,6 +34,6 @@ export class VnPayAttemptV2Service {
         }
         try { return await this.dependencies.repository.reserve({ orderId, customerId,
             requestKey: input.requestKey.toLowerCase() }); }
-        catch { return { kind: "payment_unavailable" }; }
+        catch (error) { reportDependencyFailure("payment.vnpay-attempt", error); return { kind: "payment_unavailable" }; }
     }
 }

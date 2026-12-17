@@ -1,23 +1,39 @@
 // Utility functions for managing cart in localStorage (for non-logged-in users)
+import { parseV2EntityId } from "../services/database-v2.contract";
+import { cartMoneyUnits } from "./cartMoney";
 
 const CART_STORAGE_KEY = "guest_cart";
 
+export type CartImage = string | { url: string };
+
 export interface CartItem {
-  id: string | number;
-  productId: number;
-  sizeId?: number;
+  id: string;
+  productId: string;
+  /** V2 checkout consumes this immutable catalog variant identifier. */
+  productVariantId: string;
+  sizeId?: string;
   quantity: number;
-  price?: number;
+  price?: number | string;
   name?: string;
-  images?: string | string[];
+  images?: string | readonly CartImage[];
   size?: string;
   sizeName?: string;
-  userId?: number;
+  catalogActive?: boolean;
+  userId?: string;
 }
 
-export type NewCartItem = Omit<CartItem, "id" | "sizeId"> & {
-  id?: string | number;
-  sizeId: number;
+export type NewCartItem = Omit<CartItem, "id"> & {
+  id?: string;
+};
+const validQuantity = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 2_147_483_647;
+const validItem = (value: unknown): value is CartItem => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const item = value as CartItem;
+  if (typeof item.id !== "string" || !item.id || !parseV2EntityId(item.productId) || !parseV2EntityId(item.productVariantId) || !validQuantity(item.quantity) || (item.sizeId !== undefined && typeof item.sizeId !== "string")) return false;
+  if ([item.name, item.size, item.sizeName].some(text => text !== undefined && typeof text !== "string")) return false;
+  if (item.images !== undefined && typeof item.images !== "string" && (!Array.isArray(item.images) || !item.images.every(image => typeof image === "string" || (image && typeof image === "object" && typeof image.url === "string")))) return false;
+  try { cartMoneyUnits(item.price ?? 0); } catch { return false; }
+  return true;
 };
 
 /**
@@ -26,9 +42,9 @@ export type NewCartItem = Omit<CartItem, "id" | "sizeId"> & {
 export const getLocalStorageCart = (): CartItem[] => {
   try {
     const cartData = localStorage.getItem(CART_STORAGE_KEY);
-    return cartData ? JSON.parse(cartData) : [];
+    const parsed: unknown = cartData ? JSON.parse(cartData) : [];
+    return Array.isArray(parsed) ? parsed.filter(validItem) : [];
   } catch (error) {
-    console.error("Error reading cart from localStorage:", error);
     return [];
   }
 };
@@ -37,28 +53,28 @@ export const getLocalStorageCart = (): CartItem[] => {
  * Save cart to localStorage
  */
 export const saveLocalStorageCart = (cartItems: readonly CartItem[]): void => {
-  try {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
-  } catch (error) {
-    console.error("Error saving cart to localStorage:", error);
-  }
+  if (!cartItems.every(validItem)) throw new TypeError("Dữ liệu giỏ hàng không hợp lệ.");
+  localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
 };
 
 /**
  * Add item to localStorage cart
  */
 export const addToLocalStorageCart = (item: NewCartItem): CartItem[] => {
+  if (!validItem({ ...item, id: item.id ?? "new" }) || (item.sizeId !== undefined && !parseV2EntityId(item.sizeId))) throw new TypeError("Dữ liệu giỏ hàng không hợp lệ.");
   const cartItems = getLocalStorageCart();
 
   // Check if item already exists (same productId and sizeId)
   const existingIndex = cartItems.findIndex(
     (cartItem) =>
-      cartItem.productId === item.productId && cartItem.sizeId === item.sizeId
+      cartItem.productId === item.productId && cartItem.productVariantId === item.productVariantId
   );
 
   if (existingIndex !== -1) {
     // Update quantity if item exists
-    cartItems[existingIndex].quantity += item.quantity;
+    const quantity = cartItems[existingIndex].quantity + item.quantity;
+    if (!validQuantity(quantity)) throw new RangeError("Số lượng vượt giới hạn.");
+    cartItems[existingIndex].quantity = quantity;
   } else {
     // Add new item
     cartItems.push({
@@ -75,9 +91,10 @@ export const addToLocalStorageCart = (item: NewCartItem): CartItem[] => {
  * Update item quantity in localStorage cart
  */
 export const updateLocalStorageCartItem = (
-  itemId: string | number,
+  itemId: string,
   quantity: number
 ): CartItem[] => {
+  if (!validQuantity(quantity)) throw new TypeError("Số lượng không hợp lệ.");
   const cartItems = getLocalStorageCart();
   const itemIndex = cartItems.findIndex((item) => item.id === itemId);
 
@@ -97,7 +114,7 @@ export const updateLocalStorageCartItem = (
 /**
  * Remove item from localStorage cart
  */
-export const removeFromLocalStorageCart = (itemId: string | number): CartItem[] => {
+export const removeFromLocalStorageCart = (itemId: string): CartItem[] => {
   const cartItems = getLocalStorageCart();
   const filteredItems = cartItems.filter((item) => item.id !== itemId);
   saveLocalStorageCart(filteredItems);
@@ -117,29 +134,25 @@ export const clearLocalStorageCart = (): void => {
 export const mergeLocalStorageCartWithServer = async (
   localCartItems: readonly CartItem[],
   addItemToCartAPI: (payload: {
-    id: number;
-    sizeId: number;
+    id: string;
+    sizeId: string;
     quantity: number;
-  }) => Promise<unknown>
+  }) => Promise<unknown>,
+  onAcknowledged?: (item: CartItem) => void,
 ): Promise<void> => {
-  try {
-    // Add each item from localStorage to server cart
     for (const item of localCartItems) {
-      if (item.sizeId === undefined) continue;
-      try {
-        await addItemToCartAPI({
+      const sizeId = parseV2EntityId(item.sizeId);
+      if (!sizeId || !parseV2EntityId(item.productId)) throw new TypeError("Guest cart item requires a valid size");
+      const response = await addItemToCartAPI({
           id: item.productId,
-          sizeId: item.sizeId,
+          sizeId,
           quantity: item.quantity,
-        });
-      } catch (error) {
-        console.error("Error merging cart item:", error);
-      }
+      });
+      const data = (response as { data?: { EC?: number | string } })?.data;
+      if (!data || Number(data.EC) !== 0) throw new Error("Guest cart item was not acknowledged");
+      // Persist each acknowledgement before sending the next item; failures retain the remainder.
+      removeFromLocalStorageCart(item.id);
+      if (getLocalStorageCart().some(value => value.id === item.id)) throw new Error("Cannot persist guest cart acknowledgement");
+      onAcknowledged?.(item);
     }
-
-    // Clear localStorage cart after merging
-    clearLocalStorageCart();
-  } catch (error) {
-    console.error("Error merging carts:", error);
-  }
 };

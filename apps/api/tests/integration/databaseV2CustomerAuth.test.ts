@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import bcrypt from "bcryptjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { QueryTypes, Sequelize } from "sequelize";
 import { env } from "../../src/config/env.js";
@@ -83,7 +82,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on MyS
         );
 
         expect(account?.get("email")).toBe(email);
-        await expect(bcrypt.compare("customer-password-123", String(account?.get("passwordHash")))).resolves.toBe(true);
+        await expect(bcryptPasswordHasher.compare("customer-password-123", String(account?.get("passwordHash")))).resolves.toBe(true);
         expect(customer?.get("accountId")).toBe(registration.accountId);
         expect(customer?.get("phone")).toBe(phone);
         expect(assignments).toHaveLength(1);

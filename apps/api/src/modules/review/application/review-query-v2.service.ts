@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type ReviewView = {
@@ -48,7 +49,7 @@ export class ReviewQueryV2Service {
                 kind: "reviews",
                 page: await this.dependencies.repository.listByProductId(productId, { page, limit }),
             };
-        } catch {
+        } catch (error) { reportDependencyFailure("review.review-query", error);
             return { kind: "reviews_unavailable" };
         }
     }

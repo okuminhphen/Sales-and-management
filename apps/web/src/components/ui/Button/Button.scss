@@ -1,0 +1,106 @@
+.hs-button {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--hs-radius-pill);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--hs-font-body);
+  font-weight: var(--hs-font-weight-semibold);
+  gap: var(--hs-space-2);
+  justify-content: center;
+  line-height: 1;
+  padding-inline: var(--hs-space-4);
+  text-decoration: none;
+  transition:
+    background-color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard),
+    border-color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard),
+    color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard),
+    transform var(--hs-motion-duration-fast) var(--hs-motion-easing-standard);
+
+  &:not(:disabled):active {
+    transform: translateY(1px);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.64;
+  }
+}
+
+.hs-button--primary {
+  background: var(--hs-color-brand);
+  color: var(--hs-color-on-brand);
+
+  &:not(:disabled):hover {
+    background: var(--hs-color-brand-hover);
+  }
+}
+
+.hs-button--secondary {
+  background: var(--hs-color-surface);
+  border-color: var(--hs-color-border-strong);
+  color: var(--hs-color-ink);
+
+  &:not(:disabled):hover {
+    background: var(--hs-color-canvas-subtle);
+    border-color: var(--hs-color-ink-muted);
+  }
+}
+
+.hs-button--ghost {
+  background: transparent;
+  color: var(--hs-color-ink);
+
+  &:not(:disabled):hover {
+    background: var(--hs-color-canvas-subtle);
+  }
+}
+
+.hs-button--danger {
+  background: var(--hs-color-danger);
+  color: var(--hs-color-on-brand);
+
+  &:not(:disabled):hover {
+    background: var(--hs-color-danger-hover);
+  }
+}
+
+.hs-button--sm {
+  font-size: var(--hs-font-size-sm);
+  min-height: var(--hs-control-height-sm);
+  padding-inline: var(--hs-space-3);
+}
+
+.hs-button--md {
+  font-size: var(--hs-font-size-md);
+  min-height: var(--hs-control-height-md);
+}
+
+.hs-button--lg {
+  font-size: var(--hs-font-size-md);
+  min-height: var(--hs-control-height-lg);
+  padding-inline: var(--hs-space-6);
+}
+
+.hs-button__spinner {
+  animation: hs-button-spin 700ms linear infinite;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  block-size: 1em;
+  inline-size: 1em;
+}
+
+@keyframes hs-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-button__spinner {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.55;
+  }
+}

@@ -1,0 +1,18 @@
+.hs-notification-inbox {
+  display: grid;
+  gap: var(--hs-space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hs-notification-inbox li {
+  border-block-end: 1px solid var(--hs-color-border);
+  display: grid;
+  gap: var(--hs-space-2);
+  padding-block: var(--hs-space-3);
+  overflow-wrap: anywhere;
+}
+.hs-notification-inbox h3 { font-size: var(--hs-font-size-md); font-weight: var(--hs-font-weight-semibold); margin: 0; }
+.hs-notification-inbox p { margin: 0; }
+.hs-notification-inbox time { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); }
+.hs-notification-inbox .hs-button { justify-self: start; }

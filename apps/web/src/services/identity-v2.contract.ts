@@ -41,7 +41,7 @@ const parseRoleGrant = (value: unknown): V2RoleGrant | null => {
   return roleCode && scope ? { roleCode, scope } : null;
 };
 
-const parseRoleGrants = (value: unknown): readonly V2RoleGrant[] | null => {
+const parseRoleGrants = (value: unknown): V2RoleGrant[] | null => {
   if (!Array.isArray(value)) return null;
   const grants = value.map(parseRoleGrant);
   return grants.every((grant): grant is V2RoleGrant => grant !== null) ? grants : null;
@@ -84,7 +84,9 @@ export const parseV2BackofficeSession = (value: unknown): V2BackofficeSession | 
     return null;
   }
 
-  return { token, accountId, adminId, employeeId, role, roleGrants };
+  const activeGrant = roleGrants.find((grant) => grant.roleCode === role);
+  const branchId = activeGrant?.scope.type === "branch" ? activeGrant.scope.branchId : null;
+  return { token, accountId, adminId, employeeId, role, roleGrants, branchId };
 };
 
 export const parseV2OwnProfile = (value: unknown): V2OwnProfile | null => {

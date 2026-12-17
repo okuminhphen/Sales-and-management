@@ -19,7 +19,7 @@ Source of truth:
 - [Schema manifest](database-v2/schema-manifest.json)
 - [Migration manifest](database-v2/migration-manifest.json)
 - [Hướng dẫn Database V2](database-v2/README.md)
-- [ADR cutover](database-v2/adr/0002-database-v2-fresh-cutover.md)
+- [ADR cutover](adr/0002-database-v2-fresh-cutover.md)
 
 ## Quy ước dữ liệu
 

@@ -1,0 +1,57 @@
+# Spec: Xác thực và tài khoản
+
+Cập nhật: 2026-12-17 · Trạng thái: Đã triển khai · PRD: C-01…C-04, A-01
+Code: `modules/identity-access`, `modules/auth/otp`, `security/v2-access-token.ts`
+
+## 1. Mục tiêu
+
+Khách đăng ký bằng email đã xác minh, đăng nhập an toàn và tự quản lý hồ sơ; nhân viên đăng
+nhập backoffice với quyền theo chi nhánh.
+
+## 2. User story
+
+- Là khách, tôi đăng ký bằng email + mã OTP để tài khoản chắc chắn thuộc về tôi.
+- Là khách, tôi đăng nhập, xem/sửa hồ sơ và đổi mật khẩu.
+- Là nhân viên, tôi đăng nhập trang quản trị và chỉ thấy chức năng mình có quyền.
+
+## 3. Luật nghiệp vụ
+
+- **BR-1** Đăng ký 3 bước: tạo challenge (`POST /auth/email-verification/challenges`, cần
+  reCAPTCHA v3 action `register` khi bật) → verify mã 6 số → `POST /register` kèm
+  `emailVerificationToken`.
+- **BR-2** OTP lưu dạng HMAC-SHA256 trong Redis: TTL 5 phút, gửi lại sau 60 giây, tối đa 5
+  lần sai. Verification token dùng một lần, TTL 10 phút.
+- **BR-3** Tạo account + customer + role `CUSTOMER` trong một transaction; token xác minh
+  chỉ finalize sau commit. Email/username trùng trả 409.
+- **BR-4** Production bắt buộc `EMAIL_VERIFICATION_ENABLED=true`, `RECAPTCHA_ENABLED=true`.
+- **BR-5** Đăng nhập thành công phát JWT HS256 (15 phút, issuer/audience cố định) trong cookie
+  `token` (`httpOnly`, `sameSite=lax`, `secure` ở production). Claims chỉ để nhận diện; quyền
+  luôn đọc lại từ DB.
+- **BR-6** `/login` (khách) và `/admin/login` (nhân viên) tách nhau; rate limit 10 lần/phút/IP,
+  fail-closed khi Redis lỗi.
+- **BR-7** Khách chỉ đọc/sửa hồ sơ và mật khẩu của chính mình: `:userId` trên URL phải trùng
+  `customerId` trong access context, nếu không trả 403.
+- **BR-8** Google/Facebook login đóng fail-closed cho tới khi có schema liên kết provider subject.
+
+## 4. API
+
+| Method | Path | Quyền |
+| --- | --- | --- |
+| POST | `/auth/email-verification/challenges` | Công khai + reCAPTCHA + rate limit |
+| POST | `/auth/email-verification/challenges/:challengeId/verify` | Công khai |
+| POST | `/register`, `/login`, `/admin/login`, `/logout` | Công khai / đã đăng nhập |
+| GET | `/profile` | Đã đăng nhập |
+| GET | `/user/:id` | Chính chủ |
+| PUT | `/user/update/:userId`, `/user/update-password/:userId` | Chính chủ |
+
+## 5. Tiêu chí chấp nhận
+
+- Given email đã tồn tại, when đăng ký, then 409 và không tạo account.
+- Given OTP sai 5 lần, when nhập lần 6, then challenge bị khóa.
+- Given khách A, when gọi `PUT /user/update/<id của B>`, then 403.
+- Given token hết hạn 15 phút, when gọi API cần đăng nhập, then 401.
+
+## 6. Câu hỏi mở
+
+- Thêm refresh token / sliding session để khách không bị đăng xuất giữa lúc checkout.
+- Thay `:userId` trên URL bằng endpoint `/me` để bỏ hẳn tham số dư thừa.

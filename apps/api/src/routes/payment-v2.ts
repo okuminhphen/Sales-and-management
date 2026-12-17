@@ -1,4 +1,9 @@
 import { Router } from "express";
+import { OrderQueryV2Service } from "../modules/commerce/application/order-query-v2.service.js";
+import { SequelizeOrderQueryV2Repository } from "../modules/commerce/persistence/order-query-v2.repository.js";
+import { PaymentStatusV2Service } from "../modules/payment/application/payment-status-v2.service.js";
+import { SequelizePaymentStatusV2Repository } from "../modules/payment/persistence/payment-status-v2.repository.js";
+import { createPaymentStatusV2Router } from "../modules/payment/interfaces/http/payment-status-v2.routes.js";
 import { env } from "../config/env.js";
 import type { V2Persistence } from "../database/v2/persistence.js";
 import { VnPayGatewayV2 } from "../infrastructure/payment/vnpay-gateway-v2.js";
@@ -44,6 +49,10 @@ export const createPaymentV2Router = (dependencies: {
     }));
 
     const gateway = dependencies.gateway ?? configuredGateway();
+    router.use(createPaymentStatusV2Router({ auth, vnPayEnabled: Boolean(gateway), status: new PaymentStatusV2Service({
+        orders: new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) }),
+        repository: new SequelizePaymentStatusV2Repository(persistence),
+    }) }));
     if (!gateway) return router;
     router.use(createVnPayPaymentV2Router({
         auth,
@@ -55,6 +64,14 @@ export const createPaymentV2Router = (dependencies: {
             gateway,
         }),
         returns: new VnPayPaymentReturnV2Service({ gateway }),
+        browserRedirect: {
+            url: new URL("/payment-status", env.FRONTEND_URL.split(",")[0].trim()).href,
+            orderIdForReturn: async payload => {
+                const verified = gateway.verifyCallback(payload);
+                if (verified.kind !== "verified") return null;
+                return new SequelizePaymentStatusV2Repository(persistence).orderForVnPayPayment(verified.paymentId);
+            },
+        },
         callbacks: new VnPayPaymentCallbackV2Service({
             gateway,
             repository: new SequelizeVnPayPaymentCallbackV2Repository(persistence),

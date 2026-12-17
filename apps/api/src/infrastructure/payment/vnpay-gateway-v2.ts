@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import { isIP } from "node:net";
 import { serializeEntityId, serializeMoney, type Money } from "../../shared/contracts/database-scalars.js";
 import type { VnPayCallback, VnPayGatewayPort, VnPayPaymentUrl, VnPayPaymentUrlInput } from "../../modules/payment/application/vnpay-gateway.port.js";
+import { vnPayPaymentExpiresAt } from "../../modules/payment/application/vnpay-payment-expiry.js";
+import { vnPayOutcome } from "../../modules/payment/application/vnpay-payment-outcome.js";
 
 const VNPAY_TIME_ZONE = "Asia/Ho_Chi_Minh";
-const PAYMENT_URL_TTL_MS = 15 * 60 * 1000;
 const MAX_VNPAY_AMOUNT_DIGITS = 12;
 const hashPattern = /^[a-f0-9]{128}$/i;
 const transactionReferencePattern = /^V2([1-9]\d{0,18})$/;
@@ -54,7 +55,8 @@ const fromVnPayAmount = (amount: string): Money | null => {
 
 const canonicalize = (parameters: VnPayParameters): string =>
     new URLSearchParams(Object.fromEntries(Object.entries(parameters)
-        .sort(([left], [right]) => left.localeCompare(right)))).toString();
+        // VNPay signs keys in byte order; localeCompare depends on the runtime ICU locale.
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)))).toString();
 
 const secureCompare = (provided: string, expected: string): boolean => {
     const providedBuffer = Buffer.from(provided, "hex");
@@ -98,7 +100,7 @@ export class VnPayGatewayV2 implements VnPayGatewayPort {
         }
         const paymentId = serializeEntityId(input.paymentId);
         const transactionReference = `V2${paymentId}`;
-        const expiresAt = new Date(input.createdAt.getTime() + PAYMENT_URL_TTL_MS);
+        const expiresAt = vnPayPaymentExpiresAt(input.createdAt);
         const parameters: Record<string, string> = {
             vnp_Version: "2.1.0",
             vnp_Command: "pay",
@@ -143,7 +145,7 @@ export class VnPayGatewayV2 implements VnPayGatewayPort {
             || (transactionNo !== "" && !/^\d{1,15}$/.test(transactionNo))) {
             return { kind: "invalid", reason: "invalid_payload" };
         }
-        const outcome = responseCode === "00" && transactionStatus === "00" ? "completed" : "failed";
+        const outcome = vnPayOutcome(responseCode, transactionStatus);
         if (outcome === "completed" && !transactionNo) return { kind: "invalid", reason: "invalid_payload" };
         const transactionReference = input.vnp_TxnRef;
         const payloadFingerprint = crypto.createHash("sha256").update(canonicalize(signedParameters)).digest("hex").slice(0, 32);
@@ -156,7 +158,9 @@ export class VnPayGatewayV2 implements VnPayGatewayPort {
             outcome,
             responseCode,
             transactionStatus,
-            eventKey: `vnpay:${transactionReference}:${transactionNo || payloadFingerprint}`,
+            // A provider transaction may move from uncertainty to success. The
+            // old transaction-only key incorrectly swallowed those later facts.
+            eventKey: `vnpay:${transactionReference}:${transactionNo || payloadFingerprint}:${responseCode}:${transactionStatus}`,
         };
     }
 

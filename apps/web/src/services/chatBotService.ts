@@ -1,4 +1,4 @@
-import axios from "../middlewares/axiosConfig";
+import { customerApi as axios } from "../middlewares/axiosConfig";
 import type { AxiosResponse } from "axios";
 import type { ChatbotResponse } from "../types/chatbot";
 

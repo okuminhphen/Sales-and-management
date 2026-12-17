@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import {
   approveStockRequest,
@@ -14,27 +15,33 @@ import type {
   StockRequestDto,
   UpdateStockRequestInput,
 } from "../../types/inventory";
+import type { ApiEnvelope } from "../../types/http";
+import { StockRequestRecoveryError } from "../../services/stockRequestRecovery";
+
+const requestError = (error: unknown, fallback: string): string =>
+  error instanceof StockRequestRecoveryError ? error.message : isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
 
 interface StockRequestState {
   requests: StockRequestDto[];
   loading: boolean;
   error: string | null;
   selectedRequest: StockRequestDto | null;
+  requestId: string | null;
 }
 
 interface UpdateStockRequestCommand {
-  id: number;
+  id: string;
   data: UpdateStockRequestInput;
 }
 
 interface RejectStockRequestCommand {
-  id: number;
+  id: string;
   note: string;
 }
 
 export const fetchMyStockRequests = createAsyncThunk<
   StockRequestDto[],
-  number,
+  string,
   { rejectValue: string }
 >("stockRequest/fetchMy", async (branchId, { rejectWithValue }) => {
   try {
@@ -42,8 +49,8 @@ export const fetchMyStockRequests = createAsyncThunk<
     return Number(response.data.EC) === 0
       ? response.data.DT
       : rejectWithValue(response.data.EM);
-  } catch {
-    return rejectWithValue("Không thể tải danh sách yêu cầu");
+  } catch (error: unknown) {
+    return rejectWithValue(requestError(error, "Không thể tải danh sách yêu cầu"));
   }
 });
 
@@ -60,9 +67,10 @@ export const createStockRequestThunk = createAsyncThunk<
     }
     toast.error(response.data.EM);
     return rejectWithValue(response.data.EM);
-  } catch {
-    toast.error("Lỗi khi tạo yêu cầu");
-    return rejectWithValue("Lỗi khi tạo yêu cầu");
+  } catch (error: unknown) {
+    const message = requestError(error, "Lỗi khi tạo yêu cầu");
+    toast.error(message);
+    return rejectWithValue(message);
   }
 });
 
@@ -79,15 +87,16 @@ export const updateStockRequestInfoThunk = createAsyncThunk<
     }
     toast.error(response.data.EM);
     return rejectWithValue(response.data.EM);
-  } catch {
-    toast.error("Lỗi khi cập nhật");
-    return rejectWithValue("Lỗi khi cập nhật");
+  } catch (error: unknown) {
+    const message = requestError(error, "Lỗi khi cập nhật");
+    toast.error(message);
+    return rejectWithValue(message);
   }
 });
 
 export const deleteStockRequestThunk = createAsyncThunk<
-  number,
-  number,
+  string,
+  string,
   { rejectValue: string }
 >("stockRequest/delete", async (id, { rejectWithValue }) => {
   try {
@@ -98,9 +107,10 @@ export const deleteStockRequestThunk = createAsyncThunk<
     }
     toast.error(response.data.EM);
     return rejectWithValue(response.data.EM);
-  } catch {
-    toast.error("Lỗi khi xóa");
-    return rejectWithValue("Lỗi khi xóa");
+  } catch (error: unknown) {
+    const message = requestError(error, "Lỗi khi xóa");
+    toast.error(message);
+    return rejectWithValue(message);
   }
 });
 
@@ -114,14 +124,14 @@ export const fetchPendingStockRequests = createAsyncThunk<
     return Number(response.data.EC) === 0
       ? response.data.DT
       : rejectWithValue(response.data.EM);
-  } catch {
-    return rejectWithValue("Không thể tải danh sách pending");
+  } catch (error: unknown) {
+    return rejectWithValue(requestError(error, "Không thể tải danh sách pending"));
   }
 });
 
 export const approveStockRequestThunk = createAsyncThunk<
-  number,
-  number,
+  string,
+  string,
   { rejectValue: string }
 >("stockRequest/approve", async (id, { rejectWithValue }) => {
   try {
@@ -132,14 +142,15 @@ export const approveStockRequestThunk = createAsyncThunk<
     }
     toast.error(response.data.EM);
     return rejectWithValue(response.data.EM);
-  } catch {
-    toast.error("Lỗi khi duyệt");
-    return rejectWithValue("Lỗi khi duyệt");
+  } catch (error: unknown) {
+    const message = requestError(error, "Lỗi khi duyệt");
+    toast.error(message);
+    return rejectWithValue(message);
   }
 });
 
 export const rejectStockRequestThunk = createAsyncThunk<
-  number,
+  string,
   RejectStockRequestCommand,
   { rejectValue: string }
 >("stockRequest/reject", async ({ id, note }, { rejectWithValue }) => {
@@ -151,9 +162,10 @@ export const rejectStockRequestThunk = createAsyncThunk<
     }
     toast.error(response.data.EM);
     return rejectWithValue(response.data.EM);
-  } catch {
-    toast.error("Lỗi khi từ chối");
-    return rejectWithValue("Lỗi khi từ chối");
+  } catch (error: unknown) {
+    const message = requestError(error, "Lỗi khi từ chối");
+    toast.error(message);
+    return rejectWithValue(message);
   }
 });
 
@@ -162,6 +174,7 @@ const initialState: StockRequestState = {
   loading: false,
   error: null,
   selectedRequest: null,
+  requestId: null,
 };
 
 const stockRequestSlice = createSlice({
@@ -177,40 +190,54 @@ const stockRequestSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchMyStockRequests.pending, (state) => {
+      .addCase(fetchMyStockRequests.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchMyStockRequests.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.loading = false;
         state.requests = action.payload;
       })
       .addCase(fetchMyStockRequests.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.loading = false;
         state.error = action.payload ?? "Không thể tải danh sách yêu cầu";
       })
-      .addCase(fetchPendingStockRequests.pending, (state) => {
+      .addCase(fetchPendingStockRequests.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchPendingStockRequests.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.loading = false;
         state.requests = action.payload;
       })
       .addCase(fetchPendingStockRequests.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.loading = false;
         state.error = action.payload ?? "Không thể tải danh sách pending";
       })
       .addCase(createStockRequestThunk.fulfilled, (state, action) => {
+        state.requestId = null; state.loading = false;
         state.requests.unshift(action.payload);
       })
       .addCase(deleteStockRequestThunk.fulfilled, (state, action) => {
+        state.requestId = null; state.loading = false;
         state.requests = state.requests.filter((request) => request.id !== action.payload);
       })
       .addCase(approveStockRequestThunk.fulfilled, (state, action) => {
+        state.requestId = null; state.loading = false;
         state.requests = state.requests.filter((request) => request.id !== action.payload);
       })
       .addCase(rejectStockRequestThunk.fulfilled, (state, action) => {
+        state.requestId = null; state.loading = false;
         state.requests = state.requests.filter((request) => request.id !== action.payload);
       });
   },

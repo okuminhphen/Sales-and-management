@@ -36,11 +36,17 @@ const callbackFailure = (response: Response): void => {
     } });
 };
 
+export interface PaymentBrowserRedirect {
+    url: string;
+    orderIdForReturn: (payload: Readonly<Record<string, string>>) => Promise<string | null>;
+}
+
 /** HTTP adapter preserving the legacy URL-creation response while isolating V2 protocol rules. */
 export const createVnPayPaymentV2Controller = (dependencies: {
     requests: VnPayPaymentRequestV2Service;
     returns: VnPayPaymentReturnV2Service;
     callbacks: VnPayPaymentCallbackV2Service;
+    browserRedirect?: PaymentBrowserRedirect;
 }): { create: RequestHandler; browserReturn: RequestHandler; ipn: RequestHandler } => ({
     create: async (request, response) => {
         response.locals.auditResourceId = request.body.orderId;
@@ -60,8 +66,10 @@ export const createVnPayPaymentV2Controller = (dependencies: {
             switch (result.kind) {
                 case "redirect": response.status(200).json({ vnpUrl: result.paymentUrl }); return;
                 case "forbidden": response.status(403).json({ EM: "Customer identity required", EC: 3, DT: null }); return;
-                case "order_not_payable": response.status(409).json({ EM: "Order is not payable", EC: 1, DT: null }); return;
-                case "payment_in_progress": response.status(409).json({ EM: "Payment is already in progress", EC: 1, DT: null }); return;
+                case "order_not_payable": response.status(409).json({ EM: "Order is not payable", EC: 1, DT: null, code: "ORDER_NOT_PAYABLE" }); return;
+                case "payment_in_progress": response.status(409).json({ EM: "Payment is already in progress", EC: 1, DT: null, code: "PAYMENT_IN_PROGRESS" }); return;
+                case "payment_attempt_failed": response.status(409).json({ EM: "The previous payment attempt failed", EC: 1, DT: null, code: "PAYMENT_ATTEMPT_FAILED" }); return;
+                case "payment_redirect_expired": response.status(409).json({ EM: "Payment redirect expired; confirmation is still pending", EC: 1, DT: null, code: "PAYMENT_REDIRECT_EXPIRED" }); return;
                 case "invalid_attempt":
                 case "invalid_request": response.status(400).json({ EM: "Invalid payment request", EC: 1, DT: null }); return;
                 case "payment_unavailable": response.status(503).json({ EM: "Payment service unavailable", EC: -1, DT: null }); return;
@@ -70,12 +78,21 @@ export const createVnPayPaymentV2Controller = (dependencies: {
             response.status(503).json({ EM: "Payment service unavailable", EC: -1, DT: null });
         }
     },
-    browserReturn: (request, response) => {
+    browserReturn: async (request, response) => {
         const payload = callbackPayload(request);
         if (!payload) return void callbackFailure(response);
         try {
             const result = dependencies.returns.handle(payload);
             if (result.kind === "invalid_callback") return void callbackFailure(response);
+            if (dependencies.browserRedirect) {
+                const destination = new URL(dependencies.browserRedirect.url);
+                const orderId = await dependencies.browserRedirect.orderIdForReturn(payload);
+                destination.search = "";
+                destination.hash = "";
+                if (orderId) destination.searchParams.set("orderId", orderId);
+                response.redirect(303, destination.href);
+                return;
+            }
             response.status(200).json({ status: result.kind });
         } catch {
             response.status(503).json({ error: {

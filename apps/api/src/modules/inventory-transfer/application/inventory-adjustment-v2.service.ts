@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
@@ -45,6 +46,6 @@ export class InventoryAdjustmentV2Service {
                 branchId, variantId, actorAccountId, quantityDelta: input.quantityDelta as number,
                 reason: (input.reason as string).trim(), idempotencyKey: input.idempotencyKey as string,
             }));
-        } catch { return { kind: "inventory_unavailable" }; }
+        } catch (error) { reportDependencyFailure("inventory-transfer.inventory-adjustment", error); return { kind: "inventory_unavailable" }; }
     }
 }

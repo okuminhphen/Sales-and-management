@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     canAccessBranch, hasGlobalPermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
@@ -32,10 +33,10 @@ export class OrderConfirmationV2Service {
         }
         let branchId: EntityId | null;
         try { branchId = await this.dependencies.repository.findBranch(orderId); }
-        catch { return { kind: "confirmation_unavailable" }; }
+        catch (error) { reportDependencyFailure("commerce.order-confirmation", error); return { kind: "confirmation_unavailable" }; }
         if (!branchId) return { kind: "order_not_found" };
         if (!global && !canAccessBranch(context, branchId, "order.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.confirm({ orderId, branchId, actorAccountId }); }
-        catch { return { kind: "confirmation_unavailable" }; }
+        catch (error) { reportDependencyFailure("commerce.order-confirmation", error); return { kind: "confirmation_unavailable" }; }
     }
 }

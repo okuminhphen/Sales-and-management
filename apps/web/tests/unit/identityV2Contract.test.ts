@@ -86,6 +86,20 @@ describe("identity V2 response contract", () => {
       roleCode: "BRANCH_MANAGER",
       scope: { type: "branch", branchId: "9" },
     });
+    expect(session?.branchId).toBe("9");
+  });
+
+  it("derives no branch for a global backoffice grant", () => {
+    const session = parseV2BackofficeSession({
+      token: "signed-token",
+      accountId: "7",
+      adminId: "7",
+      employeeId: null,
+      role: "SUPER_ADMIN",
+      roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }],
+    });
+
+    expect(session?.branchId).toBeNull();
   });
 
   it("rejects an ungranted backoffice role and invalid branch ID", () => {

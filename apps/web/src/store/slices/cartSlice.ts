@@ -1,8 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import {
-  addItemToCart,
   deleteItemInCart,
-  getCart,
   updateItemInCart,
   type UpdateCartItemInput,
 } from "../../services/cartService";
@@ -12,15 +10,23 @@ import {
   getLocalStorageCart,
   removeFromLocalStorageCart,
   updateLocalStorageCartItem,
+  type CartImage,
   type CartItem,
   type NewCartItem,
 } from "../../utils/localStorageCart";
 import type { UserSession } from "../../types/auth";
+import { readCompleteCart } from "../../services/cartRead";
+import { parseV2EntityId } from "../../services/database-v2.contract";
+import { addCartWithReconciliation, cartSessionGuard, runCartOperation } from "../../services/cartOperations";
+import { cartTotal } from "../../utils/cartMoney";
 
 interface CartState {
   cartItems: CartItem[];
   totalQuantity: number;
   totalPrice: number;
+  exactTotalPrice: string;
+  status: "idle" | "loading" | "ready" | "error";
+  pendingRequests: string[];
   error: string | null;
 }
 
@@ -33,18 +39,23 @@ interface CartThunkConfig {
   rejectValue: string;
 }
 
-const parseImages = (images: CartItem["images"]): string[] => {
-  if (Array.isArray(images)) return images;
-  if (!images) return [];
+const parseImages = (images: CartItem["images"]): CartImage[] => {
+  if (Array.isArray(images)) return [...images];
+  if (typeof images !== "string") return [];
   try {
     const parsed: unknown = JSON.parse(images);
     return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === "string")
+      ? parsed.filter((item): item is CartImage =>
+        typeof item === "string" || (typeof item === "object" && item !== null && typeof item.url === "string"),
+      )
       : [images];
   } catch {
     return [images];
   }
 };
+
+const v2UserId = (session: UserSession | null): string | undefined =>
+  parseV2EntityId(session?.userId) ?? undefined;
 
 const normalizeCart = (items: CartItem[]): CartItem[] =>
   items.map((item) => ({ ...item, images: parseImages(item.images) }));
@@ -55,27 +66,28 @@ const replaceCart = (state: CartState, items: CartItem[]): void => {
     (sum, item) => sum + item.quantity,
     0,
   );
-  state.totalPrice = state.cartItems.reduce(
-    (sum, item) => sum + Number(item.price ?? 0) * item.quantity,
-    0,
-  );
+  state.exactTotalPrice = cartTotal(state.cartItems);
+  // Retained for compatibility; display and checkout use exact decimal values.
+  state.totalPrice = Number(state.exactTotalPrice);
   state.error = null;
 };
 
-const loadCart = async (userId: string | number | undefined): Promise<CartItem[]> => {
+const loadCart = async (userId: string | undefined): Promise<CartItem[]> => {
   if (!userId) return getLocalStorageCart();
-  const response = await getCart(userId);
-  if (Number(response.data.EC) !== 0 || !Array.isArray(response.data.DT)) {
-    throw new Error(response.data.EM || "Dữ liệu giỏ hàng không hợp lệ");
-  }
-  return response.data.DT;
+  const items = await readCompleteCart(userId);
+  return items.map((item) => ({
+    ...item,
+    images: [...item.images],
+    sizeName: item.size,
+  }));
 };
 
 export const fetchCart = createAsyncThunk<CartItem[], void, CartThunkConfig>(
   "cart/fetchCart",
   async (_, { getState, rejectWithValue }) => {
     try {
-      return await loadCart(getState().user.currentUser?.userId);
+      const userId = v2UserId(getState().user.currentUser); const assertOwner = cartSessionGuard();
+      return await runCartOperation(async () => { assertOwner(); const rows = await loadCart(userId); assertOwner(); return rows; });
     } catch {
       return rejectWithValue("Lỗi khi lấy giỏ hàng!");
     }
@@ -88,18 +100,15 @@ export const addToCartAsync = createAsyncThunk<
   CartThunkConfig
 >("cart/addToCart", async (cartItem, { getState, rejectWithValue }) => {
   try {
-    const userId = getState().user.currentUser?.userId;
-    if (!userId) return addToLocalStorageCart(cartItem);
-
-    const response = await addItemToCart({
-      id: cartItem.productId,
-      sizeId: cartItem.sizeId,
-      quantity: cartItem.quantity,
+    const userId = v2UserId(getState().user.currentUser);
+    const assertOwner = cartSessionGuard();
+    return await runCartOperation(async () => { assertOwner();
+      if (!userId) return addToLocalStorageCart(cartItem);
+      const rows = await addCartWithReconciliation(userId, cartItem, assertOwner);
+      return rows.map(item => ({ ...item, sizeName: item.size }));
     });
-    if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
-    return await loadCart(userId);
-  } catch {
-    return rejectWithValue("Lỗi khi thêm vào giỏ hàng!");
+  } catch (error) {
+    return rejectWithValue(error instanceof Error ? error.message : "Lỗi khi thêm vào giỏ hàng!");
   }
 });
 
@@ -111,12 +120,14 @@ export const updateCartItemQuantityAsync = createAsyncThunk<
   "cart/updateQuantity",
   async ({ cartProductSizeId, quantity }, { getState, rejectWithValue }) => {
     try {
-      const userId = getState().user.currentUser?.userId;
-      if (!userId) return updateLocalStorageCartItem(cartProductSizeId, quantity);
-
-      const response = await updateItemInCart({ cartProductSizeId, quantity });
-      if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
-      return await loadCart(userId);
+      const userId = v2UserId(getState().user.currentUser);
+      const assertOwner = cartSessionGuard();
+      return await runCartOperation(async () => { assertOwner();
+        if (!userId) return updateLocalStorageCartItem(cartProductSizeId, quantity);
+        const response = await updateItemInCart({ cartProductSizeId, quantity }); assertOwner();
+        if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
+        const rows = await loadCart(userId); assertOwner(); return rows;
+      });
     } catch {
       return rejectWithValue("Lỗi khi cập nhật số lượng!");
     }
@@ -125,16 +136,18 @@ export const updateCartItemQuantityAsync = createAsyncThunk<
 
 export const removeCartItemAsync = createAsyncThunk<
   CartItem[],
-  string | number,
+  string,
   CartThunkConfig
 >("cart/removeCartItem", async (itemId, { getState, rejectWithValue }) => {
   try {
-    const userId = getState().user.currentUser?.userId;
-    if (!userId) return removeFromLocalStorageCart(itemId);
-
-    const response = await deleteItemInCart(itemId);
-    if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
-    return await loadCart(userId);
+    const userId = v2UserId(getState().user.currentUser);
+    const assertOwner = cartSessionGuard();
+    return await runCartOperation(async () => { assertOwner();
+      if (!userId) return removeFromLocalStorageCart(itemId);
+      const response = await deleteItemInCart(itemId); assertOwner();
+      if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
+      const rows = await loadCart(userId); assertOwner(); return rows;
+    });
   } catch {
     return rejectWithValue("Lỗi khi xóa sản phẩm khỏi giỏ hàng!");
   }
@@ -144,6 +157,9 @@ const initialState: CartState = {
   cartItems: [],
   totalQuantity: 0,
   totalPrice: 0,
+  exactTotalPrice: "0.0000",
+  status: "idle",
+  pendingRequests: [],
   error: null,
 };
 
@@ -153,10 +169,12 @@ const cartSlice = createSlice({
   reducers: {
     clearCart: (state) => {
       replaceCart(state, []);
+      state.status = "ready";
       clearLocalStorageCart();
     },
     loadLocalStorageCart: (state) => {
       replaceCart(state, getLocalStorageCart());
+      state.status = "ready";
     },
   },
   extraReducers: (builder) => {
@@ -173,6 +191,14 @@ const cartSlice = createSlice({
       .addCase(removeCartItemAsync.fulfilled, (state, action) => {
         replaceCart(state, action.payload);
       })
+      .addMatcher(
+        (action): action is { type: string; meta: { requestId: string } } => action.type.startsWith("cart/") && action.type.endsWith("/pending"),
+        (state, action) => { state.pendingRequests.push(action.meta.requestId); state.status = "loading"; state.error = null; },
+      )
+      .addMatcher(
+        (action): action is { type: string; meta: { requestId: string } } => action.type.startsWith("cart/") && /\/(fulfilled|rejected)$/.test(action.type),
+        (state, action) => { state.pendingRequests = state.pendingRequests.filter(id => id !== action.meta.requestId); state.status = state.pendingRequests.length ? "loading" : action.type.endsWith("/rejected") ? "error" : "ready"; },
+      )
       .addMatcher(
         (action): action is { type: string; payload?: string } =>
           action.type.startsWith("cart/") && action.type.endsWith("/rejected"),

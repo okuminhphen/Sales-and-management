@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
     serializeEntityId,
     type EntityId,
@@ -87,7 +88,7 @@ export class CatalogProductQueryV2Service {
         if (!query) return { kind: "invalid_product_query" };
         try {
             return { kind: "products", page: await this.dependencies.repository.listActive(query) };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-product-query", error);
             return { kind: "catalog_unavailable" };
         }
     }
@@ -98,7 +99,7 @@ export class CatalogProductQueryV2Service {
         if (!categoryId || !query) return { kind: "invalid_product_query" };
         try {
             return { kind: "products", page: await this.dependencies.repository.listActive({ ...query, categoryId }) };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-product-query", error);
             return { kind: "catalog_unavailable" };
         }
     }
@@ -109,7 +110,7 @@ export class CatalogProductQueryV2Service {
         try {
             const product = await this.dependencies.repository.findActiveById(productId);
             return product ? { kind: "product", product } : { kind: "product_not_found" };
-        } catch {
+        } catch (error) { reportDependencyFailure("catalog.catalog-product-query", error);
             return { kind: "catalog_unavailable" };
         }
     }

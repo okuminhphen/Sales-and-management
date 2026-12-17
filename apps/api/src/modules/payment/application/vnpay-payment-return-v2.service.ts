@@ -15,8 +15,8 @@ export class VnPayPaymentReturnV2Service {
     handle(payload: Readonly<Record<string, string>>): VnPayPaymentReturnV2Result {
         const callback = this.dependencies.gateway.verifyCallback(payload);
         if (callback.kind === "invalid") return { kind: "invalid_callback" };
-        return callback.outcome === "completed"
-            ? { kind: "awaiting_confirmation" }
-            : { kind: "payment_failed" };
+        return callback.outcome === "failed"
+            ? { kind: "payment_failed" }
+            : { kind: "awaiting_confirmation" };
     }
 }

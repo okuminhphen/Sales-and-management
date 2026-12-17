@@ -1,11 +1,12 @@
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
-import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { InventoryReservationExpiryV2Repository } from "../application/inventory-reservation-expiry-v2.worker.js";
+import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
 
 type ReservationSource = { orderId: unknown; orderItemId: unknown; inventoryId: unknown };
-type OrderRow = { branchId: unknown; status: string; fulfillmentStatus: string };
+type OrderRow = { branchId: unknown; status: string; fulfillmentStatus: string; totalAmount: unknown };
 type ItemRow = { variantId: unknown; quantity: unknown };
 type InventoryRow = { branchId: unknown; variantId: unknown };
 type HoldRow = { orderItemId: unknown; inventoryId: unknown; quantity: unknown; status: string;
@@ -48,19 +49,27 @@ export class SequelizeInventoryReservationExpiryV2Repository implements Inventor
         const orderItemId = serializeDatabaseEntityId(source.orderItemId);
         const inventoryId = serializeDatabaseEntityId(source.inventoryId);
         const orders = await this.persistence.sequelize.query<OrderRow>(
-            "SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus, total_amount AS totalAmount FROM orders WHERE id = ? FOR UPDATE",
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const order = orders[0];
         if (!order) throw new Error("Reservation order disappeared.");
         if (order.status !== "pending" || order.fulfillmentStatus !== "unfulfilled") return { kind: "skipped" };
+        // A fully discounted order needs no payment row. Its hold remains active
+        // for staff confirmation or cancellation, just like a settled order.
+        if (serializeMoney(order.totalAmount) === "0.0000") return { kind: "skipped" };
 
-        const payments = await this.persistence.sequelize.query<{ status: string }>(
-            "SELECT status FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE",
+        const payments = await this.persistence.sequelize.query<{ status: string; provider: string; definitiveFailure: unknown }>(
+            `SELECT status, provider,
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                        AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         // pending and processing are not proof of failure; completed may be a partial payment.
-        if (payments.some((payment) => payment.status !== "failed" && payment.status !== "cancelled")) {
+        if (payments.some((payment) => (payment.status !== "failed" && payment.status !== "cancelled")
+            || hasUnresolvedVnPayFailure(payment))) {
             return { kind: "skipped" };
         }
         const items = await this.persistence.sequelize.query<ItemRow>(

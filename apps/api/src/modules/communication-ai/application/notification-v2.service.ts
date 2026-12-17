@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -109,7 +110,7 @@ export class NotificationV2Service {
         }
         try {
             return await this.dependencies.repository.listOwn({ accountId, ...query });
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
     }
@@ -118,12 +119,12 @@ export class NotificationV2Service {
         let accountId: EntityId;
         try {
             accountId = serializeEntityId(context.accountId);
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
         try {
             return await this.dependencies.repository.countUnreadOwn({ accountId });
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
     }
@@ -139,7 +140,7 @@ export class NotificationV2Service {
         }
         try {
             return await this.dependencies.repository.markOwnRead({ accountId, notificationId });
-        } catch {
+        } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
     }

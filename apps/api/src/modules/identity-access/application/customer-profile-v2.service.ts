@@ -1,3 +1,4 @@
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "./access-context.js";
 
 export type CustomerProfile = {
@@ -60,7 +61,7 @@ export class CustomerProfileV2Service {
                 context.customerId,
             );
             return profile ? { kind: "found", profile } : { kind: "customer_profile_required" };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.customer-profile", error);
             return { kind: "profile_unavailable" };
         }
     }
@@ -82,7 +83,7 @@ export class CustomerProfileV2Service {
             if (!result) return { kind: "customer_profile_required" };
             if ("kind" in result) return result;
             return { kind: "updated", profile: result };
-        } catch {
+        } catch (error) { reportDependencyFailure("identity-access.customer-profile", error);
             return { kind: "profile_unavailable" };
         }
     }
