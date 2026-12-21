@@ -52,6 +52,14 @@ jobs:
       DATABASE_NAME: sales_test
       DATABASE_USER: app
       DATABASE_PASSWORD: app
+      # Run the Database V2 integration suite against the PostgreSQL service.
+      # The guard requires the target to be a database whose name ends in _test.
+      RUN_DATABASE_V2_TESTS: "true"
+      V2_MIGRATIONS_ENABLED: "true"
+      V2_MIGRATIONS_TARGET_DATABASE: sales_test
+      V2_STORE_STUDIO_ENABLED: "true"
+      SUPER_ADMIN_EMAIL: ci-admin@example.test
+      SUPER_ADMIN_PASSWORD: ci-only-seed-password
       REDIS_URL: redis://127.0.0.1:6379
     steps:
       - uses: actions/checkout@v4
