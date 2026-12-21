@@ -1,12 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const mockDispatch = vi.fn();
 const mockGetUserById = vi.fn();
 
-vi.mock("react-router-dom", () => ({
-  useParams: () => ({ userId: "7" }),
-}));
+const renderAccount = () => render(
+  <MemoryRouter initialEntries={["/user-account/7"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Routes><Route path="/user-account/:userId" element={<AccountPage />} /></Routes>
+  </MemoryRouter>,
+);
 
 vi.mock("../../../src/store/hooks", () => ({
   useAppDispatch: () => mockDispatch,
@@ -31,7 +34,7 @@ import AccountPage from "../../../src/pages/AccountPage/AccountPage";
 import { updatePasswordThunk, updateUserThunk } from "../../../src/store/slices/userSlice";
 
 const ready = async () => {
-  render(<AccountPage />);
+  renderAccount();
   await screen.findByDisplayValue("customer@example.com");
 };
 const fillPassword = (current = "old-password", next = "new-password", confirm = next) => {
@@ -59,7 +62,7 @@ describe("AccountPage", () => {
   });
 
   it("keeps nullable profile values controlled and exposes labelled forms", async () => {
-    render(<AccountPage />);
+    renderAccount();
 
     expect(await screen.findByDisplayValue("customer@example.com")).toBeDisabled();
     expect(screen.getByLabelText("Tên đăng nhập")).toHaveValue("");
@@ -116,7 +119,7 @@ describe("AccountPage", () => {
 
   it("offers a retry after a profile read fails", async () => {
     mockGetUserById.mockRejectedValueOnce(new Error("offline"));
-    render(<AccountPage />);
+    renderAccount();
     fireEvent.click(await screen.findByRole("button", { name: "Thử tải lại tài khoản" }));
     expect(await screen.findByDisplayValue("customer@example.com")).toBeVisible();
   });

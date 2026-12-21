@@ -23,6 +23,7 @@
     "src/modules/chatbot/**/*.ts",
     "src/modules/category/category.dto.ts",
     "src/modules/catalog/**/*.ts",
+    "src/modules/stores/**/*.ts",
     "src/modules/commerce/interfaces/http/online-pickup-checkout-v2.controller.ts",
     "src/modules/commerce/interfaces/http/online-pickup-checkout-v2.dto.ts",
     "src/modules/commerce/interfaces/http/online-pickup-checkout-v2.routes.ts",

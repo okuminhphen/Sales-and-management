@@ -7,6 +7,7 @@ import AuthLayout from "../layouts/AuthLayout";
 import MainLayout from "../layouts/MainLayout";
 import PrivateRoutes from "./PrivateRoutes";
 import RouteErrorBoundary from "./RouteErrorBoundary";
+import { storeStudioEnabled } from "../services/storeStudio";
 
 const Login = lazy(() => import("../components/Login/Login"));
 const Register = lazy(() => import("../components/Register/Register"));
@@ -25,6 +26,7 @@ const AdminLoginPage = lazy(() => import("../pages/AdminLoginPage/AdminLoginPage
 const AboutPage = lazy(() => import("../pages/AboutPage/AboutPage"));
 const ContactPage = lazy(() => import("../pages/ContactPage/ContactPage"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage/NotFoundPage"));
+const StoreStudio = lazy(() => import("../pages/StoreStudio/StoreStudio"));
 
 const StorePage = ({ children }: { children: ReactNode }) => <MainLayout>{children}</MainLayout>;
 
@@ -46,6 +48,7 @@ const AppRoutes = () => (
         <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
 
         <Route element={<PrivateRoutes />}>
+          {storeStudioEnabled && <Route path="/studio/:storeId?" element={<StoreStudio />} />}
           <Route path="/favorites" element={<StorePage><FavoritesPage /></StorePage>} />
           <Route path="/cart" element={<StorePage><Cart /></StorePage>} />
           <Route path="/payment" element={<StorePage><PaymentPage /></StorePage>} />

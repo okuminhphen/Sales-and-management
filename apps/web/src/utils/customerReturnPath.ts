@@ -9,7 +9,7 @@ const customerReturnLocation = (state: unknown): CustomerReturnLocation | undefi
   const hash = "hash" in from ? from.hash : "";
   if (typeof search !== "string" || typeof hash !== "string"
       || (search !== "" && !search.startsWith("?")) || (hash !== "" && !hash.startsWith("#"))
-      || !/^\/(?:products|favorites|cart|payment|payment-status|about|contact|product\/[1-9]\d*|orders\/(?:user|details)\/[1-9]\d*|user-account\/[1-9]\d*)?$/.test(pathname)
+      || !/^\/(?:products|favorites|cart|payment|payment-status|about|contact|studio(?:\/[1-9]\d{0,18})?|product\/[1-9]\d*|orders\/(?:user|details)\/[1-9]\d*|user-account\/[1-9]\d*)?$/.test(pathname)
       || /[\\\u0000-\u001f\u007f]/.test(pathname + search + hash)) return;
   return { pathname, search, hash };
 };

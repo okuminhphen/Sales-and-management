@@ -11,7 +11,7 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 
 | Rủi ro | Kiểm soát |
 | --- | --- |
-| Đánh cắp phiên | JWT trong cookie `httpOnly`, `sameSite=lax`, `secure` ở production; hết hạn 15 phút |
+| Đánh cắp phiên | JWT hết hạn 15 phút; quyền đọc lại từ DB nên khóa tài khoản có hiệu lực ngay. **Hạn chế:** web giữ token trong `sessionStorage` và gửi qua `Authorization`, nên XSS đọc được token; cookie `httpOnly` chỉ Socket.IO dùng. Xem [business-review](business-review-2026-12-17.md#s1) |
 | Giả mạo token | HS256 cố định thuật toán khi ký và verify; issuer/audience; claims kiểm bằng Zod; production yêu cầu `JWT_SECRET` ≥ 32 ký tự |
 | Leo thang quyền | Quyền đọc lại từ DB mỗi request; quyền theo chi nhánh; kiểm tra chính chủ |
 | Brute force / spam | Rate limit Redis cho auth (fail-closed), OTP tối đa 5 lần sai, reCAPTCHA v3 |

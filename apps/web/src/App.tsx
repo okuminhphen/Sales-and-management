@@ -40,13 +40,15 @@ const AppContent = () => {
 
   const authHiddenPaths = ["/login", "/register", "/admin/login"];
   const isAdminRoute = location.pathname.startsWith("/admin");
+  const isStoreStudio = location.pathname === "/studio" || location.pathname.startsWith("/studio/");
   const hideChatOnThisPage =
-    isAdminRoute || authHiddenPaths.includes(location.pathname);
+    isAdminRoute || isStoreStudio || authHiddenPaths.includes(location.pathname);
 
   const showChatWidget = !hideChatOnThisPage;
 
   // Load cart on app initialization
   useEffect(() => {
+    if (isStoreStudio) return;
     if (userId) {
       // If user is logged in, fetch from API
       dispatch(fetchCart());
@@ -54,7 +56,7 @@ const AppContent = () => {
       // If user is not logged in, load from localStorage
       dispatch(loadLocalStorageCart());
     }
-  }, [dispatch, userId]);
+  }, [dispatch, userId, isStoreStudio]);
 
   return (
     <>

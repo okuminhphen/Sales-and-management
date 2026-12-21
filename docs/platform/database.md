@@ -1,0 +1,129 @@
+# Database · Từ một cửa hàng sang nhiều shop
+
+Cập nhật 2026-12-19 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Baseline V2](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
+
+**Phân biệt ba mốc schema.** MySQL 8.4 là nguồn chuẩn. Bảng metadata migration do runner quản lý riêng.
+
+| Mốc | Bảng nghiệp vụ / FK | Trạng thái |
+| --- | --- | --- |
+| V2 revision 4 | 49 / 104 | Sáu migration và manifest gốc giữ nguyên, mặc định khi tắt Studio |
+| M1a | 55 / 117 | [Migration 0007](../../apps/api/src/database/v2/studio-migrations/0007-store-studio.ts) thêm 6 bảng và 13 FK khi chọn mở rộng. Đã thử trên MySQL tạm, chưa backfill shop cũ. |
+| Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
+
+M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Khi chuyển M2 phải lấy store_id từ bản ghi shop đã xác minh cho từng event. Không gán toàn bộ event Studio cho shop cũ. Không tạo lại bảng đã có ở M1a khi mở rộng M1.
+
+## 1. Đọc sơ đồ theo ba cụm
+
+Các sơ đồ chỉ chọn quan hệ chính. DBML mô tả cả cột, unique, check, FK ghép và các phần của V2 cần giữ.
+
+```mermaid
+erDiagram
+    accounts ||--o{ stores : owns
+    accounts ||--o{ account_roles : receives
+    stores o|--o{ account_roles : scopes
+    stores ||--o{ branches : operates
+    branches ||--o{ employees : employs
+    stores ||--o{ customers : serves
+    accounts o|--o{ customers : signs_in
+    industry_profiles ||--o{ stores : configures
+    industry_profiles ||--o{ categories : defines_fields
+    industry_profiles ||--o{ template_versions : supports
+    stores ||--|| storefronts : has
+    stores ||--o{ store_assets : owns
+    stores ||--o{ store_commands : audits
+    template_versions ||--o{ storefront_revisions : renders
+    stores ||--|{ storefront_revisions : saves
+    storefronts }o--|| storefront_revisions : draft
+    storefronts }o--o| storefront_revisions : live
+```
+
+```mermaid
+erDiagram
+    stores ||--o{ design_sessions : owns
+    storefront_revisions ||--o{ design_sessions : based_on
+    design_sessions ||--o{ design_runs : submits
+    design_runs ||--o{ design_candidates : produces
+    design_candidates o|--o{ design_candidates : refines
+    design_sessions }o--o| storefront_revisions : applied_as
+```
+
+```mermaid
+erDiagram
+    stores ||--o{ categories : groups
+    categories ||--o{ products : contains
+    products ||--o{ product_options : defines
+    product_options ||--|{ product_option_values : permits
+    products ||--o{ product_variants : sells
+    product_variants ||--o{ variant_values : selects
+    product_option_values ||--o{ variant_values : describes
+    branches ||--o{ inventories : holds
+    product_variants ||--o{ inventories : stocked_as
+    customers ||--o| carts : uses
+    carts ||--o{ cart_items : contains
+    product_variants ||--o{ cart_items : chosen
+    customers o|--o{ orders : places
+    orders ||--|{ order_items : records
+    product_variants o|--o{ order_items : snapshots
+    order_items o|--o{ inventory_reservations : reserves
+    inventories ||--o{ inventory_reservations : backs
+    orders ||--o{ payments : collects
+    payments ||--o{ refunds : returns
+```
+
+## 2. Sở hữu và khóa
+
+| Cụm | Phạm vi và ràng buộc |
+| --- | --- |
+| `accounts, roles, permissions, role_permissions, payment_methods` | Từ điển và đăng nhập toàn nền tảng. Không cấp mặc định quyền trên dữ liệu từng shop. Phương thức có trong từ điển chưa đủ để shop được sử dụng. |
+| `industry_profiles, template_versions` | Phiên bản cấu hình dùng chung, khóa theo code và version. Manifest khai báo dữ liệu, renderer nằm trong code đã kiểm thử. `selectable` cho chọn mới, `renderable` cho tiếp tục phục vụ. |
+| `stores, account_roles` | Slug duy nhất toàn nền tảng. Chủ sở hữu xác định bằng owner_account_id. Chỉ grant global mới cho phép store_id NULL. Kiểm tra loại vai trò theo phạm vi trong dịch vụ. Tài khoản mua hàng global không có quyền nhân viên. |
+| `employees, customers, customer_addresses, branches` | Unique (store_id, account_id) riêng trên nhân viên và khách, cho phép hồ sơ cũ chưa có account. Một khách có hồ sơ riêng ở mỗi shop. Chi nhánh có mã riêng từng shop và cờ pickup_enabled. |
+| `storefronts, storefront_revisions, store_assets, store_commands` | Một hàng trạng thái trên mỗi shop. FK ghép ngăn nháp và bản live trỏ sang shop khác, ngăn mẫu khác ngành. Lịch sử lệnh kèm actor, hash và kết quả tối thiểu. |
+| `design_sessions, design_runs, design_candidates` | Phiên gắn owner, shop, revision nền và version. Lượt có trạng thái, khóa retry, deadline, lease và tổng token. Phương án/cha cùng phiên qua FK ghép. Chỉ lưu dữ liệu đã kiểm. |
+| Catalog, giỏ, kho, đơn, voucher, tiền, vận chuyển, trả hàng | Mọi bảng nghiệp vụ gắn store_id, kể cả dòng con, lịch sử và bảng nối. Unique theo shop cho SKU, mã chi nhánh, mã voucher, slug sản phẩm, mã đơn và checkout_key. |
+| Đánh giá, hành vi, hội thoại, tin nhắn, thông báo, outbox | store_id bắt buộc. conversation thuộc một khách của shop. Account nhận thông báo phải được kiểm quyền khi tạo và khi đọc. Bảng `assistant_runs` của hội thoại người mua độc lập với `design_runs`. |
+
+ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian UTC, PK số tăng toàn cục vẫn giữ để bảo toàn ID cũ. Các quan hệ giữa hai bảng thuộc shop dùng FK kiểu `(store_id, variant_id) → (store_id, id)` với unique tương ứng ở cha. Với tùy chọn, thêm cả product_id và option_id. Không cho đổi store_id để di chuyển tài nguyên.
+
+**Cửa hàng tổng hợp.** `stores.industry_profile_id` chốt giải pháp cho toàn shop, ví dụ `general@1`. `categories.catalog_profile_id` trỏ đúng phiên bản hồ sơ dữ liệu danh mục. Manifest của giải pháp khai báo danh sách hồ sơ tương thích. Với shop chuyên ngành, dùng hồ sơ cùng ngành. Với shop tổng hợp, cho phép fashion, electronics, furniture và general cho tạp hóa. `products.product_kind` phân biệt loại chi tiết như giày, áo, túi, đồng hồ, điện thoại, sofa hoặc hàng đóng gói. API kiểm quan hệ này khi tạo, di chuyển, kích hoạt sản phẩm và đổi danh mục. Chặn thay hồ sơ đã có hàng cho đến khi có mapping và kiểm lại thuộc tính, SKU và tồn. Không phát sinh shop hoặc giỏ thứ hai. Bảng `storefront_revisions` tiếp tục khớp mẫu của shop.
+
+**Cấu hình nhận tiền.** `stores.vnpay_binding_ref` chỉ được gắn khi đã xác minh merchant riêng. Lưu `payments.provider_binding_ref` cố định cho lần thu qua cổng, không lưu bí mật. Không gắn FK đến cấu hình hiện hành vì callback có thể về sau khi đổi khóa. Đọc [quy tắc VNPay](specs/online-retail.md).
+
+**Ví dụ kiểm chứng.** A có variant 501, B có cart 77. Chèn dòng (B,77,501) phải thất bại ngay ở FK dù 501 tồn tại. Hai shop có thể đặt cùng SKU `SP01`. Bảng `payments.merchant_reference` và UUID outbox vẫn duy nhất toàn hệ thống để định tuyến callback và chống xử lý trùng. Mã giao dịch và khóa event ngoài có unique theo (store_id, provider, mã ngoài).
+
+## 3. Những điểm cần kiểm bằng giao dịch
+
+1. **Tạo shop và retry.** Dùng unique (owner_account_id, creation_key) và hash yêu cầu. Khóa slug chuẩn hóa, giải quyết đua tạo bằng unique. Tạo revision trước storefronts. Các thay đổi sau đó ghi store_commands trong giao dịch thành công. Kiểm quyền trước khi trả kết quả replay.
+2. **Bản thiết kế.** R1 là live, R2 là draft. Bấm dùng phương án C phải khóa storefronts, kiểm draft=R2 và version, kiểm owner/phiên/cha, tạo R3, cập nhật con trỏ draft, session và log cùng giao dịch. Live vẫn là R1. Dữ liệu AI ngắn hạn không được giữ FK ngược từ revision. Hết hạn thì xóa từ lượt chỉnh mới nhất về gốc, xóa phương án con trước lượt sinh ra nó, sau đó mới tới phiên. Khi hủy, xóa brief và instruction sớm sau khi ngăn worker ghi lại. Giữ log chống trùng không có nội dung riêng.
+3. **Tác vụ AI.** Khóa hàng shop khi kiểm số lượt đang chạy và tạo run. Cùng khóa, cùng hash trả run cũ. Chỉ nhận kết quả khi lease, deadline, chủ, shop và phiên còn đúng. Một lượt options thành công ghi ba phương án và một gợi ý, refine ghi một con. Ràng buộc số lượng kiểm lúc commit. Tạo FK từ run tới candidate cha sau khi cả hai bảng tồn tại. Lượt đầu không có cha.
+4. **SKU.** Các giá trị `size=M` và `color=kem` được định danh bằng ID. Máy chủ sắp theo option ID rồi ghép `11=42|12=83`. Unique (store_id, product_id, option_key) chặn tổ hợp lặp. PK của variant_values giới hạn một giá trị mỗi trục. Dịch vụ kiểm đủ trục, đồng nhất product, code và numeric_value. Mặt hàng không lựa chọn có key `default`, không cần dòng giá trị.
+5. **JSON có giới hạn.** Dùng JSON cho manifest, config, attributes và snapshot. Zod kiểm schema, số đo, mã và quyền sở hữu ảnh trước ghi hoặc render. Tài nguyên được dùng bởi phiên bản còn giữ phải được bảo vệ khỏi cleanup. Cột công khai như `images` không chứa URL do agent sinh. Các trường hay lọc như widthCm có thể thêm generated column và index ghép shop sau khi đo EXPLAIN. Giá và tồn luôn ở cột có kiểu.
+6. **Giao dịch bán.** Kiểm biến thể khớp sản phẩm của dòng đơn, tồn khớp SKU và chi nhánh nhận, hoàn tiền khớp order và không vượt tiền đã thu. FK cùng shop chưa chứng minh các điều kiện này. Xử lý đơn, voucher, khoản thu và tồn theo [store-commerce](specs/store-commerce.md). Bảo toàn unique chống lặp và đối chiếu inventory_movements.
+7. **Chỉ mục.** Đường đọc chính gồm (store_id, status, created_at), (store_id, branch_id, product_variant_id), (store_id, customer_id, created_at), (store_id, status, fulfilled_at). Hàng đợi nền có index xuyên shop cho dispatch/expiry. Sau khi claim, mọi thao tác nghiệp vụ phải khôi phục đúng store_id. Kiểm tra hiệu năng ghi và index dư trước chốt DDL.
+
+## 4. Kế hoạch chuyển dữ liệu từ V2
+
+M0 dùng [kiểm kê cấu trúc](../sql/inspect_database.sql) và [đối soát nghiệp vụ chỉ đọc](../sql/inspect_store_cutover.sql) trên bản sao đã xác nhận. Lưu kết quả theo từng lần chạy. Xác định chủ cho dữ liệu cũ bằng hồ sơ nghiệp vụ, không suy từ số lượng giao dịch. Báo cáo thứ hai dùng các cột V2 trước M5 và không thay thế kiểm tra khôi phục hoặc đối chiếu toàn bộ lịch sử. Đã thử cú pháp trên MySQL cô lập có fixture.
+
+Không dùng reset, không sửa sáu migration đã chạy. [Runtime hiện tại](../../apps/api/src/database/v2/runtime.ts) kiểm đúng danh sách bảng và checksum. Mỗi mốc schema phải có build tương ứng cho model registry, manifest, API, seed và worker. Đề xuất cửa sổ bảo trì khi đổi mốc, dừng tác nhân ghi và xử lý callback có thể phát lại. Nếu không đảm bảo đối soát callback thì hoãn chuyển đổi.
+
+| Mốc | Thao tác dự kiến trên bản sao trước | Điều kiện đi tiếp |
+| --- | --- | --- |
+| M0 · Kiểm kê | Sao lưu, thử phục hồi, xác nhận chủ shop cũ, kiểm account global, size không dùng, dữ liệu mồ côi, holds, giao dịch chưa rõ và outbox chưa phát. Chốt mapping slug, điểm nhận và binding VNPay. | Có chủ sở hữu xác nhận, bảng đối chiếu và cách xử lý từng ngoại lệ. |
+| M1 · Mở rộng | Tạo hồ sơ fashion v1, shop `happyshop`, template và nháp tương thích. Thêm bảng, cột mới ban đầu nullable cho dữ liệu cũ. Giữ unique cũ tới khi đã có khóa thay thế. | Build chuyển tiếp khởi động đúng revision. Shop thứ hai còn khóa. |
+| M2 · Điền dữ liệu | Gắn shop cho toàn cây theo bảng cha. Tách lại quyền, giữ người mua, không tự nâng admin. Gán profile cho danh mục và xác minh product_kind, tham chiếu merchant cũ theo từng attempt. Map từng (product, size) sang option size/value, giữ nguyên variantId, SKU, tồn, giá mặc định và liên kết đơn. Lưu bảng ánh xạ cả size không dùng trong hồ sơ di trú. | Mọi bản ghi thuộc shop xác định được. Không tạo tồn mới, không đổi giá trị đơn cũ. |
+| M3 · Đối soát | Dựng options_snapshot từ dữ liệu lịch sử, giữ size_name_snapshot. Gắn payment_mode=legacy nếu không đủ căn cứ. Phân loại thủ công đơn đang mở trước khi bật xử lý mới. Kiểm ảnh, voucher, báo cáo, địa chỉ, conversation và notification. Reindex theo shop, cô lập hàng đợi cũ. | Đủ kiểm tra phía dưới. Không trộn event cũ thiếu phạm vi vào hàng đợi mới. |
+| M4 · Ràng buộc và đổi ứng dụng | Thêm unique cha, FK ghép, NOT NULL, thay unique toàn cục thích hợp. Chuyển đọc và ghi sang cấu trúc mới đồng thời, bật riêng shop cũ và thử URL cũ. Rà soát API/AI/job chưa có phạm vi. | Vượt kiểm thử hai shop ở môi trường thử. Duyệt trước khi nhận người bán mới. |
+| M5 · Thu gọn | Khi không còn consumer dùng size_id, lưu trữ ánh xạ lịch sử, bỏ FK và bảng sizes qua migration riêng. Kiểm lại checksum và số bảng đích. | Qua thời gian theo dõi đã chốt, không còn yêu cầu phụ thuộc cột cũ. |
+
+**Đối soát bắt buộc** gồm số dòng từng bảng trước/sau theo ánh xạ, số FK mồ côi hoặc chéo shop bằng 0, tổng tiền đơn/thu/hoàn theo trạng thái và ngày, số hold active, tổng tồn và khả dụng từng cặp chi nhánh–SKU, lượt dùng voucher, số đơn chưa xử lý, sự kiện chưa phát và hash mẫu lịch sử. Chạy lại backfill phải cho cùng kết quả. Thử mất kết nối và chạy lại từ lô cuối.
+
+**Khi cần quay lui**, nếu chưa nhận ghi mới có thể phục hồi snapshot đã thử và chạy lại build cùng revision. Sau khi có ghi mới, dừng nhận lệnh, giữ log và giao dịch mới, tách shop lỗi, đối soát rồi sửa tiến bằng migration đã duyệt. Không phục hồi mù snapshot V2 lên dữ liệu mới. Khôi phục giao diện là thao tác riêng qua revision, không rollback database.
+
+## 5. Kiểm tra tài liệu
+
+Dùng dependency sẵn có từ root để đọc DBML đề xuất. Kiểm tra này chỉ xác nhận cú pháp và đếm quan hệ. Việc tạo DDL MySQL, kiểm tra dữ liệu và chạy migration thuộc kế hoạch sau duyệt.
+
+```powershell
+node -e "const s=require('@dbml/core').Parser.parse(require('fs').readFileSync('docs/platform/target-schema.dbml','utf8'),'dbmlv2').schemas[0]; console.log(s.tables.length,s.refs.length)"
+```

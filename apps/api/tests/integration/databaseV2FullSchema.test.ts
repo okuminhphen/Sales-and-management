@@ -4,6 +4,7 @@ import { QueryTypes, Sequelize } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { studioEnabled, withStudioChecksums } from "../../src/database/v2/studio-extension.js";
 
 type SchemaManifest = {
     tableCount: number;
@@ -41,6 +42,23 @@ const migrationNames = [
     "0005-inventory",
     "0006-communication",
 ];
+if (studioEnabled) {
+    const extension = ["industry_profiles", "template_versions", "stores", "storefront_revisions", "storefronts", "store_commands"];
+    manifest.tableNames.push(...extension);
+    manifest.tableCount += extension.length;
+    manifest.referenceCount += 13;
+    migrationNames.push("0007-store-studio");
+    migrationManifest.migrations = Object.fromEntries(withStudioChecksums(new Map(Object.entries(migrationManifest.migrations)), 4, true));
+    const target = readFileSync(new URL("../../../../docs/platform/target-schema.dbml", import.meta.url), "utf8");
+    for (const [, tableName, columns, targetTable, targets] of target.matchAll(
+        /^Ref: (\w+)\.(\([^)]+\)|\w+) > (\w+)\.(\([^)]+\)|\w+) \[delete: restrict, update: restrict\]/gm,
+    )) {
+        if (!extension.includes(tableName)) continue;
+        // MySQL reports the implicit immediate RESTRICT action as NO ACTION.
+        expectedRelations.push({ tableName, columnName: columns.replace(/[() ]/g, ""),
+            targetTable, targetColumn: targets.replace(/[() ]/g, ""), onDelete: "NO ACTION", onUpdate: "NO ACTION" });
+    }
+}
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
@@ -62,7 +80,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         await sequelize?.close();
     });
 
-    it("has exactly 49 approved business tables plus separate migration metadata", async () => {
+    it("has exactly the enabled business tables plus separate migration metadata", async () => {
         const tables = await sequelize.query<{ tableName: string }>(
             "SELECT table_name AS tableName FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name",
             { type: QueryTypes.SELECT },
@@ -72,7 +90,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         expect(actual).toEqual([...manifest.tableNames, "database_v2_migrations"].sort());
     });
 
-    it("has 104 foreign keys across the approved schema", async () => {
+    it("has the expected number of foreign keys across the enabled schema", async () => {
         const foreignKeys = await sequelize.query<{ constraintName: string }>(
             "SELECT constraint_name AS constraintName FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND constraint_type = 'FOREIGN KEY'",
             { type: QueryTypes.SELECT },
@@ -83,13 +101,15 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
     it("matches every designed FK source, target and referential action, including one-to-one direction", async () => {
         expect(expectedRelations).toHaveLength(manifest.referenceCount);
         const actual = await sequelize.query<(typeof expectedRelations)[number]>(
-            `SELECT k.TABLE_NAME AS tableName, k.COLUMN_NAME AS columnName,
-                    k.REFERENCED_TABLE_NAME AS targetTable, k.REFERENCED_COLUMN_NAME AS targetColumn,
+            `SELECT k.TABLE_NAME AS tableName, GROUP_CONCAT(k.COLUMN_NAME ORDER BY k.ORDINAL_POSITION) AS columnName,
+                    k.REFERENCED_TABLE_NAME AS targetTable,
+                    GROUP_CONCAT(k.REFERENCED_COLUMN_NAME ORDER BY k.ORDINAL_POSITION) AS targetColumn,
                     r.DELETE_RULE AS onDelete, r.UPDATE_RULE AS onUpdate
              FROM information_schema.KEY_COLUMN_USAGE k
              JOIN information_schema.REFERENTIAL_CONSTRAINTS r
                ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
-             WHERE k.CONSTRAINT_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL`,
+             WHERE k.CONSTRAINT_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL
+             GROUP BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.REFERENCED_TABLE_NAME, r.DELETE_RULE, r.UPDATE_RULE`,
             { type: QueryTypes.SELECT },
         );
         expect(actual).toHaveLength(expectedRelations.length);
@@ -105,12 +125,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         );
         const namedRules = [...designSource.matchAll(/\[name: '(chk_[a-z0-9_]+)'\]/g)].map((match) => match[1]);
         expect(namedRules).toHaveLength(42);
-        expect(checks).toHaveLength(65);
+        expect(checks).toHaveLength(studioEnabled ? 69 : 65);
         expect(checks.every((check) => check.enforced === "YES")).toBe(true);
         for (const name of namedRules) expect(checks).toContainEqual({ name, enforced: "YES" });
     });
 
-    it("records all six migrations once and has zero pending on rerun", async () => {
+    it("records every enabled migration once and has zero pending on rerun", async () => {
         await runV2Migrations("up");
         const executed = await sequelize.query<{ name: string }>(
             "SELECT name FROM database_v2_migrations ORDER BY name",

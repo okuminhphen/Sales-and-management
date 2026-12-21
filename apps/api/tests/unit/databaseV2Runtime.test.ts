@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertV2RuntimeReady, createV2RuntimePersistence } from "../../src/database/v2/runtime.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
+import { studioEnabled, withStudioChecksums } from "../../src/database/v2/studio-extension.js";
 
 const manifest = JSON.parse(readFileSync(
     new URL("../../../../docs/database-v2/migration-manifest.json", import.meta.url), "utf8",
 )) as { migrations: Record<string, string> };
-const approvedMigrations = Object.entries(manifest.migrations).map(([name, checksum]) => ({ name, checksum }));
+const approvedMigrations = [...withStudioChecksums(new Map(Object.entries(manifest.migrations)), 4, true)]
+    .map(([name, checksum]) => ({ name, checksum }));
 const opened: V2Persistence[] = [];
 
 const createPersistence = (): V2Persistence => {
@@ -46,7 +48,8 @@ describe("Database V2 runtime persistence", () => {
     it("creates one closed registry containing all V2 models", () => {
         const persistence = createPersistence();
 
-        expect(persistence.models.names()).toHaveLength(49);
+        expect(persistence.models.names()).toHaveLength(studioEnabled ? 55 : 49);
+        expect(persistence.models.names().includes("StorefrontRevision")).toBe(studioEnabled);
         expect(persistence.models.names()).toContain("Account");
         expect(persistence.models.names()).toContain("OutboxEvent");
     });

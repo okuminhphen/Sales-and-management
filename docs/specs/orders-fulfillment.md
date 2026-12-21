@@ -21,8 +21,9 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
   (`order.read.branch`) hoặc toàn hệ thống (`order.read.global`). Phân trang tối đa 100.
 - **BR-2** Xác nhận đơn: chỉ đơn `pending`; cần `order.manage.branch` đúng chi nhánh hoặc
   `order.manage.global`. Điều kiện: tổng payment `completed` ≥ tổng tiền đơn, không còn payment
-  `pending/processing`, không có refund đang mở (nếu không: `payment_not_settled`); reservation
-  còn hạn (nếu không: `reservation_expired`). Trong cùng transaction: chuyển đơn sang
+  `pending/processing`, không có refund đang mở (nếu không: `payment_not_settled`). Reservation
+  đã quá hạn vẫn xác nhận được nếu đơn đã trả đủ (worker không cho hết hạn khi còn payment
+  đang chờ); đơn chưa trả đủ mà hết hạn thì `reservation_expired`. Trong cùng transaction: chuyển đơn sang
   `confirmed`, voucher `reserved → redeemed`, xác nhận reservation.
 - **BR-3** Hủy đơn (nhân viên): lý do bắt buộc ≤ 500 ký tự; chỉ khi `pending`, `unfulfilled`,
   `store_pickup` và không có thanh toán thành công; nhả voucher và reservation trong cùng
@@ -40,11 +41,14 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 ## 4. Tiêu chí chấp nhận
 
 - Given nhân viên chi nhánh A, when xác nhận đơn của chi nhánh B, then 403.
-- Given đơn đã thanh toán VNPay, when nhân viên hủy, then `order_not_cancellable`.
+- Given đơn đã thanh toán VNPay, when nhân viên hủy, then 409 (`payment_unresolved`).
 - Given GHN timeout, when gọi `/address/provinces`, then 502 và log `application.dependency_failed`.
 
 ## 5. Việc còn lại
 
+0. **Chưa có bước giao hàng/hoàn tất đơn.** Không route nào chuyển đơn sang
+   `ready_for_pickup`/`fulfilled`/`completed`; `consumeOrderReservation` (trừ kho) chưa được gọi.
+   Xem [business-review](../quality/business-review-2026-12-17.md#b1).
 1. Mở checkout `delivery`: chọn địa chỉ → phí GHN → COD/VNPay → tạo shipment sau xác nhận.
 2. Cho khách hủy đơn `pending` chưa thanh toán.
 3. API trả hàng/hoàn tiền theo schema `returns` và quyền `return.manage.branch`, `refund.approve.global`.

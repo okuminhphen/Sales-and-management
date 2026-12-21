@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>HappyShop Studio · Tạo cửa hàng với AI</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header class="top wrap">
+      <a class="logo" href="index.html"
+        ><span class="mark" aria-hidden="true"></span>HappyShop <small>Studio</small></a
+      >
+      <div class="actions">
+        <button type="button" class="btn outline" data-do="stores">Cửa hàng của tôi</button>
+        <label class="owner"
+          >Chủ shop mẫu
+          <select id="owner" aria-label="Đổi chủ shop mẫu">
+            <option value="anh">Minh Anh</option>
+            <option value="nam">Hoàng Nam</option>
+          </select>
+        </label>
+      </div>
+    </header>
+    <div id="alert" role="status"></div>
+    <main id="root" class="wrap" tabindex="-1"></main>
+    <dialog id="modal" aria-labelledby="modal-title"><div id="inside"></div></dialog>
+    <footer class="wrap">
+      <a href="index.html">← Trang giới thiệu</a
+      ><span id="storage">AI và thanh toán được mô phỏng. Chỉ lưu trên trình duyệt này.</span>
+    </footer>
+    <script src="illustrations.js"></script>
+    <script src="catalog.js"></script>
+    <script src="studio.js"></script>
+  </body>
+</html>
