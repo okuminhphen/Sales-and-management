@@ -2,7 +2,7 @@ import asyncio
 
 from app.core.config import get_settings
 from app.infrastructure.gemini_embeddings import GeminiEmbeddingModel
-from app.infrastructure.mysql_repository import MySqlProductRepository
+from app.infrastructure.postgres_repository import PostgresProductRepository
 from app.infrastructure.qdrant_product_store import QdrantProductStore
 
 
@@ -12,7 +12,7 @@ async def run() -> int:
         raise RuntimeError(
             "QDRANT_ENABLED=true and GEMINI_API_KEY are required to sync the catalog"
         )
-    repository = MySqlProductRepository(settings.database_url)
+    repository = PostgresProductRepository(settings.database_url)
     store = QdrantProductStore(
         settings.qdrant_url,
         settings.qdrant_api_key,

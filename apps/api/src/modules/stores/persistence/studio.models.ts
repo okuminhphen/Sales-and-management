@@ -1,0 +1,58 @@
+import { DataTypes, type Sequelize } from "sequelize";
+import { v2ModelOptions, type V2PersistenceModule } from "../../../database/v2/persistence.js";
+
+const id = () => ({ type: DataTypes.BIGINT, allowNull: false, autoIncrement: true, primaryKey: true });
+const big = (allowNull = false) => ({ type: DataTypes.BIGINT, allowNull });
+const text = (length: number, allowNull = false) => ({ type: DataTypes.STRING(length), allowNull });
+const timestamp = () => ({ type: DataTypes.DATE(3), allowNull: false });
+const integer = () => ({ type: DataTypes.INTEGER, allowNull: false });
+const flag = () => ({ type: DataTypes.BOOLEAN, allowNull: false });
+const json = () => ({ type: DataTypes.JSON, allowNull: false });
+const digest = () => ({ type: DataTypes.CHAR(64), allowNull: false });
+
+// Store-owned joins use composite FKs. Do not use Sequelize's single-column eager joins for these paths.
+export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule => {
+    const models = [
+        sequelize.define("IndustryProfile", {
+            id: id(), code: text(40), version: integer(), manifest: json(), selectable: flag(), created_at: timestamp(),
+        }, v2ModelOptions("industry_profiles")),
+        sequelize.define("TemplateVersion", {
+            id: id(), industry_profile_id: big(), code: text(80), version: integer(), config_schema_version: integer(),
+            default_config: json(), selectable: flag(), renderable: flag(), created_at: timestamp(),
+        }, v2ModelOptions("template_versions")),
+        sequelize.define("Store", {
+            id: id(), owner_account_id: big(), industry_profile_id: big(), slug: text(48), name: text(100),
+            status: { type: DataTypes.ENUM("active", "suspended"), allowNull: false },
+            creation_key: text(120), creation_hash: digest(), vnpay_binding_ref: text(191, true),
+            created_at: timestamp(), updated_at: timestamp(),
+        }, v2ModelOptions("stores")),
+        sequelize.define("StorefrontRevision", {
+            id: id(), store_id: big(), industry_profile_id: big(), template_version_id: big(),
+            parent_revision_id: big(true), source: text(16), config: json(), created_by_account_id: big(),
+            created_at: timestamp(),
+        }, v2ModelOptions("storefront_revisions")),
+        sequelize.define("Storefront", {
+            store_id: { ...big(), primaryKey: true }, draft_revision_id: big(), live_revision_id: big(true),
+            version: big(), updated_at: timestamp(),
+        }, v2ModelOptions("storefronts")),
+        sequelize.define("StoreCommand", {
+            id: id(), store_id: big(), actor_account_id: big(), action: text(60), command_key: text(120),
+            request_hash: digest(), revision_id: big(true), version_after: big(true), result_ref: text(100, true),
+            reason_code: text(60, true), created_at: timestamp(),
+        }, v2ModelOptions("store_commands")),
+    ];
+    return {
+        name: "store-studio", models: models.map((model) => ({ name: model.name, model })),
+        associate: (registry) => {
+            const link = (from: string, to: string, foreignKey: string, as: string) =>
+                registry.get(from).belongsTo(registry.get(to), { foreignKey, as });
+            link("TemplateVersion", "IndustryProfile", "industry_profile_id", "profile");
+            link("Store", "IndustryProfile", "industry_profile_id", "profile");
+            link("Store", "Account", "owner_account_id", "owner");
+            link("StorefrontRevision", "Account", "created_by_account_id", "author");
+            link("Storefront", "Store", "store_id", "store");
+            link("StoreCommand", "Store", "store_id", "store");
+            link("StoreCommand", "Account", "actor_account_id", "actor");
+        },
+    };
+};

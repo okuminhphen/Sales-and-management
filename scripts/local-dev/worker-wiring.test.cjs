@@ -40,8 +40,8 @@ for (const file of ["compose.yml", "compose.production.yml"]) {
     assert.deepEqual(compiledCommand(expiry), ["node", "dist/workers/run-inventory-reservation-expiry.js"]);
     assert.match(expiry, /V2_INVENTORY_RESERVATION_EXPIRY_ENABLED:\s*["']?true["']?\s*(?:\r?\n|$)/);
     assert.doesNotMatch(expiry, /^\s*profiles:/m, "hold expiry cannot require an optional profile");
-    assert.match(expiry, /MYSQL_HOST:/);
-    assert.match(expiry, /MYSQL_PORT:/);
+    assert.match(expiry, /DATABASE_HOST:/);
+    assert.match(expiry, /DATABASE_PORT:/);
   });
 }
 

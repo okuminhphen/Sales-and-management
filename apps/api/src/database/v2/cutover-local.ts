@@ -25,12 +25,14 @@ const loadApprovedSchema = (): { schemaFile: string; schemaSource: string; expec
     };
 };
 
+// DROP/CREATE DATABASE cannot run inside the target database: use the maintenance database.
 const createServerConnection = (): Sequelize => new Sequelize({
-    dialect: "mysql",
-    host: env.MYSQL_HOST,
-    port: env.MYSQL_PORT,
-    username: env.MYSQL_USER,
-    password: env.MYSQL_PASSWORD,
+    dialect: "postgres",
+    database: "postgres",
+    host: env.DATABASE_HOST,
+    port: env.DATABASE_PORT,
+    username: env.DATABASE_USER,
+    password: env.DATABASE_PASSWORD,
     timezone: "+00:00",
     logging: false,
 });
@@ -47,7 +49,7 @@ export const runApprovedLocalV2Cutover = async (): Promise<void> => {
         enabled: env.V2_MIGRATIONS_ENABLED,
         nodeEnvironment: env.NODE_ENV,
         targetDatabase: env.V2_MIGRATIONS_TARGET_DATABASE,
-        configuredDatabase: env.MYSQL_DATABASE,
+        configuredDatabase: env.DATABASE_NAME,
         confirmation: env.V2_LOCAL_CUTOVER_CONFIRM,
         ...schema,
     });
@@ -55,10 +57,9 @@ export const runApprovedLocalV2Cutover = async (): Promise<void> => {
     const server = createServerConnection();
     try {
         await server.authenticate();
-        await server.query(`DROP DATABASE IF EXISTS \`${LOCAL_V2_CUTOVER_DATABASE}\``);
-        await server.query(
-            `CREATE DATABASE \`${LOCAL_V2_CUTOVER_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
-        );
+        await server.query(`DROP DATABASE IF EXISTS "${LOCAL_V2_CUTOVER_DATABASE}" WITH (FORCE)`);
+        // Inherits the cluster ICU locale (vi-VN in compose); uniqueness never relies on collation.
+        await server.query(`CREATE DATABASE "${LOCAL_V2_CUTOVER_DATABASE}" ENCODING 'UTF8'`);
     } finally {
         await server.close();
     }

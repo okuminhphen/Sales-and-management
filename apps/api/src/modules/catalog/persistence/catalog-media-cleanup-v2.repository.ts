@@ -13,13 +13,13 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
     async claimNext(): Promise<CatalogMediaCleanupJob | null> {
         return this.persistence.inTransaction(async (transaction) => {
             const rows = await this.persistence.sequelize.query<CleanupRow>(
-                `SELECT id, aggregate_id AS aggregateId, event_type AS eventType, attempts
+                `SELECT id, aggregate_id AS "aggregateId", event_type AS "eventType", attempts
                  FROM outbox_events
                  WHERE published_at IS NULL AND attempts < 20
-                   AND (locked_at IS NULL OR locked_at < UTC_TIMESTAMP(3) - INTERVAL 60 SECOND)
+                   AND (locked_at IS NULL OR locked_at < statement_timestamp() - INTERVAL '60 SECOND')
                    AND (event_type IN ('catalog.banner.media_cleanup_requested', 'catalog.product.media_cleanup_requested')
                         OR (event_type IN ('catalog.banner.media_upload_reserved', 'catalog.product.media_upload_reserved')
-                            AND created_at < UTC_TIMESTAMP(3) - INTERVAL 5 MINUTE))
+                            AND created_at < statement_timestamp() - INTERVAL '5 MINUTE'))
                  ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED`,
                 { type: QueryTypes.SELECT, transaction },
             );
@@ -27,7 +27,7 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
             if (!row) return null;
             await this.persistence.sequelize.query(
                 `UPDATE outbox_events
-                 SET attempts = attempts + 1, locked_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
+                 SET attempts = attempts + 1, locked_at = statement_timestamp(), updated_at = statement_timestamp()
                  WHERE id = ?`,
                 { replacements: [row.id], transaction },
             );
@@ -44,7 +44,7 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
     async isReferenced(publicId: string): Promise<boolean> {
         const rows = await this.persistence.sequelize.query<{ id: unknown }>(
             `SELECT id FROM banners
-             WHERE JSON_UNQUOTE(JSON_EXTRACT(image, '$.publicId')) = ?
+             WHERE image->>'publicId' = ?
              UNION ALL
              SELECT products.id FROM products
              JOIN JSON_TABLE(products.images, '$[*]'
@@ -58,8 +58,8 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
 
     async markCompleted(id: EntityId): Promise<void> {
         await this.persistence.sequelize.query(
-            `UPDATE outbox_events SET published_at = UTC_TIMESTAMP(3), locked_at = NULL,
-                 last_error = NULL, updated_at = UTC_TIMESTAMP(3)
+            `UPDATE outbox_events SET published_at = statement_timestamp(), locked_at = NULL,
+                 last_error = NULL, updated_at = statement_timestamp()
              WHERE id = ? AND published_at IS NULL`,
             { replacements: [id] },
         );
@@ -67,7 +67,7 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
 
     async markFailed(id: EntityId, error: string): Promise<void> {
         await this.persistence.sequelize.query(
-            `UPDATE outbox_events SET last_error = ?, updated_at = UTC_TIMESTAMP(3)
+            `UPDATE outbox_events SET last_error = ?, updated_at = statement_timestamp()
              WHERE id = ? AND published_at IS NULL`,
             { replacements: [error.slice(0, 100), id] },
         );

@@ -15,6 +15,7 @@ export const V2_PERSISTENCE_MODULE_NAMES = [
     "communication-ai",
     "personalization",
     "outbox",
+    "store-studio",
 ] as const;
 
 export type V2PersistenceModuleName = (typeof V2_PERSISTENCE_MODULE_NAMES)[number];

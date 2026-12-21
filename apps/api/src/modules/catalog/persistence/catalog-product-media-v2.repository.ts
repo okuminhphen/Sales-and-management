@@ -22,7 +22,7 @@ const cleanupEventType = "catalog.product.media_cleanup_requested";
 
 const completeUpload = async (persistence: V2Persistence, transaction: Transaction, publicId: string): Promise<void> => {
     const count = await persistence.sequelize.query(
-        `UPDATE outbox_events SET published_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
+        `UPDATE outbox_events SET published_at = statement_timestamp(), updated_at = statement_timestamp()
          WHERE event_type = ? AND aggregate_id = ? AND published_at IS NULL
            AND locked_at IS NULL AND attempts = 0`,
         { replacements: [reserveEventType, publicId], type: QueryTypes.BULKUPDATE, transaction },
@@ -35,8 +35,8 @@ const queueCleanup = async (persistence: V2Persistence, transaction: Transaction
         `INSERT INTO outbox_events
          (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
           published_at, attempts, locked_at, last_error, created_at, updated_at)
-         VALUES (?, ?, 'product_media', ?, ?, UTC_TIMESTAMP(3), NULL, 0, NULL, NULL,
-                 UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+         VALUES (?, ?, 'product_media', ?, ?, statement_timestamp(), NULL, 0, NULL, NULL,
+                 statement_timestamp(), statement_timestamp())`,
         { replacements: [randomUUID(), cleanupEventType, publicId,
             JSON.stringify({ publicId, reason: "image_replaced" })], transaction },
     );
@@ -60,8 +60,8 @@ export class SequelizeCatalogProductMediaV2Repository implements CatalogProductM
             `INSERT INTO outbox_events
              (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
               published_at, attempts, locked_at, last_error, created_at, updated_at)
-             VALUES (?, ?, 'product_media', ?, ?, UTC_TIMESTAMP(3), NULL, 0, NULL, NULL,
-                     UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, ?, 'product_media', ?, ?, statement_timestamp(), NULL, 0, NULL, NULL,
+                     statement_timestamp(), statement_timestamp())`,
             { replacements: [randomUUID(), reserveEventType, publicId, JSON.stringify({ publicId })] },
         );
     }

@@ -31,8 +31,8 @@ export class SequelizeInventoryTransferReleaseV2Repository {
 
     private async releaseLocked(transferItemId: EntityId, transaction: Transaction): Promise<TransferReleaseOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
-            `SELECT tr.id AS receiptId, tr.stock_request_id AS requestId,
-                    r.inventory_id AS inventoryId, r.id AS reservationId
+            `SELECT tr.id AS "receiptId", tr.stock_request_id AS "requestId",
+                    r.inventory_id AS "inventoryId", r.id AS "reservationId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
              LEFT JOIN inventory_reservations r ON r.transfer_receipt_item_id = ti.id WHERE ti.id = ?`,
             { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
@@ -45,11 +45,11 @@ export class SequelizeInventoryTransferReleaseV2Repository {
         const inventoryId = serializeDatabaseEntityId(identity.inventoryId);
         const reservationId = serializeDatabaseEntityId(identity.reservationId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<RequestRow>(
-            "SELECT from_branch_id AS fromBranchId, to_branch_id AS toBranchId FROM stock_requests WHERE id = ? FOR UPDATE",
+            "SELECT from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\" FROM stock_requests WHERE id = ? FOR UPDATE",
             { replacements: [requestId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            "SELECT from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status FROM transfer_receipts WHERE id = ? FOR UPDATE",
+            "SELECT from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM transfer_receipts WHERE id = ? FOR UPDATE",
             { replacements: [receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!receipt) throw new Error("Transfer receipt disappeared.");
@@ -60,15 +60,15 @@ export class SequelizeInventoryTransferReleaseV2Repository {
         }
         if (!["cancelled", "rejected"].includes(receipt.status)) return { kind: "transfer_not_cancelled" };
         const item = (await this.persistence.sequelize.query<ItemRow>(
-            "SELECT product_variant_id AS variantId, quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
             { replacements: [transferItemId, receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const inventory = (await this.persistence.sequelize.query<InventoryRow>(
-            "SELECT branch_id AS branchId, product_variant_id AS variantId FROM inventories WHERE id = ? FOR UPDATE",
+            "SELECT branch_id AS \"branchId\", product_variant_id AS \"variantId\" FROM inventories WHERE id = ? FOR UPDATE",
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const holds = await this.persistence.sequelize.query<HoldRow>(
-            `SELECT transfer_receipt_item_id AS transferItemId, inventory_id AS inventoryId, quantity, status
+            `SELECT transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId", quantity, status
              FROM inventory_reservations WHERE id = ? FOR UPDATE`,
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );

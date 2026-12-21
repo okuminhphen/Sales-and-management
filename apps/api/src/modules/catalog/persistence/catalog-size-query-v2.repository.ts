@@ -14,7 +14,7 @@ const toCatalogSize = (size: SizeAttributes): CatalogSize => ({
     name: size.name,
 });
 
-/** MySQL read adapter for the public size directory, ordered stably by name then ID. */
+/** PostgreSQL read adapter for the public size directory, ordered stably by name then ID. */
 export class SequelizeCatalogSizeV2Repository implements CatalogSizeV2Repository {
     private readonly size: CatalogModel<SizeAttributes>;
 

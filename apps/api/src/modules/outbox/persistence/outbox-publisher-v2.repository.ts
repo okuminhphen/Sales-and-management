@@ -20,7 +20,7 @@ const toPayload = (value: unknown): Record<string, unknown> => {
     return parsed as Record<string, unknown>;
 };
 
-/** MySQL claim lease uses attempts as a fencing token after stale lease reclaim. */
+/** Claim lease uses attempts as a fencing token after stale lease reclaim. */
 export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Repository {
     constructor(private readonly persistence: V2Persistence,
         private readonly eventTypes: readonly string[] = PUBLISHABLE_V2_EVENT_TYPES) {
@@ -33,12 +33,12 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
         return this.persistence.inTransaction(async (transaction) => {
             const placeholders = this.eventTypes.map(() => "?").join(", ");
             const rows = await this.persistence.sequelize.query<OutboxRow>(
-                `SELECT id, event_id AS eventId, event_type AS eventType,
-                        aggregate_type AS aggregateType, aggregate_id AS aggregateId,
-                        payload, occurred_at AS occurredAt, attempts
+                `SELECT id, event_id AS "eventId", event_type AS "eventType",
+                        aggregate_type AS "aggregateType", aggregate_id AS "aggregateId",
+                        payload, occurred_at AS "occurredAt", attempts
                  FROM outbox_events
                  WHERE published_at IS NULL AND attempts < 20
-                   AND (locked_at IS NULL OR locked_at < UTC_TIMESTAMP(3) - INTERVAL 60 SECOND)
+                   AND (locked_at IS NULL OR locked_at < statement_timestamp() - INTERVAL '60 SECOND')
                    AND event_type IN (${placeholders})
                  ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED`,
                 { replacements: [...this.eventTypes], transaction, type: QueryTypes.SELECT },
@@ -61,15 +61,15 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
                 // A malformed committed row must not poison every subsequent batch.
                 await this.persistence.sequelize.query(
                     `UPDATE outbox_events SET attempts = 20, locked_at = NULL,
-                        last_error = 'invalid_event_payload', updated_at = UTC_TIMESTAMP(3)
+                        last_error = 'invalid_event_payload', updated_at = statement_timestamp()
                      WHERE id = ?`,
                     { replacements: [id], transaction },
                 );
                 return null;
             }
             await this.persistence.sequelize.query(
-                `UPDATE outbox_events SET attempts = ?, locked_at = UTC_TIMESTAMP(3),
-                    updated_at = UTC_TIMESTAMP(3) WHERE id = ?`,
+                `UPDATE outbox_events SET attempts = ?, locked_at = statement_timestamp(),
+                    updated_at = statement_timestamp() WHERE id = ?`,
                 { replacements: [attempt, id], transaction },
             );
             return { id, attempt, event };
@@ -78,8 +78,8 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
 
     async markPublished(id: EntityId, attempt: number): Promise<boolean> {
         const updated = await this.persistence.sequelize.query(
-            `UPDATE outbox_events SET published_at = UTC_TIMESTAMP(3), locked_at = NULL,
-                last_error = NULL, updated_at = UTC_TIMESTAMP(3)
+            `UPDATE outbox_events SET published_at = statement_timestamp(), locked_at = NULL,
+                last_error = NULL, updated_at = statement_timestamp()
              WHERE id = ? AND attempts = ? AND locked_at IS NOT NULL AND published_at IS NULL`,
             { replacements: [id, attempt], type: QueryTypes.BULKUPDATE },
         );
@@ -88,7 +88,7 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
 
     async markFailed(id: EntityId, attempt: number): Promise<boolean> {
         const updated = await this.persistence.sequelize.query(
-            `UPDATE outbox_events SET last_error = 'broker_publish_failed', updated_at = UTC_TIMESTAMP(3)
+            `UPDATE outbox_events SET last_error = 'broker_publish_failed', updated_at = statement_timestamp()
              WHERE id = ? AND attempts = ? AND locked_at IS NOT NULL AND published_at IS NULL`,
             { replacements: [id, attempt], type: QueryTypes.BULKUPDATE },
         );

@@ -8,7 +8,7 @@ import type { V2Persistence } from "../../src/database/v2/persistence.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guarded MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guarded PostgreSQL", () => {
     let persistence: V2Persistence | undefined;
 
     beforeAll(async () => {
@@ -18,16 +18,16 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
             throw new Error("Runtime UTC integration requires an explicit _test database.");
         }
         await runV2Migrations("up");
-        const originalDatabase = env.MYSQL_DATABASE;
+        const originalDatabase = env.DATABASE_NAME;
         try {
-            env.MYSQL_DATABASE = target;
+            env.DATABASE_NAME = target;
             persistence = createV2RuntimePersistence();
         } finally {
-            env.MYSQL_DATABASE = originalDatabase;
+            env.DATABASE_NAME = originalDatabase;
         }
         await persistence.sequelize.authenticate();
         const [connection] = await persistence.sequelize.query<{ databaseName: string }>(
-            "SELECT DATABASE() AS databaseName", { type: QueryTypes.SELECT },
+            "SELECT current_database() AS \"databaseName\"", { type: QueryTypes.SELECT },
         );
         if (connection?.databaseName !== target) {
             throw new Error("Runtime UTC integration refuses to mutate a non-test connection.");
@@ -53,11 +53,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
             const before = Date.now();
             await persistence!.sequelize.query(
                 `INSERT INTO accounts (email, status, created_at, updated_at)
-                 VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                 VALUES (?, 'active', statement_timestamp(), statement_timestamp())`,
                 { replacements: [email], transaction },
             );
             const [row] = await persistence!.sequelize.query<{ createdAt: Date; epoch: string | number }>(
-                "SELECT created_at AS createdAt, UNIX_TIMESTAMP(created_at) AS epoch FROM accounts WHERE email = ?",
+                "SELECT created_at AS \"createdAt\", EXTRACT(EPOCH FROM created_at) AS epoch FROM accounts WHERE email = ?",
                 { replacements: [email], transaction, type: QueryTypes.SELECT },
             );
             const epoch = Number(row.epoch) * 1_000;
@@ -84,7 +84,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
             }, { transaction });
             const saved = await Account.findOne({ where: { email }, transaction });
             const [row] = await persistence!.sequelize.query<{ epoch: string | number }>(
-                "SELECT UNIX_TIMESTAMP(created_at) AS epoch FROM accounts WHERE email = ?",
+                "SELECT EXTRACT(EPOCH FROM created_at) AS epoch FROM accounts WHERE email = ?",
                 { replacements: [email], transaction, type: QueryTypes.SELECT },
             );
 
@@ -103,7 +103,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
                 { label: "expired", starts: -120_000, ends: -60_000, eligible: 0 },
             ];
             for (const window of windows) {
-                const code = `UTC-${crypto.randomUUID()}`;
+                const code = `UTC-${crypto.randomUUID()}`.toUpperCase();
                 await Voucher.create({
                     code, description: null, discountType: "fixed", discountValue: "10.0000",
                     minOrderAmount: "0.0000", maxDiscountAmount: null, usageLimit: null,
@@ -112,8 +112,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
                     createdAt: new Date(now), updatedAt: new Date(now),
                 }, { transaction });
                 const [row] = await persistence!.sequelize.query<{ eligible: number; startEpoch: string | number }>(
-                    `SELECT (starts_at <= UTC_TIMESTAMP(3) AND ends_at > UTC_TIMESTAMP(3)) AS eligible,
-                            UNIX_TIMESTAMP(starts_at) AS startEpoch FROM vouchers WHERE code = ?`,
+                    `SELECT (starts_at <= statement_timestamp() AND ends_at > statement_timestamp()) AS eligible,
+                            EXTRACT(EPOCH FROM starts_at) AS "startEpoch" FROM vouchers WHERE code = ?`,
                     { replacements: [code], transaction, type: QueryTypes.SELECT },
                 );
                 expect(Number(row.startEpoch) * 1_000, window.label).toBe(now + window.starts);

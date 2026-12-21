@@ -60,7 +60,7 @@ class FakeCleanupLog implements CatalogMediaCleanupLog {
     recordFailedCleanup(entry: MediaCleanupEntry): void { this.entries.push(entry); }
 }
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on PostgreSQL", () => {
     let sequelize: Sequelize;
     let media: FakeCatalogMediaProvider;
     let cleanupLog: FakeCleanupLog;
@@ -71,9 +71,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQ
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const persistence = createSalesV2Persistence(sequelize);
@@ -110,7 +109,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQ
         const image = typeof rows[0]?.image === "string" ? JSON.parse(rows[0].image) : rows[0]?.image;
         expect(image).toMatchObject({ url: expect.stringContaining("https://"), publicId: expect.stringContaining("banners/") });
         const reservations = await sequelize.query<{ publishedAt: Date | null }>(
-            "SELECT published_at AS publishedAt FROM outbox_events WHERE event_type = 'catalog.banner.media_upload_reserved' AND aggregate_id = ?",
+            "SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE event_type = 'catalog.banner.media_upload_reserved' AND aggregate_id = ?",
             { replacements: [image.publicId], type: QueryTypes.SELECT },
         );
         expect(reservations).toHaveLength(1);
@@ -143,7 +142,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQ
         // The old publicId should have been passed to media.delete.
         expect(media.deletions.slice(deletionsBefore)).toContain(oldPublicId);
         const cleanupEvents = await sequelize.query<{ publishedAt: Date | null }>(
-            "SELECT published_at AS publishedAt FROM outbox_events WHERE event_type = 'catalog.banner.media_cleanup_requested' AND aggregate_id = ?",
+            "SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE event_type = 'catalog.banner.media_cleanup_requested' AND aggregate_id = ?",
             { replacements: [oldPublicId], type: QueryTypes.SELECT },
         );
         expect(cleanupEvents).toHaveLength(1);
@@ -189,7 +188,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQ
         // Media provider should have been called to delete the old asset.
         expect(media.deletions.slice(deletionsBefore)).toContain(publicId);
         const cleanupEvents = await sequelize.query<{ publishedAt: Date | null }>(
-            "SELECT published_at AS publishedAt FROM outbox_events WHERE event_type = 'catalog.banner.media_cleanup_requested' AND aggregate_id = ?",
+            "SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE event_type = 'catalog.banner.media_cleanup_requested' AND aggregate_id = ?",
             { replacements: [publicId], type: QueryTypes.SELECT },
         );
         expect(cleanupEvents).toHaveLength(1);
@@ -231,7 +230,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQ
         media.deleteResult = { kind: "deleted" };
     });
 
-    it("claims and acknowledges a durable media job through the MySQL adapter", async () => {
+    it("claims and acknowledges a durable media job through the PostgreSQL adapter", async () => {
         const repository = new SequelizeCatalogMediaCleanupV2Repository(createSalesV2Persistence(sequelize));
         const job = await repository.claimNext();
         expect(job).not.toBeNull();
@@ -243,7 +242,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on MySQ
         }
         await repository.markCompleted(job.id);
         const rows = await sequelize.query<{ publishedAt: Date | null; lockedAt: Date | null }>(
-            "SELECT published_at AS publishedAt, locked_at AS lockedAt FROM outbox_events WHERE id = ?",
+            "SELECT published_at AS \"publishedAt\", locked_at AS \"lockedAt\" FROM outbox_events WHERE id = ?",
             { replacements: [job.id], type: QueryTypes.SELECT },
         );
         expect(rows[0]?.publishedAt).not.toBeNull();

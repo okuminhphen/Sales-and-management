@@ -1,0 +1,107 @@
+# Checklist dự kiến · HappyShop Platform
+
+Cập nhật 2026-12-19 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
+
+## M1a · Nháp riêng tư trên database thử
+
+- [x] **S01** · Hợp đồng v1 cho bốn mã giải pháp, ba bố cục và bốn bảng màu. DTO strict chặn trường mở rộng trái phép.
+- [x] **S02** · Migration 0007, manifest bổ sung, registry và startup gate. Thử chạy lại trên MySQL 8.4.
+- [x] **S03** · Tạo và liệt kê shop của chủ, đọc và sửa nháp, retry, xung đột, thu hồi quyền khi ngưng shop.
+- [x] **S04** · Web đăng nhập, chọn giải pháp, xem trước và lưu. Đã thử trình duyệt với phiên thử và dữ liệu tổng hợp.
+- [x] **S05** · Gợi ý mẫu có sẵn trên thiết bị. Kiểm tra mô tả đa ngành, hỏi lại, ba hướng, xem thử danh sách và chi tiết, chỉnh bằng lời, hoàn tác, so sánh, bỏ và lưu nháp. [Bằng chứng](studio-m1a.md).
+
+T10, T11 và T14 bên dưới còn phần danh mục thật, quyền và phát hành. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
+
+Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules`, `DB` tại `apps/api/src/database/v2`, `Web` tại `apps/web/src`, `AI` tại `apps/ai-service/app`. Test đặt ở `apps/*/tests`. Mỗi dòng là một kết quả kiểm chứng. Các dòng lặp theo module, bảng hoặc ngành thực hiện từng phần nhỏ và kiểm tra lại trước khi tích hợp. Các số sau mũi tên trái chỉ phụ thuộc trực tiếp.
+
+## Chốt thiết kế
+
+- [ ] **T01** · Product. Chốt chi tiết triển khai D1–D7, ngân sách, vòng đời đơn và quyền. Đọc lại PRD với hai chủ shop thử nghiệm.
+- [ ] **T02 ← 01** · Contracts. Chốt cấu hình v1 và mẫu dữ liệu cho bốn giải pháp. Kiểm một đầu vào hợp lệ và một sai cho từng loại khối.
+- [ ] **T03 ← 01** · DB. Chạy M0 trên bản sao, xác định chủ và quyền cũ. Đối chiếu trước/sau phục hồi.
+
+**Mốc 0** · Duyệt phạm vi, schema đề xuất và dữ liệu thử trước khi chuyển luồng bán hàng hiện tại sang nhiều shop.
+
+## Tách dữ liệu shop
+
+- [ ] **T04 ← 03** · DB. Chuẩn bị migration M1 theo từng nhóm bảng. Kiểm checksum, registry và startup khi sai revision.
+- [ ] **T05 ← 04** · DB. Backfill M2 theo lô và mapping quyền. Chạy hai lần, đối chiếu M3 và test từ chối FK chéo.
+- [ ] **T06 ← 05** · API identity-access. Phân giải scope và quyền. S2 với người mua, chủ shop và nhân viên bị thu hồi quyền.
+
+**Sau T06** · Chặn mọi đường thiếu shop trước khi bật fixture bán hàng thứ hai trên môi trường dùng chung.
+
+- [ ] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B.
+- [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được.
+- [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop.
+
+**Mốc 1b** · Đạt bài A ở các module đã mở. Chưa bật đăng ký bên ngoài.
+
+## Tạo và phát hành thủ công
+
+- [ ] **T10 ← 02,09** · API stores. Tạo shop, ngành mặc định, điểm vào trang nháp. Chạy S1, S4 và replay đồng thời.
+- [ ] **T11 ← 10** · Web studio. Thẻ ngành, slug và chuyển shop. Thử lỗi trùng slug và tiếp tục sau đăng nhập.
+- [ ] **T12 ← 10** · API catalog, inventory-transfer. Tạo SKU thời trang và điểm nhận có tồn. Test C1, C3, C4.
+
+**Mốc 2a** · Chủ shop mở được nháp thật và có sản phẩm với tồn đúng.
+
+- [ ] **T13 ← 11,12** · Web. Form sản phẩm, registry và render thời trang trên ba trang. Kiểm bàn phím, 360/768/1440 px.
+- [ ] **T14 ← 13** · API storefront. Lưu revision, kiểm version, publish và restore. Thử F2, F3 và lỗi trước commit.
+- [ ] **T15 ← 14** · Web studio và API stores. Kiểm điều kiện mở, ngưng, gỡ trang và khôi phục qua link public. Chạy S3, F1, F4.
+
+**Mốc 2b** · Mở được shop Mây không cần mô hình AI và không cần deploy mới.
+
+## Các giải pháp còn lại
+
+- [ ] **T16 ← 15** · Catalog và Web furniture. Đăng sofa không size, lọc 180 cm và xem điểm nhận. Thử C2.
+- [ ] **T17 ← 15** · Catalog và Web electronics. Hai cấu hình, đổi giá, bảng so sánh và bảo hành 0 tháng. Thử C3.
+- [ ] **T18 ← 16,17** · Catalog và Web general. Chọn hồ sơ theo danh mục và đổi bộ lọc. Kiểm C1–C7, F1 trên cả bốn giải pháp, gồm ảnh lỗi và hết hàng.
+
+**Mốc 3** · Thêm ngành không thay code tính tiền.
+
+## Agent thiết kế
+
+- [ ] **T19 ← 02** · Contracts, AI và API. Fixture dùng chung, parser Pydantic/Zod. Chặn thuộc tính lạ và dữ liệu sai kiểu.
+- [ ] **T20 ← 19,11** · AI intake và Web. Mô tả ngắn, hỏi lại, chọn hộ, xác nhận shop. Thử AI1, AI9 và ngành chưa hỗ trợ.
+- [ ] **T21 ← 19,14** · API store-builder. Tạo phiên, lệnh, hạn mức, outbox và hủy. Kiểm quyền, chống trùng và lease với AI7–8.
+
+**Mốc 4a** · Mọi thao tác nền đều có chủ, shop, deadline và giới hạn.
+
+- [ ] **T22 ← 21** · AI và worker. Tạo bộ ba hoặc một bản sửa. Test provider giả lập, đổi thứ tự khối, mất quyền, timeout, AI6.
+- [ ] **T23 ← 18,20,22** · Web studio. Chọn phương án, xem trước, sửa một vùng và quay lại. Thử AI2–3.
+- [ ] **T24 ← 23** · API storefront và Web. Áp dụng giao dịch có version, xem thay đổi và sửa tay tiếp. Thử AI4–5, bài B và C.
+
+**Mốc 4b** · Agent không có quyền xuất bản, sửa dữ liệu kinh doanh hoặc truy cập shop khác.
+
+## Từ đặt đến nhận hàng
+
+- [ ] **T25 ← 15** · Web cart và API commerce. Gộp giỏ theo shop và variantId. Thử O1, đổi tab và timeout.
+- [ ] **T26 ← 25** · API commerce. Báo giá và checkout theo chi nhánh, voucher, price_override và hold. Thử O2, O5, O6 với nhiều loại SKU cùng một shop.
+- [ ] **T27 ← 26** · Web checkout. Xử lý đổi giá, thiếu hàng, hết hạn và xác nhận lại. Kiểm không tạo đơn đôi.
+
+**Mốc 5a** · Một SKU cuối chỉ giữ cho một khách.
+
+- [ ] **T28 ← 26** · API commerce. Thêm nhánh cash_pickup, xác nhận và sẵn sàng. Kiểm đơn cũ chưa phân loại bị chặn an toàn.
+- [ ] **T29 ← 28** · API commerce, payment, inventory-transfer. Thu tiền và bàn giao nguyên tử. Thử O3, cả tổng 0đ.
+- [ ] **T30 ← 28** · Worker expiry. Tự hủy đơn bỏ dở và nhả voucher. Thử O4, tranh chấp xác nhận và hết hạn.
+
+**Mốc 5b** · Đối chiếu order, payment, hold và movement sau cả thành công lẫn lỗi.
+
+- [ ] **T31 ← 29,30** · API payment. Cấu hình VNPay riêng từng shop, kiểm IPN cũ, callback khác merchant, đối soát trễ và hoàn thủ công. Thử O4 với event lặp.
+- [ ] **T32 ← 31** · Web admin. Danh sách cần xử lý, bàn giao và hoàn. Kiểm đúng quyền từng chi nhánh.
+- [ ] **T33 ← 27,32,18** · Reports và Web. Tổng hợp theo fulfilled_at, so sánh với dữ liệu mẫu ở biên ngày. Chạy bài D.
+
+**Mốc 5c** · Có doanh số đúng đơn đã giao và đường xử lý ngoại lệ.
+
+## Thử kín và phát hành
+
+- [ ] **T34 ← 24,33** · DB và vận hành. Diễn tập M0–M4, đối soát, thử rollback và bản build đúng revision.
+- [ ] **T35 ← 34** · QA. Chạy bài A–G, [ma trận tính năng](specs/online-retail.md), test hồi quy giao diện và các lệnh trong kế hoạch. Ghi lại skip và vấn đề còn mở.
+- [ ] **T36 ← 35** · Vận hành. Thử landing trên hạ tầng riêng khi ứng dụng chính dừng, thử tải, tắt riêng AI, cô lập một shop và cảnh báo giao dịch chưa rõ.
+
+**Mốc 6a** · Không có lỗi cách ly dữ liệu, thất thoát tiền hoặc xuất bản trái ý.
+
+- [ ] **T37 ← 36** · Product. Thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
+- [ ] **T38 ← 37** · Vận hành. Chỉ sau khi duyệt phát hành, mở lần lượt từng shop trong danh sách pilot và kiểm tra lỗi.
+- [ ] **T39 ← 38** · Product và kỹ thuật. Review kết quả 14 ngày, chốt ưu tiên P1 và điều kiện M5.
+
+**Mốc cuối** · Có quyết định tiếp tục, sửa hoặc dừng dựa trên kết quả thử nghiệm.

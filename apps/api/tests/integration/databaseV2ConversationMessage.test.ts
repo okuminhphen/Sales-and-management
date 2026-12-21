@@ -16,7 +16,7 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
     let accountA = "";
@@ -35,7 +35,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on MyS
         const email = `conversation-message-${label}-${suffix}@example.invalid`;
         await db.query(
             `INSERT INTO accounts (email, status, created_at, updated_at)
-             VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [email] },
         );
         const accountId = serializeDatabaseEntityId(
@@ -43,7 +43,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on MyS
         );
         await db.query(
             `INSERT INTO customers (account_id, status, loyalty_points, created_at, updated_at)
-             VALUES (?, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId] },
         );
         const customerId = serializeDatabaseEntityId(
@@ -57,8 +57,8 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on MyS
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
+        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await db.authenticate();
         ({ accountId: accountA, customerId: customerA } = await createCustomer("a"));
@@ -105,7 +105,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on MyS
         })).resolves.toEqual({ kind: "deduplication_conflict" });
 
         expect(Number((await one<{ lastMessageSeq: string | number }>(
-            "SELECT last_message_seq AS lastMessageSeq FROM conversations WHERE id = ?", [conversationId],
+            "SELECT last_message_seq AS \"lastMessageSeq\" FROM conversations WHERE id = ?", [conversationId],
         )).lastMessageSeq)).toBe(9);
         expect(Number((await one<{ count: string | number }>(
             "SELECT COUNT(*) AS count FROM messages WHERE conversation_id = ?", [conversationId],

@@ -14,6 +14,7 @@ import {
 } from "umzug";
 import { env } from "../../config/env.js";
 import { createV2Sequelize } from "./connection.js";
+import { studioEnabled, withStudioChecksums } from "./studio-extension.js";
 import {
     assertExecutedMigrationChecksums,
     assertMigrationSources,
@@ -109,7 +110,7 @@ const loadMigrationChecksums = (schemaRevision: number): ReadonlyMap<string, str
                 readFileSync(path.join(sourceDirectory, entry.name), "utf8"),
             ]),
     );
-    return assertMigrationSources(manifest, sources, schemaRevision);
+    return withStudioChecksums(assertMigrationSources(manifest, sources, schemaRevision), schemaRevision, true);
 };
 
 const assertV2MigrationMetadata = async (
@@ -174,7 +175,7 @@ class DatabaseV2MigrationStorage implements UmzugStorage<QueryInterface> {
 
     public async executed(): Promise<string[]> {
         const rows = await this.sequelize.query<ExecutedMigrationRow>(
-            `SELECT \`name\`, \`checksum\` FROM \`${V2_MIGRATION_METADATA_TABLE}\` ORDER BY \`name\` ASC`,
+            `SELECT "name", "checksum" FROM "${V2_MIGRATION_METADATA_TABLE}" ORDER BY "name" ASC`,
             { type: QueryTypes.SELECT },
         );
 
@@ -187,14 +188,14 @@ class DatabaseV2MigrationStorage implements UmzugStorage<QueryInterface> {
             throw new Error("Database V2 refuses to record an unapproved migration: " + name + ".");
         }
         await this.sequelize.query(
-            `INSERT INTO \`${V2_MIGRATION_METADATA_TABLE}\` (\`name\`, \`executed_at\`, \`checksum\`) VALUES (?, UTC_TIMESTAMP(3), ?)`,
+            `INSERT INTO "${V2_MIGRATION_METADATA_TABLE}" ("name", "executed_at", "checksum") VALUES (?, statement_timestamp(), ?)`,
             { replacements: [name, checksum], type: QueryTypes.INSERT },
         );
     }
 
     public async unlogMigration({ name }: MigrationParams<QueryInterface>): Promise<void> {
         await this.sequelize.query(
-            `DELETE FROM \`${V2_MIGRATION_METADATA_TABLE}\` WHERE \`name\` = ?`,
+            `DELETE FROM "${V2_MIGRATION_METADATA_TABLE}" WHERE "name" = ?`,
             { replacements: [name], type: QueryTypes.DELETE },
         );
     }
@@ -205,26 +206,24 @@ const loadMigrations = (checksums: ReadonlyMap<string, string>) => {
         throw new Error("Database V2 runtime migration directory is missing.");
     }
 
-    const migrationFileNames = readdirSync(migrationsDirectory, {
-        withFileTypes: true,
-    })
-        .filter(
-            (entry) =>
-                entry.isFile() && path.extname(entry.name) === runtimeExtension,
-        )
-        .map((entry) => entry.name)
-        .sort((left, right) => left.localeCompare(right));
+    const directories = [migrationsDirectory];
+    if (studioEnabled) directories.push(path.join(path.dirname(currentFile), "studio-migrations"));
+    const migrationFileNames = directories.flatMap((directory) =>
+        readdirSync(directory, { withFileTypes: true })
+            .filter((entry) => entry.isFile() && path.extname(entry.name) === runtimeExtension)
+            .map((entry) => path.join(directory, entry.name)))
+        .sort((left, right) => path.basename(left).localeCompare(path.basename(right)));
 
     const runtimeNames = migrationFileNames.map((fileName) => path.parse(fileName).name);
     if (
         runtimeNames.length !== checksums.size ||
-        runtimeNames.some((name) => !checksums.has(name))
+        new Set(runtimeNames).size !== checksums.size || runtimeNames.some((name) => !checksums.has(name))
     ) {
         throw new Error("Database V2 runtime migration inventory mismatch.");
     }
 
-    return migrationFileNames.map((fileName) => {
-        const migrationPath = path.join(migrationsDirectory, fileName);
+    return migrationFileNames.map((migrationPath) => {
+        const fileName = path.basename(migrationPath);
         const load = async (): Promise<V2MigrationModule> => {
             const loaded = await import(pathToFileURL(migrationPath).href);
             return loaded.default as V2MigrationModule;
@@ -291,7 +290,7 @@ export const runApprovedLocalV2CutoverMigrations = async (
 ): Promise<void> => runV2Migrations(command, (target) => {
     assertApprovedLocalV2CutoverTarget({
         ...target,
-        configuredDatabase: env.MYSQL_DATABASE,
+        configuredDatabase: env.DATABASE_NAME,
         confirmation: env.V2_LOCAL_CUTOVER_CONFIRM,
     } satisfies LocalV2CutoverTarget);
 });
@@ -301,7 +300,7 @@ export const runConfiguredV2Migrations = async (
 ): Promise<void> => runV2Migrations(command, (target) => {
     assertConfiguredV2MigrationTarget({
         ...target,
-        configuredDatabase: env.MYSQL_DATABASE,
+        configuredDatabase: env.DATABASE_NAME,
     });
 });
 

@@ -4,9 +4,10 @@ import { env } from "../../config/env.js";
 import { createV2Sequelize } from "./connection.js";
 import { assertExecutedMigrationChecksums, parseApprovedMigrationChecksums } from "./migration-integrity.js";
 import { createSalesV2Persistence } from "./models.js";
+import { withStudioChecksums } from "./studio-extension.js";
 import type { V2Persistence } from "./persistence.js";
 
-export const createV2RuntimeSequelize = (): Sequelize => createV2Sequelize(env.MYSQL_DATABASE, env);
+export const createV2RuntimeSequelize = (): Sequelize => createV2Sequelize(env.DATABASE_NAME, env);
 
 export const createV2RuntimePersistence = (): V2Persistence =>
     createSalesV2Persistence(createV2RuntimeSequelize());
@@ -23,7 +24,7 @@ const loadApprovedChecksums = (): ReadonlyMap<string, string> => {
         throw new Error("Database V2 schema manifest is invalid.");
     }
     const manifest: unknown = JSON.parse(readFileSync(new URL("migration-manifest.json", root), "utf8"));
-    return parseApprovedMigrationChecksums(manifest, schema.schemaRevision);
+    return withStudioChecksums(parseApprovedMigrationChecksums(manifest, schema.schemaRevision), schema.schemaRevision, false);
 };
 
 /** Refuses to serve traffic when the configured database is not the complete V2 baseline. */
@@ -38,8 +39,8 @@ export const assertV2RuntimeReady = async (persistence: V2Persistence): Promise<
     }
     assertExecutedMigrationChecksums(migrationRows, approved);
     const tableRows = await persistence.sequelize.query<TableRow>(
-        `SELECT table_name AS tableName FROM information_schema.tables
-         WHERE table_schema = DATABASE()`,
+        `SELECT table_name AS "tableName" FROM information_schema.tables
+         WHERE table_schema = current_schema()`,
         { type: QueryTypes.SELECT },
     );
     const actual = new Set(tableRows.map((row) => String(row.tableName)));

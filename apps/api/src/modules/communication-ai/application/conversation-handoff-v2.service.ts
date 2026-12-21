@@ -36,7 +36,7 @@ export type CustomerHandoffResult = Exclude<CustomerHandoffOutcome, { kind: "com
 const normalizeCommandKey = (value: unknown): string | null =>
     typeof value === "string" && /^[A-Za-z0-9._:-]{1,191}$/.test(value) ? value : null;
 
-/** Version is a non-negative signed MySQL BIGINT but is not an entity ID: zero is valid. */
+/** Version is a non-negative signed BIGINT but is not an entity ID: zero is valid. */
 const normalizeVersion = (value: unknown): string | null => {
     if (typeof value !== "string" || !/^\d{1,19}$/.test(value)) return null;
     const parsed = BigInt(value);

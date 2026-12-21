@@ -5,7 +5,7 @@ description = "AI and recommendation service for HappyShop"
 requires-python = ">=3.12"
 dependencies = [
   "aio-pika>=9.5,<10",
-  "asyncmy>=0.2.10,<1",
+  "asyncpg>=0.30,<1",
   "fastapi>=0.116,<1",
   "google-genai>=1.33,<2",
   "numpy>=2.2,<3",

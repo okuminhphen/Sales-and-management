@@ -35,7 +35,7 @@ export class SequelizeInventoryTransferDispatchV2Repository {
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
             // A caller-owned transaction must fail so earlier stock/hold writes cannot be committed without a movement.
-            if (!this.transaction && (error as { parent?: { code?: string } })?.parent?.code === "ER_DUP_ENTRY") {
+            if (!this.transaction && (error as { parent?: { code?: string } })?.parent?.code === "23505") {
                 return { kind: "idempotency_conflict" };
             }
             throw error;
@@ -45,7 +45,7 @@ export class SequelizeInventoryTransferDispatchV2Repository {
     private async dispatchLocked(transferItemId: EntityId, operationKey: string,
         actorAccountId: EntityId, transaction: Transaction): Promise<TransferDispatchOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
-            `SELECT ti.transfer_receipt_id AS receiptId, tr.stock_request_id AS requestId
+            `SELECT ti.transfer_receipt_id AS "receiptId", tr.stock_request_id AS "requestId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
              WHERE ti.id = ?`,
             { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
@@ -55,11 +55,11 @@ export class SequelizeInventoryTransferDispatchV2Repository {
         const receiptId = serializeDatabaseEntityId(identity.receiptId);
         const requestId = identity.requestId === null ? null : serializeDatabaseEntityId(identity.requestId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<RequestRow>(
-            "SELECT from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status FROM stock_requests WHERE id = ? FOR UPDATE",
+            "SELECT from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM stock_requests WHERE id = ? FOR UPDATE",
             { replacements: [requestId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            "SELECT stock_request_id AS requestId, from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status FROM transfer_receipts WHERE id = ? FOR UPDATE",
+            "SELECT stock_request_id AS \"requestId\", from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM transfer_receipts WHERE id = ? FOR UPDATE",
             { replacements: [receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!receipt || !["in_transit", "completed"].includes(receipt.status)
@@ -72,7 +72,7 @@ export class SequelizeInventoryTransferDispatchV2Repository {
             return { kind: "transfer_item_not_dispatchable" };
         }
         const item = (await this.persistence.sequelize.query<ItemRow>(
-            "SELECT product_variant_id AS variantId, quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
             { replacements: [transferItemId, receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const itemQuantity = quantity(item?.quantity, 1);
@@ -84,14 +84,14 @@ export class SequelizeInventoryTransferDispatchV2Repository {
         if (!inventory) return { kind: "transfer_item_not_dispatchable" };
         const inventoryId = serializeDatabaseEntityId(inventory.id);
         const holds = await this.persistence.sequelize.query<HoldRow>(
-            `SELECT id, transfer_receipt_item_id AS transferItemId, inventory_id AS inventoryId,
-                    quantity, status, confirmed_at AS confirmedAt, expires_at AS expiresAt
+            `SELECT id, transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId",
+                    quantity, status, confirmed_at AS "confirmedAt", expires_at AS "expiresAt"
              FROM inventory_reservations WHERE inventory_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE`,
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const itemHolds = await this.persistence.sequelize.query<HoldRow>(
-            `SELECT id, transfer_receipt_item_id AS transferItemId, inventory_id AS inventoryId,
-                    quantity, status, confirmed_at AS confirmedAt, expires_at AS expiresAt
+            `SELECT id, transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId",
+                    quantity, status, confirmed_at AS "confirmedAt", expires_at AS "expiresAt"
              FROM inventory_reservations WHERE transfer_receipt_item_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
         );
@@ -100,9 +100,9 @@ export class SequelizeInventoryTransferDispatchV2Repository {
             || serializeDatabaseEntityId(hold.inventoryId) !== inventoryId
             || quantity(hold.quantity, 1) !== itemQuantity)) throw new Error("Transfer hold source mismatch.");
         const movements = await this.persistence.sequelize.query<MovementRow>(
-            `SELECT transfer_receipt_item_id AS transferItemId, branch_id AS branchId,
-                    product_variant_id AS variantId, quantity_delta AS quantityDelta,
-                    balance_after AS balanceAfter, reference_type AS referenceType, reference_id AS referenceId
+            `SELECT transfer_receipt_item_id AS "transferItemId", branch_id AS "branchId",
+                    product_variant_id AS "variantId", quantity_delta AS "quantityDelta",
+                    balance_after AS "balanceAfter", reference_type AS "referenceType", reference_id AS "referenceId"
              FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE`,
             { replacements: [operationKey], transaction, type: QueryTypes.SELECT },
         );

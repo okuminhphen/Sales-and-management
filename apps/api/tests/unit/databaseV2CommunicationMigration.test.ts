@@ -21,17 +21,17 @@ describe("Database V2 communication baseline migration", () => {
         const { queryInterface, statements } = createQueryInterface();
         await migration.up(queryInterface);
         const ddl = statements.join("\n").replace(/\s+/g, " ");
-        expect([...ddl.matchAll(/CREATE TABLE `([^`]+)`/g)].map((match) => match[1])).toEqual([
+        expect([...ddl.matchAll(/CREATE TABLE "([^"]+)"/g)].map((match) => match[1])).toEqual([
             "conversations", "messages", "conversation_events", "conversation_read_states",
             "assistant_runs", "notifications", "behavior_events", "customer_product_stats",
             "outbox_events",
         ]);
-        expect(ddl).toContain("CONSTRAINT `chk_conversation_human_owner` CHECK (");
-        expect(ddl).toContain("CONSTRAINT `uq_messages_conversation_dedup` UNIQUE");
-        expect(ddl).toContain("CONSTRAINT `uq_conversation_events_version` UNIQUE");
-        expect(ddl).toContain("CONSTRAINT `chk_assistant_run_lease` CHECK (");
-        expect(ddl).toContain("CONSTRAINT `uq_customer_product_stats_customer_product` UNIQUE");
-        expect(ddl).toContain("UNIQUE KEY `uq_outbox_events_event_id` (`event_id`)");
+        expect(ddl).toContain('CONSTRAINT "chk_conversation_human_owner" CHECK (');
+        expect(ddl).toContain('CONSTRAINT "uq_messages_conversation_dedup" UNIQUE');
+        expect(ddl).toContain('CONSTRAINT "uq_conversation_events_version" UNIQUE');
+        expect(ddl).toContain('CONSTRAINT "chk_assistant_run_lease" CHECK (');
+        expect(ddl).toContain('CONSTRAINT "uq_customer_product_stats_customer_product" UNIQUE');
+        expect(ddl).toContain('CONSTRAINT "uq_outbox_events_event_id" UNIQUE ("event_id")');
         expect(ddl).not.toMatch(/IF NOT EXISTS|DROP TABLE|sequelize\.sync/i);
     });
 

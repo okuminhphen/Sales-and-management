@@ -24,7 +24,7 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
 
     async findBranch(orderId: EntityId): Promise<EntityId | null> {
         const row = (await this.persistence.sequelize.query<{ branchId: unknown }>(
-            "SELECT fulfillment_branch_id AS branchId FROM orders WHERE id = ?",
+            "SELECT fulfillment_branch_id AS \"branchId\" FROM orders WHERE id = ?",
             { replacements: [orderId], type: QueryTypes.SELECT },
         ))[0];
         return row ? serializeDatabaseEntityId(row.branchId) : null;
@@ -43,8 +43,8 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
     private async cancelLocked(command: CancelOrderCommand, transaction: Transaction): Promise<CancelOrderResult> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
-            `SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus,
-                    fulfillment_type AS fulfillmentType, discount_amount AS discountAmount
+            `SELECT fulfillment_branch_id AS "branchId", status, fulfillment_status AS "fulfillmentStatus",
+                    fulfillment_type AS "fulfillmentType", discount_amount AS "discountAmount"
              FROM orders WHERE id = ? FOR UPDATE`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -59,7 +59,7 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
             || order.fulfillmentType !== "store_pickup") reject("order_not_cancellable");
         // Immutable redemption FK lookup, then order -> voucher -> payment -> inventory.
         const redemption = (await sql.query<{ voucherId: unknown }>(
-            "SELECT voucher_id AS voucherId FROM voucher_redemptions WHERE order_id = ?",
+            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE order_id = ?",
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (redemption) await sql.query("SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
@@ -68,7 +68,7 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
             `SELECT status, provider,
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         );
@@ -81,7 +81,7 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
         );
         if (refunds.some((refund) => !["failed", "cancelled"].includes(refund.status))) reject("payment_unresolved");
         const reservations = await sql.query<{ id: unknown; itemId: unknown; status: string }>(
-            `SELECT r.id, r.order_item_id AS itemId, r.status FROM inventory_reservations r
+            `SELECT r.id, r.order_item_id AS "itemId", r.status FROM inventory_reservations r
              JOIN order_items oi ON oi.id = r.order_item_id
              WHERE oi.order_id = ? ORDER BY r.inventory_id ASC, r.id ASC`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
@@ -98,8 +98,8 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
         }
         await sql.query(
             `UPDATE orders SET status = 'cancelled', fulfillment_status = 'cancelled',
-                cancelled_at = UTC_TIMESTAMP(3), cancelled_by_account_id = ?,
-                cancellation_reason = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?`,
+                cancelled_at = statement_timestamp(), cancelled_by_account_id = ?,
+                cancellation_reason = ?, updated_at = statement_timestamp() WHERE id = ?`,
             { replacements: [command.actorAccountId, command.reason, command.orderId], transaction },
         );
         const voucher = await new SequelizeVoucherTransitionV2Repository(this.persistence, transaction)
@@ -120,14 +120,14 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
         await sql.query(
             `INSERT INTO order_status_history (order_id, from_status, to_status,
                 from_fulfillment_status, to_fulfillment_status, changed_by_account_id, note, changed_at)
-             VALUES (?, 'pending', 'cancelled', 'unfulfilled', 'cancelled', ?, ?, UTC_TIMESTAMP(3))`,
+             VALUES (?, 'pending', 'cancelled', 'unfulfilled', 'cancelled', ?, ?, statement_timestamp())`,
             { replacements: [command.orderId, command.actorAccountId, command.reason], transaction },
         );
         await sql.query(
             `INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
-             VALUES (?, 'commerce.order.cancelled', 'order', ?, ?, UTC_TIMESTAMP(3),
-                UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'commerce.order.cancelled', 'order', ?, ?, statement_timestamp(),
+                statement_timestamp(), statement_timestamp())`,
             { replacements: [randomUUID(), command.orderId,
                 JSON.stringify({ orderId: command.orderId, branchId: command.branchId })], transaction },
         );

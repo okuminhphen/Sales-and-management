@@ -1,6 +1,7 @@
 # Review code toàn dự án: 2026-12-17
 
 Phạm vi: `apps/api`, `apps/web`, `apps/ai-service` trên nhánh `develop` (kể cả thay đổi chưa commit).
+Review theo luồng nghiệp vụ: [business-review-2026-12-17](business-review-2026-12-17.md).
 Kết quả gốc trước khi sửa: typecheck pass, API unit 553/553, Web 595/595.
 Sau khi sửa: typecheck pass, API unit 558/558 (thêm 5 test).
 

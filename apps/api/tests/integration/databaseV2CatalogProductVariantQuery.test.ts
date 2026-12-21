@@ -9,7 +9,7 @@ import { SequelizeCatalogProductVariantV2Repository } from "../../src/modules/ca
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -17,11 +17,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on MyS
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -33,13 +32,13 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on MyS
 
     it("returns active variants for an active product without exposing SKU or stock", async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-        const categoryCode = `CAT_VARIANT_${suffix}`;
+        const categoryCode = `CAT_VARIANT_${suffix.toUpperCase()}`;
         const categorySlug = `cat-variant-${suffix}`;
         const productSlug = `variant-product-${suffix}`;
         const firstSizeName = `AAA ${suffix}`;
         const inactiveSizeName = `ZZZ ${suffix}`;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())",
             { replacements: [categoryCode, "Variant test category", categorySlug], type: QueryTypes.INSERT },
         );
         const categories = await sequelize.query<{ id: string }>(
@@ -47,7 +46,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on MyS
             { replacements: [categoryCode], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [categories[0]!.id, "Variant test product", productSlug, "1000.0000"], type: QueryTypes.INSERT },
         );
         const products = await sequelize.query<{ id: string }>(
@@ -56,7 +55,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on MyS
         );
         const productId = products[0]!.id;
         await sequelize.query(
-            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
             { replacements: [firstSizeName, inactiveSizeName], type: QueryTypes.INSERT },
         );
         const sizes = await sequelize.query<{ id: string; name: string }>(
@@ -66,11 +65,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on MyS
         const activeSizeId = sizes.find((size) => size.name === firstSizeName)!.id;
         const inactiveSizeId = sizes.find((size) => size.name === inactiveSizeName)!.id;
         await sequelize.query(
-            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, ?, ?, 'inactive', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())",
             {
                 replacements: [
-                    productId, activeSizeId, `ACTIVE-${suffix}`,
-                    productId, inactiveSizeId, `INACTIVE-${suffix}`,
+                    productId, activeSizeId, `ACTIVE-${suffix.toUpperCase()}`,
+                    productId, inactiveSizeId, `INACTIVE-${suffix.toUpperCase()}`,
                 ],
                 type: QueryTypes.INSERT,
             },

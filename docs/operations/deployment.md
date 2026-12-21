@@ -11,7 +11,7 @@ gồm ba image độc lập:
 | `sales-api` | Node.js REST + Socket.IO | qua reverse proxy |
 | `sales-ai` | FastAPI chat/recommendation | private, chỉ API gọi |
 
-MySQL, Redis, Qdrant và RabbitMQ là hạ tầng riêng. `compose.yml` chỉ giúp rehearsal nhiều
+PostgreSQL, Redis, Qdrant và RabbitMQ là hạ tầng riêng. `compose.yml` chỉ giúp rehearsal nhiều
 container.
 
 ## Topology khuyến nghị
@@ -19,7 +19,7 @@ container.
 - Web là immutable static assets sau CDN/Nginx.
 - API là stateless container; file upload phải lưu Cloudinary/object storage.
 - AI deploy độc lập để scale CPU/RAM và release không ảnh hưởng API.
-- Production dùng managed MySQL/Redis có backup, replication, TLS và monitoring. Khi bật
+- Production dùng managed PostgreSQL/Redis có backup, replication, TLS và monitoring. Khi bật
   semantic search hoặc worker, dùng Qdrant/RabbitMQ managed hoặc cluster riêng; không public
   các cổng này ra Internet.
 - Reverse proxy `/api`, `/uploads`, `/socket.io` về API để giữ same-origin.
@@ -65,10 +65,10 @@ Thay `api` bằng `web` hoặc `ai-service`. Database migration là release job 
 chạy tự động khi API startup. Image API phải chạy `node dist/database/v2/migrate.js up` bằng
 job có credential riêng trước khi rollout API phụ thuộc schema mới.
 
-Ví dụ job dùng chính image/credential của service API; target phải khớp `MYSQL_DATABASE`:
+Ví dụ job dùng chính image/credential của service API; target phải khớp `DATABASE_NAME`:
 
 ```powershell
-$database = 'sale_and_managements_db' # phải giống MYSQL_DATABASE trong secret/env production
+$database = 'sale_and_managements_db' # phải giống DATABASE_NAME trong secret/env production
 docker compose --env-file .env.production -f compose.production.yml run --rm `
   -e V2_MIGRATIONS_ENABLED=true `
   -e V2_MIGRATIONS_TARGET_DATABASE=$database `
@@ -82,12 +82,12 @@ thường xuyên. Seed super-admin là bootstrap có kiểm soát, không phải
 
 - Publish `apps/web/dist` lên CDN/static hosting hoặc chạy web image.
 - Chạy API và AI thành hai service; chỉ public API, AI ở private network.
-- Dùng managed MySQL/Redis và edge routing cho `/api`, `/socket.io`.
+- Dùng managed PostgreSQL/Redis và edge routing cho `/api`, `/socket.io`.
 - Pipeline nên trigger theo path để thay đổi web không redeploy AI.
 
 ## Thứ tự release
 
-1. Backup MySQL và kiểm thử restore; rehearsal forward migration V2 trên bản sao production.
+1. Backup PostgreSQL và kiểm thử restore; rehearsal forward migration V2 trên bản sao production.
    Fresh local cutover không thay thế audit hoặc migration dữ liệu thật.
 2. Chạy typecheck, unit/integration test và build trong CI.
 3. Chạy backward-compatible migration V2 bằng job riêng; xác nhận checksum và zero pending.

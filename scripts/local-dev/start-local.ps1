@@ -110,12 +110,12 @@ try {
 
     if ($CheckOnly) {
         & node.exe (Join-Path $PSScriptRoot "check-database.cjs")
-        if ($LASTEXITCODE -ne 0) { throw "Ket noi MySQL that bai. Kiem tra cong publish Docker va MYSQL_PORT trong .env." }
+        if ($LASTEXITCODE -ne 0) { throw "Ket noi PostgreSQL that bai. Kiem tra cong publish Docker va DATABASE_PORT trong .env." }
         Write-Host "Preflight PASS: .env, dependency, Docker va cac cong deu san sang." -ForegroundColor Green
         exit 0
     }
 
-    Write-Host "Khoi dong MySQL, Redis, Qdrant va RabbitMQ..." -ForegroundColor Cyan
+    Write-Host "Khoi dong PostgreSQL, Redis, Qdrant va RabbitMQ..." -ForegroundColor Cyan
     & npm.cmd run infra:up
     if ($LASTEXITCODE -ne 0) { throw "Khong khoi dong duoc Docker infrastructure." }
 
@@ -125,7 +125,7 @@ try {
         if ($LASTEXITCODE -eq 0) { $databaseReady = $true; break }
         Start-Sleep -Seconds 2
     }
-    if (-not $databaseReady) { throw "MySQL chua san sang. Kiem tra MYSQL_HOST/MYSQL_PORT va database trong .env." }
+    if (-not $databaseReady) { throw "PostgreSQL chua san sang. Kiem tra DATABASE_HOST/DATABASE_PORT va database trong .env." }
 
     $shellCommand = Get-Command "pwsh.exe" -ErrorAction SilentlyContinue
     $shellExecutable = if ($shellCommand) { $shellCommand.Source } else { "powershell.exe" }

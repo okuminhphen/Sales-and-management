@@ -8,7 +8,7 @@ import { SequelizeOutboxPublisherV2Repository } from "../modules/outbox/persiste
 import { logger } from "../observability/logger.js";
 
 const workerEnv = parseWorkerEnv(process.env, "outbox");
-const sequelize = createV2Sequelize(workerEnv.MYSQL_DATABASE, workerEnv);
+const sequelize = createV2Sequelize(workerEnv.DATABASE_NAME, workerEnv);
 const wait = (milliseconds: number): Promise<void> =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
 let stopping = false;

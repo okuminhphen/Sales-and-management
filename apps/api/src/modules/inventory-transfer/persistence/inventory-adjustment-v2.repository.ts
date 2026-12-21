@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { createHash } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -25,7 +26,7 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
             return await this.persistence.inTransaction((transaction) => this.adjustLocked(input, transaction));
         } catch (error) {
             const code = (error as { parent?: { code?: string } })?.parent?.code;
-            if (code === "ER_DUP_ENTRY") return { kind: "idempotency_conflict" };
+            if (code === "23505") return { kind: "idempotency_conflict" };
             throw error;
         }
     }
@@ -38,7 +39,7 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
         if (inventories.length === 0 && input.quantityDelta < 0) return { kind: "insufficient_stock" };
         if (inventories.length === 0) {
             await this.persistence.sequelize.query(
-                "INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE id = id",
+                "INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON CONFLICT (branch_id, product_variant_id) DO NOTHING",
                 { replacements, transaction },
             );
             inventories = await this.persistence.sequelize.query<InventoryRow>(inventorySql,
@@ -61,7 +62,7 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
         if (reserved > stock) throw new Error("Active holds exceed physical stock.");
 
         const previous = await this.persistence.sequelize.query<MovementRow>(
-            "SELECT id, branch_id AS branchId, product_variant_id AS variantId, quantity_delta AS quantityDelta, balance_after AS balanceAfter, reason, created_by_account_id AS actorAccountId, reference_type AS referenceType FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE",
+            "SELECT id, branch_id AS \"branchId\", product_variant_id AS \"variantId\", quantity_delta AS \"quantityDelta\", balance_after AS \"balanceAfter\", reason, created_by_account_id AS \"actorAccountId\", reference_type AS \"referenceType\" FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE",
             { replacements: [input.idempotencyKey], transaction, type: QueryTypes.SELECT },
         );
         if (previous[0]) {
@@ -84,11 +85,11 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
             { replacements: [balanceAfter, inventoryId], transaction },
         );
         const referenceId = createHash("sha256").update(input.idempotencyKey).digest("hex");
-        const [id] = await this.persistence.sequelize.query(
-            "INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after, reason, reference_type, reference_id, idempotency_key, created_by_account_id, occurred_at, created_at) VALUES (?, ?, ?, ?, ?, 'manual_adjustment', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const id = insertedId(await this.persistence.sequelize.query(
+            "INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after, reason, reference_type, reference_id, idempotency_key, created_by_account_id, occurred_at, created_at) VALUES (?, ?, ?, ?, ?, 'manual_adjustment', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id",
             { replacements: [input.branchId, input.variantId, input.quantityDelta, balanceAfter,
                 input.reason, referenceId, input.idempotencyKey, input.actorAccountId], transaction, type: QueryTypes.INSERT },
-        );
+        ));
         return { kind: "adjusted", movementId: serializeDatabaseEntityId(id), balanceAfter };
     }
 }

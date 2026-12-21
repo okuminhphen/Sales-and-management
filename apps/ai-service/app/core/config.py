@@ -15,11 +15,11 @@ class Settings(BaseSettings):
     app_name: str = "sales-ai-service"
     app_env: str = Field(default="development", alias="NODE_ENV")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
-    mysql_host: str = Field(default="localhost", alias="MYSQL_HOST")
-    mysql_port: int = Field(default=3306, alias="MYSQL_PORT")
-    mysql_database: str = Field(default="sale_and_managements_db", alias="MYSQL_DATABASE")
-    mysql_user: str = Field(default="root", alias="MYSQL_USER")
-    mysql_password: str = Field(default="", alias="MYSQL_PASSWORD")
+    database_host: str = Field(default="localhost", alias="DATABASE_HOST")
+    database_port: int = Field(default=5432, alias="DATABASE_PORT")
+    database_name: str = Field(default="sale_and_managements_db", alias="DATABASE_NAME")
+    database_user: str = Field(default="postgres", alias="DATABASE_USER")
+    database_password: str = Field(default="", alias="DATABASE_PASSWORD")
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
     gemini_embedding_model: str = Field(
@@ -41,11 +41,11 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        user = quote_plus(self.mysql_user)
-        password = quote_plus(self.mysql_password)
+        user = quote_plus(self.database_user)
+        password = quote_plus(self.database_password)
         return (
-            f"mysql+asyncmy://{user}:{password}@{self.mysql_host}:"
-            f"{self.mysql_port}/{self.mysql_database}?charset=utf8mb4"
+            f"postgresql+asyncpg://{user}:{password}@{self.database_host}:"
+            f"{self.database_port}/{quote_plus(self.database_name)}"
         )
 
 

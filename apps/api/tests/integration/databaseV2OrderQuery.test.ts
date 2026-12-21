@@ -14,7 +14,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: OrderQueryV2Service;
     const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -29,9 +29,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on MySQL", ()
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         service = new OrderQueryV2Service({ repository:
@@ -43,15 +42,15 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on MySQL", ()
         const branchIds: string[] = [];
         const customerIds: string[] = [];
         for (const label of ["A", "B"]) {
-            const code = `OQ-${label}-${suffix}`;
+            const code = `OQ-${label}-${suffix}`.toUpperCase();
             await sequelize.query(
-                "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, ?, 'Test', 'branch', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+                "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, ?, 'Test', 'branch', statement_timestamp(), statement_timestamp())",
                 { replacements: [code, `Order query ${label}`] },
             );
             branchIds.push((await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [code])).id);
             const name = `Order query customer ${label} ${suffix}`;
             await sequelize.query(
-                "INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+                "INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, 'active', 0, statement_timestamp(), statement_timestamp())",
                 { replacements: [name] },
             );
             customerIds.push((await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [name])).id);
@@ -68,7 +67,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on MySQL", ()
                     subtotal_amount, discount_amount, shipping_fee, total_amount,
                     customer_name, placed_at, created_at, updated_at)
                  VALUES (?, ?, ?, ?, 'online', ?, 'unfulfilled', 'pending', 'VND',
-                    '25.0000', '0.0000', '0.0000', '25.0000', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                    '25.0000', '0.0000', '0.0000', '25.0000', ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
                 { replacements: [key, key, customerId, branchId, fulfillmentType, `Buyer ${index}`] },
             );
             const orderId = (await one<{ id: string }>("SELECT id FROM orders WHERE checkout_key = ?", [key])).id;
@@ -78,7 +77,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on MySQL", ()
                     sku_snapshot, product_name_snapshot, size_name_snapshot, image_snapshot, unit_price,
                     discount_amount, quantity, line_total, created_at)
                  VALUES (?, NULL, NULL, ?, 'Snapshot product', 'M', ?, '25.0000', '0.0000', 1,
-                    '25.0000', UTC_TIMESTAMP(3))`,
+                    '25.0000', statement_timestamp())`,
                 { replacements: [orderId, `SKU-${index}-${suffix}`, JSON.stringify([`/snapshot-${index}.jpg`])] },
             );
         }
@@ -88,7 +87,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on MySQL", ()
                 created_at, updated_at)
              VALUES (?, 'test-carrier', ?, 'TRACK-ORDER-QUERY', 'Recipient', '0900000000',
                 'Private delivery address', 'shipping', '12.0000', '25.0000',
-                UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                statement_timestamp(), statement_timestamp())`,
             { replacements: [createdIds[2], `shipment-order-query-${suffix}`] },
         );
         const owner: V2AccessContext = {

@@ -15,7 +15,7 @@ const superAdmin = {
     password: "test-only-role-management-seed-password",
 };
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -23,11 +23,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on MySQL", () 
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -53,7 +52,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on MySQL", () 
             repository: new SequelizeRoleManagementV2Repository(persistence),
         });
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
-        const code = `ANALYTICS_${suffix}`;
+        const code = `ANALYTICS_${suffix.toUpperCase()}`;
         const created = await service.createRole(actor, {
             code,
             name: "Analytics viewer",
@@ -88,7 +87,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on MySQL", () 
 
         const accountEmail = `role-recipient-${suffix.toLowerCase()}@example.test`;
         await sequelize.query(
-            "INSERT INTO accounts (email, password_hash, status, created_at, updated_at) VALUES (?, NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO accounts (email, password_hash, status, created_at, updated_at) VALUES (?, NULL, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [accountEmail], type: QueryTypes.INSERT },
         );
         const accountRows = await sequelize.query<{ id: string }>(
@@ -96,7 +95,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on MySQL", () 
             { replacements: [accountEmail], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, assigned_by_account_id, assigned_at) VALUES (?, ?, 'global', 'GLOBAL', NULL, ?, UTC_TIMESTAMP(3))",
+            "INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, assigned_by_account_id, assigned_at) VALUES (?, ?, 'global', 'GLOBAL', NULL, ?, statement_timestamp())",
             {
                 replacements: [accountRows[0]!.id, created.role.id, actor.accountId],
                 type: QueryTypes.INSERT,
@@ -106,15 +105,15 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on MySQL", () 
         // account with no active employee profile.
         await expect(contexts.findActiveByAccountId(accountRows[0]!.id)).resolves.toBeNull();
         await sequelize.query(
-            "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Role test branch', 'Test address', 'branch', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`ROLE_${suffix}`] },
+            "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Role test branch', 'Test address', 'branch', statement_timestamp(), statement_timestamp())",
+            { replacements: [`ROLE_${suffix.toUpperCase()}`] },
         );
         const branchRows = await sequelize.query<{ id: string }>(
-            "SELECT id FROM branches WHERE code = ?", { replacements: [`ROLE_${suffix}`], type: QueryTypes.SELECT },
+            "SELECT id FROM branches WHERE code = ?", { replacements: [`ROLE_${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO employees (account_id, branch_id, code, full_name, status, created_at, updated_at) VALUES (?, ?, ?, 'Role recipient', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [accountRows[0]!.id, branchRows[0]!.id, `EMP_${suffix}`] },
+            "INSERT INTO employees (account_id, branch_id, code, full_name, status, created_at, updated_at) VALUES (?, ?, ?, 'Role recipient', 'active', statement_timestamp(), statement_timestamp())",
+            { replacements: [accountRows[0]!.id, branchRows[0]!.id, `EMP_${suffix.toUpperCase()}`] },
         );
         await expect(contexts.findActiveByAccountId(accountRows[0]!.id)).resolves.toMatchObject({
             grants: [{

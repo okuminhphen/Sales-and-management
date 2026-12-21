@@ -76,7 +76,7 @@ hành, P1 quan trọng, P2 có thì tốt.
 
 | Nhóm | Yêu cầu |
 | --- | --- |
-| Bảo mật | JWT HS256 15 phút trong cookie `httpOnly`; phân quyền đọc lại từ DB mỗi request; DTO Zod `.strict()`; rate limit Redis cho auth, chat, địa chỉ; không log PII/secret. Chi tiết: [security](../quality/security.md) |
+| Bảo mật | JWT HS256 15 phút gửi qua header `Authorization` (web lưu `sessionStorage`); phân quyền đọc lại từ DB mỗi request; DTO Zod `.strict()`; rate limit Redis cho auth, chat, địa chỉ; không log PII/secret. Chi tiết: [security](../quality/security.md) |
 | Toàn vẹn dữ liệu | Tiền `DECIMAL(19,4)`, ID `BIGINT` serialize chuỗi; mutation đơn/kho/thanh toán dùng transaction, row lock, idempotency key; event qua transactional outbox |
 | Hiệu năng | API p95 < 300 ms cho đọc catalog; chat AI timeout `AI_SERVICE_TIMEOUT_MS` (mặc định 10 s); upload tối đa 1 MB JSON |
 | Sẵn sàng | Web/API/AI/worker scale độc lập; API fail-closed khi schema sai revision |

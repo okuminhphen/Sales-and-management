@@ -1,3 +1,4 @@
+import { col, fn, where } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeEntityId } from "../../../shared/contracts/database-scalars.js";
 import type {
@@ -20,7 +21,10 @@ export class SequelizeBackofficeAuthV2Repository implements BackofficeAuthV2Repo
         // The bootstrap SUPER_ADMIN is seeded with email and no username.
         // Accept an email identifier without ever resolving authorization by email.
         const account = await this.account.findOne({
-            where: username.includes("@") ? { email: username.trim().toLowerCase() } : { username },
+            // Usernames are unique case-insensitively (uq_accounts_username on lower(username)).
+            where: username.includes("@")
+                ? { email: username.trim().toLowerCase() }
+                : where(fn("lower", col("username")), username.toLowerCase()),
         });
         if (!account) return null;
 

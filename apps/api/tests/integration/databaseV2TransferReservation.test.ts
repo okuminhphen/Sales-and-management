@@ -1,3 +1,4 @@
+import { insertedId } from "../../src/database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, Sequelize } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -11,15 +12,14 @@ import { SequelizeInventoryTransferReleaseV2Repository } from "../../src/modules
 import { SequelizeInventoryTransferReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-transfer-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer reservation on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer reservation on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: InventoryTransferReservationV2Service;
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw Error("An explicit _test database is required.");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         service = new InventoryTransferReservationV2Service({ repository:
@@ -28,24 +28,24 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
     afterAll(async () => { await sequelize?.close(); });
 
     const insert = async (sql: string, replacements: unknown[]): Promise<string> => {
-        const [id] = await sequelize.query(sql, { replacements, type: QueryTypes.INSERT });
+        const id = insertedId(await sequelize.query(sql + " RETURNING id", { replacements, type: QueryTypes.INSERT }));
         return String(id);
     };
     const fixture = async (stock: number) => {
         const token = randomUUID().replace(/-/g, "").slice(0, 12);
-        const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`transfer-${token}@example.invalid`]);
-        const supplierId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Supplier', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TS-${token}`]);
-        const recipientId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Recipient', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TR-${token}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Transfer', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TC-${token}`, `tc-${token}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Transfer', ?, '100.0000', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [categoryId, `tp-${token}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TZ-${token}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [productId, sizeId, `TV-${token}`]);
-        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [supplierId, variantId, stock]);
-        const requestId = await insert("INSERT INTO stock_requests (code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (?, ?, ?, 'approved', ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TREQ-${token}`, recipientId, supplierId, accountId, accountId]);
-        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [requestId, variantId]);
+        const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`transfer-${token}@example.invalid`]);
+        const supplierId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())", [`TS-${token.toUpperCase()}`]);
+        const recipientId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Recipient', 'Test', statement_timestamp(), statement_timestamp())", [`TR-${token.toUpperCase()}`]);
+        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Transfer', ?, statement_timestamp(), statement_timestamp())", [`TC-${token.toUpperCase()}`, `tc-${token}`]);
+        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Transfer', ?, '100.0000', statement_timestamp(), statement_timestamp())", [categoryId, `tp-${token}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TZ-${token.toUpperCase()}`]);
+        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `TV-${token.toUpperCase()}`]);
+        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [supplierId, variantId, stock]);
+        const requestId = await insert("INSERT INTO stock_requests (code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (?, ?, ?, 'approved', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())", [`TREQ-${token.toUpperCase()}`, recipientId, supplierId, accountId, accountId]);
+        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [requestId, variantId]);
         const createTransferItem = async (number: number, status = "approved") => {
-            const receiptId = await insert("INSERT INTO transfer_receipts (stock_request_id, code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [requestId, `TREC-${number}-${token}`, supplierId, recipientId, status, accountId, accountId]);
-            return insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [receiptId, variantId]);
+            const receiptId = await insert("INSERT INTO transfer_receipts (stock_request_id, code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())", [requestId, `TREC-${number}-${token}`, supplierId, recipientId, status, accountId, accountId]);
+            return insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())", [receiptId, variantId]);
         };
         const firstItemId = await createTransferItem(1);
         const secondItemId = await createTransferItem(2);
@@ -138,7 +138,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const rows = await sequelize.query<{ stock: number; status: string; movements: string; actorId: string }>(
             `SELECT i.stock, r.status,
                     (SELECT COUNT(*) FROM inventory_movements m WHERE m.transfer_receipt_item_id = ? AND m.quantity_delta = -1 AND m.reference_type = 'transfer_receipt') AS movements,
-                    (SELECT created_by_account_id FROM inventory_movements m WHERE m.idempotency_key = ?) AS actorId
+                    (SELECT created_by_account_id FROM inventory_movements m WHERE m.idempotency_key = ?) AS "actorId"
              FROM inventories i JOIN inventory_reservations r ON r.inventory_id = i.id
              WHERE i.id = ? AND r.id = ?`,
             { replacements: [data.firstItemId, key, data.inventoryId, hold.reservationId], type: QueryTypes.SELECT });
@@ -278,7 +278,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             throw marker;
         })).rejects.toBe(marker);
         const rows = await sequelize.query<{ stockRows: string; movements: string }>(
-            `SELECT (SELECT COUNT(*) FROM inventories WHERE branch_id = ? AND product_variant_id = ?) AS stockRows,
+            `SELECT (SELECT COUNT(*) FROM inventories WHERE branch_id = ? AND product_variant_id = ?) AS "stockRows",
                     (SELECT COUNT(*) FROM inventory_movements WHERE idempotency_key = ?) AS movements`,
             { replacements: [data.recipientId, data.variantId, key], type: QueryTypes.SELECT });
         expect(rows[0]).toEqual({ stockRows: "0", movements: "0" });
@@ -325,7 +325,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect(await repository.releaseCancelledTransferItem(id)).toEqual({ kind: "released" });
         expect(await repository.releaseCancelledTransferItem(id)).toEqual({ kind: "replayed" });
         const rows = await sequelize.query<{ stock: number; status: string; releasedAt: Date | null }>(
-            "SELECT i.stock, r.status, r.released_at AS releasedAt FROM inventories i JOIN inventory_reservations r ON r.inventory_id = i.id WHERE r.id = ?",
+            "SELECT i.stock, r.status, r.released_at AS \"releasedAt\" FROM inventories i JOIN inventory_reservations r ON r.inventory_id = i.id WHERE r.id = ?",
             { replacements: [hold.reservationId], type: QueryTypes.SELECT });
         expect(rows[0]).toMatchObject({ stock: 1, status: "released" });
         expect(rows[0]?.releasedAt).not.toBeNull();

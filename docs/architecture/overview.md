@@ -5,20 +5,20 @@ Ngày cập nhật: 2026-12-17. Chi tiết từng phần: [backend](backend.md),
 ## Tổng quan
 
 HappyShop là modular monorepo nhưng có ba deployable độc lập: Web React, API
-Express/Socket.IO và AI FastAPI. MySQL là source of truth nghiệp vụ; Redis phục vụ rate
+Express/Socket.IO và AI FastAPI. PostgreSQL là source of truth nghiệp vụ; Redis phục vụ rate
 limit/cache/realtime; RabbitMQ vận chuyển sự kiện catalog đã commit; Qdrant là read-model
-vector có thể dựng lại từ MySQL.
+vector có thể dựng lại từ PostgreSQL.
 
 ```text
 Browser/CDN
   └─ Web React
-      ├─ REST + Socket.IO ──> API Express ──> Database V2/MySQL
+      ├─ REST + Socket.IO ──> API Express ──> Database V2/PostgreSQL
       │                              ├──────> Redis
       │                              └──────> RabbitMQ ──> AI index worker ──> Qdrant
-      └─ chat/recommendation ─> API BFF ───> AI FastAPI ──> Gemini/Qdrant/MySQL
+      └─ chat/recommendation ─> API BFF ───> AI FastAPI ──> Gemini/Qdrant/PostgreSQL
 ```
 
-Browser không gọi FastAPI, Gemini, MySQL hoặc Qdrant trực tiếp. API là trust boundary:
+Browser không gọi FastAPI, Gemini, PostgreSQL hoặc Qdrant trực tiếp. API là trust boundary:
 validate DTO, xác thực/ủy quyền bằng trạng thái đọc lại từ Database V2, rate limit, gắn
 `X-Request-ID`, áp timeout và chuẩn hóa lỗi upstream.
 
@@ -61,9 +61,9 @@ apps/
     application/          use case, ports và product mapper
       contracts/          validation, chat result, intent, answer, evidence, state, tool inputs
     domain/               Product/UserSignal; không HTTP serialization
-    infrastructure/       MySQL, Qdrant, Gemini adapters
+    infrastructure/       PostgreSQL, Qdrant, Gemini adapters
     scripts/              catalog sync và RabbitMQ consumer entry points
-infra/                    MySQL, Redis, Qdrant, RabbitMQ cho local/staging
+infra/                    PostgreSQL, Redis, Qdrant, RabbitMQ cho local/staging
 ```
 
 Không ép mọi module phải có đủ folder rỗng. Capability phức tạp dùng các layer trên; module
@@ -81,7 +81,7 @@ trong tests, không trong domain. HTTP/OpenAPI và các JSON Schema AG01 giữ n
 - **DIP/Ports and Adapters:** application phụ thuộc port; provider/ORM là adapter thay thế được.
 - **Composition root:** `routes/api-v2.ts` và `main.ts` là nơi wiring dependency, không service locator.
 - **Factory/DI:** app/router/use case nhận dependency để unit/integration test không cần listen port.
-- **Transactional outbox:** sự kiện chỉ được publish sau khi mutation MySQL commit.
+- **Transactional outbox:** sự kiện chỉ được publish sau khi mutation PostgreSQL commit.
 - **Fail closed:** schema sai, access context không hợp lệ hoặc dependency bắt buộc thiếu thì từ chối chạy/thao tác.
 - **Observability:** log JSON + request ID; không log body, token, OTP, mật khẩu hoặc API key.
 

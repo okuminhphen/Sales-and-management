@@ -1,3 +1,4 @@
+import { insertedId } from "../../src/database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, Sequelize } from "sequelize";
 import express from "express";
@@ -25,32 +26,31 @@ import { SequelizeTransferQueryV2Repository } from "../../src/modules/inventory-
 import { createTransferV2Router } from "../../src/modules/inventory-transfer/interfaces/http/transfer-v2.routes.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer approval on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer approval on PostgreSQL", () => {
     let sequelize: Sequelize;
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw Error("An explicit _test database is required.");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
     });
     afterAll(async () => { await sequelize?.close(); });
     const insert = async (sql: string, values: unknown[]): Promise<string> => {
-        const [id] = await sequelize.query(sql, { replacements: values, type: QueryTypes.INSERT });
+        const id = insertedId(await sequelize.query(sql + " RETURNING id", { replacements: values, type: QueryTypes.INSERT }));
         return String(id);
     };
     const fixture = async (stock: number) => {
         const token = randomUUID().replace(/-/g, "").slice(0, 12);
-        const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`transfer-${token}@example.invalid`]);
-        const requesterId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Requester', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-R-${token}`]);
-        const supplierId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Supplier', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-S-${token}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Transfer', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-C-${token}`, `ta-c-${token}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Transfer', ?, '100.0000', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [categoryId, `ta-p-${token}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-Z-${token}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [productId, sizeId, `TA-V-${token}`]);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [supplierId, variantId, stock]);
+        const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`transfer-${token}@example.invalid`]);
+        const requesterId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Requester', 'Test', statement_timestamp(), statement_timestamp())", [`TA-R-${token.toUpperCase()}`]);
+        const supplierId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())", [`TA-S-${token.toUpperCase()}`]);
+        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Transfer', ?, statement_timestamp(), statement_timestamp())", [`TA-C-${token.toUpperCase()}`, `ta-c-${token}`]);
+        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Transfer', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())", [categoryId, `ta-p-${token}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z-${token.toUpperCase()}`]);
+        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `TA-V-${token.toUpperCase()}`]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [supplierId, variantId, stock]);
         const persistence = createSalesV2Persistence(sequelize);
         const requestService = new StockRequestV2Service({ repository: new SequelizeStockRequestV2Repository(persistence) });
         const decisionService = new StockRequestDecisionV2Service({ repository: new SequelizeStockRequestDecisionV2Repository(persistence) });
@@ -114,7 +114,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const itemId = itemRows[0].id;
         const query = new TransferQueryV2Service({ repository: new SequelizeTransferQueryV2Repository(
             createSalesV2Persistence(sequelize)) });
-        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`http-approver-${data.token}@example.invalid`]);
+        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`http-approver-${data.token}@example.invalid`]);
         let context: V2AccessContext = { ...data.admin, grants: [{ roleCode: "SUPER_ADMIN",
             scope: { type: "global" }, permissions: ["transfer.read.branch", "transfer.manage.branch"] }] };
         const app = express();
@@ -155,9 +155,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect([first.kind, second.kind].sort()).toEqual(["approved", "transfer_already_processed"]);
         const rows = await sequelize.query<{ status: string; holdCount: string; stock: number; movementCount: string }>(
             `SELECT tr.status, (SELECT COUNT(*) FROM inventory_reservations ir JOIN transfer_receipt_items ti
-                    ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id AND ir.status = 'active') AS holdCount,
+                    ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id AND ir.status = 'active') AS "holdCount",
                     i.stock, (SELECT COUNT(*) FROM inventory_movements im JOIN transfer_receipt_items ti
-                    ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS movementCount
+                    ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS "movementCount"
              FROM transfer_receipts tr JOIN inventories i ON i.branch_id = tr.from_branch_id
              WHERE tr.id = ? AND i.product_variant_id = ?`,
             { replacements: [data.transferId, data.variantId], type: QueryTypes.SELECT });
@@ -170,8 +170,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const rows = await sequelize.query<{ status: string; holdCount: string; historyCount: string }>(
             `SELECT tr.status,
                     (SELECT COUNT(*) FROM inventory_reservations ir JOIN transfer_receipt_items ti
-                     ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS holdCount,
-                    (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = tr.id AND h.action = 'APPROVED') AS historyCount
+                     ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS "holdCount",
+                    (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = tr.id AND h.action = 'APPROVED') AS "historyCount"
              FROM transfer_receipts tr WHERE tr.id = ?`,
             { replacements: [data.transferId], type: QueryTypes.SELECT });
         expect(rows[0]).toEqual({ status: "pending", holdCount: "0", historyCount: "0" });
@@ -179,18 +179,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back an earlier successful item hold if a later item cannot be reserved", async () => {
         const data = await fixture(5);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-Z2-${data.token}`]);
-        const secondVariantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.productId, sizeId, `TA-V2-${data.token}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z2-${data.token}`]);
+        const secondVariantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [data.productId, sizeId, `TA-V2-${data.token}`]);
         const requestRows = await sequelize.query<{ requestId: string }>(
-            "SELECT stock_request_id AS requestId FROM transfer_receipts WHERE id = ?",
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [data.transferId], type: QueryTypes.SELECT });
-        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [requestRows[0].requestId, secondVariantId]);
-        await insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.transferId, secondVariantId]);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.supplierId, secondVariantId]);
+        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [requestRows[0].requestId, secondVariantId]);
+        await insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [data.transferId, secondVariantId]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 0, statement_timestamp(), statement_timestamp())", [data.supplierId, secondVariantId]);
         expect(await data.transferService.approve(data.admin, data.transferId)).toEqual({ kind: "insufficient_stock" });
         const rows = await sequelize.query<{ status: string; holdCount: string }>(
             `SELECT tr.status, (SELECT COUNT(*) FROM inventory_reservations ir JOIN transfer_receipt_items ti
-                ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS holdCount
+                ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS "holdCount"
              FROM transfer_receipts tr WHERE tr.id = ?`,
             { replacements: [data.transferId], type: QueryTypes.SELECT });
         expect(rows[0]).toEqual({ status: "pending", holdCount: "0" });
@@ -206,15 +206,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect([first.kind, second.kind].sort()).toEqual(["dispatched", "transfer_already_processed"]);
         const rows = await sequelize.query<{ status: string; sourceStock: number; destCount: string;
             consumedCount: string; movementCount: string }>(
-            `SELECT tr.status, src.stock AS sourceStock,
+            `SELECT tr.status, src.stock AS "sourceStock",
                     (SELECT COUNT(*) FROM inventories dst WHERE dst.branch_id = tr.to_branch_id
-                     AND dst.product_variant_id = ?) AS destCount,
+                     AND dst.product_variant_id = ?) AS "destCount",
                     (SELECT COUNT(*) FROM inventory_reservations ir JOIN transfer_receipt_items ti
                      ON ti.id = ir.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id
-                     AND ir.status = 'consumed') AS consumedCount,
+                     AND ir.status = 'consumed') AS "consumedCount",
                     (SELECT COUNT(*) FROM inventory_movements im JOIN transfer_receipt_items ti
                      ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id
-                     AND im.reason = 'transfer_dispatch') AS movementCount
+                     AND im.reason = 'transfer_dispatch') AS "movementCount"
              FROM transfer_receipts tr JOIN inventories src ON src.branch_id = tr.from_branch_id
              AND src.product_variant_id = ? WHERE tr.id = ?`,
             { replacements: [data.variantId, data.variantId, data.transferId], type: QueryTypes.SELECT });
@@ -224,22 +224,22 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back earlier source debits when a later transfer item cannot dispatch", async () => {
         const data = await fixture(5);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-Z3-${data.token}`]);
-        const secondVariantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.productId, sizeId, `TA-V3-${data.token}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z3-${data.token}`]);
+        const secondVariantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [data.productId, sizeId, `TA-V3-${data.token}`]);
         const requestRows = await sequelize.query<{ requestId: string }>(
-            "SELECT stock_request_id AS requestId FROM transfer_receipts WHERE id = ?",
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [data.transferId], type: QueryTypes.SELECT });
-        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [requestRows[0].requestId, secondVariantId]);
-        const secondItemId = await insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.transferId, secondVariantId]);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.supplierId, secondVariantId]);
+        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [requestRows[0].requestId, secondVariantId]);
+        const secondItemId = await insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [data.transferId, secondVariantId]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, statement_timestamp(), statement_timestamp())", [data.supplierId, secondVariantId]);
         expect((await data.transferService.approve(data.admin, data.transferId)).kind).toBe("approved");
-        await sequelize.query("UPDATE inventory_reservations SET status = 'released', released_at = UTC_TIMESTAMP(3) WHERE transfer_receipt_item_id = ?", {
+        await sequelize.query("UPDATE inventory_reservations SET status = 'released', released_at = statement_timestamp() WHERE transfer_receipt_item_id = ?", {
             replacements: [secondItemId] });
         expect(await data.dispatchService.dispatch(data.admin, data.transferId)).toEqual({ kind: "transfer_conflict" });
         const rows = await sequelize.query<{ status: string; stock: number; movementCount: string }>(
             `SELECT tr.status, i.stock,
                     (SELECT COUNT(*) FROM inventory_movements im JOIN transfer_receipt_items ti
-                     ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS movementCount
+                     ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS "movementCount"
              FROM transfer_receipts tr JOIN inventories i ON i.branch_id = tr.from_branch_id
              AND i.product_variant_id = ? WHERE tr.id = ?`,
             { replacements: [data.variantId, data.transferId], type: QueryTypes.SELECT });
@@ -258,11 +258,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect([first.kind, second.kind].sort()).toEqual(["cancelled", "transfer_already_processed"]);
         const rows = await sequelize.query<{ status: string; holdStatus: string; stock: number;
             movementCount: string; historyCount: string }>(
-            `SELECT tr.status, ir.status AS holdStatus, i.stock,
+            `SELECT tr.status, ir.status AS "holdStatus", i.stock,
                     (SELECT COUNT(*) FROM inventory_movements im JOIN transfer_receipt_items ti
-                     ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS movementCount,
+                     ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id) AS "movementCount",
                     (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = tr.id
-                     AND h.action = 'CANCELLED') AS historyCount
+                     AND h.action = 'CANCELLED') AS "historyCount"
              FROM transfer_receipts tr JOIN transfer_receipt_items ti ON ti.transfer_receipt_id = tr.id
              JOIN inventory_reservations ir ON ir.transfer_receipt_item_id = ti.id
              JOIN inventories i ON i.branch_id = tr.from_branch_id AND i.product_variant_id = ti.product_variant_id
@@ -307,11 +307,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             .toEqual({ kind: "transfer_already_processed" });
         const state = await sequelize.query<{ status: string; sourceStock: number; destinationStock: number;
             movementCount: string; historyCount: string }>(
-            `SELECT tr.status, src.stock AS sourceStock, dst.stock AS destinationStock,
+            `SELECT tr.status, src.stock AS "sourceStock", dst.stock AS "destinationStock",
                     (SELECT COUNT(*) FROM inventory_movements im WHERE im.transfer_receipt_item_id = ?
-                     AND im.reason = 'transfer_receive') AS movementCount,
+                     AND im.reason = 'transfer_receive') AS "movementCount",
                     (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = tr.id
-                     AND h.action = 'COMPLETED') AS historyCount
+                     AND h.action = 'COMPLETED') AS "historyCount"
              FROM transfer_receipts tr JOIN inventories src ON src.branch_id = tr.from_branch_id
              AND src.product_variant_id = ? JOIN inventories dst ON dst.branch_id = tr.to_branch_id
              AND dst.product_variant_id = ? WHERE tr.id = ?`,
@@ -332,7 +332,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             .toEqual({ kind: "discrepancy_requires_approval" });
         const state = await sequelize.query<{ status: string; destinationCount: string }>(
             `SELECT tr.status, (SELECT COUNT(*) FROM inventories i WHERE i.branch_id = tr.to_branch_id
-                AND i.product_variant_id = ?) AS destinationCount
+                AND i.product_variant_id = ?) AS "destinationCount"
              FROM transfer_receipts tr WHERE tr.id = ?`,
             { replacements: [data.variantId, data.transferId], type: QueryTypes.SELECT });
         expect(state[0]).toEqual({ status: "in_transit", destinationCount: "0" });
@@ -340,15 +340,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back all destination credits if a later item would overflow stock", async () => {
         const data = await fixture(5);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`TA-Z4-${data.token}`]);
-        const secondVariantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.productId, sizeId, `TA-V4-${data.token}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z4-${data.token}`]);
+        const secondVariantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [data.productId, sizeId, `TA-V4-${data.token}`]);
         const requestRows = await sequelize.query<{ requestId: string }>(
-            "SELECT stock_request_id AS requestId FROM transfer_receipts WHERE id = ?",
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [data.transferId], type: QueryTypes.SELECT });
-        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [requestRows[0].requestId, secondVariantId]);
-        const secondItemId = await insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.transferId, secondVariantId]);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.supplierId, secondVariantId]);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 2147483647, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.requesterId, secondVariantId]);
+        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [requestRows[0].requestId, secondVariantId]);
+        const secondItemId = await insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [data.transferId, secondVariantId]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, statement_timestamp(), statement_timestamp())", [data.supplierId, secondVariantId]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 2147483647, statement_timestamp(), statement_timestamp())", [data.requesterId, secondVariantId]);
         expect((await data.transferService.approve(data.admin, data.transferId)).kind).toBe("approved");
         expect((await data.dispatchService.dispatch(data.admin, data.transferId)).kind).toBe("dispatched");
         const firstRows = await sequelize.query<{ id: string }>(
@@ -360,10 +360,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         ])).toEqual({ kind: "transfer_unavailable" });
         const state = await sequelize.query<{ status: string; destinationCount: string; movementCount: string }>(
             `SELECT tr.status, (SELECT COUNT(*) FROM inventories i WHERE i.branch_id = tr.to_branch_id
-                AND i.product_variant_id = ?) AS destinationCount,
+                AND i.product_variant_id = ?) AS "destinationCount",
                 (SELECT COUNT(*) FROM inventory_movements im JOIN transfer_receipt_items ti
                  ON ti.id = im.transfer_receipt_item_id WHERE ti.transfer_receipt_id = tr.id
-                 AND im.reason = 'transfer_receive') AS movementCount
+                 AND im.reason = 'transfer_receive') AS "movementCount"
              FROM transfer_receipts tr WHERE tr.id = ?`,
             { replacements: [data.variantId, data.transferId], type: QueryTypes.SELECT });
         expect(state[0]).toEqual({ status: "in_transit", destinationCount: "0", movementCount: "0" });
@@ -387,9 +387,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const state = await sequelize.query<{ status: string; received: number; lost: number; note: string;
             recordedBy: string; destinationCount: string }>(
             `SELECT tr.status, ti.received_quantity AS received, ti.lost_quantity AS lost,
-                    h.note, h.performed_by_account_id AS recordedBy,
+                    h.note, h.performed_by_account_id AS "recordedBy",
                     (SELECT COUNT(*) FROM inventories i WHERE i.branch_id = tr.to_branch_id
-                     AND i.product_variant_id = ti.product_variant_id) AS destinationCount
+                     AND i.product_variant_id = ti.product_variant_id) AS "destinationCount"
              FROM transfer_receipts tr JOIN transfer_receipt_items ti ON ti.transfer_receipt_id = tr.id
              JOIN transfer_history h ON h.transfer_receipt_id = tr.id AND h.action = 'RECEIPT_RECORDED'
              WHERE tr.id = ?`,
@@ -416,7 +416,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             destinationMovements: string }>(
             `SELECT tr.status, ti.received_quantity AS received, ti.lost_quantity AS lost,
                     (SELECT COUNT(*) FROM inventory_movements im WHERE im.transfer_receipt_item_id = ti.id
-                     AND im.reason = 'transfer_receive') AS destinationMovements
+                     AND im.reason = 'transfer_receive') AS "destinationMovements"
              FROM transfer_receipts tr JOIN transfer_receipt_items ti ON ti.transfer_receipt_id = tr.id
              WHERE tr.id = ?`,
             { replacements: [data.transferId], type: QueryTypes.SELECT });
@@ -436,7 +436,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             "One unit missing")).toEqual({ kind: "recorded" });
         expect(await data.discrepancyService.approve(data.admin, data.transferId, "Approved loss"))
             .toEqual({ kind: "separation_of_duties" });
-        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`approver-${data.token}@example.invalid`]);
+        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`approver-${data.token}@example.invalid`]);
         const approver: V2AccessContext = { ...data.admin, accountId: approverId };
         expect(await data.discrepancyService.approve(approver, data.transferId, "Approved loss"))
             .toEqual({ kind: "completed", transferReceiptId: data.transferId });
@@ -444,10 +444,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             .toEqual({ kind: "transfer_already_processed" });
         const state = await sequelize.query<{ status: string; sourceStock: number; destinationStock: number;
             movementCount: string; approvedBy: string; note: string }>(
-            `SELECT tr.status, src.stock AS sourceStock, dst.stock AS destinationStock,
+            `SELECT tr.status, src.stock AS "sourceStock", dst.stock AS "destinationStock",
                     (SELECT COUNT(*) FROM inventory_movements im WHERE im.transfer_receipt_item_id = ?
-                     AND im.reason = 'transfer_receive') AS movementCount,
-                    h.performed_by_account_id AS approvedBy, h.note
+                     AND im.reason = 'transfer_receive') AS "movementCount",
+                    h.performed_by_account_id AS "approvedBy", h.note
              FROM transfer_receipts tr JOIN inventories src ON src.branch_id = tr.from_branch_id
              AND src.product_variant_id = ? JOIN inventories dst ON dst.branch_id = tr.to_branch_id
              AND dst.product_variant_id = ? JOIN transfer_history h ON h.transfer_receipt_id = tr.id
@@ -467,14 +467,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect(await data.discrepancyService.record(data.admin, data.transferId,
             [{ itemId: items[0].id, receivedQuantity: 0, lostQuantity: 3, nonSellableQuantity: 0 }],
             "Entire parcel lost")).toEqual({ kind: "recorded" });
-        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`approver-zero-${data.token}@example.invalid`]);
+        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`approver-zero-${data.token}@example.invalid`]);
         expect(await data.discrepancyService.approve({ ...data.admin, accountId: approverId },
             data.transferId, "Loss confirmed")).toEqual({ kind: "completed", transferReceiptId: data.transferId });
         const rows = await sequelize.query<{ status: string; destinationCount: string; receiveMovementCount: string }>(
             `SELECT tr.status, (SELECT COUNT(*) FROM inventories i WHERE i.branch_id = tr.to_branch_id
-                AND i.product_variant_id = ?) AS destinationCount,
+                AND i.product_variant_id = ?) AS "destinationCount",
                 (SELECT COUNT(*) FROM inventory_movements im WHERE im.transfer_receipt_item_id = ?
-                 AND im.reason = 'transfer_receive') AS receiveMovementCount
+                 AND im.reason = 'transfer_receive') AS "receiveMovementCount"
              FROM transfer_receipts tr WHERE tr.id = ?`,
             { replacements: [data.variantId, items[0].id, data.transferId], type: QueryTypes.SELECT });
         expect(rows[0]).toEqual({ status: "completed", destinationCount: "0", receiveMovementCount: "0" });
@@ -490,8 +490,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect(await data.discrepancyService.record(data.admin, data.transferId,
             [{ itemId: items[0].id, receivedQuantity: 2, lostQuantity: 0, nonSellableQuantity: 1 }],
             "Damaged unit")).toEqual({ kind: "recorded" });
-        const firstId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`first-${data.token}@example.invalid`]);
-        const secondId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`second-${data.token}@example.invalid`]);
+        const firstId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`first-${data.token}@example.invalid`]);
+        const secondId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`second-${data.token}@example.invalid`]);
         const outcomes = await Promise.all([
             data.discrepancyService.approve({ ...data.admin, accountId: firstId }, data.transferId, "Approved"),
             data.discrepancyService.approve({ ...data.admin, accountId: secondId }, data.transferId, "Approved"),
@@ -500,9 +500,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const state = await sequelize.query<{ stock: number; movementCount: string; approvalCount: string }>(
             `SELECT i.stock,
                     (SELECT COUNT(*) FROM inventory_movements im WHERE im.transfer_receipt_item_id = ?
-                     AND im.reason = 'transfer_receive') AS movementCount,
+                     AND im.reason = 'transfer_receive') AS "movementCount",
                     (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = ?
-                     AND h.action = 'DISCREPANCY_APPROVED') AS approvalCount
+                     AND h.action = 'DISCREPANCY_APPROVED') AS "approvalCount"
              FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?`,
             { replacements: [items[0].id, data.transferId, data.requesterId, data.variantId], type: QueryTypes.SELECT });
         expect(state[0]).toEqual({ stock: 2, movementCount: "1", approvalCount: "1" });
@@ -510,7 +510,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("keeps the recorded discrepancy pending if destination credit cannot commit", async () => {
         const data = await fixture(5);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 2147483647, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [data.requesterId, data.variantId]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 2147483647, statement_timestamp(), statement_timestamp())", [data.requesterId, data.variantId]);
         expect((await data.transferService.approve(data.admin, data.transferId)).kind).toBe("approved");
         expect((await data.dispatchService.dispatch(data.admin, data.transferId)).kind).toBe("dispatched");
         const items = await sequelize.query<{ id: string }>(
@@ -519,18 +519,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect(await data.discrepancyService.record(data.admin, data.transferId,
             [{ itemId: items[0].id, receivedQuantity: 2, lostQuantity: 1, nonSellableQuantity: 0 }],
             "One missing")).toEqual({ kind: "recorded" });
-        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`overflow-${data.token}@example.invalid`]);
+        const approverId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`overflow-${data.token}@example.invalid`]);
         expect(await data.discrepancyService.approve({ ...data.admin, accountId: approverId },
             data.transferId, "Approved")).toEqual({ kind: "transfer_unavailable" });
         const state = await sequelize.query<{ status: string; recordedCount: string;
             approvedCount: string; receiveMovementCount: string }>(
             `SELECT tr.status,
                     (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = tr.id
-                     AND h.action = 'RECEIPT_RECORDED') AS recordedCount,
+                     AND h.action = 'RECEIPT_RECORDED') AS "recordedCount",
                     (SELECT COUNT(*) FROM transfer_history h WHERE h.transfer_receipt_id = tr.id
-                     AND h.action = 'DISCREPANCY_APPROVED') AS approvedCount,
+                     AND h.action = 'DISCREPANCY_APPROVED') AS "approvedCount",
                     (SELECT COUNT(*) FROM inventory_movements im WHERE im.transfer_receipt_item_id = ?
-                     AND im.reason = 'transfer_receive') AS receiveMovementCount
+                     AND im.reason = 'transfer_receive') AS "receiveMovementCount"
              FROM transfer_receipts tr WHERE tr.id = ?`,
             { replacements: [items[0].id, data.transferId], type: QueryTypes.SELECT });
         expect(state[0]).toEqual({ status: "in_transit", recordedCount: "1",

@@ -50,7 +50,7 @@ const creationRequestHash = (customerId: EntityId): string => createHash("sha256
     .digest("hex");
 
 /**
- * MySQL adapter serializes the active-conversation invariant with a locked
+ * PostgreSQL adapter serializes the active-conversation invariant with a locked
  * customer row. V2 does not share this writer with legacy conversations.
  */
 export class SequelizeConversationOpenV2Repository implements ConversationOpenV2Repository {
@@ -79,8 +79,8 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
         if (!customers[0]) return { kind: "customer_unavailable" };
 
         const active = await sql.query<ConversationRow>(
-            `SELECT id, customer_id AS customerId, status, reply_mode AS replyMode,
-                    created_at AS createdAt, last_message_at AS lastMessageAt
+            `SELECT id, customer_id AS "customerId", status, reply_mode AS "replyMode",
+                    created_at AS "createdAt", last_message_at AS "lastMessageAt"
              FROM conversations
              WHERE customer_id = ? AND status IN ('open', 'waiting_staff')
              ORDER BY created_at DESC, id DESC
@@ -95,13 +95,13 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
                 customer_id, branch_id, assigned_account_id, subject, status, reply_mode,
                 version, last_message_seq, mode_changed_by_account_id, mode_changed_at,
                 handoff_requested_at, last_message_at, closed_at, created_at, updated_at
-             ) VALUES (?, NULL, NULL, NULL, 'open', 'bot', 0, 0, ?, UTC_TIMESTAMP(3),
-                NULL, NULL, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             ) VALUES (?, NULL, NULL, NULL, 'open', 'bot', 0, 0, ?, statement_timestamp(),
+                NULL, NULL, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [input.customerId, input.accountId], transaction, type: QueryTypes.INSERT },
         );
         const created = await sql.query<ConversationRow>(
-            `SELECT id, customer_id AS customerId, status, reply_mode AS replyMode,
-                    created_at AS createdAt, last_message_at AS lastMessageAt
+            `SELECT id, customer_id AS "customerId", status, reply_mode AS "replyMode",
+                    created_at AS "createdAt", last_message_at AS "lastMessageAt"
              FROM conversations WHERE customer_id = ? AND status = 'open'
              ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE`,
             { replacements: [input.customerId], transaction, type: QueryTypes.SELECT },
@@ -115,7 +115,7 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
                 from_status, to_status, version_after, command_key, request_hash,
                 reason_code, created_at
              ) VALUES (?, 'created', ?, NULL, 'bot', NULL, NULL, NULL, NULL,
-                NULL, 'open', 0, 'conversation.open.v2', ?, NULL, UTC_TIMESTAMP(3))`,
+                NULL, 'open', 0, 'conversation.open.v2', ?, NULL, statement_timestamp())`,
             { replacements: [conversation.id, input.accountId, creationRequestHash(input.customerId)], transaction,
                 type: QueryTypes.INSERT },
         );

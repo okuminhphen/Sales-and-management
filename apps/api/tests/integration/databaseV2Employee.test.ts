@@ -16,7 +16,7 @@ const superAdmin = {
     password: "test-only-employee-seed-password",
 };
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -24,11 +24,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on MySQL", 
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -41,9 +40,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on MySQL", 
 
     it("creates, updates and deactivates an employee without hard-deleting the history", async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
-        const branchCode = `BRANCH_${suffix}`;
+        const branchCode = `BRANCH_${suffix.toUpperCase()}`;
         await sequelize.query(
-            "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, ?, ?, 'branch', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, ?, ?, 'branch', statement_timestamp(), statement_timestamp())",
             {
                 replacements: [branchCode, "Employee integration branch", "1 Integration Street"],
                 type: QueryTypes.INSERT,
@@ -65,7 +64,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on MySQL", 
 
         const employees = new SequelizeEmployeeV2Repository(persistence);
         const service = new EmployeeV2Service({ repository: employees });
-        const code = `EMP_${suffix}`;
+        const code = `EMP_${suffix.toUpperCase()}`;
         const created = await service.create(actor, {
             branchId: branchRows[0]!.id,
             code,

@@ -6,7 +6,7 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 describe("V2 transfer receipt discrepancy guard", () => {
     it("does not overwrite a previously recorded discrepancy with a full-quantity receipt", async () => {
         const query = vi.fn(async (sql: string) => {
-            if (sql.includes("SELECT stock_request_id AS requestId FROM transfer_receipts")) {
+            if (sql.includes("SELECT stock_request_id AS \"requestId\" FROM transfer_receipts")) {
                 return [{ requestId: null }];
             }
             if (sql.includes("FROM transfer_receipts WHERE id = ? FOR UPDATE")) {

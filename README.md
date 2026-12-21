@@ -11,16 +11,16 @@ Các ứng dụng dùng chung một repository để quản lý contract và quy
 | `apps/web` | React 19, Vite, Redux Toolkit, TypeScript | Storefront và trang quản trị |
 | `apps/api` | Express, Sequelize, Socket.IO, TypeScript | REST API, xác thực, nghiệp vụ, realtime |
 | `apps/ai-service` | FastAPI, SQLAlchemy async, scikit-learn, Gemini | Chat và gợi ý sản phẩm |
-| `infra` | MySQL 8.4, Redis 7.4, Qdrant, RabbitMQ, Docker Compose | Hạ tầng local/staging |
+| `infra` | PostgreSQL 17, Redis 7.4, Qdrant, RabbitMQ, Docker Compose | Hạ tầng local/staging |
 
 ## Kiến trúc
 
 ```text
 Trình duyệt
   └─ Web React/Nginx
-      ├─ REST + Socket.IO ──> API Express ──> MySQL
+      ├─ REST + Socket.IO ──> API Express ──> PostgreSQL
       │                              └──────> Redis
-      └─ /api proxy ─────────> API ─────────> AI FastAPI ──> MySQL/Gemini
+      └─ /api proxy ─────────> API ─────────> AI FastAPI ──> PostgreSQL/Gemini
 ```
 
 Backend được tổ chức theo capability và dependency direction. Ví dụ commerce tự sở hữu
@@ -35,7 +35,7 @@ apps/api/src/modules/commerce/
 
 Các provider bên ngoài nằm trong `infrastructure`; middleware, security, config và
 database là các boundary dùng chung. FastAPI dùng ports-and-adapters để application
-không phụ thuộc trực tiếp vào MySQL hoặc Gemini.
+không phụ thuộc trực tiếp vào PostgreSQL hoặc Gemini.
 
 Toàn bộ tài liệu (brief, PRD, spec tính năng, kiến trúc, API, vận hành, kiểm thử, bảo mật)
 được liệt kê tại [docs/README.md](docs/README.md). Xem nhanh [Kiến trúc](docs/architecture/overview.md), [Database](docs/database.md) và
@@ -77,8 +77,11 @@ npm run db:seed --workspace @sales/api
 Chạy từng ứng dụng ở ba terminal:
 
 Trước khi chạy API/AI trực tiếp trên máy, dùng `npm run db:check` để kiểm tra
-MySQL theo `.env`. `MYSQL_PORT` phải là cổng Docker publish ra host; cấu hình local
-hiện dùng `4306`. Các service trong Docker network vẫn dùng `mysql:3306`.
+PostgreSQL theo `.env`. `DATABASE_PORT` phải là cổng Docker publish ra host; cấu hình local
+mặc định là `5432`. Các service trong Docker network dùng `postgres:5432`.
+Nếu máy đã có PostgreSQL cài trực tiếp (ví dụ Windows service) chiếm `5432`, đặt
+`DATABASE_PORT=5434` (hoặc cổng trống khác) trong `.env`; Redis đổi tương tự bằng `REDIS_PORT`
+kèm `REDIS_URL`.
 Launcher cũng kiểm tra kết nối này trước khi mở ứng dụng.
 
 ```powershell
@@ -94,7 +97,7 @@ nền. Log riêng của từng service nằm tại `.local-runtime/<Service>.std
 hai worker do launcher quản lý dùng `LOG_LEVEL=info` để marker luôn quan sát được.
 Dùng `stop-local.cmd` để dừng đúng các process do launcher tạo, có guard PID/start-time;
 Docker và dữ liệu trong named volume vẫn được giữ.
-Khi muốn dừng cả MySQL, Redis, Qdrant và RabbitMQ, chạy `stop-infrastructure.cmd`;
+Khi muốn dừng cả PostgreSQL, Redis, Qdrant và RabbitMQ, chạy `stop-infrastructure.cmd`;
 script này cũng không xóa volume. Launcher không tự migrate, reset, seed database hoặc
 cài dependency. Đây chỉ là tiện ích local, không thay đổi topology deploy độc lập.
 
@@ -123,9 +126,9 @@ cd ../..
 npm run rehearsal:up -- --profile ai-indexing
 ```
 
-Worker API `outbox:publish:v2` phát event MySQL đã commit sang RabbitMQ; `ai-catalog-indexer`
+Worker API `outbox:publish:v2` phát event PostgreSQL đã commit sang RabbitMQ; `ai-catalog-indexer`
 nhận event và upsert/delete vector Qdrant. Hai worker là process deploy độc lập, không chạy
-trong request HTTP. Qdrant chỉ là read-model: MySQL vẫn là nguồn dữ liệu chuẩn.
+trong request HTTP. Qdrant chỉ là read-model: PostgreSQL vẫn là nguồn dữ liệu chuẩn.
 
 Khi không dùng launcher/Compose, chạy thêm hai terminal worker dưới đây. Cần cả outbox
 publisher và expiry worker để event được phát và reservation chưa thanh toán quá hạn
@@ -142,7 +145,7 @@ npm run inventory-reservation:expire --workspace @sales/api
 ```
 
 Local/production Compose đều chạy hai worker bằng compiled JS của image API, với flag
-enable tường minh. Production worker chỉ cần cấu hình MySQL, `NODE_ENV`/`LOG_LEVEL` và
+enable tường minh. Production worker chỉ cần cấu hình PostgreSQL, `NODE_ENV`/`LOG_LEVEL` và
 RabbitMQ đối với outbox; không cần JWT, email, reCAPTCHA hay VNPay secrets. API HTTP vẫn
 giữ các guard production riêng. `outbox.v2.broker_ready` và
 `inventory_reservation.expiry_worker_started` cho biết startup; theo dõi thêm
@@ -153,7 +156,7 @@ giữ các guard production riêng. `outbox.v2.broker_ready` và
 
 Mỗi sản phẩm ngắn được index thành một vector với `name + category + description`; không
 chunk máy móc theo từng đoạn. Khi chat, AI kết hợp thứ hạng semantic Qdrant và lexical
-TF-IDF (fallback khi Qdrant/embedding lỗi), đọc lại product từ MySQL, rồi chỉ đưa tối đa
+TF-IDF (fallback khi Qdrant/embedding lỗi), đọc lại product từ PostgreSQL, rồi chỉ đưa tối đa
 `RAG_PRODUCT_LIMIT` product và `RAG_DESCRIPTION_CHAR_LIMIT` ký tự mô tả/product vào Gemini.
 Client có thể gửi tối đa 6 lượt lịch sử `{ role: "user" | "assistant", content }`; API
 validate trước khi chuyển tiếp. `app/application/chunking.py` chỉ dành cho FAQ, policy hoặc
@@ -176,7 +179,7 @@ Kết quả sửa năm lỗi backend và giới hạn nghiệp vụ còn lại �
 [backend readiness validation](docs/database-v2/backend-readiness-validation.md).
 
 Tên database mặc định cho môi trường mới là `sale_and_managements_db` (cấu hình qua
-`MYSQL_DATABASE`). MySQL chỉ khởi tạo database này tự động khi data volume được tạo lần đầu;
+`DATABASE_NAME`). PostgreSQL chỉ khởi tạo database này tự động khi data volume được tạo lần đầu;
 đổi giá trị biến môi trường không đổi tên database bên trong volume đã khởi tạo.
 
 ```powershell
@@ -204,7 +207,7 @@ mypy app
 pytest
 ```
 
-CI chạy Node typecheck/test/build, Python Ruff/Mypy/Pytest và integration test với MySQL,
+CI chạy Node typecheck/test/build, Python Ruff/Mypy/Pytest và integration test với PostgreSQL,
 Redis bằng container tạm. Hai integration test infrastructure tự bỏ qua ở local nếu chưa
 bật `RUN_INFRASTRUCTURE_TESTS=true`.
 
@@ -221,7 +224,7 @@ bật `RUN_INFRASTRUCTURE_TESTS=true`.
 
 ## Hạ tầng local
 
-`npm run infra:up` khởi động bốn hạ tầng độc lập. Hiện API/AI đã dùng MySQL và Redis;
+`npm run infra:up` khởi động bốn hạ tầng độc lập. Hiện API/AI đã dùng PostgreSQL và Redis;
 Qdrant và RabbitMQ được dùng bởi luồng index catalog bất đồng bộ. API ghi transactional
 outbox trong cùng transaction với cập nhật catalog; publisher phát `catalog.product.*`, còn
 worker AI index vào Qdrant. Khi không cấu hình Gemini, AI vẫn chạy với TF-IDF fallback và
@@ -229,12 +232,12 @@ profile `ai-indexing` không cần bật.
 
 | Service | Cổng localhost | Vai trò |
 | --- | --- | --- |
-| MySQL | `3306` | Nguồn dữ liệu nghiệp vụ chuẩn |
-| Redis | `6379` | Cache, rate limit, Socket.IO adapter |
+| PostgreSQL | `5432` (`DATABASE_PORT`) | Nguồn dữ liệu nghiệp vụ chuẩn |
+| Redis | `6379` (`REDIS_PORT`) | Cache, rate limit, Socket.IO adapter |
 | Qdrant | `6333` HTTP/dashboard, `6334` gRPC | Vector search cho embedding sản phẩm |
 | RabbitMQ | `5672` AMQP, `15672` management UI | Queue cho đồng bộ embedding/retry tác vụ nền |
 
-Qdrant và RabbitMQ chỉ bind vào `127.0.0.1`, yêu cầu credential từ `.env`, có named volume
+Cả bốn service chỉ bind vào `127.0.0.1`. Qdrant và RabbitMQ yêu cầu credential từ `.env`; tất cả có named volume
 để giữ dữ liệu local. Qdrant có endpoint liveness `http://localhost:6333/healthz` và dashboard
 `http://localhost:6333/dashboard`; RabbitMQ management UI ở `http://localhost:15672`.
 
@@ -272,12 +275,12 @@ xác minh email và reCAPTCHA ở API, đồng thời cấu hình các biến fr
 
 ## Docker và triển khai
 
-- `infra/compose.infrastructure.yml`: MySQL, Redis, Qdrant và RabbitMQ cho local/staging.
+- `infra/compose.infrastructure.yml`: PostgreSQL, Redis, Qdrant và RabbitMQ cho local/staging.
 - `compose.yml`: build ba ứng dụng để rehearsal.
-- `compose.production.yml`: chạy ba image immutable; không đóng gói MySQL/Redis.
+- `compose.production.yml`: chạy ba image immutable; không đóng gói PostgreSQL/Redis.
 - `.github/workflows/release-images.yml`: publish image API, web và AI lên GHCR.
 
-Production nên public web/reverse proxy, chỉ expose API qua proxy và giữ AI/MySQL/Redis
+Production nên public web/reverse proxy, chỉ expose API qua proxy và giữ AI/PostgreSQL/Redis
 trong private network. Xem [hướng dẫn triển khai](docs/operations/deployment.md).
 
 ## Trạng thái kỹ thuật
@@ -304,7 +307,7 @@ trong private network. Xem [hướng dẫn triển khai](docs/operations/deploym
 ## Bảo mật
 
 Không commit `.env`, token, mật khẩu hoặc key provider. Production phải dùng secret manager,
-HTTPS, JWT secret mạnh, webhook signature, backup database và giới hạn truy cập Redis/MySQL.
+HTTPS, JWT secret mạnh, webhook signature, backup database và giới hạn truy cập Redis/PostgreSQL.
 
 ## Giấy phép
 

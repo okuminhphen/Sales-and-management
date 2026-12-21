@@ -27,7 +27,7 @@ export class ScalarContractError extends TypeError {
 }
 
 /**
- * Serializes a signed MySQL BIGINT entity ID without passing through JS Number.
+ * Serializes a signed BIGINT entity ID without passing through JS Number.
  */
 export function serializeEntityId(value: unknown): EntityId {
     if (typeof value === "number") {
@@ -49,7 +49,7 @@ export function serializeEntityId(value: unknown): EntityId {
         if (normalizedValue.length > 19) {
             throw new ScalarContractError(
                 "ENTITY_ID_OUT_OF_RANGE",
-                "Entity ID is outside the positive signed MySQL BIGINT range.",
+                "Entity ID is outside the positive signed BIGINT range.",
             );
         }
     }
@@ -58,7 +58,7 @@ export function serializeEntityId(value: unknown): EntityId {
     if (parsed <= 0n || parsed > MAX_SIGNED_BIGINT) {
         throw new ScalarContractError(
             "ENTITY_ID_OUT_OF_RANGE",
-            "Entity ID is outside the positive signed MySQL BIGINT range.",
+            "Entity ID is outside the positive signed BIGINT range.",
         );
     }
 
@@ -66,8 +66,8 @@ export function serializeEntityId(value: unknown): EntityId {
 }
 
 /**
- * Adapter-only boundary for values returned by MySQL drivers. mysql2 may emit
- * a safe BIGINT auto-increment value as a Number, while public inputs must
+ * Adapter-only boundary for values returned by database drivers. A driver may emit
+ * a safe BIGINT identity value as a Number, while public inputs must
  * still reject Number to prevent precision loss before this boundary.
  */
 export function serializeDatabaseEntityId(value: unknown): EntityId {

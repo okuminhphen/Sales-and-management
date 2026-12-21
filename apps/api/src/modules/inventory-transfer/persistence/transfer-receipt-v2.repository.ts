@@ -15,7 +15,7 @@ export class SequelizeTransferReceiptV2Repository implements TransferReceiptV2Re
 
     async findDestinationBranch(id: EntityId): Promise<EntityId | null> {
         const rows = await this.persistence.sequelize.query<{ toBranchId: unknown }>(
-            "SELECT to_branch_id AS toBranchId FROM transfer_receipts WHERE id = ?",
+            "SELECT to_branch_id AS \"toBranchId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [id], type: QueryTypes.SELECT });
         return rows[0] ? serializeDatabaseEntityId(rows[0].toBranchId) : null;
     }
@@ -34,7 +34,7 @@ export class SequelizeTransferReceiptV2Repository implements TransferReceiptV2Re
     private async completeLocked(id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[], transaction: Transaction): Promise<TransferReceiptResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS requestId FROM transfer_receipts WHERE id = ?",
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [id], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
@@ -43,7 +43,7 @@ export class SequelizeTransferReceiptV2Repository implements TransferReceiptV2Re
                 { replacements: [requestId], transaction, type: QueryTypes.SELECT });
         }
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            `SELECT stock_request_id AS requestId, to_branch_id AS toBranchId, status
+            `SELECT stock_request_id AS "requestId", to_branch_id AS "toBranchId", status
              FROM transfer_receipts WHERE id = ? FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT }))[0];
         if (!receipt) return { kind: "transfer_not_found" };

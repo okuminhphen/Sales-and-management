@@ -8,7 +8,7 @@ import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/da
 import { DeliveryShipmentV2Service } from "../../src/modules/commerce/application/delivery-shipment-v2.service.js";
 import { SequelizeDeliveryShipmentV2Repository } from "../../src/modules/commerce/persistence/delivery-shipment-v2.repository.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delivery shipment on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delivery shipment on PostgreSQL", () => {
     let db: Sequelize;
     let service: DeliveryShipmentV2Service;
     let accountId: string;
@@ -25,7 +25,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
             created_by_account_id, channel, fulfillment_type, fulfillment_status, status, currency,
             subtotal_amount, discount_amount, shipping_fee, total_amount, placed_at, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, 'online', ?, 'unfulfilled', 'pending', 'VND',
-                '100.0000', '0.0000', '0.0000', '100.0000', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`, {
+                '100.0000', '0.0000', '0.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`, {
             replacements: [code, code, customerId, branchId, accountId, fulfillmentType],
         });
         return (await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [code])).id;
@@ -34,27 +34,26 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw new Error("Explicit _test database required.");
         await runV2Migrations("up");
-        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await db.authenticate();
-        await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [`delivery-shipment-${suffix}@example.test`] });
         accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [`delivery-shipment-${suffix}@example.test`])).id;
-        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Delivery buyer', 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Delivery buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [accountId] });
         customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
-        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Delivery branch', 'Test', 'branch', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`DS-${suffix}`] });
-        branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`DS-${suffix}`])).id;
+        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Delivery branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+            { replacements: [`DS-${suffix.toUpperCase()}`] });
+        branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`DS-${suffix.toUpperCase()}`])).id;
         service = new DeliveryShipmentV2Service({ repository:
             new SequelizeDeliveryShipmentV2Repository(createSalesV2Persistence(db)) });
     });
     afterAll(async () => { await db?.close(); });
 
     it("creates one pending delivery shipment and replays an identical request", async () => {
-        const orderId = await createOrder(`DS-CREATE-${suffix}`);
+        const orderId = await createOrder(`DS-CREATE-${suffix.toUpperCase()}`);
         const input = { orderId, provider: "ghn", providerRequestKey: `delivery:${orderId}:1`,
             recipientName: "Nguyen Van A", recipientPhone: "0900000000", shippingAddress: "1 Test Street",
             provinceId: 1, districtId: 2, wardCode: "00001", codAmount: "100.0000" };
@@ -62,17 +61,17 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
         expect(created).toMatchObject({ kind: "created", provider: "ghn", status: "pending", codAmount: "100.0000" });
         expect(await service.create(input)).toEqual({ ...created, kind: "replayed" });
         const stored = await one<{ status: string; codAmount: string; n: string }>(
-            `SELECT status, cod_amount AS codAmount, COUNT(*) OVER () AS n FROM shipments WHERE order_id = ?`, [orderId]);
+            `SELECT status, cod_amount AS "codAmount", COUNT(*) OVER () AS n FROM shipments WHERE order_id = ?`, [orderId]);
         expect(stored).toEqual({ status: "pending", codAmount: "100.0000", n: "1" });
     });
 
     it("rejects a shipment for pickup and prevents request-key reuse with another payload", async () => {
-        const pickupId = await createOrder(`DS-PICKUP-${suffix}`, "store_pickup");
+        const pickupId = await createOrder(`DS-PICKUP-${suffix.toUpperCase()}`, "store_pickup");
         const input = { orderId: pickupId, provider: "ghn", providerRequestKey: `delivery:${pickupId}:1`,
             recipientName: "Nguyen Van A", recipientPhone: "0900000000", shippingAddress: "1 Test Street",
             provinceId: null, districtId: null, wardCode: null, codAmount: "0.0000" };
         expect(await service.create(input)).toEqual({ kind: "order_not_delivery" });
-        const deliveryId = await createOrder(`DS-CONFLICT-${suffix}`);
+        const deliveryId = await createOrder(`DS-CONFLICT-${suffix.toUpperCase()}`);
         const initial = { ...input, orderId: deliveryId, providerRequestKey: `delivery:${deliveryId}:1`, codAmount: "100.0000" };
         expect((await service.create(initial)).kind).toBe("created");
         expect(await service.create({ ...initial, recipientPhone: "0911111111" }))
@@ -80,7 +79,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
     });
 
     it("does not commit a pending shipment when its owning transaction rolls back", async () => {
-        const orderId = await createOrder(`DS-ROLLBACK-${suffix}`);
+        const orderId = await createOrder(`DS-ROLLBACK-${suffix.toUpperCase()}`);
         const input = { orderId, provider: "ghn", providerRequestKey: `delivery:${orderId}:1`,
             recipientName: "Nguyen Van A", recipientPhone: "0900000000", shippingAddress: "1 Test Street",
             provinceId: null, districtId: null, wardCode: null, codAmount: "100.0000" };

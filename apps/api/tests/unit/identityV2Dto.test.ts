@@ -8,7 +8,7 @@ describe("identity-access V2 DTO entity IDs", () => {
     ["customer", ownCustomerParamsV2, { id: "9223372036854775807" }],
     ["branch", branchV2Params, { branchId: "9223372036854775807" }],
     ["employee", employeeV2Params, { employeeId: "9223372036854775807" }],
-  ])("accepts the positive signed MySQL BIGINT maximum for %s", (_boundary, schema, input) => {
+  ])("accepts the positive signed BIGINT maximum for %s", (_boundary, schema, input) => {
     expect(schema.safeParse(input).success).toBe(true);
   });
 

@@ -20,7 +20,7 @@ const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 const password = "remaining-auth-fixture-password-123";
 const adminEmail = `remaining-security-admin-${suffix}@example.test`;
 
-describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP authorization", () => {
+describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL HTTP authorization", () => {
   let db: Sequelize;
   let app: express.Express;
   let adminBearer: string;
@@ -47,13 +47,12 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
 
   beforeAll(async () => {
     const target = env.V2_MIGRATIONS_TARGET_DATABASE;
-    if (!target?.endsWith("_test") || target !== env.MYSQL_DATABASE || !env.V2_MIGRATIONS_ENABLED) {
-      throw new Error("Explicit enabled migrations and matching MYSQL_DATABASE/V2 target ending _test are required");
+    if (!target?.endsWith("_test") || target !== env.DATABASE_NAME || !env.V2_MIGRATIONS_ENABLED) {
+      throw new Error("Explicit enabled migrations and matching DATABASE_NAME/V2 target ending _test are required");
     }
     await runV2Migrations("up");
-    db = new Sequelize(target, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-      host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
-      dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, timezone: "+00:00",
+    db = new Sequelize(target, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+      host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false, timezone: "+00:00",
     });
     await db.authenticate();
     await seedV2Database(db, { email: adminEmail, password });
@@ -70,7 +69,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
       token, email, status: "READY", createdAt: Date.now(), expiresAt: Date.now() + 600_000,
     }, 600)));
     // Both real in-memory claims must be accepted before either registration
-    // reaches its MySQL transaction. This exercises distinct-token contention,
+    // reaches its PostgreSQL transaction. This exercises distinct-token contention,
     // rather than having the second request rejected by a shared-token claim.
     let releaseClaims!: () => void;
     const bothClaimed = new Promise<void>(resolve => { releaseClaims = resolve; });
@@ -90,7 +89,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
     const loser = responses.findIndex(response => response.status === 409);
     expect(responses[loser]!.body).toMatchObject({ EC: 1, EM: "Email already exists", DT: null });
     const rows = await db.query<{ accountId: string; customerId: string; grantId: string }>(
-      `SELECT a.id AS accountId, c.id AS customerId, ar.id AS grantId
+      `SELECT a.id AS "accountId", c.id AS "customerId", ar.id AS "grantId"
        FROM accounts a INNER JOIN customers c ON c.account_id = a.id
        INNER JOIN account_roles ar ON ar.account_id = a.id
        INNER JOIN roles r ON r.id = ar.role_id
@@ -119,9 +118,9 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
     const roleCode = `SEC_${tag}_${suffix.toUpperCase()}`;
     const role = await request(app).post("/api/v1/role/create").set("Authorization", adminBearer)
       .send({ code: roleCode, name: `Security ${tag}`, permissionCodes }).expect(200);
-    const email = `security-${tag}-${suffix}@example.test`;
+    const email = `security-${tag}-${suffix}@example.test`.toLowerCase();
     await db.query(`INSERT INTO accounts (email, password_hash, status, created_at, updated_at)
-      SELECT ?, password_hash, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3) FROM accounts WHERE email = ?`,
+      SELECT ?, password_hash, 'active', statement_timestamp(), statement_timestamp() FROM accounts WHERE email = ?`,
     { replacements: [email, adminEmail] });
     const accounts = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = ?", { replacements: [email], type: QueryTypes.SELECT });
     const accountId = accounts[0]!.id;
@@ -129,7 +128,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
     const employee = await request(app).post("/api/v1/employee/create").set("Authorization", adminBearer)
       .send({ accountId, branchId, code: `EMP_${tag}_${suffix.toUpperCase()}`, fullName: `Security employee ${tag}` }).expect(200);
     await db.query(`INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, assigned_at)
-      VALUES (?, ?, 'branch', ?, ?, UTC_TIMESTAMP(3))`,
+      VALUES (?, ?, 'branch', ?, ?, statement_timestamp())`,
     { replacements: [accountId, role.body.DT.id, `BRANCH:${branchId}`, branchId] });
     const login = await request(app).post("/api/v1/admin/login").send({ username: email, password }).expect(200);
     const token: string = login.body.DT.token;
@@ -148,7 +147,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
       .expect(401).expect({ error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
     await request(app).put(`/api/v1/employee/update/${session.employeeId}`).set("Authorization", session.bearer)
       .send({ fullName: "Unauthorized update" }).expect(401);
-    const rows = await db.query<{ fullName: string }>("SELECT full_name AS fullName FROM employees WHERE id = ?",
+    const rows = await db.query<{ fullName: string }>("SELECT full_name AS \"fullName\" FROM employees WHERE id = ?",
       { replacements: [session.employeeId], type: QueryTypes.SELECT });
     expect(rows[0]!.fullName).toBe("Security employee GRANT");
   });
@@ -159,7 +158,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
     await request(app).delete(`/api/v1/employee/delete/${session.employeeId}`).set("Authorization", adminBearer)
       .expect(200).expect(response => { expect(response.body.DT).toMatchObject({ id: session.employeeId, status: "inactive" }); });
     const rows = await db.query<{ status: string; survivingGrants: string }>(
-      `SELECT e.status, (SELECT COUNT(*) FROM account_roles ar WHERE ar.account_id = e.account_id) AS survivingGrants
+      `SELECT e.status, (SELECT COUNT(*) FROM account_roles ar WHERE ar.account_id = e.account_id) AS "survivingGrants"
        FROM employees e WHERE e.id = ?`, { replacements: [session.employeeId], type: QueryTypes.SELECT });
     expect(rows).toEqual([{ status: "inactive", survivingGrants: "1" }]);
     expect(verifyV2AccessToken(session.token).employeeId).toBe(session.employeeId);
@@ -182,24 +181,24 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
       if (!rows[0]) throw new Error("Missing branch security fixture");
       return rows[0];
     };
-    await db.query("INSERT INTO categories (code,name,slug,created_at,updated_at) VALUES (?,'Scope category',?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
-      { replacements: [`SEC_${suffix}`, `sec-${suffix}`] });
-    const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`SEC_${suffix}`]);
-    await db.query("INSERT INTO products (category_id,name,slug,base_price,status,created_at,updated_at) VALUES (?,'Scope product',?,'100.0000','active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+    await db.query("INSERT INTO categories (code,name,slug,created_at,updated_at) VALUES (?,'Scope category',?,statement_timestamp(),statement_timestamp())",
+      { replacements: [`SEC_${suffix.toUpperCase()}`, `sec-${suffix}`] });
+    const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`SEC_${suffix.toUpperCase()}`]);
+    await db.query("INSERT INTO products (category_id,name,slug,base_price,status,created_at,updated_at) VALUES (?,'Scope product',?,'100.0000','active',statement_timestamp(),statement_timestamp())",
       { replacements: [category.id, `sec-product-${suffix}`] });
     const product = await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`sec-product-${suffix}`]);
-    await db.query("INSERT INTO sizes (name,created_at,updated_at) VALUES (?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))", { replacements: [`SEC-${suffix}`] });
-    const size = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`SEC-${suffix}`]);
-    await db.query("INSERT INTO product_variants (product_id,size_id,sku,status,created_at,updated_at) VALUES (?,?,?,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
-      { replacements: [product.id, size.id, `SEC-${suffix}`] });
-    const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`SEC-${suffix}`]);
-    await db.query("INSERT INTO inventories (branch_id,product_variant_id,stock,created_at,updated_at) VALUES (?,?,3,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),(?,?,7,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))",
+    await db.query("INSERT INTO sizes (name,created_at,updated_at) VALUES (?,statement_timestamp(),statement_timestamp())", { replacements: [`SEC-${suffix.toUpperCase()}`] });
+    const size = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`SEC-${suffix.toUpperCase()}`]);
+    await db.query("INSERT INTO product_variants (product_id,size_id,sku,status,created_at,updated_at) VALUES (?,?,?,'active',statement_timestamp(),statement_timestamp())",
+      { replacements: [product.id, size.id, `SEC-${suffix.toUpperCase()}`] });
+    const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`SEC-${suffix.toUpperCase()}`]);
+    await db.query("INSERT INTO inventories (branch_id,product_variant_id,stock,created_at,updated_at) VALUES (?,?,3,statement_timestamp(),statement_timestamp()),(?,?,7,statement_timestamp(),statement_timestamp())",
       { replacements: [a.branchId, variant.id, b.branchId, variant.id] });
     await db.query(`INSERT INTO orders (code,checkout_key,fulfillment_branch_id,created_by_account_id,channel,
       fulfillment_type,status,subtotal_amount,total_amount,placed_at,created_at,updated_at)
-      VALUES (?,?,?,?,'in_store','store_pickup','pending','100.0000','100.0000',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))`,
-    { replacements: [`SEC-ORDER-${suffix}`, `sec-order-${suffix}`, b.branchId, b.accountId] });
-    const order = await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [`SEC-ORDER-${suffix}`]);
+      VALUES (?,?,?,?,'in_store','store_pickup','pending','100.0000','100.0000',statement_timestamp(),statement_timestamp(),statement_timestamp())`,
+    { replacements: [`SEC-ORDER-${suffix.toUpperCase()}`, `sec-order-${suffix}`, b.branchId, b.accountId] });
+    const order = await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [`SEC-ORDER-${suffix.toUpperCase()}`]);
     const createStock = (session: typeof a) => request(app).post("/api/v1/stock-requests").set("Authorization", session.bearer)
       .send({ fromBranchId: session.branchId, toBranchId: centralId, items: [{ productSizeId: variant.id, quantity: 1, note: "Original request" }] });
     const own = await createStock(a).expect(200);
@@ -267,7 +266,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
       employees.push(result.body.DT.id);
     }
     const email = `link-race-${suffix}@example.test`;
-    await db.query("INSERT INTO accounts (email,status,created_at,updated_at) VALUES (?,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))", { replacements: [email] });
+    await db.query("INSERT INTO accounts (email,status,created_at,updated_at) VALUES (?,'active',statement_timestamp(),statement_timestamp())", { replacements: [email] });
     const accounts = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = ?", { replacements: [email], type: QueryTypes.SELECT });
     const accountId = accounts[0]!.id;
     await request(app).put(`/api/v1/employee/${employees[0]}/account`).set("Authorization", manager.bearer)
@@ -278,7 +277,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real MySQL HTTP
     const winner = results.findIndex(result => result.status === 200);
     expect(results[1 - winner]!.body).toMatchObject({ EC: 1, EM: "account_already_linked", DT: null });
     const rows = await db.query<{ id: string; accountId: string | null }>(
-      "SELECT id,account_id AS accountId FROM employees WHERE id IN (?, ?) ORDER BY id", { replacements: employees, type: QueryTypes.SELECT });
+      "SELECT id,account_id AS \"accountId\" FROM employees WHERE id IN (?, ?) ORDER BY id", { replacements: employees, type: QueryTypes.SELECT });
     expect(rows).toEqual(employees.map((id, index) => ({ id, accountId: index === winner ? accountId : null })));
     await request(app).put(`/api/v1/employee/${employees[winner]}/account`).set("Authorization", adminBearer)
       .send({ accountId }).expect(200);

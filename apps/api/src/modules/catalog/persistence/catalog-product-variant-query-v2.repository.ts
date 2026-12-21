@@ -26,7 +26,7 @@ const toCatalogProductVariant = (variant: VariantRow): CatalogProductVariant => 
 };
 
 /**
- * MySQL adapter for selectable variants. One status-constrained query makes
+ * PostgreSQL adapter for selectable variants. One status-constrained query makes
  * inactive/draft parents indistinguishable from absent products at this boundary.
  */
 export class SequelizeCatalogProductVariantV2Repository implements CatalogProductVariantV2Repository {
@@ -36,9 +36,9 @@ export class SequelizeCatalogProductVariantV2Repository implements CatalogProduc
         const rows = await this.persistence.sequelize.query<VariantRow>(
             `SELECT
                 product_variants.id AS id,
-                products.id AS productId,
-                product_variants.size_id AS sizeId,
-                sizes.name AS sizeName
+                products.id AS "productId",
+                product_variants.size_id AS "sizeId",
+                sizes.name AS "sizeName"
             FROM products
             LEFT JOIN product_variants
               ON product_variants.product_id = products.id

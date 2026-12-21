@@ -28,7 +28,7 @@ Source of truth:
 - Tiền dùng `DECIMAL(19,4)` và serialize chính xác, không dùng `FLOAT`.
 - Foreign key, unique key, check constraint và index được đặt tại database cho invariant quan trọng.
 - Inventory movement, payment attempt và outbox là audit/idempotency record; không xóa tùy tiện.
-- MySQL là nguồn dữ liệu chuẩn. Qdrant là read-model có thể rebuild, Redis là dữ liệu tạm thời.
+- PostgreSQL là nguồn dữ liệu chuẩn. Qdrant là read-model có thể rebuild, Redis là dữ liệu tạm thời.
 - Không dùng `sequelize.sync({ alter: true })`; mọi thay đổi schema phải qua migration versioned.
 
 ## Lệnh development
@@ -41,7 +41,7 @@ npm run db:migrate --workspace @sales/api
 npm run db:seed --workspace @sales/api
 ```
 
-Target phải khớp chính xác `MYSQL_DATABASE`; cờ enable/target là xác nhận rõ ràng cho release
+Target phải khớp chính xác `DATABASE_NAME`; cờ enable/target là xác nhận rõ ràng cho release
 job, không nên bật thường trực trong API runtime. Runner đọc `.env`, kiểm tra manifest/checksum
 và chỉ áp migration còn thiếu. Seed là idempotent.
 API startup không chạy migration; nó dùng runtime gate để từ chối khởi động nếu schema không
@@ -54,12 +54,12 @@ npm run db:v2:cutover:local --workspace @sales/api
 ```
 
 Không chạy lệnh cutover lên staging/production hoặc database có dữ liệu cần giữ. Xóa Docker
-volume sẽ xóa toàn bộ dữ liệu MySQL local; lần `infra:up` sau tạo volume/database rỗng và vẫn
+volume sẽ xóa toàn bộ dữ liệu PostgreSQL local; lần `infra:up` sau tạo volume/database rỗng và vẫn
 phải chạy migrate + seed.
 
 ## Integration test
 
-Các test MySQL V2 là opt-in và bắt buộc target `_test`:
+Các test PostgreSQL V2 là opt-in và bắt buộc target `_test`:
 
 ```powershell
 $env:RUN_DATABASE_V2_TESTS='true'
@@ -68,7 +68,7 @@ $env:V2_MIGRATIONS_TARGET_DATABASE='sale_and_managements_db_test'
 npm run test --workspace @sales/api
 ```
 
-Không tái sử dụng database development cho integration test. Database `_test` dùng cùng MySQL
+Không tái sử dụng database development cho integration test. Database `_test` dùng cùng PostgreSQL
 container và chỉ tốn dung lượng theo schema/dữ liệu test; nó tồn tại trong named volume cho tới
 khi bị drop hoặc volume bị xóa.
 

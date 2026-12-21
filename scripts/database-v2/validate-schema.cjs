@@ -23,8 +23,9 @@ function fail(code, message, options) {
   throw new SchemaValidationError(code, message, options);
 }
 
+// Hash LF-normalised text so a Windows checkout (core.autocrlf=true) verifies the same artifact.
 function sha256(value) {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+  return crypto.createHash('sha256').update(value.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
 }
 
 function assertManifest(manifest) {
@@ -41,8 +42,8 @@ function assertManifest(manifest) {
   if (!/^[a-f0-9]{64}$/.test(manifest.sha256 ?? '')) {
     fail('MANIFEST_CHECKSUM_INVALID', 'sha256 must be a lowercase SHA-256 digest.');
   }
-  if (manifest.databaseType !== 'MySQL') {
-    fail('MANIFEST_DATABASE_TYPE_INVALID', 'databaseType must be MySQL.');
+  if (manifest.databaseType !== 'PostgreSQL') {
+    fail('MANIFEST_DATABASE_TYPE_INVALID', 'databaseType must be PostgreSQL.');
   }
   if (!Number.isInteger(manifest.tableCount) || manifest.tableCount < 1) {
     fail('MANIFEST_TABLE_COUNT_INVALID', 'tableCount must be a positive integer.');
@@ -93,9 +94,9 @@ function validateSchemaContent(source, manifest) {
 
   let sql;
   try {
-    sql = core.exporter.export(source, 'mysql');
+    sql = core.exporter.export(source, 'postgres');
   } catch (error) {
-    fail('MYSQL_EXPORT_FAILED', 'DBML could not be exported as MySQL.', { cause: error });
+    fail('POSTGRES_EXPORT_FAILED', 'DBML could not be exported as PostgreSQL.', { cause: error });
   }
 
   const schemas = database.schemas ?? [];
@@ -113,7 +114,7 @@ function validateSchemaContent(source, manifest) {
     fail('SCHEMA_REFERENCE_COUNT_MISMATCH', 'Parsed reference count differs from the approved manifest.');
   }
   if (typeof sql !== 'string' || !sql.includes('CREATE TABLE')) {
-    fail('MYSQL_EXPORT_EMPTY', 'MySQL export did not contain executable table DDL.');
+    fail('POSTGRES_EXPORT_EMPTY', 'PostgreSQL export did not contain executable table DDL.');
   }
 
   return {
@@ -123,7 +124,7 @@ function validateSchemaContent(source, manifest) {
     tables: tableNames.length,
     references: referenceCount,
     parser: `@dbml/core ${core.VERSION} / ${manifest.parser.mode}`,
-    mysqlExport: 'PASS',
+    postgresExport: 'PASS',
   };
 }
 

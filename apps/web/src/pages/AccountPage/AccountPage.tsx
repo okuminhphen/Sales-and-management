@@ -9,7 +9,8 @@ import {
   updatePasswordThunk,
   updateUserThunk,
 } from "../../store/slices/userSlice";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { storeStudioEnabled } from "../../services/storeStudio";
 import { prepareProfileUpdate, validatePassword, type ProfileFields, type ProfileErrors, type PasswordErrors } from "./accountForm";
 
 import "./AccountPage.scss";
@@ -181,6 +182,7 @@ const AccountFormPage = ({ userId }: { userId: string | undefined }) => {
         <p className="hs-account-page__eyebrow">Tài khoản</p>
         <h1>Thông tin của bạn</h1>
         <p>Quản lý hồ sơ mua sắm và bảo mật tài khoản tại một nơi.</p>
+          {storeStudioEnabled && <Link to="/studio">Cửa hàng của tôi →</Link>}
       </header>
 
       <div className="hs-account-page__grid">

@@ -24,7 +24,7 @@ const verificationGateway: VerificationTokenGateway = {
     finalize: async () => true,
 };
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -32,14 +32,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on MyS
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: {
-                supportBigNumbers: true,
-                bigNumberStrings: true,
-            },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();

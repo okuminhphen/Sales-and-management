@@ -1,3 +1,4 @@
+import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
 import { Op, QueryTypes, UniqueConstraintError } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
@@ -59,7 +60,7 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
             }));
         } catch (error) {
             if (error instanceof UniqueConstraintError
-                && Object.prototype.hasOwnProperty.call(error.fields ?? {}, "uq_employees_account")) {
+                && violatedUniqueConstraint(error) === "uq_employees_account") {
                 return { kind: "account_already_linked" };
             }
             throw error;

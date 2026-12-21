@@ -15,7 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.infrastructure.gemini_chat import GeminiChatModel, UnavailableChatModel
 from app.infrastructure.gemini_embeddings import GeminiEmbeddingModel
-from app.infrastructure.mysql_repository import MySqlProductRepository
+from app.infrastructure.postgres_repository import PostgresProductRepository
 from app.infrastructure.qdrant_product_store import QdrantProductStore
 
 
@@ -29,7 +29,7 @@ def create_app(
     configure_logging(resolved_settings.log_level)
     logger = logging.getLogger(__name__)
     owns_repository = repository is None
-    product_repository = repository or MySqlProductRepository(resolved_settings.database_url)
+    product_repository = repository or PostgresProductRepository(resolved_settings.database_url)
     model = chat_model or _build_chat_model(resolved_settings)
     embeddings = _build_embedding_model(resolved_settings)
     vector_store = _build_vector_store(resolved_settings)
@@ -41,7 +41,7 @@ def create_app(
         if vector_store is not None:
             await vector_store.ensure_collection()
         yield
-        if owns_repository and isinstance(product_repository, MySqlProductRepository):
+        if owns_repository and isinstance(product_repository, PostgresProductRepository):
             await product_repository.close()
         if vector_store is not None:
             await vector_store.close()

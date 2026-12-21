@@ -14,7 +14,7 @@ type VoucherRow = {
     id: unknown; code: string; discountType: "fixed" | "percent"; discountValue: string;
     minOrderAmount: string; maxDiscountAmount: string | null;
     usageLimit: number | null; perCustomerLimit: number | null;
-    appliesToChannel: string; branchScope: string; status: string; inWindow: unknown;
+    appliesToChannel: string; branchScope: string; status: string; inWindow: boolean;
 };
 type RedemptionRow = {
     id: unknown; voucherId: unknown; status: string; discountAmount: string;
@@ -35,9 +35,9 @@ export class SequelizeVoucherClaimV2Repository {
             || input.code.trim() !== input.code) return { kind: "voucher_not_eligible" };
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
-            `SELECT id, customer_id AS customerId, fulfillment_branch_id AS branchId, channel,
-                    status, fulfillment_status AS fulfillmentStatus, currency,
-                    subtotal_amount AS subtotalAmount, discount_amount AS discountAmount
+            `SELECT id, customer_id AS "customerId", fulfillment_branch_id AS "branchId", channel,
+                    status, fulfillment_status AS "fulfillmentStatus", currency,
+                    subtotal_amount AS "subtotalAmount", discount_amount AS "discountAmount"
              FROM orders WHERE id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -45,11 +45,11 @@ export class SequelizeVoucherClaimV2Repository {
             || order.currency !== "VND") return { kind: "order_not_eligible" };
 
         const voucher = (await sql.query<VoucherRow>(
-            `SELECT id, code, discount_type AS discountType, discount_value AS discountValue,
-                    min_order_amount AS minOrderAmount, max_discount_amount AS maxDiscountAmount,
-                    usage_limit AS usageLimit, per_customer_limit AS perCustomerLimit,
-                    applies_to_channel AS appliesToChannel, branch_scope AS branchScope, status,
-                    (starts_at <= UTC_TIMESTAMP(3) AND ends_at > UTC_TIMESTAMP(3)) AS inWindow
+            `SELECT id, code, discount_type AS "discountType", discount_value AS "discountValue",
+                    min_order_amount AS "minOrderAmount", max_discount_amount AS "maxDiscountAmount",
+                    usage_limit AS "usageLimit", per_customer_limit AS "perCustomerLimit",
+                    applies_to_channel AS "appliesToChannel", branch_scope AS "branchScope", status,
+                    (starts_at <= statement_timestamp() AND ends_at > statement_timestamp()) AS "inWindow"
              FROM vouchers WHERE code = ? FOR UPDATE`,
             { replacements: [input.code], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -58,8 +58,8 @@ export class SequelizeVoucherClaimV2Repository {
         // Lock order -> voucher -> redemption. The current read also sees a
         // concurrent committed claim even if checkout has an older snapshot.
         const prior = (await sql.query<RedemptionRow>(
-            `SELECT id, voucher_id AS voucherId, status, discount_amount AS discountAmount,
-                    voucher_code_snapshot AS voucherCodeSnapshot
+            `SELECT id, voucher_id AS "voucherId", status, discount_amount AS "discountAmount",
+                    voucher_code_snapshot AS "voucherCodeSnapshot"
              FROM voucher_redemptions WHERE order_id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -73,8 +73,7 @@ export class SequelizeVoucherClaimV2Repository {
                 discountAmount: serializeMoney(prior.discountAmount) };
         }
 
-        // mysql2 may return computed booleans as "0"/"1" with bigNumberStrings.
-        const inWindow = voucher.inWindow === 1 || voucher.inWindow === "1";
+        const inWindow = voucher.inWindow === true;
         if (voucher.status !== "active" || !inWindow
             || (voucher.appliesToChannel !== "all" && voucher.appliesToChannel !== order.channel)
             || BigInt(serializeMoney(order.subtotalAmount).replace(".", ""))
@@ -83,7 +82,7 @@ export class SequelizeVoucherClaimV2Repository {
         }
         if (voucher.branchScope === "selected") {
             const assignments = await sql.query<{ branchId: unknown }>(
-                "SELECT branch_id AS branchId FROM voucher_branches WHERE voucher_id = ? AND branch_id = ?",
+                "SELECT branch_id AS \"branchId\" FROM voucher_branches WHERE voucher_id = ? AND branch_id = ?",
                 { replacements: [voucherId, order.branchId], transaction: this.transaction, type: QueryTypes.SELECT },
             );
             if (assignments.length === 0) return { kind: "voucher_not_eligible" };
@@ -101,8 +100,8 @@ export class SequelizeVoucherClaimV2Repository {
         // Current reads are mandatory: the outer checkout may have established an
         // older REPEATABLE READ snapshot before it acquired this voucher lock.
         const usage = (await sql.query<{ total: number }>(
-            `SELECT COUNT(*) AS total FROM voucher_redemptions
-             WHERE voucher_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE`,
+            `SELECT COUNT(*) AS total FROM (SELECT id FROM voucher_redemptions
+             WHERE voucher_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE) AS locked`,
             { replacements: [voucherId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (voucher.usageLimit !== null && Number(usage?.total ?? 0) >= voucher.usageLimit) {
@@ -110,8 +109,8 @@ export class SequelizeVoucherClaimV2Repository {
         }
         if (voucher.perCustomerLimit !== null) {
             const customerUsage = (await sql.query<{ total: number }>(
-                `SELECT COUNT(*) AS total FROM voucher_redemptions
-                 WHERE voucher_id = ? AND customer_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE`,
+                `SELECT COUNT(*) AS total FROM (SELECT id FROM voucher_redemptions
+                 WHERE voucher_id = ? AND customer_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE) AS locked`,
                 { replacements: [voucherId, customerId], transaction: this.transaction, type: QueryTypes.SELECT },
             ))[0];
             if (Number(customerUsage?.total ?? 0) >= voucher.perCustomerLimit) {
@@ -121,7 +120,7 @@ export class SequelizeVoucherClaimV2Repository {
         await sql.query(
             `INSERT INTO voucher_redemptions (voucher_id, order_id, customer_id,
                 voucher_code_snapshot, discount_amount, status, reserved_at)
-             VALUES (?, ?, ?, ?, ?, 'reserved', UTC_TIMESTAMP(3))`,
+             VALUES (?, ?, ?, ?, ?, 'reserved', statement_timestamp())`,
             { replacements: [voucherId, input.orderId, customerId, voucher.code, discountAmount],
                 transaction: this.transaction },
         );

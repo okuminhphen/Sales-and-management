@@ -42,6 +42,10 @@ export class V2MigrationTargetError extends Error {
     }
 }
 
+/** SHA-256 of the LF-normalised artifact, so a Windows checkout (core.autocrlf=true) verifies the same bytes. */
+export const schemaChecksum = (source: string): string =>
+    createHash("sha256").update(source.replace(/\r\n/g, "\n")).digest("hex");
+
 const normalizeSchemaFile = (schemaFile: string): string =>
     schemaFile.replaceAll("\\", "/").replace(/^\.\//, "");
 
@@ -64,7 +68,7 @@ const assertReviewedV2MigrationTarget = (target: V2MigrationTarget): string => {
     if (!/^[A-Za-z0-9$_]+$/.test(database)) {
         throw new V2MigrationTargetError(
             "V2_TARGET_DATABASE_INVALID",
-            "The Database V2 migration target must be a plain MySQL database identifier.",
+            "The Database V2 migration target must be a plain PostgreSQL database identifier.",
         );
     }
 
@@ -82,9 +86,7 @@ const assertReviewedV2MigrationTarget = (target: V2MigrationTarget): string => {
         );
     }
 
-    const actualChecksum = createHash("sha256")
-        .update(target.schemaSource)
-        .digest("hex");
+    const actualChecksum = schemaChecksum(target.schemaSource);
 
     if (actualChecksum !== target.expectedChecksum.toLowerCase()) {
         throw new V2MigrationTargetError(
@@ -113,7 +115,7 @@ export const assertConfiguredV2MigrationTarget = (
     if (database !== target.configuredDatabase.trim()) {
         throw new V2MigrationTargetError(
             "V2_TARGET_DATABASE_MISMATCH",
-            "The Database V2 migration target must exactly match MYSQL_DATABASE.",
+            "The Database V2 migration target must exactly match DATABASE_NAME.",
         );
     }
 };
@@ -152,7 +154,7 @@ export const assertApprovedLocalV2CutoverTarget = (
         );
     }
 
-    const actualChecksum = createHash("sha256").update(target.schemaSource).digest("hex");
+    const actualChecksum = schemaChecksum(target.schemaSource);
     if (actualChecksum !== target.expectedChecksum.toLowerCase()) {
         throw new V2MigrationTargetError(
             "V2_SCHEMA_CHECKSUM_MISMATCH",

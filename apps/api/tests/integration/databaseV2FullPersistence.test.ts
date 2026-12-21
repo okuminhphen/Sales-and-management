@@ -3,6 +3,7 @@ import { QueryTypes, Sequelize, type Model, type ModelStatic } from "sequelize";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
+import { studioEnabled } from "../../src/database/v2/studio-extension.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -16,15 +17,18 @@ const dataTypeKey = (dataType: unknown): string => {
 };
 
 const modelTypeMatchesColumn = (modelType: string, columnType: string): boolean => {
-    const actual = columnType.toUpperCase();
+    const actual = columnType.toUpperCase()
+        .replace("CHARACTER VARYING", "VARCHAR").replace(/^CHARACTER\b/, "CHAR")
+        .replace("NUMERIC", "DECIMAL").replace("JSONB", "JSON");
     if (modelType === "DATE") return actual.startsWith("TIMESTAMP") || actual.startsWith("DATETIME");
-    if (modelType === "BOOLEAN") return actual.startsWith("TINYINT");
-    if (modelType === "INTEGER") return actual.startsWith("INT");
+    if (modelType === "BOOLEAN") return actual === "BOOLEAN";
+    if (modelType === "ENUM") return actual.startsWith("VARCHAR");
+    if (modelType === "INTEGER") return actual === "INTEGER";
     if (modelType === "STRING") return actual.startsWith("VARCHAR");
     return actual.startsWith(modelType);
 };
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -32,17 +36,17 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on MySQ
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
     });
 
     afterAll(async () => sequelize?.close());
 
-    it("maps all 49 tables with matching columns, logical types and nullability", async () => {
+    it("maps all enabled tables with matching columns, logical types and nullability", async () => {
         const persistence = createSalesV2Persistence(sequelize);
-        expect(persistence.models.names()).toHaveLength(49);
+        expect(persistence.models.names()).toHaveLength(studioEnabled ? 55 : 49);
 
         for (const name of persistence.models.names()) {
             const model = persistence.models.get(name);
@@ -64,16 +68,16 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on MySQ
         }
     });
 
-    it("represents every MySQL foreign key with a source-model belongsTo association", async () => {
+    it("represents every single-column foreign key with a source-model belongsTo association", async () => {
         const persistence = createSalesV2Persistence(sequelize);
         const foreignKeys = await sequelize.query<ForeignKeyRow>(`
-            SELECT kcu.TABLE_NAME AS tableName, kcu.COLUMN_NAME AS columnName
-            FROM information_schema.KEY_COLUMN_USAGE kcu
-            WHERE kcu.CONSTRAINT_SCHEMA = DATABASE()
-              AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
-            ORDER BY kcu.TABLE_NAME, kcu.COLUMN_NAME
+            SELECT c.conrelid::regclass::text AS "tableName", a.attname AS "columnName"
+            FROM pg_constraint c
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+            WHERE c.contype = 'f' AND c.connamespace = current_schema()::regnamespace AND cardinality(c.conkey) = 1
+            ORDER BY 1, 2
         `, { type: QueryTypes.SELECT });
-        expect(foreignKeys).toHaveLength(104);
+        expect(foreignKeys).toHaveLength(studioEnabled ? 111 : 104);
 
         const modelsByTable = new Map<string, ModelStatic<Model>>(
             persistence.models.names().map((name) => {

@@ -10,7 +10,7 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", () => {
     let sequelize: Sequelize;
     let branchId: string;
     let otherBranchId: string;
@@ -36,7 +36,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
                 channel, fulfillment_type, fulfillment_status, status, currency, subtotal_amount,
                 discount_amount, shipping_fee, total_amount, placed_at, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, 'unfulfilled', 'pending', 'VND', '100.0000', ?, '0.0000',
-                100.0000 - ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                100.0000 - ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             { replacements: [
                 `V-${key.slice(0, 20)}`, key, options.customerId === undefined ? customerId : options.customerId,
                 options.branchId ?? branchId, channel === "in_store" ? actorAccountId : null, channel,
@@ -50,14 +50,14 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
         usageLimit?: number | null; perCustomerLimit?: number | null; branchScope?: "all" | "selected";
         channel?: "all" | "online" | "in_store";
     } = {}): Promise<string> => {
-        const code = `V-${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
+        const code = `V-${crypto.randomUUID().replace(/-/g, "").slice(0, 18).toUpperCase()}`;
         await sequelize.query(
             `INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
                 usage_limit, per_customer_limit, applies_to_channel, branch_scope, starts_at, ends_at,
                 status, created_at, updated_at)
              VALUES (?, 'fixed', '10.0000', '0.0000', ?, ?, ?, ?,
-                UTC_TIMESTAMP(3) - INTERVAL 1 DAY, UTC_TIMESTAMP(3) + INTERVAL 1 DAY,
-                'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                statement_timestamp() - INTERVAL '1 DAY', statement_timestamp() + INTERVAL '1 DAY',
+                'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [code, options.usageLimit ?? null, options.perCustomerLimit ?? null,
                 options.channel ?? "all", options.branchScope ?? "all"] },
         );
@@ -77,26 +77,25 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
     });
 
     beforeEach(async () => {
         suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-        for (const code of [`VBR-A-${suffix}`, `VBR-B-${suffix}`]) {
+        for (const code of [`VBR-A-${suffix.toUpperCase()}`, `VBR-B-${suffix.toUpperCase()}`]) {
             await sequelize.query(
-                "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Voucher test', 'Test', 'branch', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+                "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Voucher test', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
                 { replacements: [code] },
             );
         }
-        branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VBR-A-${suffix}`])).id;
-        otherBranchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VBR-B-${suffix}`])).id;
+        branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VBR-A-${suffix.toUpperCase()}`])).id;
+        otherBranchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VBR-B-${suffix.toUpperCase()}`])).id;
         for (const name of [`Voucher customer A ${suffix}`, `Voucher customer B ${suffix}`]) {
             await sequelize.query(
-                "INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+                "INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, 'active', 0, statement_timestamp(), statement_timestamp())",
                 { replacements: [name] },
             );
         }
@@ -104,7 +103,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
         otherCustomerId = (await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Voucher customer B ${suffix}`])).id;
         const email = `voucher-${suffix}@example.test`;
         await sequelize.query(
-            "INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [email] },
         );
         actorAccountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
@@ -119,7 +118,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
         expect(first).toMatchObject({ kind: "claimed", discountAmount: "10.0000" });
         expect(await claim(orderId, code)).toEqual({ ...first, kind: "replayed" });
         const row = await one<{ total: number; status: string; voucherCodeSnapshot: string }>(
-            "SELECT COUNT(*) AS total, MAX(status) AS status, MAX(voucher_code_snapshot) AS voucherCodeSnapshot FROM voucher_redemptions WHERE order_id = ?", [orderId],
+            "SELECT COUNT(*) AS total, MAX(status) AS status, MAX(voucher_code_snapshot) AS \"voucherCodeSnapshot\" FROM voucher_redemptions WHERE order_id = ?", [orderId],
         );
         expect(Number(row.total)).toBe(1);
         expect(row.status).toBe("reserved");
@@ -182,11 +181,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
         await sequelize.query("UPDATE vouchers SET status = 'inactive' WHERE code = ?", { replacements: [code] });
         expect(await claim(orderId, code)).toEqual({ kind: "voucher_not_eligible" });
         await sequelize.query(
-            "UPDATE vouchers SET status = 'active', starts_at = UTC_TIMESTAMP(3) - INTERVAL 2 DAY, ends_at = UTC_TIMESTAMP(3) - INTERVAL 1 DAY WHERE code = ?",
+            "UPDATE vouchers SET status = 'active', starts_at = statement_timestamp() - INTERVAL '2 DAY', ends_at = statement_timestamp() - INTERVAL '1 DAY' WHERE code = ?",
             { replacements: [code] },
         );
         const window = await one<{ activeWindow: number }>(
-            "SELECT (starts_at <= UTC_TIMESTAMP(3) AND ends_at > UTC_TIMESTAMP(3)) AS activeWindow FROM vouchers WHERE code = ?",
+            "SELECT (starts_at <= statement_timestamp() AND ends_at > statement_timestamp()) AS \"activeWindow\" FROM vouchers WHERE code = ?",
             [code],
         );
         expect(Number(window.activeWindow)).toBe(0);
@@ -228,7 +227,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on MySQL", () =>
         expect(await transition(orderId, "release")).toEqual({ kind: "released" });
         expect(await transition(orderId, "release")).toEqual({ kind: "replayed" });
         const row = await one<{ status: string; redeemedAt: Date | null; releasedAt: Date | null }>(
-            "SELECT status, redeemed_at AS redeemedAt, released_at AS releasedAt FROM voucher_redemptions WHERE order_id = ?", [orderId],
+            "SELECT status, redeemed_at AS \"redeemedAt\", released_at AS \"releasedAt\" FROM voucher_redemptions WHERE order_id = ?", [orderId],
         );
         expect(row).toMatchObject({ status: "released" });
         expect(row.redeemedAt).not.toBeNull();

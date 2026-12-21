@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -45,7 +46,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
                 this.createLocked(input, transaction)));
         } catch (error) {
             if (error instanceof RejectedCheckout) return error.result;
-            if ((error as { parent?: { code?: string } })?.parent?.code === "ER_DUP_ENTRY") {
+            if ((error as { parent?: { code?: string } })?.parent?.code === "23505") {
                 const winner = await this.replay(input);
                 if (winner) return winner;
             }
@@ -56,9 +57,9 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
     private async replay(input: PreparedOnlinePickupCheckout): Promise<OnlinePickupCheckoutResult | null> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<ExistingOrder>(
-            `SELECT id, checkout_key AS checkoutKey, created_by_account_id AS accountId, customer_id AS customerId,
-                    fulfillment_branch_id AS branchId, channel, fulfillment_type AS fulfillmentType,
-                    customer_name AS recipientName, customer_phone AS recipientPhone
+            `SELECT id, checkout_key AS "checkoutKey", created_by_account_id AS "accountId", customer_id AS "customerId",
+                    fulfillment_branch_id AS "branchId", channel, fulfillment_type AS "fulfillmentType",
+                    customer_name AS "recipientName", customer_phone AS "recipientPhone"
              FROM orders WHERE checkout_key = ?`,
             { replacements: [input.checkoutKey], type: QueryTypes.SELECT },
         ))[0];
@@ -71,7 +72,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             || order.recipientPhone !== input.recipientPhone) return conflict;
         const orderId = serializeDatabaseEntityId(order.id);
         const items = await sql.query<{ variantId: unknown; quantity: number }>(
-            "SELECT product_variant_id AS variantId, quantity FROM order_items WHERE order_id = ? ORDER BY product_variant_id ASC",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE order_id = ? ORDER BY product_variant_id ASC",
             { replacements: [orderId], type: QueryTypes.SELECT },
         );
         if (items.length !== input.items.length || items.some((item, index) =>
@@ -99,8 +100,8 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
 
         const placeholders = input.items.map(() => "?").join(", ");
         const products = await sql.query<ProductRow>(
-            `SELECT pv.id AS variantId, p.id AS productId, pv.sku, p.name AS productName,
-                    s.name AS sizeName, p.base_price AS basePrice, CAST(p.images AS CHAR) AS imagesText
+            `SELECT pv.id AS "variantId", p.id AS "productId", pv.sku, p.name AS "productName",
+                    s.name AS "sizeName", p.base_price AS "basePrice", CAST(p.images AS TEXT) AS "imagesText"
              FROM product_variants pv JOIN products p ON p.id = pv.product_id
              JOIN sizes s ON s.id = pv.size_id
              WHERE pv.id IN (${placeholders}) AND pv.status = 'active' AND p.status = 'active'`,
@@ -115,8 +116,8 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         let discount = "0.0000";
         if (input.voucherCode !== null) {
             const voucher = (await sql.query<VoucherQuote>(
-                `SELECT discount_type AS discountType, discount_value AS discountValue,
-                        max_discount_amount AS maxDiscountAmount FROM vouchers WHERE code = ?`,
+                `SELECT discount_type AS "discountType", discount_value AS "discountValue",
+                        max_discount_amount AS "maxDiscountAmount" FROM vouchers WHERE code = ?`,
                 { replacements: [input.voucherCode], transaction, type: QueryTypes.SELECT },
             ))[0];
             if (!voucher) reject("voucher_not_eligible");
@@ -125,38 +126,38 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         }
         const amounts = allocateOrderDiscountV2(priced, discount);
         const code = `O-${randomUUID()}`;
-        const [createdId] = await sql.query(
+        const createdId = insertedId(await sql.query(
             `INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id,
                 created_by_account_id, channel, fulfillment_type, fulfillment_status, status,
                 currency, subtotal_amount, discount_amount, shipping_fee, total_amount,
                 customer_name, customer_phone, placed_at, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, 'online', 'store_pickup', 'unfulfilled', 'pending',
-                'VND', ?, ?, '0.0000', ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                'VND', ?, ?, '0.0000', ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp()) RETURNING id`,
             { replacements: [code, input.checkoutKey, input.customerId, input.branchId, input.accountId,
                 amounts.subtotalAmount, amounts.discountAmount, amounts.totalAmount,
                 input.recipientName, input.recipientPhone], transaction, type: QueryTypes.INSERT },
-        );
+        ));
         const orderId = serializeDatabaseEntityId(createdId);
         const itemIds = new Map<EntityId, EntityId>();
         for (const [index, item] of input.items.entries()) {
             const product = ordered[index]!;
-            const [itemId] = await sql.query(
+            const itemId = insertedId(await sql.query(
                 `INSERT INTO order_items (order_id, product_id, product_variant_id, sku_snapshot,
                     product_name_snapshot, size_name_snapshot, image_snapshot, unit_price,
                     discount_amount, quantity, line_total, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))`,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, statement_timestamp()) RETURNING id`,
                 { replacements: [orderId, product.productId, item.variantId, product.sku,
                     // A JSON document is one SQL scalar, not an expanded array replacement.
                     product.productName, product.sizeName, product.imagesText,
                     roundCatalogUnitPriceV2(product.basePrice), amounts.lines[index]!.discountAmount,
                     item.quantity, amounts.lines[index]!.lineTotal], transaction, type: QueryTypes.INSERT },
-            );
+            ));
             itemIds.set(item.variantId, serializeDatabaseEntityId(itemId));
         }
         await sql.query(
             `INSERT INTO order_status_history (order_id, from_status, to_status,
                 from_fulfillment_status, to_fulfillment_status, changed_by_account_id, changed_at)
-             VALUES (?, NULL, 'pending', NULL, 'unfulfilled', ?, UTC_TIMESTAMP(3))`,
+             VALUES (?, NULL, 'pending', NULL, 'unfulfilled', ?, statement_timestamp())`,
             { replacements: [orderId, input.accountId], transaction },
         );
         if (input.voucherCode !== null) {
@@ -170,7 +171,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         // The reservation primitive owns inventory/hold locking. Discover inventory IDs
         // first so multiple item checkouts acquire inventory rows in ascending ID order.
         const inventoryRows = await sql.query<{ id: unknown; variantId: unknown }>(
-            `SELECT id, product_variant_id AS variantId FROM inventories
+            `SELECT id, product_variant_id AS "variantId" FROM inventories
              WHERE branch_id = ? AND product_variant_id IN (${placeholders}) ORDER BY id ASC`,
             { replacements: [input.branchId, ...input.items.map((item) => item.variantId)],
                 transaction, type: QueryTypes.SELECT },
@@ -191,8 +192,8 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         await sql.query(
             `INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
-             VALUES (?, 'commerce.order.created', 'order', ?, ?, UTC_TIMESTAMP(3),
-                UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'commerce.order.created', 'order', ?, ?, statement_timestamp(),
+                statement_timestamp(), statement_timestamp())`,
             { replacements: [randomUUID(), orderId, JSON.stringify({ orderId, customerId: input.customerId,
                 branchId: input.branchId, channel: "online", fulfillmentType: "store_pickup" })], transaction },
         );
@@ -210,7 +211,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         const cartId = serializeDatabaseEntityId(carts[0].id);
         const placeholders = input.items.map(() => "?").join(", ");
         const cartItems = await sql.query<CartItemRow>(
-            `SELECT id, product_variant_id AS variantId, quantity FROM cart_items
+            `SELECT id, product_variant_id AS "variantId", quantity FROM cart_items
              WHERE cart_id = ? AND product_variant_id IN (${placeholders}) ORDER BY id ASC FOR UPDATE`,
             { replacements: [cartId, ...input.items.map((item) => item.variantId)], transaction, type: QueryTypes.SELECT },
         );
@@ -224,7 +225,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
                 await sql.query("DELETE FROM cart_items WHERE id = ? AND cart_id = ?",
                     { replacements: [itemId, cartId], transaction });
             } else {
-                await sql.query("UPDATE cart_items SET quantity = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ? AND cart_id = ?",
+                await sql.query("UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp() WHERE id = ? AND cart_id = ?",
                     { replacements: [item.quantity - quantity, itemId, cartId], transaction });
             }
         }

@@ -24,20 +24,20 @@ type SeedAuditRow = {
 const readSeedAuditState = async (sequelize: Sequelize): Promise<readonly (readonly SeedAuditRow[])[]> =>
     Promise.all([
         sequelize.query<SeedAuditRow>(
-            "SELECT code, DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s.%f') AS updatedAt FROM roles WHERE code IN (?) ORDER BY code",
+            "SELECT code, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS \"updatedAt\" FROM roles WHERE code IN (?) ORDER BY code",
             { replacements: [ROLE_SEEDS.map((role) => role.code)], type: QueryTypes.SELECT },
         ),
         sequelize.query<SeedAuditRow>(
-            "SELECT code, DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s.%f') AS updatedAt FROM permissions WHERE code IN (?) ORDER BY code",
+            "SELECT code, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS \"updatedAt\" FROM permissions WHERE code IN (?) ORDER BY code",
             { replacements: [PERMISSION_SEEDS.map((permission) => permission.code)], type: QueryTypes.SELECT },
         ),
         sequelize.query<SeedAuditRow>(
-            "SELECT code, DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s.%f') AS updatedAt FROM payment_methods WHERE code IN (?) ORDER BY code",
+            "SELECT code, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS \"updatedAt\" FROM payment_methods WHERE code IN (?) ORDER BY code",
             { replacements: [PAYMENT_METHOD_SEEDS.map((method) => method.code)], type: QueryTypes.SELECT },
         ),
     ]);
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -47,9 +47,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on MySQL", () => {
         await runV2Migrations("up");
         sequelize = new Sequelize(
             env.V2_MIGRATIONS_TARGET_DATABASE,
-            env.MYSQL_USER,
-            env.MYSQL_PASSWORD,
-            { host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false },
+            env.DATABASE_USER,
+            env.DATABASE_PASSWORD,
+            { host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false },
         );
         await sequelize.authenticate();
     });
@@ -61,7 +61,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on MySQL", () => {
     it("is idempotent and grants seeded permissions only to seeded SUPER_ADMIN", async () => {
         await seedV2Database(sequelize, superAdmin);
         const firstPasswordHash = await sequelize.query<{ passwordHash: string }>(
-            "SELECT password_hash AS passwordHash FROM accounts WHERE email = ?",
+            "SELECT password_hash AS \"passwordHash\" FROM accounts WHERE email = ?",
             { replacements: [superAdmin.email], type: QueryTypes.SELECT },
         );
         await Promise.all([
@@ -76,28 +76,28 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on MySQL", () => {
         await seedV2Database(sequelize, superAdmin);
 
         const [roles, permissions, paymentMethods, accounts, assignments, grants, nonSuperAdminGrants] = await Promise.all([
-            sequelize.query<{ total: number }>("SELECT COUNT(*) AS total FROM roles WHERE code IN (?)", {
+            sequelize.query<{ total: number }>("SELECT COUNT(*)::int AS total FROM roles WHERE code IN (?)", {
                 replacements: [ROLE_SEEDS.map((role) => role.code)], type: QueryTypes.SELECT,
             }),
-            sequelize.query<{ total: number }>("SELECT COUNT(*) AS total FROM permissions WHERE code IN (?)", {
+            sequelize.query<{ total: number }>("SELECT COUNT(*)::int AS total FROM permissions WHERE code IN (?)", {
                 replacements: [PERMISSION_SEEDS.map((permission) => permission.code)], type: QueryTypes.SELECT,
             }),
-            sequelize.query<{ total: number }>("SELECT COUNT(*) AS total FROM payment_methods WHERE code IN (?)", {
+            sequelize.query<{ total: number }>("SELECT COUNT(*)::int AS total FROM payment_methods WHERE code IN (?)", {
                 replacements: [PAYMENT_METHOD_SEEDS.map((method) => method.code)], type: QueryTypes.SELECT,
             }),
-            sequelize.query<{ total: number; passwordHash: string; status: string }>("SELECT COUNT(*) AS total, MAX(password_hash) AS passwordHash, MAX(status) AS status FROM accounts WHERE email = ?", {
+            sequelize.query<{ total: number; passwordHash: string; status: string }>("SELECT COUNT(*)::int AS total, MAX(password_hash) AS \"passwordHash\", MAX(status) AS status FROM accounts WHERE email = ?", {
                 replacements: [superAdmin.email], type: QueryTypes.SELECT,
             }),
             sequelize.query<{ total: number }>(
-                "SELECT COUNT(*) AS total FROM account_roles ar INNER JOIN accounts a ON a.id = ar.account_id INNER JOIN roles r ON r.id = ar.role_id WHERE a.email = ? AND r.code = 'SUPER_ADMIN' AND ar.scope_key = 'GLOBAL'",
+                "SELECT COUNT(*)::int AS total FROM account_roles ar INNER JOIN accounts a ON a.id = ar.account_id INNER JOIN roles r ON r.id = ar.role_id WHERE a.email = ? AND r.code = 'SUPER_ADMIN' AND ar.scope_key = 'GLOBAL'",
                 { replacements: [superAdmin.email], type: QueryTypes.SELECT },
             ),
             sequelize.query<{ total: number }>(
-                "SELECT COUNT(*) AS total FROM role_permissions rp INNER JOIN roles r ON r.id = rp.role_id WHERE r.code = 'SUPER_ADMIN'",
+                "SELECT COUNT(*)::int AS total FROM role_permissions rp INNER JOIN roles r ON r.id = rp.role_id WHERE r.code = 'SUPER_ADMIN'",
                 { type: QueryTypes.SELECT },
             ),
             sequelize.query<{ total: number }>(
-                "SELECT COUNT(*) AS total FROM role_permissions rp INNER JOIN roles r ON r.id = rp.role_id WHERE r.code IN (?)",
+                "SELECT COUNT(*)::int AS total FROM role_permissions rp INNER JOIN roles r ON r.id = rp.role_id WHERE r.code IN (?)",
                 { replacements: [ROLE_SEEDS.filter((role) => role.code !== "SUPER_ADMIN").map((role) => role.code)],
                     type: QueryTypes.SELECT },
             ),
@@ -116,7 +116,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on MySQL", () => {
         await expect(readSeedAuditState(sequelize)).resolves.toEqual(firstSeedAuditState);
     });
 
-    it("tolerates concurrent idempotent seed attempts without leaking a MySQL deadlock", async () => {
+    it("tolerates concurrent idempotent seed attempts without leaking a PostgreSQL deadlock", async () => {
         const credentials = Array.from({ length: 4 }, (_, index) => ({
             email: `database-v2-concurrent-seed-${index}@example.test`,
             password: `test-only-concurrent-seed-password-${index}`,
@@ -126,7 +126,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on MySQL", () => {
             .resolves.toHaveLength(credentials.length);
 
         const accounts = await sequelize.query<{ total: number }>(
-            "SELECT COUNT(*) AS total FROM accounts WHERE email IN (?, ?, ?, ?)",
+            "SELECT COUNT(*)::int AS total FROM accounts WHERE email IN (?, ?, ?, ?)",
             { replacements: credentials.map((credential) => credential.email), type: QueryTypes.SELECT },
         );
         expect(accounts[0]?.total).toBe(credentials.length);

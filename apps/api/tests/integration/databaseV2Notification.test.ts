@@ -14,7 +14,7 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
     let accountA = "";
@@ -34,7 +34,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on My
         const email = `notification-${label}-${suffix}@example.invalid`;
         await db.query(
             `INSERT INTO accounts (email, status, created_at, updated_at)
-             VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [email] },
         );
         return serializeDatabaseEntityId((await one<{ id: unknown }>(
@@ -62,8 +62,8 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on My
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
+        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await db.authenticate();
         accountA = await createActiveAccount("a");

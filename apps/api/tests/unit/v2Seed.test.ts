@@ -3,9 +3,9 @@ import type { Sequelize, Transaction } from "sequelize";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 
 describe("seedV2Database", () => {
-    it("retries a transient MySQL deadlock for the entire seed transaction", async () => {
+    it("retries a transient PostgreSQL deadlock for the entire seed transaction", async () => {
         const deadlock = Object.assign(new Error("deadlock"), {
-            parent: { code: "ER_LOCK_DEADLOCK" },
+            parent: { code: "40P01" },
         });
         let attempts = 0;
         const query = vi.fn(async () => undefined);

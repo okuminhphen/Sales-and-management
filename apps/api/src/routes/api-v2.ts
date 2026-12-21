@@ -19,6 +19,9 @@ import { createNotificationV2Router } from "./notification-v2.js";
 import { createOrderV2Router } from "./order-v2.js";
 import { createPaymentV2Router } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
+import { studioEnabled } from "../database/v2/studio-extension.js";
+import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
+import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
 
 /**
  * The primary HTTP composition for routes whose V2 implementations are complete.
@@ -33,6 +36,12 @@ export const createApiV2Router = (dependencies: {
 }): Router => {
     const { persistence, audit } = dependencies;
     const router = Router();
+    if (studioEnabled) {
+        router.use(createStudioRouter(
+            createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) }),
+            new StudioRepository(persistence),
+        ));
+    }
     router.use(createIdentityV2Router({ persistence, audit }));
     router.use(createCatalogV2Router({ persistence, audit, mediaProvider: dependencies.mediaProvider }));
     router.use(createCatalogCommerceV2Router({ persistence, audit,

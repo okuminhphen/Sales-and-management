@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -28,7 +29,7 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
         );
         if (existing.length > 0) throw new Error("Pending stock request already has a transfer receipt.");
         const items = await this.persistence.sequelize.query<ItemRow>(
-            `SELECT product_variant_id AS variantId, quantity, note FROM stock_request_items
+            `SELECT product_variant_id AS "variantId", quantity, note FROM stock_request_items
              WHERE stock_request_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT },
         );
@@ -40,13 +41,13 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
             }
         }
         const provisionalCode = `TR-${randomUUID()}`;
-        const [rawReceiptId] = await this.persistence.sequelize.query(
+        const rawReceiptId = insertedId(await this.persistence.sequelize.query(
             `INSERT INTO transfer_receipts (stock_request_id, code, from_branch_id, to_branch_id,
                 status, created_by_account_id, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+             VALUES (?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
             { replacements: [id, provisionalCode, request.toBranchId, request.fromBranchId, actorAccountId],
                 transaction, type: QueryTypes.INSERT },
-        );
+        ));
         const transferReceiptId = serializeDatabaseEntityId(rawReceiptId);
         await this.persistence.sequelize.query("UPDATE transfer_receipts SET code = ? WHERE id = ?",
             { replacements: [`TR${transferReceiptId}`, transferReceiptId], transaction });
@@ -96,7 +97,7 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
 
     private async lockRequest(id: EntityId, transaction: Transaction): Promise<RequestRow | undefined> {
         const rows = await this.persistence.sequelize.query<RequestRow>(
-            `SELECT from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status, code
+            `SELECT from_branch_id AS "fromBranchId", to_branch_id AS "toBranchId", status, code
              FROM stock_requests WHERE id = ? FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT },
         );

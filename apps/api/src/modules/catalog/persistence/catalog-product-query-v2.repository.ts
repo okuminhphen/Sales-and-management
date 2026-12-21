@@ -23,7 +23,7 @@ const toCatalogProduct = (product: ProductAttributes): CatalogProduct => ({
     images: toCatalogPublicImages(product.images),
 });
 
-/** MySQL adapter for public active product reads; inventory is intentionally not joined here. */
+/** PostgreSQL adapter for public active product reads; inventory is intentionally not joined here. */
 export class SequelizeCatalogProductV2Repository implements CatalogProductV2Repository {
     private readonly product: CatalogModel<ProductAttributes>;
 

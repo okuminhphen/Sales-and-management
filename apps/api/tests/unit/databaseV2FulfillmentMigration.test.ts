@@ -22,17 +22,17 @@ describe("Database V2 fulfillment baseline migration", () => {
         await migration.up(queryInterface);
 
         const ddl = statements.join("\n").replace(/\s+/g, " ");
-        const tableNames = [...ddl.matchAll(/CREATE TABLE `([^`]+)`/g)].map((match) => match[1]);
+        const tableNames = [...ddl.matchAll(/CREATE TABLE "([^"]+)"/g)].map((match) => match[1]);
         expect(tableNames).toEqual([
             "shipments", "shipment_events", "returns", "return_items", "refunds",
         ]);
-        expect(ddl).toContain("UNIQUE KEY `uq_shipments_order` (`order_id`)");
-        expect(ddl).toContain("CONSTRAINT `chk_shipment_recipient` CHECK (");
-        expect(ddl).toContain("CONSTRAINT `uq_shipment_event_key` UNIQUE (`shipment_id`, `event_key`)");
-        expect(ddl).toContain("CONSTRAINT `chk_return_quantities` CHECK (");
-        expect(ddl).toContain("CONSTRAINT `chk_return_disposition` CHECK (");
-        expect(ddl).toContain("UNIQUE KEY `uq_refunds_idempotency_key` (`idempotency_key`)");
-        expect(ddl).toContain("CONSTRAINT `chk_refund_completion_time` CHECK (");
+        expect(ddl).toContain('CONSTRAINT "uq_shipments_order" UNIQUE ("order_id")');
+        expect(ddl).toContain('CONSTRAINT "chk_shipment_recipient" CHECK (');
+        expect(ddl).toContain('CONSTRAINT "uq_shipment_event_key" UNIQUE ("shipment_id", "event_key")');
+        expect(ddl).toContain('CONSTRAINT "chk_return_quantities" CHECK (');
+        expect(ddl).toContain('CONSTRAINT "chk_return_disposition" CHECK (');
+        expect(ddl).toContain('CONSTRAINT "uq_refunds_idempotency_key" UNIQUE ("idempotency_key")');
+        expect(ddl).toContain('CONSTRAINT "chk_refund_completion_time" CHECK (');
         expect(ddl).not.toMatch(/IF NOT EXISTS|DROP TABLE|sequelize\.sync/i);
     });
 

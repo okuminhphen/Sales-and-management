@@ -1,8 +1,19 @@
 # Tài liệu HappyShop
 
-Cập nhật: 2026-12-17. Đây là điểm vào duy nhất cho mọi tài liệu của dự án. Tài liệu sống
+Cập nhật: 2026-12-19. Đây là điểm vào duy nhất cho mọi tài liệu của dự án. Tài liệu sống
 (phản ánh hệ thống hiện tại) nằm ở các thư mục chính; báo cáo có ngày đã hoàn thành nằm
 trong `archive/`.
+
+## HappyShop Platform đang phát triển
+
+Xem [kết quả review](platform/review-2026-12-19.md) và [bản Studio nháp riêng tư](platform/studio-m1a.md) đã kiểm thử trên MySQL tạm.
+
+[HappyShop Platform](platform/README.md) đề xuất nhiều shop độc lập, ba giải pháp chuyên ngành, cửa hàng tổng hợp
+và agent hỗ trợ dựng trang. Xem [landing độc lập](../apps/landing/index.html),
+[Studio tương tác](../apps/landing/studio.html),
+[PRD 2.0](platform/prd.md), [kiến trúc](platform/architecture.md),
+[database đề xuất](platform/database.md) và [kế hoạch](platform/plan.md).
+Các phần bên dưới tiếp tục mô tả hệ thống hiện tại.
 
 ## Thứ tự đọc cho người mới
 

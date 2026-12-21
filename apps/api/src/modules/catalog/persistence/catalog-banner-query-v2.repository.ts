@@ -30,7 +30,7 @@ const toCatalogAdminBanner = (banner: BannerAttributes): CatalogAdminBanner => (
     status: banner.status,
 });
 
-/** MySQL adapter for public active banner reads, ordered by newest first. */
+/** PostgreSQL adapter for public active banner reads, ordered by newest first. */
 export class SequelizeCatalogBannerV2Repository implements CatalogBannerV2Repository, CatalogBannerAdminV2Repository {
     private readonly banner: CatalogModel<BannerAttributes>;
 

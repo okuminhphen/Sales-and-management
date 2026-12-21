@@ -57,7 +57,7 @@ const toEmployeeProfile = (employee: EmployeeAttributes): EmployeeProfile => ({
     hiredAt: employee.hiredAt,
 });
 
-/** MySQL adapter for the employee aggregate; it retains employee history by status. */
+/** PostgreSQL adapter for the employee aggregate; it retains employee history by status. */
 export class SequelizeEmployeeV2Repository implements EmployeeV2Repository {
     private readonly account: IdentityAccessModel<AccountAttributes>;
     private readonly branch: IdentityAccessModel<BranchAttributes>;

@@ -6,7 +6,9 @@ Cập nhật: 2026-12-17. Danh mục endpoint: [endpoints.md](endpoints.md).
 
 - Base path: `/api/v1`. Health: `GET /health/live` (ngoài base path).
 - JSON UTF-8, body tối đa 1 MB; upload ảnh dùng `multipart/form-data`.
-- Xác thực: cookie `token` (`httpOnly`); web gửi `withCredentials: true`.
+- Xác thực HTTP: header `Authorization: Bearer <token>`. Web lưu token trong `sessionStorage`
+  (khóa riêng cho khách và back-office). API có đặt cookie `token` (`httpOnly`) nhưng middleware
+  HTTP **không đọc** cookie này; chỉ Socket.IO dùng nó khi handshake không gửi token.
 - Mọi response có header `X-Request-ID`; gửi kèm header này nếu muốn tự đặt ID để trace.
 - DTO kiểm bằng Zod `.strict()`: field lạ → 400.
 

@@ -16,13 +16,13 @@ mỗi module có 3 tầng `application / interfaces / persistence`.
 | Kết quả nghiệp vụ tường minh | Service trả discriminated union (`{ kind: "forbidden" }`), không ném lỗi cho luồng bình thường | ✅ Tốt |
 | **Tầng Domain (Entity/Value Object)** | Không có thư mục `domain/`; luật nằm rải rác trong service, hàm thuần (`order-pricing-v2.ts`, `voucher-pricing-v2.ts`) và SQL | ⚠️ Thiếu |
 | **Use case nằm ở application** | Với các luồng nhiều bước có khóa (checkout, xác nhận/hủy đơn, giữ hàng, IPN), phần điều phối thật nằm trong repository (`order-checkout-v2.repository.ts` 232 dòng so với service 71 dòng) | ⚠️ Lệch |
-| Application không biết hạ tầng | 3 service `inventory-transfer` import `database/v2/transaction-retry` (mã lỗi MySQL) | ⚠️ Lệch nhẹ |
+| Application không biết hạ tầng | 3 service `inventory-transfer` import `database/v2/transaction-retry` (mã lỗi PostgreSQL) | ⚠️ Lệch nhẹ |
 | Phân quyền ở application | Phần lớn kiểm tra trong service; riêng hồ sơ khách kiểm tra `params.userId === customerId` ở route | ⚠️ Lệch nhẹ |
 | Module độc lập | 35 import chéo vào `identity-access` (access context) là shared kernel chấp nhận được; `commerce` gọi thẳng repository của `inventory-transfer` | ⚠️ Cần ranh giới |
 
 ### Vì sao use case lại nằm trong repository?
 
-Checkout/xác nhận đơn cần **một transaction MySQL** khóa theo thứ tự cố định
+Checkout/xác nhận đơn cần **một transaction PostgreSQL** khóa theo thứ tự cố định
 (order → voucher → payment → inventory) để không bán vượt tồn kho và tránh deadlock. Cách nhanh
 nhất là viết cả luồng bằng SQL trong một repository. Đây là **Transaction Script đặt trong
 adapter**: đúng và an toàn, nhưng luật nghiệp vụ (đủ tiền mới xác nhận, chỉ hủy đơn
@@ -38,7 +38,7 @@ adapter**: đúng và an toàn, nhưng luật nghiệp vụ (đủ tiền mới 
    `Order.canBeCancelledBy(...)`, `Order.canBeConfirmed(payments, refunds)`,
    `Reservation.isExpired(now)`. Chuyển `order-pricing-v2.ts`, `voucher-pricing-v2.ts` vào đây.
 3. **Retry thuộc hạ tầng**: chuyển `retryV2Transaction`/`isRetryableV2TransactionError` ra sau
-   port `TransactionRunner`, application không còn biết mã lỗi MySQL.
+   port `TransactionRunner`, application không còn biết mã lỗi PostgreSQL.
 4. **Giao tiếp giữa module qua port**: `commerce` gọi `InventoryReservationPort` thay vì
    `new SequelizeInventoryReservationV2Repository(...)`.
 5. **Phân quyền ở application**: chuyển kiểm tra chính chủ từ route vào service hồ sơ.

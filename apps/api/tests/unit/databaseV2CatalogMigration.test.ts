@@ -36,28 +36,28 @@ describe("Database V2 catalog baseline migration", () => {
         await migration.up(queryInterface);
 
         const ddl = statements.join("\n").replace(/\s+/g, " ");
-        const createdTables = [...ddl.matchAll(/CREATE TABLE `([^`]+)`/g)].map(
+        const createdTables = [...ddl.matchAll(/CREATE TABLE "([^"]+)"/g)].map(
             (match) => match[1],
         );
 
         expect(createdTables).toEqual(catalogTables);
         expect(ddl).toContain(
-            "CONSTRAINT `chk_products_base_price` CHECK (`base_price` >= 0)",
+            'CONSTRAINT "chk_products_base_price" CHECK ("base_price" >= 0)',
         );
         expect(ddl).toContain(
-            "CONSTRAINT `uq_product_variants_product_size` UNIQUE (`product_id`, `size_id`)",
+            'CONSTRAINT "uq_product_variants_product_size" UNIQUE ("product_id", "size_id")',
         );
         expect(ddl).toContain(
-            "CONSTRAINT `uq_reviews_customer_product` UNIQUE (`customer_id`, `product_id`)",
+            'CONSTRAINT "uq_reviews_customer_product" UNIQUE ("customer_id", "product_id")',
         );
         expect(ddl).toContain(
-            "CONSTRAINT `chk_reviews_rating` CHECK (`rating` BETWEEN 1 AND 5)",
+            'CONSTRAINT "chk_reviews_rating" CHECK ("rating" BETWEEN 1 AND 5)',
         );
         expect(ddl).toContain(
-            "KEY `idx_products_status_created` (`status`, `created_at`)",
+            'CREATE INDEX "idx_products_status_created" ON "products" ("status", "created_at")',
         );
         expect(ddl).toContain(
-            "KEY `idx_reviews_order_item` (`order_item_id`)",
+            'CREATE INDEX "idx_reviews_order_item" ON "reviews" ("order_item_id")',
         );
         expect(ddl).not.toMatch(/IF NOT EXISTS|DROP TABLE|sequelize\.sync/i);
     });

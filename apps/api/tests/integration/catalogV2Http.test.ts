@@ -12,7 +12,7 @@ import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import { SequelizeCatalogMediaCleanupV2Repository } from "../../src/modules/catalog/persistence/catalog-media-cleanup-v2.repository.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP on PostgreSQL", () => {
     let sequelize: Sequelize;
     let app: express.Express;
     let categoryId: string;
@@ -34,9 +34,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw new Error("Explicit _test database required");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -47,24 +46,24 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         }))[0]!.id;
         adminBearer = `Bearer ${signV2AccessToken({ version: 2, accountId: adminId,
             customerId: null, employeeId: null, roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] })}`;
-        const code = `HTTP_CAT_${suffix}`;
+        const code = `HTTP_CAT_${suffix.toUpperCase()}`;
         const slug = `http-cat-${suffix}`;
         const productSlug = `http-product-${suffix}`;
         const inactiveSlug = `http-inactive-${suffix}`;
         const sizeName = `HTTP SIZE ${suffix}`;
-        await sequelize.query("INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", {
+        await sequelize.query("INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())", {
             replacements: [code, "HTTP category", slug],
         });
         categoryId = (await sequelize.query<{ id: string }>("SELECT id FROM categories WHERE code = ?", {
             replacements: [code], type: QueryTypes.SELECT,
         }))[0]!.id;
-        await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", {
+        await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", {
             replacements: [sizeName],
         });
         const sizeId = (await sequelize.query<{ id: string }>("SELECT id FROM sizes WHERE name = ?", {
             replacements: [sizeName], type: QueryTypes.SELECT,
         }))[0]!.id;
-        await sequelize.query("INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, ?, ?, NULL, ?, NULL, 'inactive', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", {
+        await sequelize.query("INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, NULL, ?, NULL, 'inactive', statement_timestamp(), statement_timestamp())", {
             replacements: [categoryId, "HTTP product", productSlug, "123.4500", categoryId, "Hidden product", inactiveSlug, "123.4500"],
         });
         const products = await sequelize.query<{ id: string; slug: string }>("SELECT id, slug FROM products WHERE slug IN (?, ?)", {
@@ -72,8 +71,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         });
         productId = products.find((product) => product.slug === productSlug)!.id;
         inactiveProductId = products.find((product) => product.slug === inactiveSlug)!.id;
-        const sku = `HTTP-SKU-${suffix}`;
-        await sequelize.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", {
+        const sku = `HTTP-SKU-${suffix.toUpperCase()}`;
+        await sequelize.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())", {
             replacements: [productId, sizeId, sku],
         });
         variantId = (await sequelize.query<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", {
@@ -163,7 +162,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         expect(results.filter((result) => result.status === 200)).toHaveLength(1);
         expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
         const rows = await sequelize.query<{ id: string; parentId: string | null }>(
-            "SELECT id, parent_id AS parentId FROM categories WHERE id IN (?, ?)",
+            "SELECT id, parent_id AS \"parentId\" FROM categories WHERE id IN (?, ?)",
             { replacements: [leftId, rightId], type: QueryTypes.SELECT },
         );
         expect(rows.filter((row) => row.parentId !== null)).toHaveLength(1);
@@ -182,7 +181,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         await request(app).delete(`/api/v1/size/delete/${id}`)
             .set("Authorization", adminBearer).expect(200);
         const referenced = await sequelize.query<{ sizeId: string }>(
-            "SELECT size_id AS sizeId FROM product_variants WHERE id = ?",
+            "SELECT size_id AS \"sizeId\" FROM product_variants WHERE id = ?",
             { replacements: [variantId], type: QueryTypes.SELECT },
         );
         await request(app).delete(`/api/v1/size/delete/${referenced[0]!.sizeId}`)
@@ -199,7 +198,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         const id: string = created.body.DT.id;
         expect(id).toMatch(/^[1-9]\d*$/);
         const draft = await sequelize.query<{ status: string; basePrice: string }>(
-            "SELECT status, base_price AS basePrice FROM products WHERE id = ?",
+            "SELECT status, base_price AS \"basePrice\" FROM products WHERE id = ?",
             { replacements: [id], type: QueryTypes.SELECT },
         );
         expect(draft[0]).toMatchObject({ status: "draft", basePrice: "123.4500" });
@@ -209,7 +208,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         const active = await request(app).get(`/api/v1/product/${id}`).expect(200);
         expect(active.body.DT).toMatchObject({ id, basePrice: "999.0000" });
         const events = await sequelize.query<{ eventType: string }>(
-            "SELECT event_type AS eventType FROM outbox_events WHERE aggregate_type = 'product' AND aggregate_id = ? ORDER BY id",
+            "SELECT event_type AS \"eventType\" FROM outbox_events WHERE aggregate_type = 'product' AND aggregate_id = ? ORDER BY id",
             { replacements: [id], type: QueryTypes.SELECT },
         );
         expect(events.map((event) => event.eventType)).toEqual([
@@ -227,7 +226,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         });
         expect(inactive[0]?.status).toBe("inactive");
         const finalEvents = await sequelize.query<{ eventType: string }>(
-            "SELECT event_type AS eventType FROM outbox_events WHERE aggregate_type = 'product' AND aggregate_id = ? ORDER BY id",
+            "SELECT event_type AS \"eventType\" FROM outbox_events WHERE aggregate_type = 'product' AND aggregate_id = ? ORDER BY id",
             { replacements: [id], type: QueryTypes.SELECT },
         );
         expect(finalEvents.map((event) => event.eventType)).toEqual([
@@ -263,7 +262,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         );
         expect(persisted[0]?.status).toBe("inactive");
         const events = await sequelize.query<{ eventType: string }>(
-            "SELECT event_type AS eventType FROM outbox_events WHERE aggregate_type = 'product' AND aggregate_id = ? ORDER BY id",
+            "SELECT event_type AS \"eventType\" FROM outbox_events WHERE aggregate_type = 'product' AND aggregate_id = ? ORDER BY id",
             { replacements: [productId], type: QueryTypes.SELECT },
         );
         expect(events.map((event) => event.eventType)).toEqual([
@@ -291,7 +290,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         const secondId = uploadedIds[1]!;
         await expect(cleanup.isReferenced(secondId)).resolves.toBe(true);
         const events = await sequelize.query<{ eventType: string }>(
-            "SELECT event_type AS eventType FROM outbox_events WHERE aggregate_id = ? ORDER BY id",
+            "SELECT event_type AS \"eventType\" FROM outbox_events WHERE aggregate_id = ? ORDER BY id",
             { replacements: [firstId], type: QueryTypes.SELECT },
         );
         expect(events.map((event) => event.eventType)).toEqual([
@@ -323,7 +322,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         await expect(cleanup.isReferenced(publicId)).resolves.toBe(true);
         expect(deletedIds.slice(deletionsBefore)).not.toContain(publicId);
         const reservations = await sequelize.query<{ publishedAt: Date | null }>(
-            "SELECT published_at AS publishedAt FROM outbox_events WHERE event_type = 'catalog.product.media_upload_reserved' AND aggregate_id = ?",
+            "SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE event_type = 'catalog.product.media_upload_reserved' AND aggregate_id = ?",
             { replacements: [publicId], type: QueryTypes.SELECT },
         );
         expect(reservations).toHaveLength(1);
@@ -352,7 +351,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         const cleanup = new SequelizeCatalogMediaCleanupV2Repository(persistence);
         await expect(cleanup.isReferenced(publicId)).resolves.toBe(false);
         const reservations = await sequelize.query<{ publishedAt: Date | null }>(
-            "SELECT published_at AS publishedAt FROM outbox_events WHERE event_type = 'catalog.product.media_upload_reserved' AND aggregate_id = ?",
+            "SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE event_type = 'catalog.product.media_upload_reserved' AND aggregate_id = ?",
             { replacements: [publicId], type: QueryTypes.SELECT },
         );
         expect(reservations).toHaveLength(1);

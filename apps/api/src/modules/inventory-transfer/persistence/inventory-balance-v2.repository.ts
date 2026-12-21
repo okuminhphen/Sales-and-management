@@ -17,7 +17,7 @@ export class SequelizeInventoryBalanceV2Repository implements InventoryBalanceV2
 
     async findByBranchAndVariant(branchId: EntityId, variantId: EntityId) {
         const rows = await this.persistence.sequelize.query<BalanceRow>(
-            `SELECT i.branch_id AS branchId, i.product_variant_id AS productVariantId,
+            `SELECT i.branch_id AS "branchId", i.product_variant_id AS "productVariantId",
                     i.stock AS stock, COALESCE(SUM(r.quantity), 0) AS reserved
              FROM inventories i
              LEFT JOIN inventory_reservations r ON r.inventory_id = i.id AND r.status = 'active'

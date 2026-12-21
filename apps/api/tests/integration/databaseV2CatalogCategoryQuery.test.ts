@@ -9,7 +9,7 @@ import { SequelizeCatalogCategoryV2Repository } from "../../src/modules/catalog/
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -17,11 +17,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on M
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -33,12 +32,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on M
 
     it("returns parent and child category IDs as strings through a bounded ordered directory", async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
-        const parentCode = `CAT_PARENT_${suffix}`;
-        const childCode = `CAT_CHILD_${suffix}`;
+        const parentCode = `CAT_PARENT_${suffix.toUpperCase()}`;
+        const childCode = `CAT_CHILD_${suffix.toUpperCase()}`;
         const parentSlug = `cat-parent-${suffix.toLowerCase()}`;
         const childSlug = `cat-child-${suffix.toLowerCase()}`;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())",
             { replacements: [parentCode, "Parent category", parentSlug], type: QueryTypes.INSERT },
         );
         const parentRows = await sequelize.query<{ id: string }>(
@@ -46,7 +45,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on M
             { replacements: [parentCode], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
             { replacements: [parentRows[0]!.id, childCode, "Child category", childSlug, "Nested category"], type: QueryTypes.INSERT },
         );
 

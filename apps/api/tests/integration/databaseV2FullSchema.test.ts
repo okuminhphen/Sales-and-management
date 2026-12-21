@@ -4,6 +4,7 @@ import { QueryTypes, Sequelize } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { studioEnabled, withStudioChecksums } from "../../src/database/v2/studio-extension.js";
 
 type SchemaManifest = {
     tableCount: number;
@@ -41,9 +42,26 @@ const migrationNames = [
     "0005-inventory",
     "0006-communication",
 ];
+if (studioEnabled) {
+    const extension = ["industry_profiles", "template_versions", "stores", "storefront_revisions", "storefronts", "store_commands"];
+    manifest.tableNames.push(...extension);
+    manifest.tableCount += extension.length;
+    manifest.referenceCount += 13;
+    migrationNames.push("0007-store-studio");
+    migrationManifest.migrations = Object.fromEntries(withStudioChecksums(new Map(Object.entries(migrationManifest.migrations)), 4, true));
+    const target = readFileSync(new URL("../../../../docs/platform/target-schema.dbml", import.meta.url), "utf8");
+    for (const [, tableName, columns, targetTable, targets] of target.matchAll(
+        /^Ref: (\w+)\.(\([^)]+\)|\w+) > (\w+)\.(\([^)]+\)|\w+) \[delete: restrict, update: restrict\]/gm,
+    )) {
+        if (!extension.includes(tableName)) continue;
+        // PostgreSQL reports the implicit immediate RESTRICT action as NO ACTION.
+        expectedRelations.push({ tableName, columnName: columns.replace(/[() ]/g, ""),
+            targetTable, targetColumn: targets.replace(/[() ]/g, ""), onDelete: "NO ACTION", onUpdate: "NO ACTION" });
+    }
+}
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -52,8 +70,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         }
         await runV2Migrations("up");
         sequelize = new Sequelize(
-            env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD,
-            { host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false },
+            env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD,
+            { host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false },
         );
         await sequelize.authenticate();
     });
@@ -62,9 +80,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         await sequelize?.close();
     });
 
-    it("has exactly 49 approved business tables plus separate migration metadata", async () => {
+    it("has exactly the enabled business tables plus separate migration metadata", async () => {
         const tables = await sequelize.query<{ tableName: string }>(
-            "SELECT table_name AS tableName FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' ORDER BY table_name",
+            "SELECT table_name AS \"tableName\" FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY table_name",
             { type: QueryTypes.SELECT },
         );
         const actual = tables.map((row) => row.tableName);
@@ -72,9 +90,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         expect(actual).toEqual([...manifest.tableNames, "database_v2_migrations"].sort());
     });
 
-    it("has 104 foreign keys across the approved schema", async () => {
+    it("has the expected number of foreign keys across the enabled schema", async () => {
         const foreignKeys = await sequelize.query<{ constraintName: string }>(
-            "SELECT constraint_name AS constraintName FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND constraint_type = 'FOREIGN KEY'",
+            "SELECT constraint_name AS \"constraintName\" FROM information_schema.table_constraints WHERE table_schema = current_schema() AND constraint_type = 'FOREIGN KEY'",
             { type: QueryTypes.SELECT },
         );
         expect(foreignKeys).toHaveLength(manifest.referenceCount);
@@ -83,13 +101,13 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
     it("matches every designed FK source, target and referential action, including one-to-one direction", async () => {
         expect(expectedRelations).toHaveLength(manifest.referenceCount);
         const actual = await sequelize.query<(typeof expectedRelations)[number]>(
-            `SELECT k.TABLE_NAME AS tableName, k.COLUMN_NAME AS columnName,
-                    k.REFERENCED_TABLE_NAME AS targetTable, k.REFERENCED_COLUMN_NAME AS targetColumn,
-                    r.DELETE_RULE AS onDelete, r.UPDATE_RULE AS onUpdate
-             FROM information_schema.KEY_COLUMN_USAGE k
-             JOIN information_schema.REFERENTIAL_CONSTRAINTS r
-               ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
-             WHERE k.CONSTRAINT_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL`,
+            `SELECT c.conrelid::regclass::text AS "tableName", (SELECT string_agg(a.attname, ',' ORDER BY k.ord) FROM unnest(c.conkey) WITH ORDINALITY k(attnum, ord)
+                     JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum) AS "columnName",
+                    c.confrelid::regclass::text AS "targetTable", (SELECT string_agg(a.attname, ',' ORDER BY k.ord) FROM unnest(c.confkey) WITH ORDINALITY k(attnum, ord)
+                     JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.attnum) AS "targetColumn",
+                    CASE c.confdeltype WHEN 'a' THEN 'NO ACTION' WHEN 'r' THEN 'RESTRICT' WHEN 'c' THEN 'CASCADE' WHEN 'n' THEN 'SET NULL' ELSE 'SET DEFAULT' END AS "onDelete", CASE c.confupdtype WHEN 'a' THEN 'NO ACTION' WHEN 'r' THEN 'RESTRICT' WHEN 'c' THEN 'CASCADE' WHEN 'n' THEN 'SET NULL' ELSE 'SET DEFAULT' END AS "onUpdate"
+             FROM pg_constraint c
+             WHERE c.contype = 'f' AND c.connamespace = current_schema()::regnamespace`,
             { type: QueryTypes.SELECT },
         );
         expect(actual).toHaveLength(expectedRelations.length);
@@ -98,19 +116,19 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
 
     it("keeps all baseline CHECK constraints enforced, including every named design rule", async () => {
         const checks = await sequelize.query<{ name: string; enforced: string }>(
-            `SELECT CONSTRAINT_NAME AS name, ENFORCED AS enforced
-             FROM information_schema.TABLE_CONSTRAINTS
-             WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK'`,
+            `SELECT conname AS name, CASE WHEN convalidated THEN 'YES' ELSE 'NO' END AS enforced
+             FROM pg_constraint
+             WHERE connamespace = current_schema()::regnamespace AND contype = 'c'`,
             { type: QueryTypes.SELECT },
         );
         const namedRules = [...designSource.matchAll(/\[name: '(chk_[a-z0-9_]+)'\]/g)].map((match) => match[1]);
         expect(namedRules).toHaveLength(42);
-        expect(checks).toHaveLength(65);
+        expect(checks).toHaveLength(studioEnabled ? 121 : 115);
         expect(checks.every((check) => check.enforced === "YES")).toBe(true);
         for (const name of namedRules) expect(checks).toContainEqual({ name, enforced: "YES" });
     });
 
-    it("records all six migrations once and has zero pending on rerun", async () => {
+    it("records every enabled migration once and has zero pending on rerun", async () => {
         await runV2Migrations("up");
         const executed = await sequelize.query<{ name: string }>(
             "SELECT name FROM database_v2_migrations ORDER BY name",
@@ -119,7 +137,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on MySQL", () => {
         expect(executed.map((row) => row.name)).toEqual(migrationNames);
         await runV2Migrations("up");
         const count = await sequelize.query<{ total: number }>(
-            "SELECT COUNT(*) AS total FROM database_v2_migrations",
+            "SELECT COUNT(*)::int AS total FROM database_v2_migrations",
             { type: QueryTypes.SELECT },
         );
         expect(count[0]?.total).toBe(migrationNames.length);

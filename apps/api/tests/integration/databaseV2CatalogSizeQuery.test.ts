@@ -9,7 +9,7 @@ import { SequelizeCatalogSizeV2Repository } from "../../src/modules/catalog/pers
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 public size directory on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 public size directory on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -17,11 +17,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public size directory on MySQL
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -36,7 +35,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public size directory on MySQL
         const firstName = `AAA Test Size ${suffix}`;
         const lastName = `ZZZ Test Size ${suffix}`;
         await sequelize.query(
-            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
             { replacements: [lastName, firstName], type: QueryTypes.INSERT },
         );
 

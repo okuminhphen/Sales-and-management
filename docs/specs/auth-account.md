@@ -24,9 +24,10 @@ nhập backoffice với quyền theo chi nhánh.
 - **BR-3** Tạo account + customer + role `CUSTOMER` trong một transaction; token xác minh
   chỉ finalize sau commit. Email/username trùng trả 409.
 - **BR-4** Production bắt buộc `EMAIL_VERIFICATION_ENABLED=true`, `RECAPTCHA_ENABLED=true`.
-- **BR-5** Đăng nhập thành công phát JWT HS256 (15 phút, issuer/audience cố định) trong cookie
-  `token` (`httpOnly`, `sameSite=lax`, `secure` ở production). Claims chỉ để nhận diện; quyền
-  luôn đọc lại từ DB.
+- **BR-5** Đăng nhập thành công phát JWT HS256 (15 phút, issuer/audience cố định), trả trong body
+  (`DT.token`) và đặt thêm cookie `token` (`httpOnly`). Web lưu token trong `sessionStorage` và gửi
+  header `Authorization: Bearer`; middleware HTTP chỉ đọc header này. Claims chỉ để nhận diện;
+  quyền luôn đọc lại từ DB.
 - **BR-6** `/login` (khách) và `/admin/login` (nhân viên) tách nhau; rate limit 10 lần/phút/IP,
   fail-closed khi Redis lỗi.
 - **BR-7** Khách chỉ đọc/sửa hồ sơ và mật khẩu của chính mình: `:userId` trên URL phải trùng

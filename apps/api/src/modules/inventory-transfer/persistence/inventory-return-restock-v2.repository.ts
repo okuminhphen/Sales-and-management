@@ -34,7 +34,7 @@ export class SequelizeInventoryReturnRestockV2Repository {
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
             // A caller-owned transaction must abort on a duplicate write, not commit stock without its ledger entry.
-            if (!this.transaction && (error as { parent?: { code?: string } })?.parent?.code === "ER_DUP_ENTRY") {
+            if (!this.transaction && (error as { parent?: { code?: string } })?.parent?.code === "23505") {
                 return { kind: "idempotency_conflict" };
             }
             throw error;
@@ -44,7 +44,7 @@ export class SequelizeInventoryReturnRestockV2Repository {
     private async restockLocked(returnItemId: EntityId, operationKey: string,
         actorAccountId: EntityId, transaction: Transaction): Promise<ReturnRestockOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
-            `SELECT r.id AS returnId, r.order_id AS orderId, ri.order_item_id AS orderItemId
+            `SELECT r.id AS "returnId", r.order_id AS "orderId", ri.order_item_id AS "orderItemId"
              FROM return_items ri JOIN returns r ON r.id = ri.return_id WHERE ri.id = ?`,
             { replacements: [returnItemId], transaction, type: QueryTypes.SELECT },
         );
@@ -59,14 +59,14 @@ export class SequelizeInventoryReturnRestockV2Repository {
         );
         if (!orders[0]) throw new Error("Return order disappeared.");
         const returns = await this.persistence.sequelize.query<ReturnRow>(
-            "SELECT order_id AS orderId, receiving_branch_id AS receivingBranchId, status FROM returns WHERE id = ? FOR UPDATE",
+            "SELECT order_id AS \"orderId\", receiving_branch_id AS \"receivingBranchId\", status FROM returns WHERE id = ? FOR UPDATE",
             { replacements: [returnId], transaction, type: QueryTypes.SELECT },
         );
         const returned = returns[0];
         if (!returned || serializeDatabaseEntityId(returned.orderId) !== orderId
             || !["inspected", "completed"].includes(returned.status)) return { kind: "return_item_not_ready" };
         const items = await this.persistence.sequelize.query<ItemRow>(
-            "SELECT order_id AS orderId, product_variant_id AS variantId, quantity FROM order_items WHERE id = ? FOR UPDATE",
+            "SELECT order_id AS \"orderId\", product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? FOR UPDATE",
             { replacements: [orderItemId], transaction, type: QueryTypes.SELECT },
         );
         const item = items[0];
@@ -76,9 +76,9 @@ export class SequelizeInventoryReturnRestockV2Repository {
         const soldQuantity = nonnegativeInt(item.quantity);
         if (soldQuantity === null || soldQuantity === 0) throw new Error("Invalid order item quantity.");
         const returnItems = await this.persistence.sequelize.query<ReturnItemRow>(
-            `SELECT order_item_id AS orderItemId, requested_quantity AS requested, approved_quantity AS approved,
+            `SELECT order_item_id AS "orderItemId", requested_quantity AS requested, approved_quantity AS approved,
                     received_quantity AS received, restocked_quantity AS restocked,
-                    non_sellable_quantity AS nonSellable
+                    non_sellable_quantity AS "nonSellable"
              FROM return_items WHERE id = ? AND return_id = ? FOR UPDATE`,
             { replacements: [returnItemId, returnId], transaction, type: QueryTypes.SELECT },
         );
@@ -99,8 +99,8 @@ export class SequelizeInventoryReturnRestockV2Repository {
         const handovers = await this.persistence.sequelize.query<{
             variantId: unknown; quantityDelta: unknown; referenceType: string; referenceId: string
         }>(
-            `SELECT product_variant_id AS variantId, quantity_delta AS quantityDelta,
-                    reference_type AS referenceType, reference_id AS referenceId
+            `SELECT product_variant_id AS "variantId", quantity_delta AS "quantityDelta",
+                    reference_type AS "referenceType", reference_id AS "referenceId"
              FROM inventory_movements
              WHERE order_item_id = ? AND reason = 'order_handover' ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderItemId], transaction, type: QueryTypes.SELECT },
@@ -111,16 +111,16 @@ export class SequelizeInventoryReturnRestockV2Repository {
             return { kind: "source_not_handed_over" };
         }
         const movements = await this.persistence.sequelize.query<MovementRow>(
-            `SELECT return_item_id AS returnItemId, branch_id AS branchId, product_variant_id AS variantId,
-                    quantity_delta AS quantityDelta, balance_after AS balanceAfter, reason,
-                    reference_type AS referenceType, reference_id AS referenceId
+            `SELECT return_item_id AS "returnItemId", branch_id AS "branchId", product_variant_id AS "variantId",
+                    quantity_delta AS "quantityDelta", balance_after AS "balanceAfter", reason,
+                    reference_type AS "referenceType", reference_id AS "referenceId"
              FROM inventory_movements WHERE return_item_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [returnItemId], transaction, type: QueryTypes.SELECT },
         );
         const byKey = await this.persistence.sequelize.query<MovementRow>(
-            `SELECT return_item_id AS returnItemId, branch_id AS branchId, product_variant_id AS variantId,
-                    quantity_delta AS quantityDelta, balance_after AS balanceAfter, reason,
-                    reference_type AS referenceType, reference_id AS referenceId
+            `SELECT return_item_id AS "returnItemId", branch_id AS "branchId", product_variant_id AS "variantId",
+                    quantity_delta AS "quantityDelta", balance_after AS "balanceAfter", reason,
+                    reference_type AS "referenceType", reference_id AS "referenceId"
              FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE`,
             { replacements: [operationKey], transaction, type: QueryTypes.SELECT },
         );
@@ -140,7 +140,7 @@ export class SequelizeInventoryReturnRestockV2Repository {
         if (movements.length > 0) return { kind: "already_restocked" };
         await this.persistence.sequelize.query(
             `INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at)
-             VALUES (?, ?, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE id = id`,
+             VALUES (?, ?, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON CONFLICT (branch_id, product_variant_id) DO NOTHING`,
             { replacements: [returned.receivingBranchId, item.variantId], transaction },
         );
         const inventories = await this.persistence.sequelize.query<{ id: unknown; stock: unknown }>(

@@ -12,7 +12,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -20,11 +20,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on MySQL", () =>
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -39,25 +38,25 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on MySQL", () =>
         const ownerName = `Cart owner ${suffix}`;
         const otherName = `Other cart owner ${suffix}`;
         await sequelize.query(
-            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (NULL, ?, NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [ownerName, otherName], type: QueryTypes.INSERT },
         );
         const customers = await sequelize.query<{ id: string; fullName: string }>(
-            "SELECT id, full_name AS fullName FROM customers WHERE full_name IN (?, ?)",
+            "SELECT id, full_name AS \"fullName\" FROM customers WHERE full_name IN (?, ?)",
             { replacements: [ownerName, otherName], type: QueryTypes.SELECT },
         );
         const ownerId = customers.find((customer) => customer.fullName === ownerName)!.id;
         const otherId = customers.find((customer) => customer.fullName === otherName)!.id;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Cart test', ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`CART_${suffix}`, `cart-${suffix}`], type: QueryTypes.INSERT },
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Cart test', ?, NULL, statement_timestamp(), statement_timestamp())",
+            { replacements: [`CART_${suffix.toUpperCase()}`, `cart-${suffix}`], type: QueryTypes.INSERT },
         );
         const category = await sequelize.query<{ id: string }>(
             "SELECT id FROM categories WHERE code = ?",
-            { replacements: [`CART_${suffix}`], type: QueryTypes.SELECT },
+            { replacements: [`CART_${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Cart test product', ?, NULL, '1299000.0000', ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Cart test product', ?, NULL, '1299000.0000', ?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [category[0]!.id, `cart-product-${suffix}`, JSON.stringify([
                 { url: "https://example.com/cart.jpg", secret: "hidden" },
                 { url: "javascript:alert(1)" },
@@ -68,7 +67,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on MySQL", () =>
             { replacements: [`cart-product-${suffix}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`Cart active ${suffix}`, `Cart inactive ${suffix}`], type: QueryTypes.INSERT },
         );
         const sizes = await sequelize.query<{ id: string; name: string }>(
@@ -78,30 +77,30 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on MySQL", () =>
         const activeSizeId = sizes.find((size) => size.name === `Cart active ${suffix}`)!.id;
         const inactiveSizeId = sizes.find((size) => size.name === `Cart inactive ${suffix}`)!.id;
         await sequelize.query(
-            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, ?, ?, 'inactive', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())",
             {
-                replacements: [product[0]!.id, activeSizeId, `CART-A-${suffix}`, product[0]!.id, inactiveSizeId, `CART-I-${suffix}`],
+                replacements: [product[0]!.id, activeSizeId, `CART-A-${suffix.toUpperCase()}`, product[0]!.id, inactiveSizeId, `CART-I-${suffix.toUpperCase()}`],
                 type: QueryTypes.INSERT,
             },
         );
         const variants = await sequelize.query<{ id: string; sizeId: string }>(
-            "SELECT id, size_id AS sizeId FROM product_variants WHERE sku IN (?, ?)",
-            { replacements: [`CART-A-${suffix}`, `CART-I-${suffix}`], type: QueryTypes.SELECT },
+            "SELECT id, size_id AS \"sizeId\" FROM product_variants WHERE sku IN (?, ?)",
+            { replacements: [`CART-A-${suffix.toUpperCase()}`, `CART-I-${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
         const activeVariantId = variants.find((variant) => variant.sizeId === activeSizeId)!.id;
         const inactiveVariantId = variants.find((variant) => variant.sizeId === inactiveSizeId)!.id;
         await sequelize.query(
-            "INSERT INTO carts (customer_id, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO carts (customer_id, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
             { replacements: [ownerId, otherId], type: QueryTypes.INSERT },
         );
         const carts = await sequelize.query<{ id: string; customerId: string }>(
-            "SELECT id, customer_id AS customerId FROM carts WHERE customer_id IN (?, ?)",
+            "SELECT id, customer_id AS \"customerId\" FROM carts WHERE customer_id IN (?, ?)",
             { replacements: [ownerId, otherId], type: QueryTypes.SELECT },
         );
         const ownerCartId = carts.find((cart) => cart.customerId === ownerId)!.id;
         const otherCartId = carts.find((cart) => cart.customerId === otherId)!.id;
         await sequelize.query(
-            "INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 2, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, ?, 9, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 2, statement_timestamp(), statement_timestamp()), (?, ?, 1, statement_timestamp(), statement_timestamp()), (?, ?, 9, statement_timestamp(), statement_timestamp())",
             { replacements: [ownerCartId, activeVariantId, ownerCartId, inactiveVariantId, otherCartId, activeVariantId], type: QueryTypes.INSERT },
         );
 

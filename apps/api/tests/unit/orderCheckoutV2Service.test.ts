@@ -32,7 +32,7 @@ describe("V2 online pickup checkout boundary", () => {
             expiresAt: new Date("2026-09-25T10:15:00.000Z") });
     });
 
-    it("canonicalizes opaque checkout keys and voucher codes for MySQL's case-insensitive unique indexes", async () => {
+    it("canonicalizes opaque checkout keys and voucher codes to match the upper-case code CHECKs", async () => {
         const checkout = vi.fn().mockResolvedValue({ kind: "created", orderId: "1" });
         const service = new OrderCheckoutV2Service({ repository: { checkoutOnlinePickup: checkout } });
         await service.checkoutOnlinePickup(context, { ...input, checkoutKey: "Retry-ABC", voucherCode: "save-10" });

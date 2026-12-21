@@ -9,7 +9,7 @@ import { SequelizeCatalogProductV2Repository } from "../../src/modules/catalog/p
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -17,11 +17,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on My
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -33,12 +32,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on My
 
     it("hides inactive data while preserving money and sanitizing image JSON", async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-        const categoryCode = `CAT_PRODUCT_${suffix}`;
+        const categoryCode = `CAT_PRODUCT_${suffix.toUpperCase()}`;
         const categorySlug = `cat-product-${suffix}`;
         const activeSlug = `active-product-${suffix}`;
         const inactiveSlug = `inactive-product-${suffix}`;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())",
             { replacements: [categoryCode, "Product test category", categorySlug], type: QueryTypes.INSERT },
         );
         const categories = await sequelize.query<{ id: string }>(
@@ -47,7 +46,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on My
         );
         const categoryId = categories[0]!.id;
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, JSON_ARRAY(JSON_OBJECT('url', ?), JSON_OBJECT('url', ?), JSON_OBJECT('url', ?)), 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, JSON_ARRAY(json_build_object('url', ?), json_build_object('url', ?), json_build_object('url', ?)), 'active', statement_timestamp(), statement_timestamp())",
             {
                 replacements: [
                     categoryId,
@@ -63,7 +62,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on My
             },
         );
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'inactive', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'inactive', statement_timestamp(), statement_timestamp())",
             {
                 replacements: [categoryId, "Inactive test product", inactiveSlug, "1000.0000"],
                 type: QueryTypes.INSERT,

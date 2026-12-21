@@ -28,14 +28,14 @@ const queueMediaCleanup = async (
          (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
           published_at, attempts, locked_at, last_error, created_at, updated_at)
          VALUES (?, 'catalog.banner.media_cleanup_requested', 'banner_media', ?, ?,
-                 UTC_TIMESTAMP(3), NULL, 0, NULL, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                 statement_timestamp(), NULL, 0, NULL, NULL, statement_timestamp(), statement_timestamp())`,
         { replacements: [randomUUID(), publicId, JSON.stringify({ publicId, reason })], transaction },
     );
 };
 
 const completeUpload = async (persistence: V2Persistence, transaction: Transaction, publicId: string): Promise<void> => {
     const resolved = await persistence.sequelize.query(
-        `UPDATE outbox_events SET published_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
+        `UPDATE outbox_events SET published_at = statement_timestamp(), updated_at = statement_timestamp()
          WHERE event_type = 'catalog.banner.media_upload_reserved'
            AND aggregate_id = ? AND published_at IS NULL AND locked_at IS NULL AND attempts = 0`,
         { replacements: [publicId], type: QueryTypes.BULKUPDATE, transaction },
@@ -43,7 +43,7 @@ const completeUpload = async (persistence: V2Persistence, transaction: Transacti
     if (resolved !== 1) throw new Error("Banner upload reservation was not found.");
 };
 
-/** MySQL adapter; row lock makes image guard and deletion atomic. */
+/** PostgreSQL adapter; row lock makes image guard and deletion atomic. */
 export class SequelizeCatalogBannerCommandV2Repository implements CatalogBannerCommandV2Repository {
     private readonly banner: CatalogModel<BannerAttributes>;
 
@@ -57,7 +57,7 @@ export class SequelizeCatalogBannerCommandV2Repository implements CatalogBannerC
              (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
               published_at, attempts, locked_at, last_error, created_at, updated_at)
              VALUES (?, 'catalog.banner.media_upload_reserved', 'banner_media', ?, ?,
-                     UTC_TIMESTAMP(3), NULL, 0, NULL, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                     statement_timestamp(), NULL, 0, NULL, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [randomUUID(), publicId, JSON.stringify({ publicId })] },
         );
     }

@@ -1,0 +1,7 @@
+{
+  "schemaRevision": 4,
+  "hashAlgorithm": "sha256-lf",
+  "migrations": {
+    "0007-store-studio": "0767067eae0ee483050bde5e7cd736b4c109ba0ab4e7a773a0806742a8624aba"
+  }
+}

@@ -58,13 +58,13 @@ const toCartItem = (row: CartItemRow): CartItemView => {
     };
 };
 
-/** MySQL read adapter scoped by customer ownership; reading does not create a cart. */
+/** PostgreSQL read adapter scoped by customer ownership; reading does not create a cart. */
 export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
     async listByCustomerId(customerId: EntityId, query: CartListQuery): Promise<CartPage> {
         const counts = await this.persistence.sequelize.query<{ totalItems: number | string }>(
-            `SELECT COUNT(*) AS totalItems
+            `SELECT COUNT(*) AS "totalItems"
              FROM cart_items
              INNER JOIN carts ON carts.id = cart_items.cart_id
              WHERE carts.customer_id = ?`,
@@ -76,16 +76,16 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
         }
         const rows = await this.persistence.sequelize.query<CartItemRow>(
             `SELECT cart_items.id AS id,
-                    products.id AS productId,
-                    product_variants.id AS productVariantId,
-                    sizes.id AS sizeId,
-                    products.name AS productName,
-                    sizes.name AS sizeName,
-                    products.base_price AS unitPrice,
+                    products.id AS "productId",
+                    product_variants.id AS "productVariantId",
+                    sizes.id AS "sizeId",
+                    products.name AS "productName",
+                    sizes.name AS "sizeName",
+                    products.base_price AS "unitPrice",
                     products.images AS images,
                     cart_items.quantity AS quantity,
-                    products.status AS productStatus,
-                    product_variants.status AS variantStatus
+                    products.status AS "productStatus",
+                    product_variants.status AS "variantStatus"
              FROM cart_items
              INNER JOIN carts ON carts.id = cart_items.cart_id
              INNER JOIN product_variants ON product_variants.id = cart_items.product_variant_id

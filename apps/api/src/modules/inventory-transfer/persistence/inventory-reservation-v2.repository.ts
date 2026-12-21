@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { QueryTypes, type Transaction } from "sequelize";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -33,7 +34,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         // Source FKs cannot be changed by these flows. Discover them before
         // locking so every transition starts with the order row.
         const rows = await this.persistence.sequelize.query<{ orderId: unknown; inventoryId: unknown; orderItemId: unknown }>(
-            `SELECT oi.order_id AS orderId, r.inventory_id AS inventoryId, r.order_item_id AS orderItemId
+            `SELECT oi.order_id AS "orderId", r.inventory_id AS "inventoryId", r.order_item_id AS "orderItemId"
              FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id WHERE r.id = ?`,
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );
@@ -63,11 +64,11 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             // get a private transaction. Retry the whole checkout, not this
             // sub-operation, when a scoped transaction hits a deadlock.
             return this.transaction
-                ? await this.reserveLocked(input, this.transaction)
+                ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, (savepoint) => this.reserveLocked(input, savepoint))
                 : await retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.reserveLocked(input, transaction)));
         } catch (error) {
             const code = (error as { parent?: { code?: string } })?.parent?.code;
-            if (code === "ER_DUP_ENTRY") return { kind: "idempotency_conflict" };
+            if (code === "23505") return { kind: "idempotency_conflict" };
             throw error;
         }
     }
@@ -83,7 +84,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
         const orders = await this.persistence.sequelize.query<{ branchId: unknown; status: string; totalAmount: string }>(
-            "SELECT fulfillment_branch_id AS branchId, status, total_amount AS totalAmount FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT fulfillment_branch_id AS \"branchId\", status, total_amount AS \"totalAmount\" FROM orders WHERE id = ? FOR UPDATE",
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         // Match callback/expiry order -> payment -> item -> inventory -> hold locks.
@@ -91,20 +92,20 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             `SELECT amount, status, provider,
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const items = await this.persistence.sequelize.query<{ variantId: unknown; quantity: unknown }>(
-            "SELECT product_variant_id AS variantId, quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
             { replacements: [orderItemId, orderId], transaction, type: QueryTypes.SELECT },
         );
         const inventories = await this.persistence.sequelize.query<{ branchId: unknown; variantId: unknown }>(
-            "SELECT branch_id AS branchId, product_variant_id AS variantId FROM inventories WHERE id = ? FOR UPDATE",
+            "SELECT branch_id AS \"branchId\", product_variant_id AS \"variantId\" FROM inventories WHERE id = ? FOR UPDATE",
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const holds = await this.persistence.sequelize.query<{ status: string; orderItemId: unknown; quantity: unknown; confirmedAt: Date | null; expiresAt: Date | null; expired: number }>(
-            "SELECT status, order_item_id AS orderItemId, quantity, confirmed_at AS confirmedAt, expires_at AS expiresAt, (expires_at <= CURRENT_TIMESTAMP(3)) AS expired FROM inventory_reservations WHERE id = ? FOR UPDATE",
+            "SELECT status, order_item_id AS \"orderItemId\", quantity, confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\", (expires_at <= CURRENT_TIMESTAMP(3)) AS expired FROM inventory_reservations WHERE id = ? FOR UPDATE",
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );
         const order = orders[0];
@@ -147,7 +148,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
         const orders = await this.persistence.sequelize.query<{ branchId: unknown; status: string; fulfillmentStatus: string }>(
-            "SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT fulfillment_branch_id AS \"branchId\", status, fulfillment_status AS \"fulfillmentStatus\" FROM orders WHERE id = ? FOR UPDATE",
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const order = orders[0];
@@ -157,7 +158,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             `SELECT status, provider,
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
@@ -166,15 +167,15 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             return { kind: "payment_unresolved" };
         }
         const items = await this.persistence.sequelize.query<{ variantId: unknown; quantity: unknown }>(
-            "SELECT product_variant_id AS variantId, quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
             { replacements: [orderItemId, orderId], transaction, type: QueryTypes.SELECT },
         );
         const inventories = await this.persistence.sequelize.query<{ branchId: unknown; variantId: unknown }>(
-            "SELECT branch_id AS branchId, product_variant_id AS variantId FROM inventories WHERE id = ? FOR UPDATE",
+            "SELECT branch_id AS \"branchId\", product_variant_id AS \"variantId\" FROM inventories WHERE id = ? FOR UPDATE",
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const holds = await this.persistence.sequelize.query<{ status: string; orderItemId: unknown; quantity: unknown }>(
-            "SELECT status, order_item_id AS orderItemId, quantity FROM inventory_reservations WHERE id = ? FOR UPDATE",
+            "SELECT status, order_item_id AS \"orderItemId\", quantity FROM inventory_reservations WHERE id = ? FOR UPDATE",
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );
         const item = items[0];
@@ -195,10 +196,12 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (!/^[A-Za-z0-9._:-]{1,191}$/.test(operationKey)) throw new TypeError("Invalid inventory operation key.");
         const work = (transaction: Transaction) => this.consumeLocked(reservationId, operationKey, actorAccountId, transaction);
         try {
-            return this.transaction ? await work(this.transaction) : await this.persistence.inTransaction(work);
+            return this.transaction
+                ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, work)
+                : await this.persistence.inTransaction(work);
         } catch (error) {
             const code = (error as { parent?: { code?: string } })?.parent?.code;
-            if (code === "ER_DUP_ENTRY") return { kind: "idempotency_conflict" };
+            if (code === "23505") return { kind: "idempotency_conflict" };
             throw error;
         }
     }
@@ -209,7 +212,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
         const orders = await this.persistence.sequelize.query<OrderRow>(
-            "SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT fulfillment_branch_id AS \"branchId\", status, fulfillment_status AS \"fulfillmentStatus\" FROM orders WHERE id = ? FOR UPDATE",
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const order = orders[0];
@@ -217,11 +220,11 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (!["confirmed", "completed"].includes(order.status)
             || !["shipping", "fulfilled"].includes(order.fulfillmentStatus)) return { kind: "order_not_ready" };
         const items = await this.persistence.sequelize.query<{ variantId: unknown; quantity: unknown }>(
-            "SELECT product_variant_id AS variantId, quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
             { replacements: [orderItemId, orderId], transaction, type: QueryTypes.SELECT },
         );
         const inventories = await this.persistence.sequelize.query<{ branchId: unknown; variantId: unknown; stock: unknown }>(
-            "SELECT branch_id AS branchId, product_variant_id AS variantId, stock FROM inventories WHERE id = ? FOR UPDATE",
+            "SELECT branch_id AS \"branchId\", product_variant_id AS \"variantId\", stock FROM inventories WHERE id = ? FOR UPDATE",
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const activeHolds = await this.persistence.sequelize.query<{ quantity: unknown }>(
@@ -229,7 +232,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const holds = await this.persistence.sequelize.query<{ status: string; orderItemId: unknown; quantity: unknown; confirmedAt: Date | null; expiresAt: Date | null }>(
-            "SELECT status, order_item_id AS orderItemId, quantity, confirmed_at AS confirmedAt, expires_at AS expiresAt FROM inventory_reservations WHERE id = ? FOR UPDATE",
+            "SELECT status, order_item_id AS \"orderItemId\", quantity, confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\" FROM inventory_reservations WHERE id = ? FOR UPDATE",
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );
         const item = items[0];
@@ -240,7 +243,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         const movements = await this.persistence.sequelize.query<{
             orderItemId: unknown; branchId: unknown; variantId: unknown; quantityDelta: unknown; balanceAfter: unknown;
         }>(
-            "SELECT order_item_id AS orderItemId, branch_id AS branchId, product_variant_id AS variantId, quantity_delta AS quantityDelta, balance_after AS balanceAfter FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE",
+            "SELECT order_item_id AS \"orderItemId\", branch_id AS \"branchId\", product_variant_id AS \"variantId\", quantity_delta AS \"quantityDelta\", balance_after AS \"balanceAfter\" FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE",
             { replacements: [operationKey], transaction, type: QueryTypes.SELECT },
         );
         if (movements[0]) {
@@ -285,17 +288,17 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
     private async reserveLocked(input: ReserveOrderItemInput, transaction: Transaction): Promise<ReserveOrderItemResult> {
         // order_id is immutable; discover it before taking locks so order is always first.
         const identity = await this.persistence.sequelize.query<{ orderId: unknown }>(
-            "SELECT order_id AS orderId FROM order_items WHERE id = ?",
+            "SELECT order_id AS \"orderId\" FROM order_items WHERE id = ?",
             { replacements: [input.orderItemId], transaction, type: QueryTypes.SELECT },
         );
         if (!identity[0]) return { kind: "order_item_not_reservable" };
         const orderId = serializeDatabaseEntityId(identity[0].orderId);
         const orders = await this.persistence.sequelize.query<OrderRow>(
-            "SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT fulfillment_branch_id AS \"branchId\", status, fulfillment_status AS \"fulfillmentStatus\" FROM orders WHERE id = ? FOR UPDATE",
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const items = await this.persistence.sequelize.query<OrderItemRow>(
-            "SELECT order_id AS orderId, product_variant_id AS variantId, quantity FROM order_items WHERE id = ? FOR UPDATE",
+            "SELECT order_id AS \"orderId\", product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? FOR UPDATE",
             { replacements: [input.orderItemId], transaction, type: QueryTypes.SELECT },
         );
         const order = orders[0];
@@ -319,7 +322,7 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (stock === null) throw new Error("Invalid stock in database.");
 
         const existing = await this.persistence.sequelize.query<HoldRow>(
-            "SELECT id, inventory_id AS inventoryId, order_item_id AS orderItemId, quantity, status, UNIX_TIMESTAMP(expires_at) AS expiresAtEpoch FROM inventory_reservations WHERE idempotency_key = ? FOR UPDATE",
+            "SELECT id, inventory_id AS \"inventoryId\", order_item_id AS \"orderItemId\", quantity, status, CAST(EXTRACT(EPOCH FROM expires_at) AS BIGINT) AS \"expiresAtEpoch\" FROM inventory_reservations WHERE idempotency_key = ? FOR UPDATE",
             { replacements: [input.idempotencyKey], transaction, type: QueryTypes.SELECT },
         );
         if (existing[0]) {
@@ -351,10 +354,10 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         }, 0);
         if (reserved > stock) throw new Error("Invalid active reservation total in database.");
         if (quantity > stock - reserved) return { kind: "insufficient_stock" };
-        const [id] = await this.persistence.sequelize.query(
-            "INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at) VALUES (?, ?, ?, 'active', FROM_UNIXTIME(?), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const id = insertedId(await this.persistence.sequelize.query(
+            "INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at) VALUES (?, ?, ?, 'active', to_timestamp(?), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id",
             { replacements: [inventoryId, input.orderItemId, quantity, input.expiresAt.getTime() / 1000, input.idempotencyKey], transaction, type: QueryTypes.INSERT },
-        );
+        ));
         return { kind: "reserved", reservationId: serializeDatabaseEntityId(id), quantity };
     }
 }
