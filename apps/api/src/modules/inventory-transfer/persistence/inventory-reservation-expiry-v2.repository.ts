@@ -39,7 +39,7 @@ export class SequelizeInventoryReservationExpiryV2Repository implements Inventor
     private async expireLocked(reservationId: EntityId, transaction: Transaction): Promise<{ kind: "expired" | "skipped" }> {
         // Discover immutable FKs before locking so callbacks and checkout use the same order.
         const sources = await this.persistence.sequelize.query<ReservationSource>(
-            `SELECT oi.order_id AS orderId, r.order_item_id AS orderItemId, r.inventory_id AS inventoryId
+            `SELECT oi.order_id AS "orderId", r.order_item_id AS "orderItemId", r.inventory_id AS "inventoryId"
              FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id WHERE r.id = ?`,
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );
@@ -49,7 +49,7 @@ export class SequelizeInventoryReservationExpiryV2Repository implements Inventor
         const orderItemId = serializeDatabaseEntityId(source.orderItemId);
         const inventoryId = serializeDatabaseEntityId(source.inventoryId);
         const orders = await this.persistence.sequelize.query<OrderRow>(
-            "SELECT fulfillment_branch_id AS branchId, status, fulfillment_status AS fulfillmentStatus, total_amount AS totalAmount FROM orders WHERE id = ? FOR UPDATE",
+            "SELECT fulfillment_branch_id AS \"branchId\", status, fulfillment_status AS \"fulfillmentStatus\", total_amount AS \"totalAmount\" FROM orders WHERE id = ? FOR UPDATE",
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
         const order = orders[0];
@@ -63,7 +63,7 @@ export class SequelizeInventoryReservationExpiryV2Repository implements Inventor
             `SELECT status, provider,
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
@@ -73,16 +73,16 @@ export class SequelizeInventoryReservationExpiryV2Repository implements Inventor
             return { kind: "skipped" };
         }
         const items = await this.persistence.sequelize.query<ItemRow>(
-            "SELECT product_variant_id AS variantId, quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE",
             { replacements: [orderItemId, orderId], transaction, type: QueryTypes.SELECT },
         );
         const inventories = await this.persistence.sequelize.query<InventoryRow>(
-            "SELECT branch_id AS branchId, product_variant_id AS variantId FROM inventories WHERE id = ? FOR UPDATE",
+            "SELECT branch_id AS \"branchId\", product_variant_id AS \"variantId\" FROM inventories WHERE id = ? FOR UPDATE",
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const holds = await this.persistence.sequelize.query<HoldRow>(
-            `SELECT order_item_id AS orderItemId, inventory_id AS inventoryId, quantity, status,
-                    confirmed_at AS confirmedAt, (expires_at <= CURRENT_TIMESTAMP(3)) AS expired
+            `SELECT order_item_id AS "orderItemId", inventory_id AS "inventoryId", quantity, status,
+                    confirmed_at AS "confirmedAt", (expires_at <= CURRENT_TIMESTAMP(3)) AS expired
              FROM inventory_reservations WHERE id = ? FOR UPDATE`,
             { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
         );

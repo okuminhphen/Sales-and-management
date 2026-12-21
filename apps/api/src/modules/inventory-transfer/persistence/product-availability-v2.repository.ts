@@ -12,7 +12,7 @@ export class SequelizeProductAvailabilityV2Repository implements ProductAvailabi
         // MAX reflects a single pickup location. SUM would allow quantities no branch can fulfill.
         // Active holds remain unavailable until released, even if their expiry worker is delayed.
         const rows = await this.persistence.sequelize.query<AvailabilityRow>(
-            `SELECT p.id AS productId, v.id AS variantId,
+            `SELECT p.id AS "productId", v.id AS "variantId",
                     COALESCE(MAX(GREATEST(i.stock - COALESCE(h.reserved, 0), 0)), 0) AS available
              FROM products p
              LEFT JOIN product_variants v ON v.product_id = p.id AND v.status = 'active'

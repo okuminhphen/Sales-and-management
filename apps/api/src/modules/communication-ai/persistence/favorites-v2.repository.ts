@@ -19,11 +19,11 @@ export class SequelizeFavoritesV2Repository implements FavoritesRepository {
             if ((old[0]?.liked === true || old[0]?.liked === 1) === liked) return liked;
             await this.persistence.sequelize.query(
                 `INSERT INTO customer_product_stats (customer_id, product_id, view_count, is_liked, last_viewed_at, updated_at)
-                 VALUES (?, ?, 0, ?, NULL, UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE is_liked = VALUES(is_liked), updated_at = UTC_TIMESTAMP(3)`,
+                 VALUES (?, ?, 0, ?, NULL, statement_timestamp()) ON CONFLICT (customer_id, product_id) DO UPDATE SET is_liked = EXCLUDED.is_liked, updated_at = statement_timestamp()`,
                 { replacements: [customerId, productId, liked], transaction });
             await this.persistence.sequelize.query(
                 `INSERT INTO behavior_events (customer_id, anonymous_session_id, product_id, event_type, event_data, occurred_at, created_at)
-                 VALUES (?, NULL, ?, ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                 VALUES (?, NULL, ?, ?, NULL, statement_timestamp(), statement_timestamp())`,
                 { replacements: [customerId, productId, liked ? "product_like" : "product_unlike"], transaction });
             return liked;
         });

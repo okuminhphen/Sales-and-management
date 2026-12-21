@@ -37,7 +37,7 @@ V2_USER_SIGNALS_SQL = text(
     SELECT product_id, SUM(score) AS score
     FROM (
         SELECT stats.product_id,
-               (stats.view_count + IF(stats.is_liked, 5, 0)) AS score
+               (stats.view_count + CASE WHEN stats.is_liked THEN 5 ELSE 0 END) AS score
         FROM accounts AS a
         JOIN customers AS c ON c.account_id = a.id
         JOIN customer_product_stats AS stats ON stats.customer_id = c.id
@@ -71,7 +71,7 @@ V2_USER_SIGNALS_SQL = text(
 )
 
 
-class MySqlProductRepository:
+class PostgresProductRepository:
     def __init__(self, database_url: str) -> None:
         self._engine: AsyncEngine = create_async_engine(
             database_url,
@@ -113,7 +113,7 @@ class MySqlProductRepository:
             name=str(row["name"] or ""),
             description=str(row["description"] or ""),
             price=Decimal(str(row["price"] or 0)),
-            images=MySqlProductRepository._public_image_urls(row["images"]),
+            images=PostgresProductRepository._public_image_urls(row["images"]),
             category_name=str(row["category_name"] or ""),
         )
 
@@ -133,7 +133,7 @@ class MySqlProductRepository:
             url: object | None = item if isinstance(item, str) else None
             if isinstance(item, Mapping):
                 url = item.get("url")
-            if isinstance(url, str) and MySqlProductRepository._is_public_http_url(url):
+            if isinstance(url, str) and PostgresProductRepository._is_public_http_url(url):
                 urls.append(url)
         return urls
 

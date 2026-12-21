@@ -21,13 +21,13 @@ const roleCodeConflict = (error: unknown): boolean => {
     if (error instanceof UniqueConstraintError) return true;
     if (!error || typeof error !== "object") return false;
     const parent = "parent" in error ? error.parent : undefined;
-    return Boolean(parent && typeof parent === "object" && "code" in parent && parent.code === "ER_DUP_ENTRY");
+    return Boolean(parent && typeof parent === "object" && "code" in parent && parent.code === "23505");
 };
 
 const sortByCode = <Entry extends { code: string }>(entries: readonly Entry[]): Entry[] =>
     [...entries].sort((left, right) => left.code.localeCompare(right.code));
 
-/** MySQL adapter for atomic custom-role and permission-grant administration. */
+/** PostgreSQL adapter for atomic custom-role and permission-grant administration. */
 export class SequelizeRoleManagementV2Repository implements RoleManagementV2Repository {
     private readonly accountRole: IdentityAccessModel<AccountRoleAttributes>;
     private readonly permission: IdentityAccessModel<PermissionAttributes>;

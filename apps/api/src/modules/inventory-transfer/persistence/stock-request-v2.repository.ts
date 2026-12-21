@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -32,15 +33,15 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         const where = filter.fromBranchId ? "sr.from_branch_id = ?" : "sr.status = 'pending'";
         const filterValues = filter.fromBranchId ? [filter.fromBranchId] : [];
         const counts = await this.persistence.sequelize.query<{ totalItems: unknown }>(
-            `SELECT COUNT(*) AS totalItems FROM stock_requests sr WHERE ${where}`,
+            `SELECT COUNT(*) AS "totalItems" FROM stock_requests sr WHERE ${where}`,
             { replacements: filterValues, type: QueryTypes.SELECT },
         );
         const totalItems = Number(counts[0]?.totalItems);
         if (!Number.isSafeInteger(totalItems) || totalItems < 0) throw new Error("Invalid stock request count.");
         const rows = await this.persistence.sequelize.query<RequestRow>(
-            `SELECT sr.id, sr.code, sr.from_branch_id AS fromBranchId, sr.to_branch_id AS toBranchId,
-                    sr.status, sr.created_by_account_id AS createdBy, sr.approved_by_account_id AS approvedBy,
-                    sr.created_at AS createdAt, fb.name AS fromBranchName, tb.name AS toBranchName
+            `SELECT sr.id, sr.code, sr.from_branch_id AS "fromBranchId", sr.to_branch_id AS "toBranchId",
+                    sr.status, sr.created_by_account_id AS "createdBy", sr.approved_by_account_id AS "approvedBy",
+                    sr.created_at AS "createdAt", fb.name AS "fromBranchName", tb.name AS "toBranchName"
              FROM stock_requests sr JOIN branches fb ON fb.id = sr.from_branch_id
              JOIN branches tb ON tb.id = sr.to_branch_id WHERE ${where}
              ORDER BY sr.created_at DESC, sr.id DESC LIMIT ? OFFSET ?`,
@@ -51,17 +52,17 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         const placeholders = ids.map(() => "?").join(", ");
         const [items, histories] = await Promise.all([
             this.persistence.sequelize.query<ItemRow>(
-                `SELECT si.id, si.stock_request_id AS requestId, si.product_variant_id AS variantId,
-                        si.quantity, si.note, p.id AS productId, p.name AS productName,
-                        s.id AS sizeId, s.name AS sizeName
+                `SELECT si.id, si.stock_request_id AS "requestId", si.product_variant_id AS "variantId",
+                        si.quantity, si.note, p.id AS "productId", p.name AS "productName",
+                        s.id AS "sizeId", s.name AS "sizeName"
                  FROM stock_request_items si JOIN product_variants v ON v.id = si.product_variant_id
                  JOIN products p ON p.id = v.product_id JOIN sizes s ON s.id = v.size_id
                  WHERE si.stock_request_id IN (${placeholders}) ORDER BY si.id ASC`,
                 { replacements: ids, type: QueryTypes.SELECT },
             ),
             this.persistence.sequelize.query<HistoryRow>(
-                `SELECT h.id, h.stock_request_id AS requestId, h.action,
-                        h.performed_by_account_id AS performedBy, h.note, h.created_at AS createdAt
+                `SELECT h.id, h.stock_request_id AS "requestId", h.action,
+                        h.performed_by_account_id AS "performedBy", h.note, h.created_at AS "createdAt"
                  FROM stock_request_history h WHERE h.stock_request_id IN (${placeholders}) ORDER BY h.id ASC`,
                 { replacements: ids, type: QueryTypes.SELECT },
             ),
@@ -102,7 +103,7 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
 
     async findOwner(id: EntityId): Promise<{ fromBranchId: EntityId; createdBy: EntityId } | null> {
         const rows = await this.persistence.sequelize.query<OwnerRow>(
-            "SELECT from_branch_id AS fromBranchId, created_by_account_id AS createdBy, status FROM stock_requests WHERE id = ?",
+            "SELECT from_branch_id AS \"fromBranchId\", created_by_account_id AS \"createdBy\", status FROM stock_requests WHERE id = ?",
             { replacements: [id], type: QueryTypes.SELECT },
         );
         const row = rows[0];
@@ -183,7 +184,7 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
     private async lockOwned(id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
         transaction: Transaction): Promise<{ status: string } | PersistenceMutationOutcome> {
         const rows = await this.persistence.sequelize.query<OwnerRow>(
-            `SELECT from_branch_id AS fromBranchId, created_by_account_id AS createdBy, status
+            `SELECT from_branch_id AS "fromBranchId", created_by_account_id AS "createdBy", status
              FROM stock_requests WHERE id = ? FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT },
         );
@@ -213,13 +214,13 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
 
         // The provisional UUID prevents a code race; the final public code derives from the inserted BIGINT ID.
         const provisionalCode = `RQ-${randomUUID()}`;
-        const [rawId] = await this.persistence.sequelize.query(
+        const rawId = insertedId(await this.persistence.sequelize.query(
             `INSERT INTO stock_requests (code, from_branch_id, to_branch_id, status,
                 created_by_account_id, created_at, updated_at)
-             VALUES (?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+             VALUES (?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
             { replacements: [provisionalCode, input.fromBranchId, input.toBranchId, input.actorAccountId],
                 transaction, type: QueryTypes.INSERT },
-        );
+        ));
         const id = serializeDatabaseEntityId(rawId);
         const code = `RQ${id}`;
         await this.persistence.sequelize.query("UPDATE stock_requests SET code = ? WHERE id = ?",

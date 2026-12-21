@@ -7,7 +7,7 @@ export class SequelizePaymentStatusV2Repository implements PaymentStatusReposito
     constructor(private readonly persistence: V2Persistence) {}
     async orderForVnPayPayment(paymentId: EntityId): Promise<string | null> {
         const rows = await this.persistence.sequelize.query<{ orderId: string }>(
-            "SELECT CAST(order_id AS CHAR) AS orderId FROM payments WHERE id = ? AND provider = 'vnpay'",
+            "SELECT CAST(order_id AS TEXT) AS \"orderId\" FROM payments WHERE id = ? AND provider = 'vnpay'",
             { replacements: [paymentId], type: QueryTypes.SELECT },
         );
         return rows[0]?.orderId ?? null;
@@ -17,10 +17,10 @@ export class SequelizePaymentStatusV2Repository implements PaymentStatusReposito
         const rows = await this.persistence.sequelize.query<{ kind: string; status: string; amount: string;
             provider: string; merchantReference: string; createdAt: Date | string | null; definitiveFailure: number }>(
             `SELECT 'payment' AS kind, status, amount, provider,
-                    merchant_reference AS merchantReference, created_at AS createdAt,
+                    merchant_reference AS "merchantReference", created_at AS "createdAt",
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ?
              UNION ALL
              SELECT 'refund' AS kind, r.status, r.amount, NULL, NULL, NULL, NULL FROM refunds r

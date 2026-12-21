@@ -19,7 +19,7 @@ export class SequelizeOwnReviewV2Repository implements OwnReviewRepository {
         return this.persistence.inTransaction(async transaction => {
             const owned = await this.persistence.sequelize.query<{ id: unknown }>("SELECT id FROM reviews WHERE id = ? AND customer_id = ? FOR UPDATE", { replacements: [reviewId, customerId], transaction, type: QueryTypes.SELECT });
             if (!owned.length) return false;
-            await this.persistence.sequelize.query(input ? "UPDATE reviews SET rating = ?, review_text = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ? AND customer_id = ?" : "DELETE FROM reviews WHERE id = ? AND customer_id = ?",
+            await this.persistence.sequelize.query(input ? "UPDATE reviews SET rating = ?, review_text = ?, updated_at = statement_timestamp() WHERE id = ? AND customer_id = ?" : "DELETE FROM reviews WHERE id = ? AND customer_id = ?",
                 { replacements: input ? [input.rating, input.comment, reviewId, customerId] : [reviewId, customerId], transaction });
             return true;
         });

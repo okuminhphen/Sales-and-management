@@ -1,3 +1,4 @@
+import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
 import {
     Op,
     UniqueConstraintError,
@@ -26,12 +27,12 @@ import {
 const customerRoleCode = "CUSTOMER" as const;
 
 const isEmailUniqueConstraint = (error: UniqueConstraintError): boolean =>
-    Object.prototype.hasOwnProperty.call(error.fields ?? {}, "uq_accounts_email");
+    violatedUniqueConstraint(error) === "uq_accounts_email";
 const isUsernameUniqueConstraint = (error: UniqueConstraintError): boolean =>
-    Object.prototype.hasOwnProperty.call(error.fields ?? {}, "uq_accounts_username");
+    violatedUniqueConstraint(error) === "uq_accounts_username";
 
 /**
- * MySQL adapter for the V2 customer credential flow. All Account, Customer and
+ * PostgreSQL adapter for the V2 customer credential flow. All Account, Customer and
  * AccountRole writes run in exactly one transaction; no legacy model is imported.
  */
 export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Repository {
@@ -81,8 +82,8 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
                     createdAt: now,
                     updatedAt: now,
                 }, { transaction });
-                // mysql2 reports insertId as a JavaScript number. Re-read through the
-                // BIGINT-string connection boundary rather than ever serializing that number.
+                // Re-read the account through the
+                // BIGINT-string connection boundary rather than trusting the create() result id.
                 const persistedAccount = await this.account.findOne({
                     where: { email: input.email },
                     transaction,

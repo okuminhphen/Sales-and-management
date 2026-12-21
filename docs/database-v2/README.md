@@ -1,5 +1,9 @@
 # Database V2
 
+> **Engine: PostgreSQL 17 từ 2026-12-21** ([ADR-0004](../adr/0004-postgresql.md)). Các mục
+> checkpoint Txx bên dưới ghi kết quả kiểm chứng trên MySQL 8.4 tại thời điểm đó và được giữ nguyên
+> làm lịch sử. Lệnh và biến môi trường hiện hành dùng `DATABASE_*`.
+
 Thư mục này là **nguồn sự thật được Git quản lý** cho hợp đồng schema Database V2 của
 HappyShop. Artifact hiện tại là revision 4, gồm đúng **49 bảng nghiệp vụ** và **104 quan hệ**.
 Bảng metadata do migration runner tạo ra không thuộc 49 bảng nghiệp vụ này.
@@ -40,7 +44,7 @@ Kế hoạch triển khai chi tiết được theo dõi tại [`tasks/plan.md`](
 
 ## Quy ước cốt lõi
 
-- MySQL 8.4, InnoDB, `utf8mb4`, thời gian lưu theo UTC.
+- PostgreSQL 17, `TIMESTAMPTZ` theo UTC, ENUM là `VARCHAR` + `CHECK`; so khớp hoa/thường theo ADR-0004.
 - API, worker, migration và seed dùng chung connection factory với session
   timezone `+00:00`; Web chuyển thời gian sang múi giờ hiển thị. Không dùng
   session `+07:00` cùng câu ghi `UTC_TIMESTAMP()` vào cột `TIMESTAMP`.
@@ -70,7 +74,7 @@ npm run test:db:v2
 $env:RUN_DATABASE_V2_TESTS='true'
 $env:V2_MIGRATIONS_ENABLED='true'
 $env:V2_MIGRATIONS_TARGET_DATABASE='sale_and_managements_db_test'
-$env:MYSQL_DATABASE='sale_and_managements_db_test'
+$env:DATABASE_NAME='sale_and_managements_db_test'
 npm run test --workspace @sales/api -- tests/integration/databaseV2FullSchema.test.ts tests/integration/databaseV2FullPersistence.test.ts tests/integration/databaseV2RuntimeUtc.test.ts
 ```
 
@@ -85,7 +89,7 @@ Các bản sửa sau audit và kết quả kiểm chứng: [runtime-hardening-va
 
 V2 runner chỉ có `status` và `up`; không có lệnh `down`, reset hoặc drop. Runner cho integration
 test mặc định chỉ chấp nhận database `_test`. CLI/release job còn yêu cầu target khớp chính xác
-`MYSQL_DATABASE`, ngoài cờ enable, manifest/checksum và tên database hợp lệ. Vì vậy không thể
+`DATABASE_NAME`, ngoài cờ enable, manifest/checksum và tên database hợp lệ. Vì vậy không thể
 đổi riêng target để ghi nhầm sang database khác.
 
 ```powershell
@@ -95,7 +99,7 @@ npm run db:v2:up --workspace @sales/api
 npm run db:v2:status --workspace @sales/api
 ```
 
-Đối với database local chính, đặt cả `MYSQL_DATABASE` và target là
+Đối với database local chính, đặt cả `DATABASE_NAME` và target là
 `sale_and_managements_db`, rồi dùng alias mặc định `db:migrate`, `db:migrate:status` và
 `db:seed`. Không bật các biến migration trong process API chạy thường xuyên.
 
@@ -110,7 +114,7 @@ hoặc tạo DB `_test` mới; không reset DB ứng dụng chính để xử l�
 ## Seed dữ liệu nền V2
 
 Sau baseline, seed V2 dùng cùng explicit target và cũng kích hoạt guard của migration. Target
-integration phải có hậu tố `_test`; CLI/release target phải khớp `MYSQL_DATABASE`. Seed không có
+integration phải có hậu tố `_test`; CLI/release target phải khớp `DATABASE_NAME`. Seed không có
 reset/drop, chạy trong một transaction và có thể chạy lại an toàn:
 
 ```powershell
@@ -131,7 +135,7 @@ authorization V2 ở T23.
 ## Cutover local có guard
 
 Chỉ sau rehearsal đạt và khi database local được xác nhận không có dữ liệu cần giữ, dùng entrypoint
-riêng dưới đây. Nó chỉ chấp nhận `NODE_ENV=development`, `MYSQL_DATABASE` và target cùng đúng literal
+riêng dưới đây. Nó chỉ chấp nhận `NODE_ENV=development`, `DATABASE_NAME` và target cùng đúng literal
 `sale_and_managements_db`, cùng chuỗi xác nhận chính xác. Mọi điều kiện—including manifest/checksum và
 credential seed—được kiểm tra **trước** khi `DROP DATABASE` chạy. Không ghi biến xác nhận vào `.env`,
 không dùng lệnh này cho staging/production và không thay thế bằng tên database khác.
@@ -284,7 +288,7 @@ WHERE published_at IS NULL
 ORDER BY created_at;
 ```
 
-Worker **chưa tự chạy** vì V2 HTTP/auth chưa cutover. Sau khi xác nhận `MYSQL_DATABASE` thực sự là
+Worker **chưa tự chạy** vì V2 HTTP/auth chưa cutover. Sau khi xác nhận `DATABASE_NAME` thực sự là
 schema V2 và cấu hình Cloudinary, bật `BANNER_MEDIA_CLEANUP_ENABLED=true`, rồi chạy riêng
 `npm run banner-media:cleanup --workspace @sales/api` (local) hoặc
 `npm run banner-media:cleanup:prod --workspace @sales/api` sau khi build. Không bật worker này trên
@@ -1022,7 +1026,7 @@ request thật chỉ được triển khai trong lát có authorization/integrat
 
 ## AI catalog repository V2 — T40
 
-`apps/ai-service/app/infrastructure/mysql_repository.py` đã chuyển catalog AI sang `products`,
+`apps/ai-service/app/infrastructure/postgres_repository.py` (trước đây `mysql_repository.py`) đã chuyển catalog AI sang `products`,
 `categories` và `product_variants` V2. Product chỉ được đưa vào RAG/Qdrant khi product `active` và có
 ít nhất một variant `active`; `EXISTS` tránh bản sao product khi một product có nhiều size. Giá đọc từ
 `base_price`; images JSON được chuẩn hoá thành danh sách URL HTTP(S), nên `publicId`, path nội bộ và
@@ -1039,8 +1043,8 @@ chỉ chạy khi chủ động bật database V2 `_test`; nó tạo fixture có 
 ```powershell
 Push-Location apps/ai-service
 $env:RUN_DATABASE_V2_TESTS = "true"
-$env:MYSQL_DATABASE = "sale_and_managements_db_test"
-& .\.venv\Scripts\python.exe -m pytest tests/test_mysql_repository_integration.py
+$env:DATABASE_NAME = "sale_and_managements_db_test"
+& .\.venv\Scripts\python.exe -m pytest tests/test_postgres_repository_integration.py
 Pop-Location
 ```
 
@@ -1124,7 +1128,7 @@ Evidence local ngày 2026-09-27:
 - T46 xóa 32 model + registry, router/Socket/token/seed/outbox worker và module compatibility
   legacy. Build luôn xóa `dist` trước compile để artifact cũ không lọt vào image.
 - CLI migration deployment yêu cầu `V2_MIGRATIONS_ENABLED=true`, target tường minh và target
-  phải khớp chính xác `MYSQL_DATABASE`; integration runner vẫn bắt buộc hậu tố `_test`.
+  phải khớp chính xác `DATABASE_NAME`; integration runner vẫn bắt buộc hậu tố `_test`.
 - API image đóng gói `docs/database-v2` để migration job có DBML/manifest kiểm checksum;
   production outbox command dùng `run-outbox-publisher-v2.js`.
 - README, kiến trúc, database, deployment và ADR đã được đồng bộ tiếng Việt theo trạng thái

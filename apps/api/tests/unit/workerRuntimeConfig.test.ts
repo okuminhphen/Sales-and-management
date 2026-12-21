@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 
 const productionWorkerEnv = (): NodeJS.ProcessEnv => ({
     NODE_ENV: "production",
-    MYSQL_HOST: "worker-db.internal",
-    MYSQL_PORT: "3306",
-    MYSQL_DATABASE: "sales_worker_test",
-    MYSQL_USER: "worker_user",
-    MYSQL_PASSWORD: "fixture-database-password",
+    DATABASE_HOST: "worker-db.internal",
+    DATABASE_PORT: "3306",
+    DATABASE_NAME: "sales_worker_test",
+    DATABASE_USER: "worker_user",
+    DATABASE_PASSWORD: "fixture-database-password",
     RABBITMQ_URL: "amqp://fixture:fixture@broker.internal:5672/worker_test",
     V2_OUTBOX_PUBLISHER_ENABLED: "true",
     V2_INVENTORY_RESERVATION_EXPIRY_ENABLED: "true",
@@ -29,11 +29,11 @@ describe("independently deployable worker environment", () => {
         expect(result).toMatchObject({
             NODE_ENV: "production",
             LOG_LEVEL: "info",
-            MYSQL_HOST: "worker-db.internal",
-            MYSQL_PORT: 3306,
-            MYSQL_DATABASE: "sales_worker_test",
-            MYSQL_USER: "worker_user",
-            MYSQL_PASSWORD: "fixture-database-password",
+            DATABASE_HOST: "worker-db.internal",
+            DATABASE_PORT: 3306,
+            DATABASE_NAME: "sales_worker_test",
+            DATABASE_USER: "worker_user",
+            DATABASE_PASSWORD: "fixture-database-password",
         });
     });
 
@@ -48,7 +48,7 @@ describe("independently deployable worker environment", () => {
         }
     });
 
-    it.each(["MYSQL_HOST", "MYSQL_DATABASE", "MYSQL_USER", "MYSQL_PASSWORD"])(
+    it.each(["DATABASE_HOST", "DATABASE_NAME", "DATABASE_USER", "DATABASE_PASSWORD"])(
         "requires an explicitly supplied production %s rather than a development default", async (field) => {
             const { parseWorkerEnv } = await loadParser();
             const source = productionWorkerEnv();
@@ -71,8 +71,8 @@ describe("independently deployable worker environment", () => {
         for (const OUTBOX_BATCH_SIZE of ["0", "501", "no-number"]) {
             expect(() => parseWorkerEnv({ ...productionWorkerEnv(), OUTBOX_BATCH_SIZE }, "outbox")).toThrow();
         }
-        for (const MYSQL_PORT of ["0", "65536", "no-number"]) {
-            expect(() => parseWorkerEnv({ ...productionWorkerEnv(), MYSQL_PORT }, "expiry")).toThrow();
+        for (const DATABASE_PORT of ["0", "65536", "no-number"]) {
+            expect(() => parseWorkerEnv({ ...productionWorkerEnv(), DATABASE_PORT }, "expiry")).toThrow();
         }
     });
 

@@ -21,7 +21,7 @@ import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/per
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup hold lifecycle on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup hold lifecycle on PostgreSQL", () => {
     let db: Sequelize;
     let checkout: OrderCheckoutV2Service;
     let confirmation: OrderConfirmationV2Service;
@@ -59,7 +59,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
 
     const advancePastPaymentDeadline = async (holdId: string) => {
         // Simulate elapsed time, not application recovery: never move the deadline forward.
-        await db.query("UPDATE inventory_reservations SET expires_at = UTC_TIMESTAMP(3) - INTERVAL 1 MINUTE WHERE id = ?",
+        await db.query("UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 MINUTE' WHERE id = ?",
             { replacements: [holdId] });
     };
 
@@ -95,7 +95,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     const assertCancellationInvariants = async (orderId: string, cancelled: boolean) => {
         const status = cancelled ? "cancelled" : "pending";
         expect(await one<{ status: string; fulfillmentStatus: string }>(
-            "SELECT status, fulfillment_status AS fulfillmentStatus FROM orders WHERE id = ?", [orderId]))
+            "SELECT status, fulfillment_status AS \"fulfillmentStatus\" FROM orders WHERE id = ?", [orderId]))
             .toEqual({ status, fulfillmentStatus: cancelled ? "cancelled" : "unfulfilled" });
         expect((await one<{ status: string }>(`SELECT r.status FROM inventory_reservations r
             JOIN order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = ?`, [orderId])).status)
@@ -119,11 +119,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
                 "SELECT cancelled_by_account_id AS actor, cancellation_reason AS reason FROM orders WHERE id = ?", [orderId]))
                 .toEqual({ actor: manager.accountId, reason: "AORD02 cancellation" });
             expect(await one<{ fromStatus: string; toStatus: string; actor: string; note: string }>(
-                `SELECT from_status AS fromStatus, to_status AS toStatus, changed_by_account_id AS actor, note
+                `SELECT from_status AS "fromStatus", to_status AS "toStatus", changed_by_account_id AS actor, note
                  FROM order_status_history WHERE order_id = ? AND to_status = 'cancelled'`, [orderId]))
                 .toEqual({ fromStatus: "pending", toStatus: "cancelled", actor: manager.accountId, note: "AORD02 cancellation" });
             const event = await one<{ payload: string }>(
-                `SELECT CAST(payload AS CHAR) AS payload FROM outbox_events
+                `SELECT CAST(payload AS TEXT) AS payload FROM outbox_events
                  WHERE aggregate_type = 'order' AND aggregate_id = ? AND event_type = 'commerce.order.cancelled'`, [orderId]);
             expect(JSON.parse(event.payload)).toEqual({ orderId, branchId });
         }
@@ -132,8 +132,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     const addPayment = async (orderId: string, status: string, amount: string) => {
         await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference,
             amount, status, paid_at, created_at, updated_at)
-            VALUES (?, ?, 'test', ?, ?, ?, CASE WHEN ? = 'completed' THEN UTC_TIMESTAMP(3) ELSE NULL END,
-                UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`, {
+            VALUES (?, ?, 'test', ?, ?, ?, CASE WHEN ? = 'completed' THEN statement_timestamp() ELSE NULL END,
+                statement_timestamp(), statement_timestamp())`, {
             replacements: [orderId, methodId, `paid-hold:${randomUUID()}`, amount, status, status],
         });
     };
@@ -142,19 +142,19 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [orderId]))
             .toEqual({ status: "pending" });
         expect(await one<{ status: string; confirmedAt: Date | null }>(
-            "SELECT status, confirmed_at AS confirmedAt FROM inventory_reservations WHERE id = ?", [holdId]))
+            "SELECT status, confirmed_at AS \"confirmedAt\" FROM inventory_reservations WHERE id = ?", [holdId]))
             .toEqual({ status: "active", confirmedAt: null });
     };
 
     beforeAll(async () => {
         const target = env.V2_MIGRATIONS_TARGET_DATABASE;
         if (!target?.endsWith("_test")) throw new Error("Explicit _test database required before any write.");
-        if (target !== env.MYSQL_DATABASE) throw new Error("Migration and runtime test database must match before any write.");
+        if (target !== env.DATABASE_NAME) throw new Error("Migration and runtime test database must match before any write.");
         await runV2Migrations("up");
         db = createV2Sequelize(target);
         await db.authenticate();
-        expect((await one<{ name: string }>("SELECT DATABASE() AS name")).name).toBe(target);
-        expect((await one<{ zone: string }>("SELECT @@session.time_zone AS zone")).zone).toBe("+00:00");
+        expect((await one<{ name: string }>("SELECT current_database() AS name")).name).toBe(target);
+        expect(Number((await one<{ zone: string }>("SELECT EXTRACT(TIMEZONE FROM now()) AS zone")).zone)).toBe(0);
         const persistence = createSalesV2Persistence(db);
         checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
         confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
@@ -169,39 +169,39 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expiry = new SequelizeInventoryReservationExpiryV2Repository(persistence);
 
         const email = `paid-hold-${suffix}@example.test`;
-        await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [email] });
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
-        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Paid hold buyer', 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Paid hold buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
         buyer = { accountId, customerId, employeeId: null, grants: [] };
         manager = { accountId, customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Paid hold branch', 'Test', 'branch', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`PH-${suffix}`] });
-        branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`PH-${suffix}`])).id;
-        await db.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Paid hold category', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`PH-${suffix}`, `paid-hold-${suffix}`] });
-        const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`PH-${suffix}`])).id;
-        await db.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Paid hold product', ?, '100.0000', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Paid hold branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+            { replacements: [`PH-${suffix.toUpperCase()}`] });
+        branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
+        await db.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Paid hold category', ?, statement_timestamp(), statement_timestamp())",
+            { replacements: [`PH-${suffix.toUpperCase()}`, `paid-hold-${suffix}`] });
+        const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
+        await db.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Paid hold product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [categoryId, `paid-hold-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`paid-hold-product-${suffix}`])).id;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`PH-${suffix}`] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`PH-${suffix}`])).id;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [productId, sizeId, `PH-${suffix}`] });
-        variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`PH-${suffix}`])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 100, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
+            { replacements: [`PH-${suffix.toUpperCase()}`] });
+        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`PH-${suffix.toUpperCase()}`])).id;
+        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+            { replacements: [productId, sizeId, `PH-${suffix.toUpperCase()}`] });
+        variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`PH-${suffix.toUpperCase()}`])).id;
+        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 100, statement_timestamp(), statement_timestamp())",
             { replacements: [branchId, variantId] });
-        await db.query("INSERT IGNORE INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES ('VNPAY', 'VNPAY', TRUE, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))");
+        await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES ('VNPAY', 'VNPAY', TRUE, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO NOTHING");
         methodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = 'VNPAY'")).id;
-        voucherCode = `PH-${suffix}`;
+        voucherCode = `PH-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (?, 'fixed', '10.0000', '0.0000', 'online', 'all', UTC_TIMESTAMP(3) - INTERVAL 1 DAY,
-            UTC_TIMESTAMP(3) + INTERVAL 1 DAY, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+            VALUES (?, 'fixed', '10.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
+            statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         { replacements: [voucherCode] });
     });
     afterAll(async () => {
@@ -212,24 +212,24 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             await db.transaction(async (transaction) => {
                 const replacements = [`paid-hold:${suffix}:%`];
                 for (const sql of [
-                    "DELETE v FROM voucher_redemptions v JOIN orders o ON o.id = v.order_id WHERE o.checkout_key LIKE ?",
-                    "DELETE e FROM payment_events e JOIN payments p ON p.id = e.payment_id JOIN orders o ON o.id = p.order_id WHERE o.checkout_key LIKE ?",
-                    "DELETE p FROM payments p JOIN orders o ON o.id = p.order_id WHERE o.checkout_key LIKE ?",
-                    "DELETE h FROM order_status_history h JOIN orders o ON o.id = h.order_id WHERE o.checkout_key LIKE ?",
-                    "DELETE e FROM outbox_events e JOIN orders o ON o.id = e.aggregate_id WHERE e.aggregate_type = 'order' AND o.checkout_key LIKE ?",
-                    "DELETE r FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id JOIN orders o ON o.id = oi.order_id WHERE o.checkout_key LIKE ?",
-                    "DELETE oi FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE o.checkout_key LIKE ?",
+                    "DELETE FROM voucher_redemptions v USING orders o WHERE o.id = v.order_id AND o.checkout_key LIKE ?",
+                    "DELETE FROM payment_events e USING payments p, orders o WHERE p.id = e.payment_id AND o.id = p.order_id AND o.checkout_key LIKE ?",
+                    "DELETE FROM payments p USING orders o WHERE o.id = p.order_id AND o.checkout_key LIKE ?",
+                    "DELETE FROM order_status_history h USING orders o WHERE o.id = h.order_id AND o.checkout_key LIKE ?",
+                    "DELETE FROM outbox_events e USING orders o WHERE o.id::text = e.aggregate_id AND e.aggregate_type = 'order' AND o.checkout_key LIKE ?",
+                    "DELETE FROM inventory_reservations r USING order_items oi, orders o WHERE oi.id = r.order_item_id AND o.id = oi.order_id AND o.checkout_key LIKE ?",
+                    "DELETE FROM order_items oi USING orders o WHERE o.id = oi.order_id AND o.checkout_key LIKE ?",
                     "DELETE FROM orders WHERE checkout_key LIKE ?",
                 ]) await db.query(sql, { replacements, transaction });
                 await db.query("DELETE FROM vouchers WHERE code IN (?, ?)", { replacements: [voucherCode, `${voucherCode}-ZERO`], transaction });
-                await db.query("DELETE i FROM inventories i JOIN branches b ON b.id = i.branch_id WHERE b.code = ?",
-                    { replacements: [`PH-${suffix}`], transaction });
-                await db.query("DELETE FROM product_variants WHERE sku = ?", { replacements: [`PH-${suffix}`], transaction });
+                await db.query("DELETE FROM inventories i USING branches b WHERE b.id = i.branch_id AND b.code = ?",
+                    { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
+                await db.query("DELETE FROM product_variants WHERE sku = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
                 await db.query("DELETE FROM products WHERE slug = ?", { replacements: [`paid-hold-product-${suffix}`], transaction });
-                await db.query("DELETE FROM categories WHERE code = ?", { replacements: [`PH-${suffix}`], transaction });
-                await db.query("DELETE FROM sizes WHERE name = ?", { replacements: [`PH-${suffix}`], transaction });
-                await db.query("DELETE FROM branches WHERE code = ?", { replacements: [`PH-${suffix}`], transaction });
-                await db.query("DELETE c FROM customers c JOIN accounts a ON a.id = c.account_id WHERE a.email = ?",
+                await db.query("DELETE FROM categories WHERE code = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
+                await db.query("DELETE FROM sizes WHERE name = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
+                await db.query("DELETE FROM branches WHERE code = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
+                await db.query("DELETE FROM customers c USING accounts a WHERE a.id = c.account_id AND a.email = ?",
                     { replacements: [`paid-hold-${suffix}@example.test`], transaction });
                 await db.query("DELETE FROM accounts WHERE email = ?",
                     { replacements: [`paid-hold-${suffix}@example.test`], transaction });
@@ -241,8 +241,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const zeroVoucherCode = `${voucherCode}-ZERO`;
         await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (?, 'fixed', '100.0000', '0.0000', 'online', 'all', UTC_TIMESTAMP(3) - INTERVAL 1 DAY,
-            UTC_TIMESTAMP(3) + INTERVAL 1 DAY, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+            VALUES (?, 'fixed', '100.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
+            statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         { replacements: [zeroVoucherCode] });
         const result = await checkout.checkoutOnlinePickup(buyer, {
             checkoutKey: `paid-hold:${suffix}:zero`, branchId, voucherCode: zeroVoucherCode,
@@ -260,7 +260,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await assertPendingActive(orderId, holdId);
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
         expect(await one<{ status: string; confirmedAt: Date | null; expiresAt: Date | null }>(
-            "SELECT status, confirmed_at AS confirmedAt, expires_at AS expiresAt FROM inventory_reservations WHERE id = ?", [holdId]))
+            "SELECT status, confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\" FROM inventory_reservations WHERE id = ?", [holdId]))
             .toEqual({ status: "active", confirmedAt: expect.any(Date), expiresAt: null });
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payments WHERE order_id = ?", [orderId])).n)).toBe(0);
         expect((await one<{ stock: number }>("SELECT stock FROM inventories WHERE branch_id = ? AND product_variant_id = ?", [branchId, variantId])).stock).toBe(100);
@@ -277,7 +277,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "replayed", orderId });
         expect(await callbacks.apply(callback)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
         const hold = await one<{ status: string; confirmedAt: Date | null; expiresAt: Date | null }>(
-            "SELECT status, confirmed_at AS confirmedAt, expires_at AS expiresAt FROM inventory_reservations WHERE id = ?", [holdId]);
+            "SELECT status, confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\" FROM inventory_reservations WHERE id = ?", [holdId]);
         expect(hold.status).toBe("active");
         expect(hold.confirmedAt).toBeInstanceOf(Date);
         expect(hold.expiresAt).toBeNull();
@@ -297,7 +297,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(paid).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
         expect(await signedCallbacks.handle(payload)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
         expect(await one<{ status: string; amount: string; paidAt: Date | null }>(
-            "SELECT status, amount, paid_at AS paidAt FROM payments WHERE id = ?", [payment.paymentId]))
+            "SELECT status, amount, paid_at AS \"paidAt\" FROM payments WHERE id = ?", [payment.paymentId]))
             .toEqual({ status: "completed", amount: "90.0000", paidAt: expect.any(Date) });
         await assertCancellationInvariants(orderId, false);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(1);
@@ -317,7 +317,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(await cancellation.cancel(manager, orderId, "AORD02 cancellation")).toEqual({ kind: "replayed", orderId });
         expect(await signedCallbacks.handle(payload)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "failed" });
         expect(await one<{ status: string; paidAt: Date | null }>(
-            "SELECT status, paid_at AS paidAt FROM payments WHERE id = ?", [payment.paymentId]))
+            "SELECT status, paid_at AS \"paidAt\" FROM payments WHERE id = ?", [payment.paymentId]))
             .toEqual({ status: "failed", paidAt: null });
         await assertCancellationInvariants(orderId, true);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(1);
@@ -348,7 +348,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             }
             expect(paid).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
             expect(await signedCallbacks.handle(success)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
-            expect((await one<{ status: string; paidAt: Date | null }>("SELECT status, paid_at AS paidAt FROM payments WHERE id = ?", [payment.paymentId])))
+            expect((await one<{ status: string; paidAt: Date | null }>("SELECT status, paid_at AS \"paidAt\" FROM payments WHERE id = ?", [payment.paymentId])))
                 .toEqual({ status: "completed", paidAt: expect.any(Date) });
             expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(2);
             // Provider facts never implicitly uncancel an order, reclaim a released
@@ -426,7 +426,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const payment = await reservePayment(orderId);
         await callbacks.apply(verifiedSuccess(payment));
         await advancePastPaymentDeadline(holdId);
-        await db.query("UPDATE inventory_reservations SET status = ?, released_at = UTC_TIMESTAMP(3) WHERE id = ?",
+        await db.query("UPDATE inventory_reservations SET status = ?, released_at = statement_timestamp() WHERE id = ?",
             { replacements: [status, holdId] });
         const result = await confirmation.confirm(manager, orderId);
         expect(["confirmed", "replayed"]).not.toContain(result.kind);

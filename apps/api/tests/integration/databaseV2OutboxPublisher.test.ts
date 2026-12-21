@@ -6,14 +6,14 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { SequelizeOutboxPublisherV2Repository } from "../../src/modules/outbox/persistence/outbox-publisher-v2.repository.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publisher lease on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publisher lease on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
     const insertEvent = async (eventType: string, transaction?: import("sequelize").Transaction) => {
         const eventId = randomUUID();
         await db.query(`INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
             payload, occurred_at, created_at, updated_at)
-            VALUES (?, ?, 'test', ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+            VALUES (?, ?, 'test', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
         { replacements: [eventId, eventType, suffix, JSON.stringify({ product_id: "9007199254740993" })], transaction });
         return eventId;
     };
@@ -21,9 +21,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw new Error("Explicit _test DB required.");
         await runV2Migrations("up");
-        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await db.authenticate();
     });
@@ -42,7 +41,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
         expect(await repository.markPublished(first.id, first.attempt + 1)).toBe(false);
         expect(await repository.markFailed(first.id, first.attempt)).toBe(true);
         expect(await repository.claimNext()).toBeNull();
-        await db.query("UPDATE outbox_events SET locked_at = UTC_TIMESTAMP(3) - INTERVAL 61 SECOND WHERE id = ?",
+        await db.query("UPDATE outbox_events SET locked_at = statement_timestamp() - INTERVAL '61 SECOND' WHERE id = ?",
             { replacements: [first.id] });
         const second = await repository.claimNext();
         expect(second?.attempt).toBe(first.attempt + 1);
@@ -51,7 +50,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
         expect(await repository.markPublished(second!.id, second!.attempt)).toBe(true);
         expect(await repository.claimNext()).toBeNull();
         const rows = await db.query<{ attempts: number; publishedAt: Date | null }>(
-            "SELECT attempts, published_at AS publishedAt FROM outbox_events WHERE event_id = ?",
+            "SELECT attempts, published_at AS \"publishedAt\" FROM outbox_events WHERE event_id = ?",
             { replacements: [eventId], type: QueryTypes.SELECT });
         expect(rows[0]?.attempts).toBe(2);
         expect(rows[0]?.publishedAt).not.toBeNull();
@@ -81,12 +80,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
         const badEventId = randomUUID();
         await db.query(`INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
             payload, occurred_at, created_at, updated_at)
-            VALUES (?, ?, 'test', ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+            VALUES (?, ?, 'test', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
         { replacements: [badEventId, eventType, suffix, JSON.stringify("not-an-object")] });
         const repository = new SequelizeOutboxPublisherV2Repository(createSalesV2Persistence(db), [eventType]);
         expect(await repository.claimNext()).toBeNull();
         const bad = (await db.query<{ attempts: number; lastError: string; publishedAt: Date | null }>(
-            "SELECT attempts, last_error AS lastError, published_at AS publishedAt FROM outbox_events WHERE event_id = ?",
+            "SELECT attempts, last_error AS \"lastError\", published_at AS \"publishedAt\" FROM outbox_events WHERE event_id = ?",
             { replacements: [badEventId], type: QueryTypes.SELECT }))[0];
         expect(bad).toEqual({ attempts: 20, lastError: "invalid_event_payload", publishedAt: null });
         const validEventId = await insertEvent(eventType);

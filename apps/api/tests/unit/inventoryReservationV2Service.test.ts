@@ -24,7 +24,7 @@ describe("InventoryReservationV2Service", () => {
 
     it("does not retry a deadlocked repository call that may belong to a checkout transaction", async () => {
         let calls = 0;
-        const deadlock = { parent: { code: "ER_LOCK_DEADLOCK" } };
+        const deadlock = { parent: { code: "40P01" } };
         const service = new InventoryReservationV2Service({ repository: {
             reserveOrderItem: async () => {
                 calls += 1;

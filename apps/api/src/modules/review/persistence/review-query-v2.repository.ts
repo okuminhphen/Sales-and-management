@@ -48,7 +48,7 @@ export class SequelizeReviewQueryV2Repository implements ReviewQueryV2Repository
 
     async listByProductId(productId: EntityId, query: ReviewListQuery): Promise<ReviewPage> {
         const counts = await this.persistence.sequelize.query<{ totalItems: number | string }>(
-            "SELECT COUNT(*) AS totalItems FROM reviews WHERE product_id = ?",
+            "SELECT COUNT(*) AS \"totalItems\" FROM reviews WHERE product_id = ?",
             { replacements: [productId], type: QueryTypes.SELECT },
         );
         const totalItems = Number(counts[0]?.totalItems ?? 0);
@@ -57,8 +57,8 @@ export class SequelizeReviewQueryV2Repository implements ReviewQueryV2Repository
         }
         const rows = await this.persistence.sequelize.query<ReviewRow>(
             `SELECT reviews.id AS id, reviews.rating AS rating,
-                    reviews.review_text AS comment, accounts.username AS authorUsername,
-                    reviews.created_at AS createdAt
+                    reviews.review_text AS comment, accounts.username AS "authorUsername",
+                    reviews.created_at AS "createdAt"
              FROM reviews
              INNER JOIN customers ON customers.id = reviews.customer_id
              LEFT JOIN accounts ON accounts.id = customers.account_id

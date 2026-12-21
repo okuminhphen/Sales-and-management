@@ -17,7 +17,7 @@ export class SequelizePaymentMethodV2Repository implements PaymentMethodV2Reposi
 
     async listActive(): Promise<readonly PaymentMethodV2[]> {
         const rows = await this.persistence.sequelize.query<PaymentMethodRow>(
-            `SELECT id, code, name, description, created_at AS createdAt, updated_at AS updatedAt
+            `SELECT id, code, name, description, created_at AS "createdAt", updated_at AS "updatedAt"
              FROM payment_methods WHERE is_active = TRUE ORDER BY id ASC`,
             { type: QueryTypes.SELECT },
         );

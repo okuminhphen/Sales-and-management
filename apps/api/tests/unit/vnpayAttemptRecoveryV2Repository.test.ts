@@ -22,8 +22,8 @@ const setup = (options: { payments?: typeof payment[]; refunds?: { status: strin
         if (sql.includes("FROM order_items")) return [{ id: "5", variantId: "6", quantity: 1 }];
         if (sql.includes("FROM inventories")) return [{ id: "7", variantId: "6" }];
         if (sql.includes("FROM inventory_reservations")) return options.hold === "missing" ? [] : [{ itemId: "5", inventoryId: "7",
-            quantity: 1, status: "active", confirmedAt: null, expiresAt: createdAt, unexpired: options.hold === "expired" ? 0 : 1 }];
-        if (sql.includes("INSERT INTO payments")) return ["99"];
+            quantity: 1, status: "active", confirmedAt: null, expiresAt: createdAt, unexpired: options.hold !== "expired" }];
+        if (sql.includes("INSERT INTO payments")) return [[{ id: "99" }], 1];
         if (sql.includes("SELECT created_at")) return [{ createdAt }];
         throw new Error("Unexpected payment repository statement");
     });

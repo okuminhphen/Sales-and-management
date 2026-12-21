@@ -17,7 +17,7 @@ app/
   api/               route FastAPI, DTO, middleware log + X-Request-ID
   application/       ChatService, RecommendationService, ports, contracts
   domain/            Product, UserSignal (không phụ thuộc HTTP/DB)
-  infrastructure/    MySQL (SQLAlchemy async), Qdrant, Gemini chat/embedding
+  infrastructure/    PostgreSQL (SQLAlchemy async + asyncpg), Qdrant, Gemini chat/embedding
   scripts/           sync catalog, consumer sự kiện
 ```
 
@@ -28,7 +28,7 @@ app/
 
 | Điểm | Đề xuất |
 | --- | --- |
-| Đọc thẳng bảng MySQL của API (`products`, `customer_product_stats`, `orders`…) | Dùng user MySQL **chỉ-đọc** riêng; thêm contract test schema chạy trong CI của API khi migration đổi bảng này |
+| Đọc thẳng bảng PostgreSQL của API (`products`, `customer_product_stats`, `orders`…) | Dùng user PostgreSQL **chỉ-đọc** riêng; thêm contract test schema chạy trong CI của API khi migration đổi bảng này |
 | Không có xác thực service-to-service, dựa vào network private | Thêm header token nội bộ (`AI_INTERNAL_TOKEN`) API gửi, AI kiểm tra |
 | Mỗi request tải toàn bộ catalog + fit TF-IDF | Cache vectorizer/ma trận, làm mới theo event catalog hoặc TTL |
-| `mysql_user` mặc định `root` | Bỏ mặc định, bắt buộc cấu hình ở production |
+| `database_user` mặc định `postgres` | Bỏ mặc định, bắt buộc cấu hình ở production |

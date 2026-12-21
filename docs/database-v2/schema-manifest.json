@@ -1,8 +1,8 @@
 {
   "schemaRevision": 4,
   "schemaFile": "docs/database-v2/target-schema.dbml",
-  "sha256": "7661dfbbc292f49d8234ed06ac97cf2f274c5517058719041725a0a5063b56f7",
-  "databaseType": "MySQL",
+  "sha256": "6328eb0be1bbc721c9596303a132d832d7fb954522a69e05800dfe06658953f8",
+  "databaseType": "PostgreSQL",
   "tableCount": 49,
   "referenceCount": 104,
   "parser": {

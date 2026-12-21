@@ -72,7 +72,7 @@ describe("Database V2 migration target guard", () => {
         );
     });
 
-    it("permits a reviewed deployment target only when it matches MYSQL_DATABASE", () => {
+    it("permits a reviewed deployment target only when it matches DATABASE_NAME", () => {
         expect(() => assertConfiguredV2MigrationTarget({
             ...createTarget({
                 nodeEnvironment: "development",
@@ -82,7 +82,7 @@ describe("Database V2 migration target guard", () => {
         })).not.toThrow();
     });
 
-    it("rejects a deployment target different from MYSQL_DATABASE", () => {
+    it("rejects a deployment target different from DATABASE_NAME", () => {
         expect(() => assertConfiguredV2MigrationTarget({
             ...createTarget({ targetDatabase: "sale_and_managements_db_test" }),
             configuredDatabase: "sale_and_managements_db",

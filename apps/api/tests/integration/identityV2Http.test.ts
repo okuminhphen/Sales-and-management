@@ -23,7 +23,7 @@ const gateway: VerificationTokenGateway = {
     finalize: async () => true,
 };
 
-describe.skipIf(!run)("Identity V2 HTTP on MySQL", () => {
+describe.skipIf(!run)("Identity V2 HTTP on PostgreSQL", () => {
     let sequelize: Sequelize;
     let app: express.Express;
     let adminId: string;
@@ -34,9 +34,8 @@ describe.skipIf(!run)("Identity V2 HTTP on MySQL", () => {
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw new Error("Explicit _test database required");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         await seedV2Database(sequelize, { email: adminEmail, password: "http-test-admin-password-123" });
@@ -212,7 +211,7 @@ describe.skipIf(!run)("Identity V2 HTTP on MySQL", () => {
             .send({ branchId: first.body.DT.id, code: `MOVE_${suffix.toUpperCase()}`,
                 fullName: "Transfer candidate" }).expect(200);
         const accountEmail = `transfer-${suffix}@example.test`;
-        await sequelize.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await sequelize.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [accountEmail] });
         const account = await sequelize.query<{ id: string }>("SELECT id FROM accounts WHERE email = ?", {
             replacements: [accountEmail], type: QueryTypes.SELECT,
@@ -223,7 +222,7 @@ describe.skipIf(!run)("Identity V2 HTTP on MySQL", () => {
         expect(linked.body.DT.accountId).toBe(accountId);
         await sequelize.query(`INSERT INTO account_roles
             (account_id, role_id, scope_type, scope_key, branch_id, assigned_at)
-            SELECT ?, id, 'branch', ?, ?, UTC_TIMESTAMP(3) FROM roles WHERE code = 'BRANCH_MANAGER'`,
+            SELECT ?, id, 'branch', ?, ?, statement_timestamp() FROM roles WHERE code = 'BRANCH_MANAGER'`,
         { replacements: [accountId, `BRANCH:${first.body.DT.id}`, first.body.DT.id] });
         await request(app).put(`/api/v1/employee/${employee.body.DT.id}/account`)
             .set("Authorization", bearer).send({ accountId }).expect(200);
@@ -233,14 +232,14 @@ describe.skipIf(!run)("Identity V2 HTTP on MySQL", () => {
         await request(app).put(`/api/v1/employee/${otherEmployee.body.DT.id}/account`)
             .set("Authorization", bearer).send({ accountId }).expect(409);
         const staleEmail = `stale-role-${suffix}@example.test`;
-        await sequelize.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await sequelize.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [staleEmail] });
         const stale = await sequelize.query<{ id: string }>("SELECT id FROM accounts WHERE email = ?", {
             replacements: [staleEmail], type: QueryTypes.SELECT,
         });
         await sequelize.query(`INSERT INTO account_roles
             (account_id, role_id, scope_type, scope_key, branch_id, assigned_at)
-            SELECT ?, id, 'global', 'GLOBAL', NULL, UTC_TIMESTAMP(3) FROM roles WHERE code = 'BRANCH_MANAGER'`,
+            SELECT ?, id, 'global', 'GLOBAL', NULL, statement_timestamp() FROM roles WHERE code = 'BRANCH_MANAGER'`,
         { replacements: [stale[0]!.id] });
         await request(app).put(`/api/v1/employee/${otherEmployee.body.DT.id}/account`)
             .set("Authorization", bearer).send({ accountId: stale[0]!.id }).expect(409);

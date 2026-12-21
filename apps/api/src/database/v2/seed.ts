@@ -89,8 +89,8 @@ export const validateV2SuperAdminCredentials = (
 const seedRoles = async (sequelize: Sequelize, transaction: Transaction): Promise<void> => {
     for (const role of ROLE_SEEDS) {
         await sequelize.query(
-            "INSERT INTO roles (code, name, description, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE updated_at = IF(name <> ? OR NOT (description <=> ?), UTC_TIMESTAMP(3), updated_at), name = ?, description = ?",
-            { replacements: [role.code, role.name, role.description, role.name, role.description, role.name, role.description], transaction },
+            "INSERT INTO roles (code, name, description, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO UPDATE SET updated_at = CASE WHEN roles.name <> EXCLUDED.name OR roles.description IS DISTINCT FROM EXCLUDED.description THEN statement_timestamp() ELSE roles.updated_at END, name = EXCLUDED.name, description = EXCLUDED.description",
+            { replacements: [role.code, role.name, role.description], transaction },
         );
     }
 };
@@ -98,8 +98,8 @@ const seedRoles = async (sequelize: Sequelize, transaction: Transaction): Promis
 const seedPermissions = async (sequelize: Sequelize, transaction: Transaction): Promise<void> => {
     for (const permission of PERMISSION_SEEDS) {
         await sequelize.query(
-            "INSERT INTO permissions (code, description, created_at, updated_at) VALUES (?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE updated_at = IF(NOT (description <=> ?), UTC_TIMESTAMP(3), updated_at), description = ?",
-            { replacements: [permission.code, permission.description, permission.description, permission.description], transaction },
+            "INSERT INTO permissions (code, description, created_at, updated_at) VALUES (?, ?, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO UPDATE SET updated_at = CASE WHEN permissions.description IS DISTINCT FROM EXCLUDED.description THEN statement_timestamp() ELSE permissions.updated_at END, description = EXCLUDED.description",
+            { replacements: [permission.code, permission.description], transaction },
         );
     }
 };
@@ -107,8 +107,8 @@ const seedPermissions = async (sequelize: Sequelize, transaction: Transaction): 
 const seedPaymentMethods = async (sequelize: Sequelize, transaction: Transaction): Promise<void> => {
     for (const paymentMethod of PAYMENT_METHOD_SEEDS) {
         await sequelize.query(
-            "INSERT INTO payment_methods (code, name, description, is_active, created_at, updated_at) VALUES (?, ?, ?, TRUE, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE updated_at = IF(name <> ? OR NOT (description <=> ?) OR is_active <> TRUE, UTC_TIMESTAMP(3), updated_at), name = ?, description = ?, is_active = TRUE",
-            { replacements: [paymentMethod.code, paymentMethod.name, paymentMethod.description, paymentMethod.name, paymentMethod.description, paymentMethod.name, paymentMethod.description], transaction },
+            "INSERT INTO payment_methods (code, name, description, is_active, created_at, updated_at) VALUES (?, ?, ?, TRUE, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO UPDATE SET updated_at = CASE WHEN payment_methods.name <> EXCLUDED.name OR payment_methods.description IS DISTINCT FROM EXCLUDED.description OR payment_methods.is_active <> TRUE THEN statement_timestamp() ELSE payment_methods.updated_at END, name = EXCLUDED.name, description = EXCLUDED.description, is_active = TRUE",
+            { replacements: [paymentMethod.code, paymentMethod.name, paymentMethod.description], transaction },
         );
     }
 };
@@ -120,15 +120,15 @@ const seedSuperAdmin = async (
     passwordHash: string,
 ): Promise<void> => {
     await sequelize.query(
-        "INSERT INTO accounts (email, username, password_hash, status, email_verified_at, created_at, updated_at) VALUES (?, NULL, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE email = email",
+        "INSERT INTO accounts (email, username, password_hash, status, email_verified_at, created_at, updated_at) VALUES (?, NULL, ?, 'active', statement_timestamp(), statement_timestamp(), statement_timestamp()) ON CONFLICT (email) DO NOTHING",
         { replacements: [email, passwordHash], transaction },
     );
     await sequelize.query(
-        "INSERT IGNORE INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, assigned_by_account_id, assigned_at) SELECT a.id, r.id, 'global', 'GLOBAL', NULL, NULL, UTC_TIMESTAMP(3) FROM accounts a INNER JOIN roles r ON r.code = 'SUPER_ADMIN' WHERE a.email = ?",
+        "INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, assigned_by_account_id, assigned_at) SELECT a.id, r.id, 'global', 'GLOBAL', NULL, NULL, statement_timestamp() FROM accounts a INNER JOIN roles r ON r.code = 'SUPER_ADMIN' WHERE a.email = ? ON CONFLICT DO NOTHING",
         { replacements: [email], transaction },
     );
     await sequelize.query(
-        "INSERT IGNORE INTO role_permissions (role_id, permission_id, created_at) SELECT r.id, p.id, UTC_TIMESTAMP(3) FROM roles r CROSS JOIN permissions p WHERE r.code = 'SUPER_ADMIN'",
+        "INSERT INTO role_permissions (role_id, permission_id, created_at) SELECT r.id, p.id, statement_timestamp() FROM roles r CROSS JOIN permissions p WHERE r.code = 'SUPER_ADMIN' ON CONFLICT DO NOTHING",
         { transaction },
     );
 };

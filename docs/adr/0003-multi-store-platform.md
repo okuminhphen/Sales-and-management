@@ -10,7 +10,7 @@ HappyShop cần phục vụ nhiều chủ shop, mỗi shop có thể có nhiều
 
 ## Quyết định đề xuất
 
-1. Dùng mô hình nhiều shop trong cùng schema MySQL với store_id, FK ghép và kiểm quyền theo shop. Giữ branch là địa điểm vận hành. Tách quyền nền tảng khỏi quyền chủ shop.
+1. Dùng mô hình nhiều shop trong cùng schema PostgreSQL ([ADR-0004](0004-postgresql.md)) với store_id, FK ghép và kiểm quyền theo shop. Giữ branch là địa điểm vận hành. Tách quyền nền tảng khỏi quyền chủ shop.
 2. Tách hồ sơ ngành, mẫu đã đánh phiên bản và cấu hình riêng của từng shop. Dùng SKU theo tổ hợp có giá tùy chọn. Dữ liệu hàng hóa độc lập với giao diện.
 3. Dùng chung trình dựng cho chỉnh tay, xem thử AI và live. Agent đưa đề xuất có cấu trúc. Người bán lưu vào nháp và chủ động xuất bản. Tách phiên thiết kế khỏi chatbot người mua.
 4. Giữ các runtime hiện có, đưa tác vụ tạo phương án vào worker. Dùng lộ trình chuyển đổi có đối soát lịch sử thay vì tái sử dụng quy trình reset local của ADR-0002.

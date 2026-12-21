@@ -1,24 +1,21 @@
 name: sales-infrastructure
 
 services:
-  mysql:
-    image: mysql:8.4
+  postgres:
+    image: postgres:17
     restart: unless-stopped
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
-      - --lower-case-table-names=1
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-sale_and_managements_db}
-      MYSQL_USER: ${MYSQL_USER:-app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-app}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      POSTGRES_DB: ${DATABASE_NAME:-sale_and_managements_db}
+      POSTGRES_USER: ${DATABASE_USER:-app}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-app}
+      # ICU Vietnamese collation for ORDER BY on names; uniqueness never relies on collation.
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=vi-VN --encoding=UTF8
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      - "${DATABASE_PORT:-5432}:5432"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -79,7 +76,7 @@ services:
     networks: [infrastructure]
 
 volumes:
-  mysql_data:
+  postgres_data:
   redis_data:
   qdrant_storage:
   rabbitmq_data:

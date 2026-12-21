@@ -16,7 +16,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: ReviewCommandV2Service;
     let queryService: ReviewQueryV2Service;
@@ -37,9 +37,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         ownReviews = new OwnReviewV2Service(new SequelizeOwnReviewV2Repository(createSalesV2Persistence(sequelize)));
@@ -55,7 +54,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
     beforeEach(async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
         await sequelize.query(
-            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (NULL, ?, NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [`Review owner ${suffix}`, `Review other ${suffix}`] },
         );
         const ownerId = (await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Review owner ${suffix}`])).id;
@@ -63,12 +62,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
         owner = { accountId: "1", customerId: ownerId, employeeId: null, grants: [] };
         other = { accountId: "2", customerId: otherId, employeeId: null, grants: [] };
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Review category', ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`REV_${suffix}`, `review-${suffix}`] },
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Review category', ?, NULL, statement_timestamp(), statement_timestamp())",
+            { replacements: [`REV_${suffix.toUpperCase()}`, `review-${suffix}`] },
         );
-        const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`REV_${suffix}`])).id;
+        const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`REV_${suffix.toUpperCase()}`])).id;
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Review product', ?, NULL, '100.0000', NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Review product', ?, NULL, '100.0000', NULL, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [categoryId, `review-product-${suffix}`] },
         );
         productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`review-product-${suffix}`])).id;
@@ -110,7 +109,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
         ]);
         expect(results.map((result) => result.kind).sort()).toEqual(["already_reviewed", "created"]);
         const persisted = await sequelize.query<{ id: string; customerId: string; rating: number; reviewText: string }>(
-            "SELECT id, customer_id AS customerId, rating, review_text AS reviewText FROM reviews WHERE product_id = ?",
+            "SELECT id, customer_id AS \"customerId\", rating, review_text AS \"reviewText\" FROM reviews WHERE product_id = ?",
             { replacements: [productId], type: QueryTypes.SELECT },
         );
         expect(persisted).toHaveLength(1);
@@ -135,7 +134,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on MySQL", () =
         await sequelize.query(
             `INSERT INTO accounts
              (email, username, password_hash, status, email_verified_at, last_login_at, created_at, updated_at)
-             VALUES (?, ?, NULL, 'active', UTC_TIMESTAMP(3), NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, ?, NULL, 'active', statement_timestamp(), NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`review-${suffix}@example.test`, `reviewer_${suffix}`] },
         );
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [`review-${suffix}@example.test`])).id;

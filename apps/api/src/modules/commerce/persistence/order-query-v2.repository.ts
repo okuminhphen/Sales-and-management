@@ -42,7 +42,7 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
     async list(scope: OrderReadScope, page: number, limit: number): Promise<OrderPage> {
         const filter = this.filter(scope);
         const count = (await this.persistence.sequelize.query<{ totalItems: unknown }>(
-            `SELECT COUNT(*) AS totalItems FROM orders o WHERE ${filter.clause}`,
+            `SELECT COUNT(*) AS "totalItems" FROM orders o WHERE ${filter.clause}`,
             { replacements: filter.values, type: QueryTypes.SELECT },
         ))[0];
         const totalItems = Number(count?.totalItems);
@@ -78,14 +78,14 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
 
     private orderRows(whereAndTail: string, replacements: readonly unknown[]): Promise<OrderRow[]> {
         return this.persistence.sequelize.query<OrderRow>(
-            `SELECT o.id, o.code, o.customer_id AS customerId,
-                    o.fulfillment_branch_id AS fulfillmentBranchId, o.channel,
-                    o.fulfillment_type AS fulfillmentType,
-                    o.fulfillment_status AS fulfillmentStatus, o.status,
-                    o.subtotal_amount AS subtotalAmount, o.discount_amount AS discountAmount,
-                    o.shipping_fee AS shippingFee, o.total_amount AS totalAmount,
-                    o.customer_name AS customerName, o.customer_email AS customerEmail,
-                    o.customer_phone AS customerPhone, o.placed_at AS placedAt
+            `SELECT o.id, o.code, o.customer_id AS "customerId",
+                    o.fulfillment_branch_id AS "fulfillmentBranchId", o.channel,
+                    o.fulfillment_type AS "fulfillmentType",
+                    o.fulfillment_status AS "fulfillmentStatus", o.status,
+                    o.subtotal_amount AS "subtotalAmount", o.discount_amount AS "discountAmount",
+                    o.shipping_fee AS "shippingFee", o.total_amount AS "totalAmount",
+                    o.customer_name AS "customerName", o.customer_email AS "customerEmail",
+                    o.customer_phone AS "customerPhone", o.placed_at AS "placedAt"
              FROM orders o WHERE ${whereAndTail}`,
             { replacements: [...replacements], type: QueryTypes.SELECT },
         );
@@ -95,18 +95,18 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         if (rows.length === 0) return [];
         const orderIds = rows.map((row) => serializeDatabaseEntityId(row.id));
         const items = await this.persistence.sequelize.query<ItemRow>(
-            `SELECT id, order_id AS orderId, product_id AS productId, sku_snapshot AS skuSnapshot,
-                    product_name_snapshot AS productNameSnapshot,
-                    size_name_snapshot AS sizeNameSnapshot, CAST(image_snapshot AS CHAR) AS imageSnapshotText, quantity,
-                    unit_price AS unitPrice, discount_amount AS discountAmount,
-                    line_total AS lineTotal FROM order_items
+            `SELECT id, order_id AS "orderId", product_id AS "productId", sku_snapshot AS "skuSnapshot",
+                    product_name_snapshot AS "productNameSnapshot",
+                    size_name_snapshot AS "sizeNameSnapshot", CAST(image_snapshot AS TEXT) AS "imageSnapshotText", quantity,
+                    unit_price AS "unitPrice", discount_amount AS "discountAmount",
+                    line_total AS "lineTotal" FROM order_items
              WHERE order_id IN (${orderIds.map(() => "?").join(", ")}) ORDER BY id ASC`,
             { replacements: orderIds, type: QueryTypes.SELECT },
         );
         const shipments = await this.persistence.sequelize.query<ShipmentRow>(
-            `SELECT id, order_id AS orderId, provider, status, tracking_number AS trackingNumber,
-                    cod_amount AS codAmount, shipped_at AS shippedAt, delivered_at AS deliveredAt,
-                    returned_at AS returnedAt
+            `SELECT id, order_id AS "orderId", provider, status, tracking_number AS "trackingNumber",
+                    cod_amount AS "codAmount", shipped_at AS "shippedAt", delivered_at AS "deliveredAt",
+                    returned_at AS "returnedAt"
              FROM shipments WHERE order_id IN (${orderIds.map(() => "?").join(", ")})`,
             { replacements: orderIds, type: QueryTypes.SELECT },
         );

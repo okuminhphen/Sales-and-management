@@ -28,7 +28,7 @@ describe("Database V2 scalar contracts", () => {
             },
         );
 
-        it("rejects values outside signed MySQL BIGINT range", () => {
+        it("rejects values outside signed BIGINT range", () => {
             expect(() => serializeEntityId("9223372036854775808")).toThrowError(
                 expect.objectContaining({ code: "ENTITY_ID_OUT_OF_RANGE" }),
             );

@@ -14,7 +14,7 @@ const expectedCatalogTables = [
 ];
 
 describe.skipIf(!runDatabaseV2Tests)(
-    "Database V2 catalog migration on MySQL",
+    "Database V2 catalog migration on PostgreSQL",
     () => {
         let sequelize: Sequelize;
 
@@ -28,12 +28,12 @@ describe.skipIf(!runDatabaseV2Tests)(
             await runV2Migrations("up");
             sequelize = new Sequelize(
                 env.V2_MIGRATIONS_TARGET_DATABASE,
-                env.MYSQL_USER,
-                env.MYSQL_PASSWORD,
+                env.DATABASE_USER,
+                env.DATABASE_PASSWORD,
                 {
-                    host: env.MYSQL_HOST,
-                    port: env.MYSQL_PORT,
-                    dialect: "mysql",
+                    host: env.DATABASE_HOST,
+                    port: env.DATABASE_PORT,
+                    dialect: "postgres",
                     logging: false,
                 },
             );
@@ -46,9 +46,9 @@ describe.skipIf(!runDatabaseV2Tests)(
 
         it("creates catalog tables with product/category FK and product/review checks", async () => {
             const tables = await sequelize.query<{ tableName: string }>(
-                `SELECT table_name AS tableName
+                `SELECT table_name AS "tableName"
                  FROM information_schema.tables
-                 WHERE table_schema = DATABASE()
+                 WHERE table_schema = current_schema()
                  ORDER BY table_name`,
                 { type: QueryTypes.SELECT },
             );
@@ -73,9 +73,9 @@ describe.skipIf(!runDatabaseV2Tests)(
                 tableName: string;
                 constraintName: string;
             }>(
-                `SELECT table_name AS tableName, constraint_name AS constraintName
+                `SELECT table_name AS "tableName", constraint_name AS "constraintName"
                  FROM information_schema.table_constraints
-                 WHERE table_schema = DATABASE()
+                 WHERE table_schema = current_schema()
                    AND constraint_type = 'CHECK'
                    AND table_name IN ('products', 'reviews')`,
                 { type: QueryTypes.SELECT },
@@ -92,7 +92,7 @@ describe.skipIf(!runDatabaseV2Tests)(
             await runV2Migrations("up");
 
             const executedMigrations = await sequelize.query<{ name: string }>(
-                "SELECT `name` FROM `database_v2_migrations` ORDER BY `name` ASC",
+                "SELECT \"name\" FROM \"database_v2_migrations\" ORDER BY \"name\" ASC",
                 { type: QueryTypes.SELECT },
             );
             expect(

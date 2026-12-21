@@ -5,7 +5,7 @@ import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inv
 import { SequelizeInventoryTransferReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-transfer-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
-const deadlock = () => ({ parent: { code: "ER_LOCK_DEADLOCK" } });
+const deadlock = () => ({ parent: { code: "40P01" } });
 
 describe("V2 inventory reservation transaction boundary", () => {
     it("retries an entire standalone order transaction after a deadlock", async () => {

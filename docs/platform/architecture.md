@@ -10,7 +10,7 @@ Cập nhật 2026-12-19 · Thiết kế đích · [ADR-0003](../adr/0003-multi-s
 
 Trong hệ thống thật, giải pháp `general` dùng trang chủ tổng hợp với vùng chọn danh mục. Bộ lọc và thuộc tính lấy từ hồ sơ từng danh mục, giao dịch dùng cùng shop và SKU. Các giải pháp chuyên ngành và tổng hợp phải vượt [ma trận kế thừa](specs/online-retail.md), gồm VNPay tách theo shop.
 
-Dùng một mã nguồn Web React 19/Vite, một backend Express/TypeScript tổ chức theo module, một dịch vụ FastAPI Python 3.12 và worker triển khai riêng. MySQL 8.4 giữ dữ liệu nghiệp vụ. Redis hỗ trợ cache, hạn mức, realtime. RabbitMQ nhận event đã commit qua outbox. Qdrant là chỉ mục có thể dựng lại. Shop mới thêm dữ liệu cấu hình và quyền, không cần nhân bản ứng dụng.
+Dùng một mã nguồn Web React 19/Vite, một backend Express/TypeScript tổ chức theo module, một dịch vụ FastAPI Python 3.12 và worker triển khai riêng. PostgreSQL 17 giữ dữ liệu nghiệp vụ. Redis hỗ trợ cache, hạn mức, realtime. RabbitMQ nhận event đã commit qua outbox. Qdrant là chỉ mục có thể dựng lại. Shop mới thêm dữ liệu cấu hình và quyền, không cần nhân bản ứng dụng.
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
   API --> Catalog["Ngành, sản phẩm và tồn"]
   API --> Commerce["Giỏ, đơn và tiền"]
   API --> Builder["Điều phối thiết kế"]
-  Stores & Catalog & Commerce & Builder --> SQL[("MySQL + outbox")]
+  Stores & Catalog & Commerce & Builder --> SQL[("PostgreSQL + outbox")]
   API --> Cache[("Redis")]
   SQL --> Publisher["Outbox publisher"]
   Publisher --> MQ["RabbitMQ"]
@@ -47,7 +47,7 @@ flowchart LR
 | [API composition](../../apps/api/src/routes/api-v2.ts), [access context](../../apps/api/src/modules/identity-access/application/access-context.ts) | Thêm modules `stores`, `storefront`, `store-builder`. Mở rộng identity-access cho scope store và branch, tải customer/employee theo shop. Kiểm quyền ở use case và repository. |
 | [Catalog](../../apps/api/src/modules/catalog/persistence/catalog-product-query-v2.repository.ts), [checkout](../../apps/api/src/modules/commerce/persistence/order-checkout-v2.repository.ts) | Thay JOIN sizes, đọc giá hiệu lực và lựa chọn, kiểm mọi khóa theo shop. Cùng port định giá cho listing, quote, checkout và báo cáo. |
 | [Gộp giỏ khách](../../apps/web/src/services/guestCartMerge.ts) và [Socket.IO](../../apps/api/src/socket-v2.ts) | Chuyển từ product + size sang variantId. Namespace giỏ, khóa replay và phòng realtime theo shop. |
-| [AI tư vấn](../../apps/ai-service/app/infrastructure/mysql_repository.py) và [contract AG01](../ai/ag01-contracts.md) | Tách phạm vi mọi truy vấn và chỉ mục. Tạo contract thiết kế riêng. Không đưa agent dựng shop vào `/bot/chat`. |
+| [AI tư vấn](../../apps/ai-service/app/infrastructure/postgres_repository.py) và [contract AG01](../ai/ag01-contracts.md) | Tách phạm vi mọi truy vấn và chỉ mục. Tạo contract thiết kế riêng. Không đưa agent dựng shop vào `/bot/chat`. |
 | [Runtime DB](../../apps/api/src/database/v2/runtime.ts), [seed](../../apps/api/src/database/v2/seed.ts) | Cập nhật theo từng revision. Bỏ cơ chế cấp mọi permission mới cho SUPER_ADMIN khi chuyển sang quyền nền tảng. Mọi mapping cũ được duyệt tường minh. |
 
 Bên trong API, route dựng middleware và DTO, application điều phối transaction, persistence thực hiện truy vấn. Các module gọi port ứng dụng thay cho import controller của nhau. `stores` khởi tạo bằng một use case phối hợp các port tạo cấu hình ban đầu. Renderer chỉ đọc cấu hình đã chuẩn hóa. Checkout không phụ thuộc vào tên template hay kết quả AI.
@@ -74,7 +74,7 @@ sequenceDiagram
   actor Owner as Chủ shop
   participant UI as Studio
   participant API as Express
-  participant DB as MySQL
+  participant DB as PostgreSQL
   participant W as Worker
   participant AI as FastAPI
   Owner->>UI: Mô tả nhu cầu
@@ -105,7 +105,7 @@ sequenceDiagram
 - **Quyết định của agent** gồm nhận diện nhu cầu, hỏi khi mơ hồ, xếp hạng ba cách bố trí tương thích, đề xuất nội dung và thay đổi đúng vùng. Mỗi yêu cầu có dữ liệu giới hạn do API chuẩn bị. Renderer chỉ nhận cấu hình hợp lệ từ registry, không thực thi code tự sinh. Mô hình đặt sau port để chạy test giả lập và tắt độc lập.
 - **Xử lý nền** dùng queue riêng. Worker chỉ nhận ID, kiểm lại owner và shop rồi lấy lease trước khi gọi AI ngoài transaction. Không đưa toàn bộ lịch sử người mua sang AI thiết kế. Worker kiểm DTO, kiểm bằng quy tắc nghiệp vụ, chỉ ghi khi phiên và lease còn hiệu lực. Nếu worker chết, tác vụ rà soát đánh dấu failed khi hết deadline, giải phóng hạn mức đồng thời. Không gọi mô hình lại với yêu cầu có kết quả chưa rõ. UI đọc trạng thái với khoảng chờ tăng dần và dừng khi kết thúc.
 - **Nhật ký** gồm loại lượt, mã phiên giả danh, phiên bản hợp đồng, độ trễ, kết quả, lượng token đã biết. Báo riêng timeout chưa rõ chi phí. Không log mô tả thô, token bí mật hoặc cấu hình nháp. Xem [giới hạn và cơ chế dự phòng](specs/store-builder.md).
-- **Chat mua hàng** cần storeId từ API xác thực nội bộ, filter trước truy hồi ở Qdrant, khóa riêng tập TF-IDF và đọc lại sản phẩm từ MySQL cùng shop. Dùng ID vector theo shop và sản phẩm, cô lập lịch sử, cache, recommendation và đồng bộ xóa. Nếu chưa đảm bảo phạm vi, đóng cả đường gọi cũ, worker index cũ và fallback dùng chung trước khi cho phép shop thứ hai.
+- **Chat mua hàng** cần storeId từ API xác thực nội bộ, filter trước truy hồi ở Qdrant, khóa riêng tập TF-IDF và đọc lại sản phẩm từ PostgreSQL cùng shop. Dùng ID vector theo shop và sản phẩm, cô lập lịch sử, cache, recommendation và đồng bộ xóa. Nếu chưa đảm bảo phạm vi, đóng cả đường gọi cũ, worker index cũ và fallback dùng chung trước khi cho phép shop thứ hai.
 
 ## 5. Chuyển tiếp và vận hành
 

@@ -10,7 +10,7 @@ import { SequelizeBehaviorV2Repository } from "../../src/modules/communication-a
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -18,11 +18,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -34,8 +33,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
 
     it("lists only currently usable online vouchers while preserving decimal money", async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
-        const activeCode = `ACTIVE_${suffix}`;
-        const inStoreCode = `STORE_${suffix}`;
+        const activeCode = `ACTIVE_${suffix.toUpperCase()}`;
+        const inStoreCode = `STORE_${suffix.toUpperCase()}`;
         await sequelize.query(
             `INSERT INTO vouchers
                 (code, description, discount_type, discount_value, min_order_amount,
@@ -43,11 +42,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
                  branch_scope, starts_at, ends_at, status, created_at, updated_at)
              VALUES
                 (?, 'Online integration voucher', 'fixed', '25000.0000', '100000.0000',
-                 NULL, 3, 1, 'online', 'all', UTC_TIMESTAMP(3) - INTERVAL 1 HOUR,
-                 UTC_TIMESTAMP(3) + INTERVAL 1 DAY, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)),
+                 NULL, 3, 1, 'online', 'all', statement_timestamp() - INTERVAL '1 HOUR',
+                 statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp()),
                 (?, 'Store-only integration voucher', 'percent', '10.0000', '0.0000',
-                 '50000.0000', NULL, NULL, 'in_store', 'all', UTC_TIMESTAMP(3) - INTERVAL 1 HOUR,
-                 UTC_TIMESTAMP(3) + INTERVAL 1 DAY, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                 '50000.0000', NULL, NULL, 'in_store', 'all', statement_timestamp() - INTERVAL '1 HOUR',
+                 statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [activeCode, inStoreCode], type: QueryTypes.INSERT },
         );
 
@@ -69,7 +68,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
         await sequelize.query(
             `INSERT INTO accounts
                 (email, username, password_hash, status, email_verified_at, last_login_at, created_at, updated_at)
-             VALUES (?, ?, NULL, 'active', UTC_TIMESTAMP(3), NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, ?, NULL, 'active', statement_timestamp(), NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`behavior-${suffix}@example.test`, `behavior-${suffix}`], type: QueryTypes.INSERT },
         );
         const [{ id: accountId }] = await sequelize.query<{ id: string }>(
@@ -78,7 +77,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
         );
         await sequelize.query(
             `INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at)
-             VALUES (?, 'Behavior customer', NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'Behavior customer', NULL, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId], type: QueryTypes.INSERT },
         );
         const [{ id: customerId }] = await sequelize.query<{ id: string }>(
@@ -87,17 +86,17 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
         );
         await sequelize.query(
             `INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at)
-             VALUES (NULL, ?, 'Behavior category', ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
-            { replacements: [`BEHAVIOR_${suffix}`, `behavior-${suffix}`], type: QueryTypes.INSERT },
+             VALUES (NULL, ?, 'Behavior category', ?, NULL, statement_timestamp(), statement_timestamp())`,
+            { replacements: [`BEHAVIOR_${suffix.toUpperCase()}`, `behavior-${suffix}`], type: QueryTypes.INSERT },
         );
         const [{ id: categoryId }] = await sequelize.query<{ id: string }>(
             "SELECT id FROM categories WHERE code = ?",
-            { replacements: [`BEHAVIOR_${suffix}`], type: QueryTypes.SELECT },
+            { replacements: [`BEHAVIOR_${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
             `INSERT INTO products
                 (category_id, name, slug, description, base_price, images, status, created_at, updated_at)
-             VALUES (?, 'Behavior product', ?, NULL, '99000.0000', NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'Behavior product', ?, NULL, '99000.0000', NULL, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `behavior-product-${suffix}`], type: QueryTypes.INSERT },
         );
         const [{ id: productId }] = await sequelize.query<{ id: string }>(
@@ -114,7 +113,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on MySQL", ()
         await expect(repository.getLikeStatus(customerEntityId, productEntityId)).resolves.toBe(true);
 
         const [projection] = await sequelize.query<{ viewCount: number; isLiked: number | boolean }>(
-            `SELECT view_count AS viewCount, is_liked AS isLiked
+            `SELECT view_count AS "viewCount", is_liked AS "isLiked"
              FROM customer_product_stats WHERE customer_id = ? AND product_id = ?`,
             { replacements: [customerId, productId], type: QueryTypes.SELECT },
         );

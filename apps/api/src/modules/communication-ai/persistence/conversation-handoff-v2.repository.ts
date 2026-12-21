@@ -107,7 +107,7 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
 
         const hash = requestHash(input);
         const command = await this.persistence.sequelize.query<EventRow>(
-            `SELECT actor_account_id AS actorAccountId, event_type AS eventType, request_hash AS requestHash
+            `SELECT actor_account_id AS "actorAccountId", event_type AS "eventType", request_hash AS "requestHash"
              FROM conversation_events
              WHERE conversation_id = ? AND command_key = ?
              FOR UPDATE`,
@@ -137,8 +137,8 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
         await this.persistence.sequelize.query(
             `UPDATE conversations
              SET assigned_account_id = NULL, status = 'waiting_staff', reply_mode = 'paused',
-                 version = ?, mode_changed_by_account_id = ?, mode_changed_at = UTC_TIMESTAMP(3),
-                 handoff_requested_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
+                 version = ?, mode_changed_by_account_id = ?, mode_changed_at = statement_timestamp(),
+                 handoff_requested_at = statement_timestamp(), updated_at = statement_timestamp()
              WHERE id = ? AND version = ?`,
             { replacements: [nextVersion.toString(10), input.accountId, input.conversationId, current.version],
                 transaction, type: QueryTypes.UPDATE },
@@ -150,7 +150,7 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
                 from_status, to_status, version_after, command_key, request_hash,
                 reason_code, created_at
              ) VALUES (?, 'handoff_requested', ?, ?, 'paused', ?, NULL, ?, ?,
-                'open', 'waiting_staff', ?, ?, ?, NULL, UTC_TIMESTAMP(3))`,
+                'open', 'waiting_staff', ?, ?, ?, NULL, statement_timestamp())`,
             { replacements: [input.conversationId, input.accountId, current.replyMode, fromAssigneeId,
                 branchId, branchId, nextVersion.toString(10), input.commandKey, hash],
                 transaction, type: QueryTypes.INSERT },
@@ -166,10 +166,10 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
         lock: boolean,
     ): Promise<ConversationRow | null> {
         const rows = await this.persistence.sequelize.query<ConversationRow>(
-            `SELECT conversations.id AS id, conversations.branch_id AS branchId,
-                    conversations.assigned_account_id AS assignedAccountId, conversations.status AS status,
-                    conversations.reply_mode AS replyMode, conversations.version AS version,
-                    conversations.handoff_requested_at AS handoffRequestedAt
+            `SELECT conversations.id AS id, conversations.branch_id AS "branchId",
+                    conversations.assigned_account_id AS "assignedAccountId", conversations.status AS status,
+                    conversations.reply_mode AS "replyMode", conversations.version AS version,
+                    conversations.handoff_requested_at AS "handoffRequestedAt"
              FROM conversations
              INNER JOIN customers ON customers.id = conversations.customer_id
              INNER JOIN accounts ON accounts.id = customers.account_id

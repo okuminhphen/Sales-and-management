@@ -10,7 +10,7 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persistence on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
     let accountA = "";
@@ -29,7 +29,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
         const email = `conversation-handoff-${label}-${suffix}@example.invalid`;
         await db.query(
             `INSERT INTO accounts (email, status, created_at, updated_at)
-             VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [email] },
         );
         const accountId = serializeDatabaseEntityId(
@@ -37,7 +37,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
         );
         await db.query(
             `INSERT INTO customers (account_id, status, loyalty_points, created_at, updated_at)
-             VALUES (?, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId] },
         );
         const customerId = serializeDatabaseEntityId(
@@ -59,8 +59,8 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
+        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await db.authenticate();
         ({ accountId: accountA, customerId: customerA } = await createCustomer("a"));
@@ -90,8 +90,8 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
         const row = await one<{
             status: string; replyMode: string; version: string | number; assignedAccountId: unknown; handoffRequestedAt: unknown;
         }>(
-            `SELECT status, reply_mode AS replyMode, version, assigned_account_id AS assignedAccountId,
-                    handoff_requested_at AS handoffRequestedAt
+            `SELECT status, reply_mode AS "replyMode", version, assigned_account_id AS "assignedAccountId",
+                    handoff_requested_at AS "handoffRequestedAt"
              FROM conversations WHERE id = ?`,
             [conversationA],
         );
@@ -133,7 +133,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
         const staffEmail = `conversation-handoff-staff-${suffix}@example.invalid`;
         await db.query(
             `INSERT INTO accounts (email, status, created_at, updated_at)
-             VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [staffEmail] },
         );
         const staffAccountId = serializeDatabaseEntityId(
@@ -142,7 +142,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
         await db.query(
             `UPDATE conversations
              SET assigned_account_id = ?, reply_mode = 'paused', mode_changed_by_account_id = ?,
-                 mode_changed_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
+                 mode_changed_at = statement_timestamp(), updated_at = statement_timestamp()
              WHERE id = ?`,
             { replacements: [staffAccountId, staffAccountId, conversationId] },
         );
@@ -153,7 +153,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
             conversationId: serializeEntityId(conversationId), commandKey: "handoff-release-assignee", expectedVersion: "0",
         })).resolves.toMatchObject({ kind: "handoff_requested", replayed: false });
         const event = await one<{ fromAssigneeId: unknown; toAssigneeId: unknown }>(
-            `SELECT from_assignee_id AS fromAssigneeId, to_assignee_id AS toAssigneeId
+            `SELECT from_assignee_id AS "fromAssigneeId", to_assignee_id AS "toAssigneeId"
              FROM conversation_events
              WHERE conversation_id = ? AND event_type = 'handoff_requested'`,
             [conversationId],

@@ -18,7 +18,7 @@ const expectedTables = [
 ];
 
 describe.skipIf(!runDatabaseV2Tests)(
-    "Database V2 identity/access migration on MySQL",
+    "Database V2 identity/access migration on PostgreSQL",
     () => {
         let sequelize: Sequelize;
 
@@ -32,12 +32,12 @@ describe.skipIf(!runDatabaseV2Tests)(
             await runV2Migrations("up");
             sequelize = new Sequelize(
                 env.V2_MIGRATIONS_TARGET_DATABASE,
-                env.MYSQL_USER,
-                env.MYSQL_PASSWORD,
+                env.DATABASE_USER,
+                env.DATABASE_PASSWORD,
                 {
-                    host: env.MYSQL_HOST,
-                    port: env.MYSQL_PORT,
-                    dialect: "mysql",
+                    host: env.DATABASE_HOST,
+                    port: env.DATABASE_PORT,
+                    dialect: "postgres",
                     logging: false,
                 },
             );
@@ -50,9 +50,9 @@ describe.skipIf(!runDatabaseV2Tests)(
 
         it("creates the expected tables, cyclic branch-manager FK, and supporting indexes", async () => {
             const tables = await sequelize.query<{ tableName: string }>(
-                `SELECT table_name AS tableName
+                `SELECT table_name AS "tableName"
                  FROM information_schema.tables
-                 WHERE table_schema = DATABASE()
+                 WHERE table_schema = current_schema()
                  ORDER BY table_name`,
                 { type: QueryTypes.SELECT },
             );
@@ -88,9 +88,9 @@ describe.skipIf(!runDatabaseV2Tests)(
                 constraintName: string;
                 constraintType: string;
             }>(
-                `SELECT constraint_name AS constraintName, constraint_type AS constraintType
+                `SELECT constraint_name AS "constraintName", constraint_type AS "constraintType"
                  FROM information_schema.table_constraints
-                 WHERE table_schema = DATABASE() AND table_name = 'account_roles'`,
+                 WHERE table_schema = current_schema() AND table_name = 'account_roles'`,
                 { type: QueryTypes.SELECT },
             );
             expect(accountRoleConstraints).toEqual(
@@ -107,7 +107,7 @@ describe.skipIf(!runDatabaseV2Tests)(
             await runV2Migrations("up");
 
             const executedMigrations = await sequelize.query<{ name: string }>(
-                "SELECT `name` FROM `database_v2_migrations` ORDER BY `name` ASC",
+                "SELECT \"name\" FROM \"database_v2_migrations\" ORDER BY \"name\" ASC",
                 { type: QueryTypes.SELECT },
             );
             expect(

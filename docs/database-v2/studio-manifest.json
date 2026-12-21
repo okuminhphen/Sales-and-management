@@ -2,6 +2,6 @@
   "schemaRevision": 4,
   "hashAlgorithm": "sha256-lf",
   "migrations": {
-    "0007-store-studio": "f9f6cf996705cd756d1a7dadbb8326d7e970838fb7d82f9c3c4b8a769dfc7837"
+    "0007-store-studio": "0767067eae0ee483050bde5e7cd736b4c109ba0ab4e7a773a0806742a8624aba"
   }
 }

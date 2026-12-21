@@ -80,7 +80,7 @@ const requestHash = (input: CustomerConversationInput & { content: string }): st
     }), "utf8")
     .digest("hex");
 
-/** MySQL source-of-truth writer for V2 customer messages; it never broadcasts or starts AI work. */
+/** PostgreSQL source-of-truth writer for V2 customer messages; it never broadcasts or starts AI work. */
 export class SequelizeConversationMessageV2Repository implements ConversationMessageV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
@@ -100,8 +100,8 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         const conversation = await this.findOwnedConversation(input);
         if (!conversation) return { kind: "conversation_not_found" };
         const rows = await this.persistence.sequelize.query<MessageRow>(
-            `SELECT id, conversation_id AS conversationId, seq, sender_account_id AS senderAccountId,
-                    sender_type AS senderType, content, created_at AS createdAt
+            `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
+                    sender_type AS "senderType", content, created_at AS "createdAt"
              FROM messages
              WHERE conversation_id = ? AND (? IS NULL OR seq < ?)
              ORDER BY seq DESC
@@ -128,8 +128,8 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
 
         const hash = requestHash(input);
         const existing = await this.persistence.sequelize.query<MessageRow>(
-            `SELECT id, conversation_id AS conversationId, seq, sender_account_id AS senderAccountId,
-                    sender_type AS senderType, request_hash AS requestHash, content, created_at AS createdAt
+            `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
+                    sender_type AS "senderType", request_hash AS "requestHash", content, created_at AS "createdAt"
              FROM messages WHERE conversation_id = ? AND dedup_key = ? FOR UPDATE`,
             { replacements: [input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
         );
@@ -146,19 +146,19 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
             `INSERT INTO messages (
                 conversation_id, seq, sender_account_id, sender_type, message_type, dedup_key,
                 request_hash, reply_to_message_id, content, metadata, created_at
-             ) VALUES (?, ?, ?, 'customer', 'text', ?, ?, NULL, ?, NULL, UTC_TIMESTAMP(3))`,
+             ) VALUES (?, ?, ?, 'customer', 'text', ?, ?, NULL, ?, NULL, statement_timestamp())`,
             { replacements: [input.conversationId, nextSeq.toString(10), input.accountId, input.dedupKey, hash, input.content],
                 transaction, type: QueryTypes.INSERT },
         );
         await this.persistence.sequelize.query(
             `UPDATE conversations
-             SET last_message_seq = ?, last_message_at = UTC_TIMESTAMP(3), updated_at = UTC_TIMESTAMP(3)
+             SET last_message_seq = ?, last_message_at = statement_timestamp(), updated_at = statement_timestamp()
              WHERE id = ?`,
             { replacements: [nextSeq.toString(10), input.conversationId], transaction, type: QueryTypes.UPDATE },
         );
         const stored = await this.persistence.sequelize.query<MessageRow>(
-            `SELECT id, conversation_id AS conversationId, seq, sender_account_id AS senderAccountId,
-                    sender_type AS senderType, content, created_at AS createdAt
+            `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
+                    sender_type AS "senderType", content, created_at AS "createdAt"
              FROM messages WHERE conversation_id = ? AND dedup_key = ? FOR UPDATE`,
             { replacements: [input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
         );
@@ -172,7 +172,7 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         lock = false,
     ): Promise<ConversationRow | null> {
         const rows = await this.persistence.sequelize.query<ConversationRow>(
-            `SELECT conversations.id AS id, conversations.last_message_seq AS lastMessageSeq, conversations.status AS status
+            `SELECT conversations.id AS id, conversations.last_message_seq AS "lastMessageSeq", conversations.status AS status
              FROM conversations
              INNER JOIN customers ON customers.id = conversations.customer_id
              INNER JOIN accounts ON accounts.id = customers.account_id

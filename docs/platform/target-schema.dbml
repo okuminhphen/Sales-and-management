@@ -1,5 +1,5 @@
 Project HappyShop_Platform_Proposal {
-  database_type: 'MySQL'
+  database_type: 'PostgreSQL'
   Note: '2026-12-18 · Proposed end state after V2 revision 4. Review only. See database.md for migration gates. No runtime manifest.'
 }
 

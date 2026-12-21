@@ -6,7 +6,7 @@ describe("parseEnv", () => {
         const result = parseEnv({ NODE_ENV: "test" });
 
         expect(result.API_PORT).toBe(8080);
-        expect(result.MYSQL_DATABASE).toBe("sale_and_managements_db");
+        expect(result.DATABASE_NAME).toBe("sale_and_managements_db");
         expect(result.AI_SERVICE_URL).toBe("http://localhost:8000");
         expect(result.VNP_URL).toContain("sandbox.vnpayment.vn");
         expect(result.RECAPTCHA_ENABLED).toBe(false);

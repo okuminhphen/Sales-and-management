@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { QueryTypes, type Transaction } from "sequelize";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -28,10 +29,10 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
     async reserveTransferItem(input: ReserveTransferItemInput): Promise<ReserveTransferItemOutcome> {
         try {
             const work = (transaction: Transaction) => this.reserveLocked(input, transaction);
-            return this.transaction ? await work(this.transaction)
+            return this.transaction ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, work)
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
-            if ((error as { parent?: { code?: string } })?.parent?.code === "ER_DUP_ENTRY") {
+            if ((error as { parent?: { code?: string } })?.parent?.code === "23505") {
                 return { kind: "idempotency_conflict" };
             }
             throw error;
@@ -42,8 +43,8 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         // Discover immutable FK identities first. Every approval takes request -> receipt
         // -> item -> inventory -> reservation locks in this order.
         const identities = await this.persistence.sequelize.query<IdentityRow>(
-            `SELECT ti.transfer_receipt_id AS receiptId, tr.stock_request_id AS requestId,
-                    ti.product_variant_id AS variantId
+            `SELECT ti.transfer_receipt_id AS "receiptId", tr.stock_request_id AS "requestId",
+                    ti.product_variant_id AS "variantId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
              WHERE ti.id = ?`,
             { replacements: [input.transferItemId], transaction, type: QueryTypes.SELECT },
@@ -53,11 +54,11 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         const receiptId = serializeDatabaseEntityId(identity.receiptId);
         const requestId = identity.requestId === null ? null : serializeDatabaseEntityId(identity.requestId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<RequestRow>(
-            "SELECT from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status FROM stock_requests WHERE id = ? FOR UPDATE",
+            "SELECT from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM stock_requests WHERE id = ? FOR UPDATE",
             { replacements: [requestId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            "SELECT stock_request_id AS requestId, from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status FROM transfer_receipts WHERE id = ? FOR UPDATE",
+            "SELECT stock_request_id AS \"requestId\", from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM transfer_receipts WHERE id = ? FOR UPDATE",
             { replacements: [receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!receipt || receipt.status !== "approved" || (requestId !== null && (
@@ -68,7 +69,7 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
             return { kind: "transfer_item_not_approvable" };
         }
         const item = (await this.persistence.sequelize.query<ItemRow>(
-            "SELECT product_variant_id AS variantId, quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
+            "SELECT product_variant_id AS \"variantId\", quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
             { replacements: [input.transferItemId, receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const quantity = positiveInt(item?.quantity);
@@ -76,7 +77,7 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
             return { kind: "transfer_item_not_approvable" };
         }
         const inventory = (await this.persistence.sequelize.query<InventoryRow>(
-            `SELECT id, branch_id AS branchId, product_variant_id AS variantId, stock FROM inventories
+            `SELECT id, branch_id AS "branchId", product_variant_id AS "variantId", stock FROM inventories
              WHERE branch_id = ? AND product_variant_id = ? FOR UPDATE`,
             { replacements: [receipt.fromBranchId, item.variantId], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -87,13 +88,13 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         }
         const inventoryId = serializeDatabaseEntityId(inventory.id);
         const activeHolds = await this.persistence.sequelize.query<{ id: unknown; quantity: unknown; transferItemId: unknown }>(
-            `SELECT id, quantity, transfer_receipt_item_id AS transferItemId FROM inventory_reservations
+            `SELECT id, quantity, transfer_receipt_item_id AS "transferItemId" FROM inventory_reservations
              WHERE inventory_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE`,
             { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const existing = (await this.persistence.sequelize.query<HoldRow>(
-            `SELECT id, transfer_receipt_item_id AS transferItemId, inventory_id AS inventoryId,
-                    quantity, status, confirmed_at AS confirmedAt, expires_at AS expiresAt
+            `SELECT id, transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId",
+                    quantity, status, confirmed_at AS "confirmedAt", expires_at AS "expiresAt"
              FROM inventory_reservations WHERE idempotency_key = ? FOR UPDATE`,
             { replacements: [input.idempotencyKey], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -119,13 +120,13 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         }, 0);
         if (reserved > stock) throw new Error("Inventory invariant violated before transfer approval.");
         if (stock - reserved < quantity) return { kind: "insufficient_stock" };
-        const [id] = await this.persistence.sequelize.query(
+        const id = insertedId(await this.persistence.sequelize.query(
             `INSERT INTO inventory_reservations (inventory_id, transfer_receipt_item_id, quantity, status,
                 confirmed_at, idempotency_key, created_at, updated_at)
-             VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP(3), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+             VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP(3), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
             { replacements: [inventoryId, input.transferItemId, quantity, input.idempotencyKey],
                 transaction, type: QueryTypes.INSERT },
-        );
+        ));
         return { kind: "reserved", reservationId: serializeDatabaseEntityId(id), quantity };
     }
 }

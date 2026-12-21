@@ -46,7 +46,7 @@ const toBranchProfile = (branch: BranchAttributes): BranchProfile => ({
         : serializeDatabaseEntityId(branch.managerEmployeeId),
 });
 
-/** MySQL adapter for branch data; cross-domain manager/inventory work stays outside this aggregate. */
+/** PostgreSQL adapter for branch data; cross-domain manager/inventory work stays outside this aggregate. */
 export class SequelizeBranchV2Repository implements BranchV2Repository {
     private readonly branch: IdentityAccessModel<BranchAttributes>;
     private readonly employee: IdentityAccessModel<EmployeeAttributes>;

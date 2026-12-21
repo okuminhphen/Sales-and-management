@@ -25,7 +25,7 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
 
     async findBranch(orderId: EntityId): Promise<EntityId | null> {
         const row = (await this.persistence.sequelize.query<{ branchId: unknown }>(
-            "SELECT fulfillment_branch_id AS branchId FROM orders WHERE id = ?",
+            "SELECT fulfillment_branch_id AS \"branchId\" FROM orders WHERE id = ?",
             { replacements: [orderId], type: QueryTypes.SELECT },
         ))[0];
         return row ? serializeDatabaseEntityId(row.branchId) : null;
@@ -44,9 +44,9 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
     private async confirmLocked(command: ConfirmOrderCommand, transaction: Transaction): Promise<ConfirmOrderResult> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
-            `SELECT id, fulfillment_branch_id AS branchId, status, fulfillment_type AS fulfillmentType,
-                    fulfillment_status AS fulfillmentStatus, total_amount AS totalAmount,
-                    discount_amount AS discountAmount FROM orders WHERE id = ? FOR UPDATE`,
+            `SELECT id, fulfillment_branch_id AS "branchId", status, fulfillment_type AS "fulfillmentType",
+                    fulfillment_status AS "fulfillmentStatus", total_amount AS "totalAmount",
+                    discount_amount AS "discountAmount" FROM orders WHERE id = ? FOR UPDATE`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order || serializeDatabaseEntityId(order.branchId) !== command.branchId) {
@@ -61,7 +61,7 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
         // Preserve order -> voucher -> payment -> inventory lock order even though
         // voucher transition itself runs only after the order status update.
         const redemption = (await sql.query<{ voucherId: unknown }>(
-            "SELECT voucher_id AS voucherId FROM voucher_redemptions WHERE order_id = ?",
+            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE order_id = ?",
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (redemption) await sql.query("SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
@@ -70,7 +70,7 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
             `SELECT amount, status, provider,
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
         );
@@ -90,7 +90,7 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
             reject("payment_not_settled");
         }
         await sql.query(
-            "UPDATE orders SET status = 'confirmed', updated_at = UTC_TIMESTAMP(3) WHERE id = ?",
+            "UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
             { replacements: [command.orderId], transaction },
         );
         const voucher = await new SequelizeVoucherTransitionV2Repository(this.persistence, transaction)
@@ -102,7 +102,7 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
             throw new Error(`Voucher confirmation failed: ${voucher.kind}`);
         }
         const reservations = await sql.query<{ id: unknown; itemId: unknown }>(
-            `SELECT r.id, r.order_item_id AS itemId FROM inventory_reservations r
+            `SELECT r.id, r.order_item_id AS "itemId" FROM inventory_reservations r
              JOIN order_items oi ON oi.id = r.order_item_id
              WHERE oi.order_id = ? ORDER BY r.inventory_id ASC, r.id ASC`,
             { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
@@ -125,14 +125,14 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
         await sql.query(
             `INSERT INTO order_status_history (order_id, from_status, to_status,
                 from_fulfillment_status, to_fulfillment_status, changed_by_account_id, changed_at)
-             VALUES (?, 'pending', 'confirmed', 'unfulfilled', 'unfulfilled', ?, UTC_TIMESTAMP(3))`,
+             VALUES (?, 'pending', 'confirmed', 'unfulfilled', 'unfulfilled', ?, statement_timestamp())`,
             { replacements: [command.orderId, command.actorAccountId], transaction },
         );
         await sql.query(
             `INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
-             VALUES (?, 'commerce.order.confirmed', 'order', ?, ?, UTC_TIMESTAMP(3),
-                UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'commerce.order.confirmed', 'order', ?, ?, statement_timestamp(),
+                statement_timestamp(), statement_timestamp())`,
             { replacements: [randomUUID(), command.orderId,
                 JSON.stringify({ orderId: command.orderId, branchId: command.branchId })], transaction },
         );

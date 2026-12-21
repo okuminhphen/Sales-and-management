@@ -5,15 +5,15 @@ from typing import Any
 import pytest
 from sqlalchemy.sql.elements import TextClause
 
-from app.infrastructure.mysql_repository import (
+from app.infrastructure.postgres_repository import (
     FIND_ACTIVE_SELLABLE_PRODUCT_SQL,
     LIST_ACTIVE_SELLABLE_PRODUCTS_SQL,
     V2_USER_SIGNALS_SQL,
-    MySqlProductRepository,
+    PostgresProductRepository,
 )
 
 
-class StubMySqlProductRepository(MySqlProductRepository):
+class StubPostgresProductRepository(PostgresProductRepository):
     def __init__(
         self,
         rows: list[Mapping[str, Any]],
@@ -49,7 +49,7 @@ def test_v2_catalog_queries_only_select_active_sellable_catalog() -> None:
 
 @pytest.mark.asyncio
 async def test_v2_catalog_repository_maps_safe_public_images_and_queries_one_product() -> None:
-    repository = StubMySqlProductRepository(
+    repository = StubPostgresProductRepository(
         [
             {
                 "id": 42,
@@ -75,7 +75,7 @@ async def test_v2_catalog_repository_maps_safe_public_images_and_queries_one_pro
 
 @pytest.mark.asyncio
 async def test_v2_catalog_repository_returns_none_when_product_is_not_sellable() -> None:
-    repository = StubMySqlProductRepository([])
+    repository = StubPostgresProductRepository([])
 
     product = await repository.find_product_by_id(7)
 
@@ -106,7 +106,7 @@ def test_v2_personalization_query_uses_active_customer_behavior_read_models() ->
 
 @pytest.mark.asyncio
 async def test_v2_personalization_repository_maps_v2_signal_rows_for_the_account() -> None:
-    repository = StubMySqlProductRepository(
+    repository = StubPostgresProductRepository(
         [],
         signal_rows=[
             {"product_id": 5, "score": "7"},

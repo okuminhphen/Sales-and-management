@@ -11,7 +11,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -19,11 +19,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on MyS
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -38,7 +37,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on MyS
         const activeName = `Active banner ${suffix}`;
         const inactiveName = `Inactive banner ${suffix}`;
         await sequelize.query(
-            "INSERT INTO banners (name, image, target_url, status, created_at, updated_at) VALUES (?, JSON_OBJECT('url', ?), ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, JSON_OBJECT('url', ?), ?, 'inactive', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO banners (name, image, target_url, status, created_at, updated_at) VALUES (?, json_build_object('url', ?), ?, 'active', statement_timestamp(), statement_timestamp()), (?, json_build_object('url', ?), ?, 'inactive', statement_timestamp(), statement_timestamp())",
             {
                 replacements: [
                     activeName,

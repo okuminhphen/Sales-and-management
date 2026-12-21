@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
@@ -34,8 +35,8 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
     private async reserveLocked(input: ReserveVnPayAttempt, transaction: Transaction): Promise<VnPayAttemptV2Result> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
-            `SELECT customer_id AS customerId, fulfillment_branch_id AS branchId, channel, status,
-                    fulfillment_status AS fulfillmentStatus, total_amount AS totalAmount
+            `SELECT customer_id AS "customerId", fulfillment_branch_id AS "branchId", channel, status,
+                    fulfillment_status AS "fulfillmentStatus", total_amount AS "totalAmount"
              FROM orders WHERE id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -47,18 +48,18 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
             return { kind: "order_not_payable" };
         }
         const method = (await sql.query<{ id: unknown; isActive: boolean | number | string }>(
-            "SELECT id, is_active AS isActive FROM payment_methods WHERE code = 'VNPAY' FOR SHARE",
+            "SELECT id, is_active AS \"isActive\" FROM payment_methods WHERE code = 'VNPAY' FOR SHARE",
             { transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!method) return { kind: "payment_unavailable" };
         const methodId = serializeDatabaseEntityId(method.id);
         const merchantReference = `vnpay:${input.orderId}:${input.requestKey}`;
         const payments = await sql.query<PaymentRow>(
-            `SELECT id, payment_method_id AS methodId, provider, merchant_reference AS merchantReference,
-                    amount, status, created_at AS createdAt,
+            `SELECT id, payment_method_id AS "methodId", provider, merchant_reference AS "merchantReference",
+                    amount, status, created_at AS "createdAt",
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS definitiveFailure
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
              FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
         );
@@ -104,15 +105,15 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
             return { kind: "order_not_payable" };
         }
         const amount = moneyFromScaled(remaining);
-        const [id] = await sql.query(
+        const id = insertedId(await sql.query(
             `INSERT INTO payments (order_id, payment_method_id, collected_by_account_id,
                 provider, merchant_reference, amount, status, created_at, updated_at)
-             VALUES (?, ?, NULL, 'vnpay', ?, ?, 'pending', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, ?, NULL, 'vnpay', ?, ?, 'pending', statement_timestamp(), statement_timestamp()) RETURNING id`,
             { replacements: [input.orderId, methodId, merchantReference, amount],
                 transaction, type: QueryTypes.INSERT },
-        );
+        ));
         const created = (await sql.query<{ createdAt: Date | string }>(
-            "SELECT created_at AS createdAt FROM payments WHERE id = ? FOR SHARE",
+            "SELECT created_at AS \"createdAt\" FROM payments WHERE id = ? FOR SHARE",
             { replacements: [id], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!created) throw new Error("Created VNPay attempt could not be read.");
@@ -123,7 +124,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
     private async hasPayableHolds(orderId: string, branchId: string, transaction: Transaction): Promise<boolean> {
         const sql = this.persistence.sequelize;
         const items = await sql.query<{ id: unknown; variantId: unknown | null; quantity: number }>(
-            `SELECT id, product_variant_id AS variantId, quantity FROM order_items
+            `SELECT id, product_variant_id AS "variantId", quantity FROM order_items
              WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [orderId], transaction, type: QueryTypes.SELECT },
         );
@@ -131,7 +132,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
             || !Number.isSafeInteger(item.quantity) || item.quantity <= 0)) return false;
         const variantIds = items.map((item) => serializeDatabaseEntityId(item.variantId));
         const inventoryRows = await sql.query<{ id: unknown; variantId: unknown }>(
-            `SELECT id, product_variant_id AS variantId FROM inventories
+            `SELECT id, product_variant_id AS "variantId" FROM inventories
              WHERE branch_id = ? AND product_variant_id IN (${variantIds.map(() => "?").join(", ")})
              ORDER BY id ASC FOR UPDATE`,
             { replacements: [branchId, ...variantIds], transaction, type: QueryTypes.SELECT },
@@ -141,9 +142,9 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         if (inventoryByVariant.size !== new Set(variantIds).size) return false;
         const itemIds = items.map((item) => serializeDatabaseEntityId(item.id));
         const holds = await sql.query<{ itemId: unknown; inventoryId: unknown; quantity: number;
-            status: string; confirmedAt: Date | null; expiresAt: Date | null; unexpired: number | string }>(
-            `SELECT order_item_id AS itemId, inventory_id AS inventoryId, quantity, status,
-                    confirmed_at AS confirmedAt, expires_at AS expiresAt,
+            status: string; confirmedAt: Date | null; expiresAt: Date | null; unexpired: boolean }>(
+            `SELECT order_item_id AS "itemId", inventory_id AS "inventoryId", quantity, status,
+                    confirmed_at AS "confirmedAt", expires_at AS "expiresAt",
                     (expires_at > CURRENT_TIMESTAMP(3)) AS unexpired
              FROM inventory_reservations WHERE order_item_id IN (${itemIds.map(() => "?").join(", ")})
              ORDER BY inventory_id ASC, id ASC FOR UPDATE`,
@@ -158,7 +159,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
                 && serializeDatabaseEntityId(hold.inventoryId) === expectedInventoryId
                 && hold.quantity === item.quantity && hold.status === "active"
                 && hold.confirmedAt === null && hold.expiresAt !== null
-                && (hold.unexpired === 1 || hold.unexpired === "1");
+                && hold.unexpired === true;
         });
     }
 }

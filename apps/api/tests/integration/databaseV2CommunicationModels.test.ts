@@ -23,7 +23,7 @@ const expectedColumns = {
     OutboxEvent: ["id", "event_id", "event_type", "aggregate_type", "aggregate_id", "payload", "occurred_at", "published_at", "attempts", "locked_at", "last_error", "created_at", "updated_at"],
 } as const;
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 communication typed models on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 communication typed models on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -31,8 +31,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 communication typed models on 
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
     });

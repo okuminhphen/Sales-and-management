@@ -20,7 +20,7 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 | Upload độc hại | Giới hạn kích thước, kiểm magic bytes, lưu Cloudinary |
 | Rò rỉ log | Logger che key nhạy cảm, email, OTP; không log body; bỏ stack ở production |
 | Clickjacking/MIME sniff | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` |
-| Lộ dịch vụ nội bộ | AI, MySQL, Redis, Qdrant, RabbitMQ chỉ trong private network |
+| Lộ dịch vụ nội bộ | AI, PostgreSQL, Redis, Qdrant, RabbitMQ chỉ trong private network |
 
 ## Rủi ro còn mở
 
@@ -28,7 +28,7 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 | --- | --- | --- |
 | Không có refresh token; không thu hồi được JWT trước hạn | Trung bình | Refresh token lưu DB, xoay vòng, thu hồi khi đổi mật khẩu |
 | API → AI không xác thực | Trung bình | Header token nội bộ |
-| AI dùng chung user MySQL với API | Trung bình | User chỉ-đọc riêng |
+| AI dùng chung user PostgreSQL với API | Trung bình | User chỉ-đọc riêng |
 | Thiếu `Content-Security-Policy`, `Strict-Transport-Security` | Thấp | Đặt ở reverse proxy/Nginx |
 | Dependency: advisory `cloudinary`, `multer-storage-cloudinary` (high) theo `tasks/followups.md` | Cao trước production | Nâng cấp kèm regression test |
 | `/voucher/read` công khai | Thấp | Xác nhận không trả voucher nội bộ/riêng tư |

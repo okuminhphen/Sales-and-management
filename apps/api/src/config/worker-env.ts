@@ -11,7 +11,7 @@ export const parseWorkerEnv = (source: NodeJS.ProcessEnv, kind: "outbox" | "expi
         const flag = kind === "outbox" ? "V2_OUTBOX_PUBLISHER_ENABLED" : "V2_INVENTORY_RESERVATION_EXPIRY_ENABLED";
         if (value[flag] !== "true") context.addIssue({ code: "custom", path: [flag], message: "Worker requires explicit opt-in after V2 cutover." });
         if (value.NODE_ENV === "production") {
-            const required = ["MYSQL_HOST", "MYSQL_DATABASE", "MYSQL_USER", "MYSQL_PASSWORD",
+            const required = ["DATABASE_HOST", "DATABASE_NAME", "DATABASE_USER", "DATABASE_PASSWORD",
                 ...(kind === "outbox" ? ["RABBITMQ_URL"] : [])];
             for (const field of required) {
                 if (!source[field]?.trim()) context.addIssue({ code: "custom", path: [field], message: "Explicit production worker configuration is required." });

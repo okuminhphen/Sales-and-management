@@ -5,21 +5,21 @@ import pytest
 from sqlalchemy import text
 
 from app.core.config import Settings
-from app.infrastructure.mysql_repository import MySqlProductRepository
+from app.infrastructure.postgres_repository import PostgresProductRepository
 
 
 @pytest.mark.asyncio
 async def test_v2_catalog_repository_reads_only_active_products_with_an_active_variant() -> None:
     if os.getenv("RUN_DATABASE_V2_TESTS") != "true":
-        pytest.skip("Set RUN_DATABASE_V2_TESTS=true to run MySQL V2 integration tests.")
+        pytest.skip("Set RUN_DATABASE_V2_TESTS=true to run PostgreSQL V2 integration tests.")
 
     settings = Settings()
-    if not settings.mysql_database.endswith("_test"):
-        raise RuntimeError("AI MySQL integration tests require an explicit _test database.")
+    if not settings.database_name.endswith("_test"):
+        raise RuntimeError("AI PostgreSQL integration tests require an explicit _test database.")
 
     token = uuid4().hex
-    repository = MySqlProductRepository(settings.database_url)
-    category_code = f"AI-{token[:20]}"
+    repository = PostgresProductRepository(settings.database_url)
+    category_code = f"AI-{token[:20]}".upper()
     category_slug = f"ai-{token}"
     size_name = f"ai-size-{token}"
     product_slug_prefix = f"ai-product-{token}"
@@ -30,7 +30,8 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                 text(
                     """
                     INSERT INTO categories (code, name, slug, created_at, updated_at)
-                    VALUES (:code, 'AI catalog test', :slug, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                    VALUES (:code, 'AI catalog test', :slug,
+                            statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"code": category_code, "slug": category_slug},
@@ -47,7 +48,7 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                 text(
                     """
                     INSERT INTO sizes (name, created_at, updated_at)
-                    VALUES (:name, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                    VALUES (:name, statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"name": size_name},
@@ -68,8 +69,8 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                         (category_id, name, slug, description, base_price, images,
                          status, created_at, updated_at)
                         VALUES (:category_id, :name, :slug, 'V2 catalog', '199000.0000',
-                                JSON_ARRAY(JSON_OBJECT('url', 'https://cdn.example.com/product.jpg')),
-                                :status, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                                jsonb_build_array(jsonb_build_object('url', 'https://cdn.example.com/product.jpg')),
+                                :status, statement_timestamp(), statement_timestamp())
                         """
                     ),
                     {
@@ -102,7 +103,7 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                         INSERT INTO product_variants
                         (product_id, size_id, sku, status, created_at, updated_at)
                         VALUES (:product_id, :size_id, :sku, :status,
-                                UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                                statement_timestamp(), statement_timestamp())
                         """
                     ),
                     {
@@ -150,16 +151,16 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
 @pytest.mark.asyncio
 async def test_v2_personalization_repository_maps_account_to_customer_stats() -> None:
     if os.getenv("RUN_DATABASE_V2_TESTS") != "true":
-        pytest.skip("Set RUN_DATABASE_V2_TESTS=true to run MySQL V2 integration tests.")
+        pytest.skip("Set RUN_DATABASE_V2_TESTS=true to run PostgreSQL V2 integration tests.")
 
     settings = Settings()
-    if not settings.mysql_database.endswith("_test"):
-        raise RuntimeError("AI MySQL integration tests require an explicit _test database.")
+    if not settings.database_name.endswith("_test"):
+        raise RuntimeError("AI PostgreSQL integration tests require an explicit _test database.")
 
     token = uuid4().hex
-    repository = MySqlProductRepository(settings.database_url)
+    repository = PostgresProductRepository(settings.database_url)
     email = f"ai-personalization-{token}@example.invalid"
-    category_code = f"AP-{token[:20]}"
+    category_code = f"AP-{token[:20]}".upper()
     category_slug = f"ai-personalization-{token}"
     product_slug = f"ai-personalization-product-{token}"
 
@@ -169,7 +170,7 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                 text(
                     """
                     INSERT INTO accounts (email, status, created_at, updated_at)
-                    VALUES (:email, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                    VALUES (:email, 'active', statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"email": email},
@@ -185,7 +186,7 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                 text(
                     """
                     INSERT INTO customers (account_id, status, created_at, updated_at)
-                    VALUES (:account_id, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                    VALUES (:account_id, 'active', statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"account_id": account_id},
@@ -202,7 +203,8 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                 text(
                     """
                     INSERT INTO categories (code, name, slug, created_at, updated_at)
-                    VALUES (:code, 'AI personalization', :slug, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                    VALUES (:code, 'AI personalization', :slug,
+                            statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"code": category_code, "slug": category_slug},
@@ -221,7 +223,7 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                     INSERT INTO products
                     (category_id, name, slug, base_price, status, created_at, updated_at)
                     VALUES (:category_id, 'AI personalization product', :slug, '100.0000',
-                            'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+                            'active', statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"category_id": category_id, "slug": product_slug},
@@ -238,7 +240,7 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                     """
                     INSERT INTO customer_product_stats
                     (customer_id, product_id, view_count, is_liked, updated_at)
-                    VALUES (:customer_id, :product_id, 2, TRUE, UTC_TIMESTAMP(3))
+                    VALUES (:customer_id, :product_id, 2, TRUE, statement_timestamp())
                     """
                 ),
                 {"customer_id": customer_id, "product_id": product_id},
@@ -252,11 +254,11 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
             await connection.execute(
                 text(
                     """
-                    DELETE stats
-                    FROM customer_product_stats AS stats
-                    JOIN customers AS customer ON customer.id = stats.customer_id
-                    JOIN accounts AS account ON account.id = customer.account_id
-                    WHERE account.email = :email
+                    DELETE FROM customer_product_stats AS stats
+                    USING customers AS customer, accounts AS account
+                    WHERE customer.id = stats.customer_id
+                      AND account.id = customer.account_id
+                      AND account.email = :email
                     """
                 ),
                 {"email": email},

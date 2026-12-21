@@ -27,7 +27,7 @@ export class SequelizeCatalogCategoryCommandV2Repository implements CatalogCateg
 
     private async lockedHierarchy(transaction: Parameters<Parameters<V2Persistence["inTransaction"]>[0]>[0]): Promise<readonly CategoryLink[]> {
         return this.persistence.sequelize.query<CategoryLink>(
-            "SELECT id, parent_id AS parentId FROM categories ORDER BY id FOR UPDATE",
+            "SELECT id, parent_id AS \"parentId\" FROM categories ORDER BY id FOR UPDATE",
             { type: QueryTypes.SELECT, transaction },
         );
     }

@@ -1,3 +1,4 @@
+import { insertedId } from "../../src/database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, Sequelize } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import { InventoryReservationV2Service } from "../../src/modules/inventory-trans
 import { SequelizeInventoryAdjustmentV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-adjustment-v2.repository.js";
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory adjustment ledger on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory adjustment ledger on PostgreSQL", () => {
     let sequelize: Sequelize;
     let adjuster: InventoryAdjustmentV2Service;
     let reserver: InventoryReservationV2Service;
@@ -18,9 +19,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw Error("An explicit _test database is required.");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const persistence = createSalesV2Persistence(sequelize);
@@ -30,17 +30,17 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
     afterAll(async () => { await sequelize?.close(); });
 
     const insert = async (sql: string, replacements: unknown[]): Promise<string> => {
-        const [id] = await sequelize.query(sql, { replacements, type: QueryTypes.INSERT });
+        const id = insertedId(await sequelize.query(sql + " RETURNING id", { replacements, type: QueryTypes.INSERT }));
         return String(id);
     };
     const fixture = async () => {
         const token = randomUUID().replace(/-/g, "").slice(0, 12);
-        const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`adjust-${token}@example.invalid`]);
-        const branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Adjust', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`ADJ-${token}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Adjust', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`ADJCAT-${token}`, `adjcat-${token}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Adjust', ?, '100.0000', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [categoryId, `adjproduct-${token}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`ADJSIZE-${token}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [productId, sizeId, `ADJSKU-${token}`]);
+        const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`adjust-${token}@example.invalid`]);
+        const branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Adjust', 'Test', statement_timestamp(), statement_timestamp())", [`ADJ-${token.toUpperCase()}`]);
+        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Adjust', ?, statement_timestamp(), statement_timestamp())", [`ADJCAT-${token.toUpperCase()}`, `adjcat-${token}`]);
+        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Adjust', ?, '100.0000', statement_timestamp(), statement_timestamp())", [categoryId, `adjproduct-${token}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`ADJSIZE-${token.toUpperCase()}`]);
+        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `ADJSKU-${token.toUpperCase()}`]);
         const context: V2AccessContext = { accountId, customerId: null, employeeId: null, grants: [
             { roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["inventory.manage.branch"] },
         ] };
@@ -56,7 +56,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         expect(await adjuster.adjust(data.context, data.input("open", 5))).toEqual({ ...first, kind: "replayed" });
         expect(await adjuster.adjust(data.context, data.input("open", 4))).toEqual({ kind: "idempotency_conflict" });
         const rows = await sequelize.query<{ stock: number; movementCount: string }>(
-            "SELECT i.stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.branch_id = i.branch_id AND m.product_variant_id = i.product_variant_id) AS movementCount FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?",
+            "SELECT i.stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.branch_id = i.branch_id AND m.product_variant_id = i.product_variant_id) AS \"movementCount\" FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?",
             { replacements: [data.branchId, data.variantId], type: QueryTypes.SELECT },
         );
         expect(rows[0]).toEqual({ stock: 5, movementCount: "1" });
@@ -65,14 +65,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
     it("will not reduce physical stock below active holds", async () => {
         const data = await fixture();
         expect((await adjuster.adjust(data.context, data.input("open", 3))).kind).toBe("adjusted");
-        const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '200.0000', '200.0000', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`ADJORD-${data.token}`, `adjcheckout-${data.token}`, data.branchId, data.accountId]);
-        const itemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '100.0000', 2, '200.0000', UTC_TIMESTAMP(3))", [orderId, data.variantId]);
+        const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '200.0000', '200.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())", [`ADJORD-${data.token}`, `adjcheckout-${data.token}`, data.branchId, data.accountId]);
+        const itemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '100.0000', 2, '200.0000', statement_timestamp())", [orderId, data.variantId]);
         const expiresAt = new Date(Math.ceil((Date.now() + 3_600_000) / 1000) * 1000);
         expect((await reserver.reserveOrderItem({ orderItemId: itemId, idempotencyKey: `hold-${data.token}`, expiresAt })).kind).toBe("reserved");
         expect(await adjuster.adjust(data.context, data.input("blocked", -2))).toEqual({ kind: "insufficient_stock" });
         expect(await adjuster.adjust(data.context, data.input("allowed", -1))).toMatchObject({ kind: "adjusted", balanceAfter: 2 });
         const rows = await sequelize.query<{ stock: number; movementCount: string }>(
-            "SELECT i.stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.branch_id = i.branch_id AND m.product_variant_id = i.product_variant_id) AS movementCount FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?",
+            "SELECT i.stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.branch_id = i.branch_id AND m.product_variant_id = i.product_variant_id) AS \"movementCount\" FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?",
             { replacements: [data.branchId, data.variantId], type: QueryTypes.SELECT },
         );
         expect(rows[0]).toEqual({ stock: 2, movementCount: "2" });
@@ -87,7 +87,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         ]);
         expect(results.map((result) => result.kind).sort()).toEqual(["adjusted", "insufficient_stock"]);
         const rows = await sequelize.query<{ stock: number; movementCount: string }>(
-            "SELECT i.stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.branch_id = i.branch_id AND m.product_variant_id = i.product_variant_id) AS movementCount FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?",
+            "SELECT i.stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.branch_id = i.branch_id AND m.product_variant_id = i.product_variant_id) AS \"movementCount\" FROM inventories i WHERE i.branch_id = ? AND i.product_variant_id = ?",
             { replacements: [data.branchId, data.variantId], type: QueryTypes.SELECT },
         );
         expect(rows[0]).toEqual({ stock: 2, movementCount: "2" });

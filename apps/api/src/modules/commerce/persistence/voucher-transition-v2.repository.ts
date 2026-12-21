@@ -23,8 +23,8 @@ export class SequelizeVoucherTransitionV2Repository {
     async transition(input: { orderId: EntityId; action: "redeem" | "release" }): Promise<VoucherTransitionV2Result> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
-            `SELECT customer_id AS customerId, status, fulfillment_status AS fulfillmentStatus,
-                    discount_amount AS discountAmount FROM orders WHERE id = ? FOR UPDATE`,
+            `SELECT customer_id AS "customerId", status, fulfillment_status AS "fulfillmentStatus",
+                    discount_amount AS "discountAmount" FROM orders WHERE id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order) return { kind: "redemption_not_found" };
@@ -37,7 +37,7 @@ export class SequelizeVoucherTransitionV2Repository {
         // Discover the immutable FK without taking a row lock, then preserve the
         // order -> voucher -> redemption lock order shared with claim.
         const identity = (await sql.query<{ voucherId: unknown }>(
-            "SELECT voucher_id AS voucherId FROM voucher_redemptions WHERE order_id = ?",
+            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE order_id = ?",
             { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!identity) return { kind: "redemption_not_found" };
@@ -48,8 +48,8 @@ export class SequelizeVoucherTransitionV2Repository {
         ))[0];
         if (!voucher) return { kind: "redemption_conflict" };
         const redemption = (await sql.query<RedemptionRow>(
-            `SELECT id, voucher_id AS voucherId, customer_id AS customerId,
-                    discount_amount AS discountAmount, status
+            `SELECT id, voucher_id AS "voucherId", customer_id AS "customerId",
+                    discount_amount AS "discountAmount", status
              FROM voucher_redemptions WHERE order_id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -68,7 +68,7 @@ export class SequelizeVoucherTransitionV2Repository {
         }
         const timestampColumn = input.action === "redeem" ? "redeemed_at" : "released_at";
         await sql.query(
-            `UPDATE voucher_redemptions SET status = ?, ${timestampColumn} = UTC_TIMESTAMP(3)
+            `UPDATE voucher_redemptions SET status = ?, ${timestampColumn} = statement_timestamp()
              WHERE id = ? AND status = ?`,
             { replacements: [nextStatus, redemption.id, redemption.status], transaction: this.transaction },
         );

@@ -22,17 +22,16 @@ jobs:
   infrastructure-integration:
     runs-on: ubuntu-latest
     services:
-      mysql:
-        image: mysql:8.4
+      postgres:
+        image: postgres:17
         env:
-          MYSQL_DATABASE: sales_test
-          MYSQL_USER: app
-          MYSQL_PASSWORD: app
-          MYSQL_ROOT_PASSWORD: root
+          POSTGRES_DB: sales_test
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-cmd="pg_isready -U app -d sales_test"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -48,11 +47,11 @@ jobs:
     env:
       NODE_ENV: test
       RUN_INFRASTRUCTURE_TESTS: "true"
-      MYSQL_HOST: 127.0.0.1
-      MYSQL_PORT: 3306
-      MYSQL_DATABASE: sales_test
-      MYSQL_USER: app
-      MYSQL_PASSWORD: app
+      DATABASE_HOST: 127.0.0.1
+      DATABASE_PORT: 5432
+      DATABASE_NAME: sales_test
+      DATABASE_USER: app
+      DATABASE_PASSWORD: app
       REDIS_URL: redis://127.0.0.1:6379
     steps:
       - uses: actions/checkout@v4

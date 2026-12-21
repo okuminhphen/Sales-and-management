@@ -2,12 +2,12 @@
 
 Cập nhật 2026-12-19 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Baseline V2](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
 
-**Phân biệt ba mốc schema.** MySQL 8.4 là nguồn chuẩn. Bảng metadata migration do runner quản lý riêng.
+**Phân biệt ba mốc schema.** PostgreSQL 17 là nguồn chuẩn. Bảng metadata migration do runner quản lý riêng.
 
 | Mốc | Bảng nghiệp vụ / FK | Trạng thái |
 | --- | --- | --- |
 | V2 revision 4 | 49 / 104 | Sáu migration và manifest gốc giữ nguyên, mặc định khi tắt Studio |
-| M1a | 55 / 117 | [Migration 0007](../../apps/api/src/database/v2/studio-migrations/0007-store-studio.ts) thêm 6 bảng và 13 FK khi chọn mở rộng. Đã thử trên MySQL tạm, chưa backfill shop cũ. |
+| M1a | 55 / 117 | [Migration 0007](../../apps/api/src/database/v2/studio-migrations/0007-store-studio.ts) thêm 6 bảng và 13 FK khi chọn mở rộng. Đã thử trên PostgreSQL tạm, chưa backfill shop cũ. |
 | Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Khi chuyển M2 phải lấy store_id từ bản ghi shop đã xác minh cho từng event. Không gán toàn bộ event Studio cho shop cũ. Không tạo lại bảng đã có ở M1a khi mở rộng M1.
@@ -103,7 +103,7 @@ ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian
 
 ## 4. Kế hoạch chuyển dữ liệu từ V2
 
-M0 dùng [kiểm kê cấu trúc](../sql/inspect_database.sql) và [đối soát nghiệp vụ chỉ đọc](../sql/inspect_store_cutover.sql) trên bản sao đã xác nhận. Lưu kết quả theo từng lần chạy. Xác định chủ cho dữ liệu cũ bằng hồ sơ nghiệp vụ, không suy từ số lượng giao dịch. Báo cáo thứ hai dùng các cột V2 trước M5 và không thay thế kiểm tra khôi phục hoặc đối chiếu toàn bộ lịch sử. Đã thử cú pháp trên MySQL cô lập có fixture.
+M0 dùng [kiểm kê cấu trúc](../sql/inspect_database.sql) và [đối soát nghiệp vụ chỉ đọc](../sql/inspect_store_cutover.sql) trên bản sao đã xác nhận. Lưu kết quả theo từng lần chạy. Xác định chủ cho dữ liệu cũ bằng hồ sơ nghiệp vụ, không suy từ số lượng giao dịch. Báo cáo thứ hai dùng các cột V2 trước M5 và không thay thế kiểm tra khôi phục hoặc đối chiếu toàn bộ lịch sử. Đã thử cú pháp trên PostgreSQL cô lập có fixture.
 
 Không dùng reset, không sửa sáu migration đã chạy. [Runtime hiện tại](../../apps/api/src/database/v2/runtime.ts) kiểm đúng danh sách bảng và checksum. Mỗi mốc schema phải có build tương ứng cho model registry, manifest, API, seed và worker. Đề xuất cửa sổ bảo trì khi đổi mốc, dừng tác nhân ghi và xử lý callback có thể phát lại. Nếu không đảm bảo đối soát callback thì hoãn chuyển đổi.
 
@@ -122,7 +122,7 @@ Không dùng reset, không sửa sáu migration đã chạy. [Runtime hiện t�
 
 ## 5. Kiểm tra tài liệu
 
-Dùng dependency sẵn có từ root để đọc DBML đề xuất. Kiểm tra này chỉ xác nhận cú pháp và đếm quan hệ. Việc tạo DDL MySQL, kiểm tra dữ liệu và chạy migration thuộc kế hoạch sau duyệt.
+Dùng dependency sẵn có từ root để đọc DBML đề xuất. Kiểm tra này chỉ xác nhận cú pháp và đếm quan hệ. Việc tạo DDL PostgreSQL, kiểm tra dữ liệu và chạy migration thuộc kế hoạch sau duyệt.
 
 ```powershell
 node -e "const s=require('@dbml/core').Parser.parse(require('fs').readFileSync('docs/platform/target-schema.dbml','utf8'),'dbmlv2').schemas[0]; console.log(s.tables.length,s.refs.length)"

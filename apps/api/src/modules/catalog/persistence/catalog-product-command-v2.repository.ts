@@ -29,13 +29,13 @@ export const appendCatalogProductEvent = async (
         `INSERT INTO outbox_events
          (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
           published_at, attempts, locked_at, last_error, created_at, updated_at)
-         VALUES (?, ?, 'product', ?, ?, UTC_TIMESTAMP(3), NULL, 0, NULL, NULL,
-                 UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+         VALUES (?, ?, 'product', ?, ?, statement_timestamp(), NULL, 0, NULL, NULL,
+                 statement_timestamp(), statement_timestamp())`,
         { replacements: [randomUUID(), eventType, id, JSON.stringify(payload)], transaction },
     );
 };
 
-/** Product metadata and catalog event commit in the same MySQL transaction. */
+/** Product metadata and catalog event commit in the same database transaction. */
 export class SequelizeCatalogProductCommandV2Repository implements CatalogProductCommandV2Repository {
     private readonly product: CatalogModel<ProductAttributes>;
     private readonly category: CatalogModel<CategoryAttributes>;

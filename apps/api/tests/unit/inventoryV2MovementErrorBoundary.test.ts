@@ -7,7 +7,7 @@ import { SequelizeInventoryReturnRestockV2Repository } from "../../src/modules/i
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 describe("V2 movement transaction error boundary", () => {
-    const duplicate = { parent: { code: "ER_DUP_ENTRY" } };
+    const duplicate = { parent: { code: "23505" } };
     const cases = [
         {
             name: "transfer dispatch",

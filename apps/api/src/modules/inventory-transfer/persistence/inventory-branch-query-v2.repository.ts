@@ -24,8 +24,8 @@ export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Re
         );
         if (branches.length === 0) return null;
         const rows = await this.persistence.sequelize.query<InventoryRow>(
-            `SELECT p.id AS productId, p.name, p.description, p.base_price AS price, p.images,
-                    v.id AS variantId, s.id AS sizeId, s.name AS sizeName,
+            `SELECT p.id AS "productId", p.name, p.description, p.base_price AS price, p.images,
+                    v.id AS "variantId", s.id AS "sizeId", s.name AS "sizeName",
                     i.stock, COALESCE(h.reserved, 0) AS reserved
              FROM inventories i
              JOIN product_variants v ON v.id = i.product_variant_id

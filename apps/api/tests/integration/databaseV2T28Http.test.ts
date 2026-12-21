@@ -19,7 +19,7 @@ const run = process.env.RUN_DATABASE_V2_TESTS === "true";
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
 const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 
-describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
+describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
     let sequelize: Sequelize;
     let app: express.Express;
     let adminToken: string;
@@ -38,7 +38,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
             lastUploadId = publicId;
             if (uploadMode === "fail") return { kind: "provider_error", message: "provider-private-detail" };
             if (uploadMode === "reservation_claimed") {
-                await sequelize.query("UPDATE outbox_events SET locked_at = UTC_TIMESTAMP(3), attempts = 1 WHERE aggregate_id = ?",
+                await sequelize.query("UPDATE outbox_events SET locked_at = statement_timestamp(), attempts = 1 WHERE aggregate_id = ?",
                     { replacements: [publicId] });
             }
             return { kind: "uploaded", asset: { publicId, url: `https://res.cloudinary.com/demo/image/upload/${publicId}.jpg` } };
@@ -58,9 +58,8 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw new Error("Explicit _test database required");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const adminEmail = `t28-admin-${suffix}@example.test`;
@@ -79,17 +78,17 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
         }
         ownerId = customers[0]!;
         adminToken = token(adminId); ownerToken = token(ownerId); otherToken = token(customers[1]!);
-        await sequelize.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'T28 HTTP', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`T28_${suffix}`, `t28-${suffix}`] });
-        const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`T28_${suffix}`]);
-        await sequelize.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'T28 product', ?, '125000.0000', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await sequelize.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'T28 HTTP', ?, statement_timestamp(), statement_timestamp())",
+            { replacements: [`T28_${suffix.toUpperCase()}`, `t28-${suffix}`] });
+        const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`T28_${suffix.toUpperCase()}`]);
+        await sequelize.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'T28 product', ?, '125000.0000', 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [category.id, `t28-product-${suffix}`] });
         productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`t28-product-${suffix}`])).id;
-        await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+        await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`T28 ${suffix}`] });
         sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`T28 ${suffix}`])).id;
-        await sequelize.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [productId, sizeId, `T28-${suffix}`] });
+        await sequelize.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+            { replacements: [productId, sizeId, `T28-${suffix.toUpperCase()}`] });
         app = express();
         app.use(requestContext, express.json());
         app.use("/api/v1", createCatalogCommerceV2Router({ persistence, mediaProvider: provider,
@@ -138,7 +137,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
         const id: string = created.body.DT.id;
         const first = await one<{ name: string; image: { publicId: string }; status: string }>("SELECT name, image, status FROM banners WHERE id = ?", [id]);
         expect(first).toMatchObject({ name: `T28 banner ${suffix}`, status: "active" });
-        const reservation = await one<{ publishedAt: Date | null }>("SELECT published_at AS publishedAt FROM outbox_events WHERE aggregate_id = ?", [first.image.publicId]);
+        const reservation = await one<{ publishedAt: Date | null }>("SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE aggregate_id = ?", [first.image.publicId]);
         expect(reservation.publishedAt).not.toBeNull();
         const read = await request(app).get("/api/v1/banner/read/active?limit=100").expect(200);
         expect(read.body.DT).toEqual(expect.arrayContaining([expect.objectContaining({ id, url: "/products", image: { url: expect.any(String) } })]));
@@ -150,7 +149,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
         expect(deleted).toContain(first.image.publicId);
         await request(app).delete(`/api/v1/banner/delete/${id}`).set("Authorization", `Bearer ${adminToken}`).expect(200);
         expect((await one<{ total: string }>("SELECT COUNT(*) AS total FROM banners WHERE id = ?", [id])).total).toBe("0");
-        const jobs = await sequelize.query<{ aggregateId: string }>("SELECT aggregate_id AS aggregateId FROM outbox_events WHERE event_type = 'catalog.banner.media_cleanup_requested' AND aggregate_id IN (?, ?)",
+        const jobs = await sequelize.query<{ aggregateId: string }>("SELECT aggregate_id AS \"aggregateId\" FROM outbox_events WHERE event_type = 'catalog.banner.media_cleanup_requested' AND aggregate_id IN (?, ?)",
             { replacements: [first.image.publicId, updated.image.publicId], type: QueryTypes.SELECT });
         expect(jobs).toHaveLength(2);
         expect(audits).toContainEqual(expect.objectContaining({ action: "banner.create", accountId: adminId,
@@ -167,9 +166,9 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
                 uploadMode = mode;
                 await request(app).put(`/api/v1/banner/update/${id}`).set("Authorization", `Bearer ${adminToken}`)
                     .field("name", "Must rollback").field("url", "/after").attach("banner", jpeg, "test.jpg").expect(503);
-                expect(await one("SELECT name, target_url AS targetUrl, image FROM banners WHERE id = ?", [id]))
+                expect(await one("SELECT name, target_url AS \"targetUrl\", image FROM banners WHERE id = ?", [id]))
                     .toMatchObject({ name, targetUrl: "/before", image: null });
-                expect((await one<{ publishedAt: Date | null }>("SELECT published_at AS publishedAt FROM outbox_events WHERE aggregate_id = ?", [lastUploadId])).publishedAt).toBeNull();
+                expect((await one<{ publishedAt: Date | null }>("SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE aggregate_id = ?", [lastUploadId])).publishedAt).toBeNull();
             }
             const rejectedName = `T28 rejected ${suffix}`;
             await request(app).post("/api/v1/banner/create").set("Authorization", `Bearer ${adminToken}`)
@@ -193,7 +192,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
         await request(app).delete(`/api/v1/cart/delete/${itemId}`).set("Authorization", `Bearer ${otherToken}`).expect(404);
         const review = await request(app).post("/api/v1/review/add").set("Authorization", `Bearer ${ownerToken}`)
             .send({ productId, rating: 5, comment: "Private review content", userId: "999" }).expect(201);
-        const saved = await one<{ accountId: string }>("SELECT customers.account_id AS accountId FROM reviews JOIN customers ON customers.id = reviews.customer_id WHERE reviews.id = ?", [review.body.DT.id]);
+        const saved = await one<{ accountId: string }>("SELECT customers.account_id AS \"accountId\" FROM reviews JOIN customers ON customers.id = reviews.customer_id WHERE reviews.id = ?", [review.body.DT.id]);
         expect(saved.accountId).toBe(ownerId);
         await request(app).post("/api/v1/review/add").set("Authorization", `Bearer ${ownerToken}`)
             .send({ productId, rating: 5, comment: "duplicate" }).expect(409);
@@ -225,7 +224,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real MySQL", () => {
         const saved = await one<{ id: string; image: { publicId: string } }>("SELECT id, image FROM banners WHERE name = ?", [name]);
         expect(saved.image.publicId).toBe(lastUploadId);
         expect(deleted.slice(deletionsBefore)).not.toContain(saved.image.publicId);
-        expect((await one<{ publishedAt: Date | null }>("SELECT published_at AS publishedAt FROM outbox_events WHERE aggregate_id = ?", [lastUploadId])).publishedAt).not.toBeNull();
+        expect((await one<{ publishedAt: Date | null }>("SELECT published_at AS \"publishedAt\" FROM outbox_events WHERE aggregate_id = ?", [lastUploadId])).publishedAt).not.toBeNull();
         await request(app).delete(`/api/v1/banner/delete/${saved.id}`).set("Authorization", `Bearer ${adminToken}`).expect(200);
     });
 

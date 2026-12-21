@@ -17,7 +17,7 @@ const isUsernameUniqueConstraint = (error: unknown): boolean => {
         parent
         && typeof parent === "object"
         && "code" in parent
-        && parent.code === "ER_DUP_ENTRY",
+        && parent.code === "23505",
     );
 };
 
@@ -30,7 +30,7 @@ const toProfile = (account: AccountAttributes, customer: CustomerAttributes): Cu
     phone: customer.phone,
 });
 
-/** MySQL adapter for the account + customer profile aggregate. */
+/** PostgreSQL adapter for the account + customer profile aggregate. */
 export class SequelizeCustomerProfileV2Repository implements CustomerProfileV2Repository {
     private readonly account: IdentityAccessModel<AccountAttributes>;
     private readonly customer: IdentityAccessModel<CustomerAttributes>;

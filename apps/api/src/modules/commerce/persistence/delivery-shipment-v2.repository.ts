@@ -1,3 +1,4 @@
+import { insertedId } from "../../../database/v2/inserted-id.js";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
@@ -31,7 +32,7 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
             return this.transaction ? await work(this.transaction)
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
-            if (!this.transaction && (error as { parent?: { code?: string } })?.parent?.code === "ER_DUP_ENTRY") {
+            if (!this.transaction && (error as { parent?: { code?: string } })?.parent?.code === "23505") {
                 return { kind: "idempotency_conflict" };
             }
             throw error;
@@ -41,8 +42,8 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
     private async createLocked(input: PendingDeliveryShipment, transaction: Transaction): Promise<DeliveryShipmentV2Result> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
-            `SELECT id, fulfillment_type AS fulfillmentType, status, fulfillment_status AS fulfillmentStatus,
-                    total_amount AS totalAmount FROM orders WHERE id = ? FOR UPDATE`,
+            `SELECT id, fulfillment_type AS "fulfillmentType", status, fulfillment_status AS "fulfillmentStatus",
+                    total_amount AS "totalAmount" FROM orders WHERE id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order) return { kind: "order_not_found" };
@@ -52,10 +53,10 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
             return { kind: "cod_amount_invalid" };
         }
         const byOrder = (await sql.query<ShipmentRow>(
-            `SELECT id, order_id AS orderId, provider, provider_request_key AS providerRequestKey,
-                    recipient_name AS recipientName, recipient_phone AS recipientPhone,
-                    shipping_address AS shippingAddress, province_id AS provinceId, district_id AS districtId,
-                    ward_code AS wardCode, status, cod_amount AS codAmount
+            `SELECT id, order_id AS "orderId", provider, provider_request_key AS "providerRequestKey",
+                    recipient_name AS "recipientName", recipient_phone AS "recipientPhone",
+                    shipping_address AS "shippingAddress", province_id AS "provinceId", district_id AS "districtId",
+                    ward_code AS "wardCode", status, cod_amount AS "codAmount"
              FROM shipments WHERE order_id = ? FOR UPDATE`,
             { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -66,19 +67,19 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
                 : { kind: "idempotency_conflict" };
         }
         const keyOwner = (await sql.query<{ orderId: unknown }>(
-            "SELECT order_id AS orderId FROM shipments WHERE provider_request_key = ? FOR UPDATE",
+            "SELECT order_id AS \"orderId\" FROM shipments WHERE provider_request_key = ? FOR UPDATE",
             { replacements: [input.providerRequestKey], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (keyOwner) return { kind: "idempotency_conflict" };
-        const [id] = await sql.query(
+        const id = insertedId(await sql.query(
             `INSERT INTO shipments (order_id, provider, provider_request_key, provider_order_id, tracking_number,
                 recipient_name, recipient_phone, shipping_address, province_id, district_id, ward_code,
                 status, carrier_fee, cod_amount, created_at, updated_at)
-             VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, statement_timestamp(), statement_timestamp()) RETURNING id`,
             { replacements: [input.orderId, input.provider, input.providerRequestKey, input.recipientName,
                 input.recipientPhone, input.shippingAddress, input.provinceId, input.districtId,
                 input.wardCode, input.codAmount], transaction, type: QueryTypes.INSERT },
-        );
+        ));
         return { kind: "created", shipmentId: serializeDatabaseEntityId(id), provider: input.provider,
             status: "pending", codAmount: input.codAmount };
     }

@@ -7,7 +7,7 @@ import { createSalesV2Persistence } from "./models.js";
 import { withStudioChecksums } from "./studio-extension.js";
 import type { V2Persistence } from "./persistence.js";
 
-export const createV2RuntimeSequelize = (): Sequelize => createV2Sequelize(env.MYSQL_DATABASE, env);
+export const createV2RuntimeSequelize = (): Sequelize => createV2Sequelize(env.DATABASE_NAME, env);
 
 export const createV2RuntimePersistence = (): V2Persistence =>
     createSalesV2Persistence(createV2RuntimeSequelize());
@@ -39,8 +39,8 @@ export const assertV2RuntimeReady = async (persistence: V2Persistence): Promise<
     }
     assertExecutedMigrationChecksums(migrationRows, approved);
     const tableRows = await persistence.sequelize.query<TableRow>(
-        `SELECT table_name AS tableName FROM information_schema.tables
-         WHERE table_schema = DATABASE()`,
+        `SELECT table_name AS "tableName" FROM information_schema.tables
+         WHERE table_schema = current_schema()`,
         { type: QueryTypes.SELECT },
     );
     const actual = new Set(tableRows.map((row) => String(row.tableName)));

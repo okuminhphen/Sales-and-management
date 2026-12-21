@@ -28,7 +28,7 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         // The immutable payment -> order FK lets us discover the parent before acquiring
         // locks in the global order -> payment sequence used by checkout and cancellation.
         const locator = (await sql.query<PaymentLocatorRow>(
-            "SELECT order_id AS orderId FROM payments WHERE id = ?",
+            "SELECT order_id AS \"orderId\" FROM payments WHERE id = ?",
             { replacements: [callback.paymentId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!locator) return { kind: "payment_not_found", paymentId: callback.paymentId };
@@ -38,8 +38,8 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         ))[0];
         if (!order) throw new Error("Payment references a missing order.");
         const payment = (await sql.query<PaymentRow>(
-            `SELECT id, order_id AS orderId, provider, merchant_reference AS merchantReference,
-                    provider_transaction_id AS providerTransactionId, amount, status
+            `SELECT id, order_id AS "orderId", provider, merchant_reference AS "merchantReference",
+                    provider_transaction_id AS "providerTransactionId", amount, status
              FROM payments WHERE id = ? FOR UPDATE`,
             { replacements: [callback.paymentId], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -55,7 +55,7 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
             return { kind: "amount_mismatch", paymentId };
         }
         const existingEvent = (await sql.query<PaymentEventRow>(
-            "SELECT payment_id AS paymentId FROM payment_events WHERE provider = 'vnpay' AND event_key = ? FOR UPDATE",
+            "SELECT payment_id AS \"paymentId\" FROM payment_events WHERE provider = 'vnpay' AND event_key = ? FOR UPDATE",
             { replacements: [callback.eventKey], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (existingEvent) {
@@ -84,13 +84,13 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
 
         await sql.query(
             `UPDATE payments SET provider_transaction_id = COALESCE(?, provider_transaction_id),
-                status = ?, paid_at = CASE WHEN ? = 'completed' THEN COALESCE(paid_at, UTC_TIMESTAMP(3)) ELSE paid_at END,
-                updated_at = UTC_TIMESTAMP(3) WHERE id = ?`,
+                status = ?, paid_at = CASE WHEN ? = 'completed' THEN COALESCE(paid_at, statement_timestamp()) ELSE paid_at END,
+                updated_at = statement_timestamp() WHERE id = ?`,
             { replacements: [callback.providerTransactionId, callback.outcome, callback.outcome, paymentId], transaction },
         );
         await sql.query(
             `INSERT INTO payment_events (payment_id, provider, event_key, event_type, verified_at, processed_at, created_at)
-             VALUES (?, 'vnpay', ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+             VALUES (?, 'vnpay', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             { replacements: [paymentId, callback.eventKey,
                 callback.outcome === "failed" && vnPayOutcome(callback.responseCode, callback.transactionStatus) === "failed"
                     ? VNPAY_DEFINITIVE_FAILURE_EVENT : `vnpay.payment.${callback.outcome}`], transaction },

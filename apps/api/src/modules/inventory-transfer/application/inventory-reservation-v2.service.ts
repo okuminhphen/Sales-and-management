@@ -28,7 +28,7 @@ export class InventoryReservationV2Service {
         if (typeof input.idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{1,191}$/.test(input.idempotencyKey)
             || !(input.expiresAt instanceof Date) || !Number.isFinite(input.expiresAt.getTime())
             || input.expiresAt.getTime() <= now.getTime()) return { kind: "invalid_reservation_input" };
-        // MySQL TIMESTAMP has second precision in this schema; normalize once so
+        // TIMESTAMPTZ(0) has second precision in this schema; normalize once so
         // an identical retry compares the same expiry value after round-trip.
         const expiresAt = new Date(Math.floor(input.expiresAt.getTime() / 1000) * 1000);
         if (expiresAt.getTime() <= now.getTime()) return { kind: "invalid_reservation_input" };

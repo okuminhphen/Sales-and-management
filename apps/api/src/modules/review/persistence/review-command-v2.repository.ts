@@ -11,7 +11,7 @@ import type {
 
 type IdRow = { id: unknown };
 
-/** MySQL adapter: unique(customer_id, product_id) arbitrates concurrent submissions. */
+/** PostgreSQL adapter: unique(customer_id, product_id) arbitrates concurrent submissions. */
 export class SequelizeReviewCommandV2Repository implements ReviewCommandV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
@@ -28,7 +28,7 @@ export class SequelizeReviewCommandV2Repository implements ReviewCommandV2Reposi
             await this.persistence.sequelize.query(
                 `INSERT INTO reviews
                  (customer_id, product_id, order_item_id, rating, review_text, created_at, updated_at)
-                 VALUES (?, ?, NULL, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                 VALUES (?, ?, NULL, ?, ?, statement_timestamp(), statement_timestamp())`,
                 { replacements: [customerId, productId, rating, comment] },
             );
         } catch (error) {

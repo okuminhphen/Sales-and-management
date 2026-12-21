@@ -18,7 +18,7 @@ const toCatalogCategory = (category: CategoryAttributes): CatalogCategory => ({
     description: category.description,
 });
 
-/** MySQL read adapter for the public category directory, ordered stably by code. */
+/** PostgreSQL read adapter for the public category directory, ordered stably by code. */
 export class SequelizeCatalogCategoryV2Repository implements CatalogCategoryV2Repository {
     private readonly category: CatalogModel<CategoryAttributes>;
 

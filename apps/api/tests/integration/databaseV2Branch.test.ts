@@ -15,7 +15,7 @@ const superAdmin = {
     password: "test-only-branch-seed-password",
 };
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 branch aggregate on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 branch aggregate on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -23,11 +23,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 branch aggregate on MySQL", ()
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST,
-            port: env.MYSQL_PORT,
-            dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST,
+            port: env.DATABASE_PORT,
+            dialect: "postgres",
             logging: false,
         });
         await sequelize.authenticate();
@@ -40,7 +39,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 branch aggregate on MySQL", ()
 
     it("creates, rejects a duplicate code, updates and lists branches without cross-domain side effects", async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
-        const code = `BRANCH_${suffix}`;
+        const code = `BRANCH_${suffix.toUpperCase()}`;
         const persistence = createSalesV2Persistence(sequelize);
         const contexts = new SequelizeV2AccessContextRepository(persistence);
         const actorRows = await sequelize.query<{ id: string }>(

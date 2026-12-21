@@ -1,3 +1,4 @@
+import { insertedId } from "../../src/database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import express from "express";
 import request from "supertest";
@@ -11,7 +12,7 @@ import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-ac
 import { createInventoryV2Router } from "../../src/routes/inventory-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP with real MySQL identity", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP with real PostgreSQL identity", () => {
     let sequelize: Sequelize;
     let app: express.Express;
     let adminToken: string;
@@ -22,7 +23,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
     const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
 
     const insert = async (sql: string, replacements: unknown[]): Promise<string> => {
-        const [id] = await sequelize.query(sql, { replacements, type: QueryTypes.INSERT });
+        const id = insertedId(await sequelize.query(sql + " RETURNING id", { replacements, type: QueryTypes.INSERT }));
         return String(id);
     };
     const one = async (sql: string, replacements: unknown[]): Promise<string> => {
@@ -36,9 +37,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw Error("An explicit _test database is required.");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const adminEmail = `inventory-admin-${suffix}@example.invalid`;
@@ -53,15 +53,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         });
         if (customer.kind !== "created") throw Error("Could not create customer fixture.");
         customerToken = token(customer.accountId);
-        branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Inventory', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INV-${suffix}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Inventory', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INVCAT-${suffix}`, `invcat-${suffix}`]);
-        productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Inventory product', ?, '25000.0000', 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [categoryId, `invproduct-${suffix}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INVSIZE-${suffix}`]);
-        variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [productId, sizeId, `INVSKU-${suffix}`]);
-        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 3, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [branchId, variantId]);
-        const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '50000.0000', '50000.0000', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INVORD-${suffix}`, `invcheckout-${suffix}`, branchId, adminId]);
-        const itemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '25000.0000', 2, '50000.0000', UTC_TIMESTAMP(3))", [orderId, variantId]);
-        await insert("INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at) VALUES (?, ?, 2, 'active', '2020-01-01 00:00:00', ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [inventoryId, itemId, `invhold-${suffix}`]);
+        branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Inventory', 'Test', statement_timestamp(), statement_timestamp())", [`INV-${suffix.toUpperCase()}`]);
+        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Inventory', ?, statement_timestamp(), statement_timestamp())", [`INVCAT-${suffix.toUpperCase()}`, `invcat-${suffix}`]);
+        productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Inventory product', ?, '25000.0000', 'active', statement_timestamp(), statement_timestamp())", [categoryId, `invproduct-${suffix}`]);
+        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`INVSIZE-${suffix.toUpperCase()}`]);
+        variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())", [productId, sizeId, `INVSKU-${suffix.toUpperCase()}`]);
+        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [branchId, variantId]);
+        const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '50000.0000', '50000.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())", [`INVORD-${suffix.toUpperCase()}`, `invcheckout-${suffix}`, branchId, adminId]);
+        const itemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '25000.0000', 2, '50000.0000', statement_timestamp())", [orderId, variantId]);
+        await insert("INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at) VALUES (?, ?, 2, 'active', '2020-01-01 00:00:00', ?, statement_timestamp(), statement_timestamp())", [inventoryId, itemId, `invhold-${suffix}`]);
         app = express();
         app.use("/api/v1", createInventoryV2Router(persistence));
     });
@@ -88,8 +88,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         const held = await request(app).get(endpoint).expect(200);
         expect(held.body.DT).toEqual([{ variantId, available: 1 }]);
         expect(held.headers["cache-control"]).toBe("no-store");
-        const secondBranch = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Second pickup', 'Test', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [`INV2-${suffix}`]);
-        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))", [secondBranch, variantId]);
+        const secondBranch = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Second pickup', 'Test', statement_timestamp(), statement_timestamp())", [`INV2-${suffix.toUpperCase()}`]);
+        await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, statement_timestamp(), statement_timestamp())", [secondBranch, variantId]);
         const multi = await request(app).get(endpoint).expect(200);
         expect(multi.body.DT).toEqual([{ variantId, available: 5 }]);
         await sequelize.query("UPDATE product_variants SET status = 'inactive' WHERE id = ?", { replacements: [variantId] });

@@ -18,7 +18,7 @@ import { StudioRepository } from "../../src/modules/stores/persistence/studio.re
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 
 const enabled = process.env.RUN_DATABASE_V2_TESTS === "true" && studioEnabled;
-describe.skipIf(!enabled)("Private store drafts on MySQL 8.4", () => {
+describe.skipIf(!enabled)("Private store drafts on PostgreSQL 8.4", () => {
     let db: ReturnType<typeof createV2Sequelize>;
     let app: ReturnType<typeof createApp>;
     let a: string, b: string;

@@ -42,8 +42,8 @@ Sau khi đã áp 0007, tắt cờ schema không hoàn tác được migration. B
 Dùng một database MySQL 8.4 riêng đã tạo sẵn cho thử nghiệm, tài khoản có quyền trên database đó. Redis cần sẵn sàng cho luồng đăng nhập qua server đầy đủ. Kiểm tra host và port của môi trường riêng trước khi chạy. Từ root, với cấu hình kết nối test của bạn, đặt các biến sau trong terminal API.
 
 ```powershell
-$env:MYSQL_DATABASE = 'happyshop_studio_test'
-$env:V2_MIGRATIONS_TARGET_DATABASE = $env:MYSQL_DATABASE
+$env:DATABASE_NAME = 'happyshop_studio_test'
+$env:V2_MIGRATIONS_TARGET_DATABASE = $env:DATABASE_NAME
 $env:V2_STORE_STUDIO_ENABLED = 'true'
 $env:V2_MIGRATIONS_ENABLED = 'true'
 npm run db:v2:up --workspace @sales/api

@@ -16,7 +16,7 @@ const {
 const source = fs.readFileSync(SCHEMA_PATH, 'utf8');
 const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
 
-test('accepts the approved Database V2 artifact and exports MySQL in memory', () => {
+test('accepts the approved Database V2 artifact and exports PostgreSQL in memory', () => {
   const result = validateSchemaContent(source, manifest);
 
   assert.equal(result.status, 'PASS');
@@ -24,7 +24,7 @@ test('accepts the approved Database V2 artifact and exports MySQL in memory', ()
   assert.equal(result.checksum, manifest.sha256);
   assert.equal(result.tables, 49);
   assert.equal(result.references, 104);
-  assert.equal(result.mysqlExport, 'PASS');
+  assert.equal(result.postgresExport, 'PASS');
   assert.match(result.parser, /^@dbml\/core 10\.1\.1 \/ dbmlv2$/);
 });
 

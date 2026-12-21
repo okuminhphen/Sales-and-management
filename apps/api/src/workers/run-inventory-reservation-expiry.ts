@@ -6,7 +6,7 @@ import { SequelizeInventoryReservationExpiryV2Repository } from "../modules/inve
 import { logger } from "../observability/logger.js";
 
 const workerEnv = parseWorkerEnv(process.env, "expiry");
-const sequelize = createV2Sequelize(workerEnv.MYSQL_DATABASE, workerEnv);
+const sequelize = createV2Sequelize(workerEnv.DATABASE_NAME, workerEnv);
 const wait = (milliseconds: number): Promise<void> =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
 let stopping = false;

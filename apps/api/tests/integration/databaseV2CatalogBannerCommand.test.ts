@@ -24,7 +24,7 @@ const fakeMediaProvider: CatalogMediaProvider = {
 };
 const fakeCleanupLog: CatalogMediaCleanupLog = { recordFailedCleanup: vi.fn() };
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on PostgreSQL", () => {
     let sequelize: Sequelize;
     let command: CatalogBannerCommandV2Service;
     let query: CatalogBannerQueryV2Service;
@@ -34,9 +34,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on My
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const persistence = createSalesV2Persistence(sequelize);
@@ -58,7 +57,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on My
         expect(created.kind).toBe("created");
         if (created.kind !== "created") return;
         const initial = await sequelize.query<{ status: string; image: unknown; targetUrl: string }>(
-            "SELECT status, image, target_url AS targetUrl FROM banners WHERE id = ?",
+            "SELECT status, image, target_url AS \"targetUrl\" FROM banners WHERE id = ?",
             { replacements: [created.bannerId], type: QueryTypes.SELECT },
         );
         expect(initial[0]).toMatchObject({ status: "draft", image: null, targetUrl: "/products" });
@@ -83,7 +82,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on My
         const name = `Media banner ${crypto.randomUUID()}`;
         const publicId = `banners/${crypto.randomUUID()}`;
         await sequelize.query(
-            "INSERT INTO banners (name, image, target_url, status, created_at, updated_at) VALUES (?, JSON_OBJECT('url', ?, 'publicId', ?), NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO banners (name, image, target_url, status, created_at, updated_at) VALUES (?, json_build_object('url', ?, 'publicId', ?), NULL, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [name, "https://res.cloudinary.com/demo/image/upload/banner.jpg", publicId] },
         );
         const rows = await sequelize.query<{ id: string }>(

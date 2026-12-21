@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Accepted — 2026-09-23. Implemented locally — 2026-09-28.
+Accepted — 2026-09-23. Implemented locally — 2026-09-28. Engine MySQL được thay bằng PostgreSQL 17 theo [ADR-0004](0004-postgresql.md) (2026-12-21); quyết định cutover fresh-database vẫn giữ.
 
 ## Bối cảnh
 

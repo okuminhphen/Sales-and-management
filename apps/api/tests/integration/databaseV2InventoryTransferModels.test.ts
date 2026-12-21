@@ -19,7 +19,7 @@ const expectedColumns = {
     InventoryMovement: ["id", "branch_id", "product_variant_id", "quantity_delta", "balance_after", "order_item_id", "transfer_receipt_item_id", "return_item_id", "reason", "reference_type", "reference_id", "idempotency_key", "created_by_account_id", "occurred_at", "created_at"],
 } as const;
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory-transfer typed models on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory-transfer typed models on PostgreSQL", () => {
     let sequelize: Sequelize;
 
     beforeAll(async () => {
@@ -27,8 +27,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory-transfer typed model
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
     });

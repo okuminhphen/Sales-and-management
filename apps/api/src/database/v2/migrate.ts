@@ -175,7 +175,7 @@ class DatabaseV2MigrationStorage implements UmzugStorage<QueryInterface> {
 
     public async executed(): Promise<string[]> {
         const rows = await this.sequelize.query<ExecutedMigrationRow>(
-            `SELECT \`name\`, \`checksum\` FROM \`${V2_MIGRATION_METADATA_TABLE}\` ORDER BY \`name\` ASC`,
+            `SELECT "name", "checksum" FROM "${V2_MIGRATION_METADATA_TABLE}" ORDER BY "name" ASC`,
             { type: QueryTypes.SELECT },
         );
 
@@ -188,14 +188,14 @@ class DatabaseV2MigrationStorage implements UmzugStorage<QueryInterface> {
             throw new Error("Database V2 refuses to record an unapproved migration: " + name + ".");
         }
         await this.sequelize.query(
-            `INSERT INTO \`${V2_MIGRATION_METADATA_TABLE}\` (\`name\`, \`executed_at\`, \`checksum\`) VALUES (?, UTC_TIMESTAMP(3), ?)`,
+            `INSERT INTO "${V2_MIGRATION_METADATA_TABLE}" ("name", "executed_at", "checksum") VALUES (?, statement_timestamp(), ?)`,
             { replacements: [name, checksum], type: QueryTypes.INSERT },
         );
     }
 
     public async unlogMigration({ name }: MigrationParams<QueryInterface>): Promise<void> {
         await this.sequelize.query(
-            `DELETE FROM \`${V2_MIGRATION_METADATA_TABLE}\` WHERE \`name\` = ?`,
+            `DELETE FROM "${V2_MIGRATION_METADATA_TABLE}" WHERE "name" = ?`,
             { replacements: [name], type: QueryTypes.DELETE },
         );
     }
@@ -290,7 +290,7 @@ export const runApprovedLocalV2CutoverMigrations = async (
 ): Promise<void> => runV2Migrations(command, (target) => {
     assertApprovedLocalV2CutoverTarget({
         ...target,
-        configuredDatabase: env.MYSQL_DATABASE,
+        configuredDatabase: env.DATABASE_NAME,
         confirmation: env.V2_LOCAL_CUTOVER_CONFIRM,
     } satisfies LocalV2CutoverTarget);
 });
@@ -300,7 +300,7 @@ export const runConfiguredV2Migrations = async (
 ): Promise<void> => runV2Migrations(command, (target) => {
     assertConfiguredV2MigrationTarget({
         ...target,
-        configuredDatabase: env.MYSQL_DATABASE,
+        configuredDatabase: env.DATABASE_NAME,
     });
 });
 

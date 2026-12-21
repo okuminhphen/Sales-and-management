@@ -17,7 +17,7 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
 
     async findDestinationBranch(id: EntityId): Promise<EntityId | null> {
         const rows = await this.persistence.sequelize.query<{ toBranchId: unknown }>(
-            "SELECT to_branch_id AS toBranchId FROM transfer_receipts WHERE id = ?",
+            "SELECT to_branch_id AS \"toBranchId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [id], type: QueryTypes.SELECT });
         return rows[0] ? serializeDatabaseEntityId(rows[0].toBranchId) : null;
     }
@@ -42,7 +42,7 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
         items: readonly TransferReceiptWrite[], note: string,
         transaction: Transaction): Promise<TransferDiscrepancyResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS requestId FROM transfer_receipts WHERE id = ?",
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [id], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
@@ -51,8 +51,8 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
                 { replacements: [requestId], transaction, type: QueryTypes.SELECT });
         }
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            `SELECT stock_request_id AS requestId, from_branch_id AS fromBranchId,
-                    to_branch_id AS toBranchId, status
+            `SELECT stock_request_id AS "requestId", from_branch_id AS "fromBranchId",
+                    to_branch_id AS "toBranchId", status
              FROM transfer_receipts WHERE id = ? FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT }))[0];
         if (!receipt) return { kind: "transfer_not_found" };
@@ -100,18 +100,18 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
     private async approveLocked(id: EntityId, actorAccountId: EntityId, note: string,
         transaction: Transaction): Promise<TransferDiscrepancyResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS requestId FROM transfer_receipts WHERE id = ?",
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [id], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<{
             fromBranchId: unknown; toBranchId: unknown; status: string }>(
-            `SELECT from_branch_id AS fromBranchId, to_branch_id AS toBranchId, status
+            `SELECT from_branch_id AS "fromBranchId", to_branch_id AS "toBranchId", status
              FROM stock_requests WHERE id = ? FOR UPDATE`,
             { replacements: [requestId], transaction, type: QueryTypes.SELECT }))[0];
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            `SELECT stock_request_id AS requestId, from_branch_id AS fromBranchId,
-                    to_branch_id AS toBranchId, status FROM transfer_receipts WHERE id = ? FOR UPDATE`,
+            `SELECT stock_request_id AS "requestId", from_branch_id AS "fromBranchId",
+                    to_branch_id AS "toBranchId", status FROM transfer_receipts WHERE id = ? FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT }))[0];
         if (!receipt) return { kind: "transfer_not_found" };
         if ((receipt.requestId === null ? null : serializeDatabaseEntityId(receipt.requestId)) !== requestId
@@ -122,7 +122,7 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
         }
         if (receipt.status !== "in_transit") return { kind: "transfer_already_processed" };
         const histories = await this.persistence.sequelize.query<{ action: string; performedBy: unknown; note: string | null }>(
-            `SELECT action, performed_by_account_id AS performedBy, note FROM transfer_history
+            `SELECT action, performed_by_account_id AS "performedBy", note FROM transfer_history
              WHERE transfer_receipt_id = ? AND action IN ('RECEIPT_RECORDED', 'DISCREPANCY_APPROVED')
              ORDER BY id ASC FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT });
@@ -133,9 +133,9 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
             return { kind: "separation_of_duties" };
         }
         const items = await this.persistence.sequelize.query<ItemRow>(
-            `SELECT id, product_variant_id AS variantId, quantity,
-                    received_quantity AS receivedQuantity, lost_quantity AS lostQuantity,
-                    non_sellable_quantity AS nonSellableQuantity
+            `SELECT id, product_variant_id AS "variantId", quantity,
+                    received_quantity AS "receivedQuantity", lost_quantity AS "lostQuantity",
+                    non_sellable_quantity AS "nonSellableQuantity"
              FROM transfer_receipt_items WHERE transfer_receipt_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [id], transaction, type: QueryTypes.SELECT });
         if (items.length === 0 || !items.some((item) => Number(item.lostQuantity) > 0
@@ -176,7 +176,7 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
     private async hasDispatchedSource(id: EntityId, receipt: ReceiptRow,
         item: ItemRow, transaction: Transaction): Promise<boolean> {
         const movements = await this.persistence.sequelize.query<{ quantityDelta: unknown }>(
-            `SELECT quantity_delta AS quantityDelta FROM inventory_movements
+            `SELECT quantity_delta AS "quantityDelta" FROM inventory_movements
              WHERE transfer_receipt_item_id = ? AND branch_id = ? AND product_variant_id = ?
              AND reason = 'transfer_dispatch' AND reference_type = 'transfer_receipt'
              AND reference_id = ? ORDER BY id ASC FOR UPDATE`,

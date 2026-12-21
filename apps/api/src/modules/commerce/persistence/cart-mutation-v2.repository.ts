@@ -32,8 +32,8 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
 
             await this.persistence.sequelize.query(
                 `INSERT INTO carts (customer_id, created_at, updated_at)
-                 VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
-                 ON DUPLICATE KEY UPDATE id = id`,
+                 VALUES (?, statement_timestamp(), statement_timestamp())
+                 ON CONFLICT (customer_id) DO NOTHING`,
                 { replacements: [customerId], transaction },
             );
             const cartId = await this.lockCart(customerId, transaction);
@@ -51,14 +51,14 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
 
             if (items[0]) {
                 await this.persistence.sequelize.query(
-                    `UPDATE cart_items SET quantity = ?, updated_at = UTC_TIMESTAMP(3)
+                    `UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp()
                      WHERE cart_id = ? AND product_variant_id = ?`,
                     { replacements: [next, cartId, productVariantId], transaction },
                 );
             } else {
                 await this.persistence.sequelize.query(
                     `INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at)
-                     VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                     VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())`,
                     { replacements: [cartId, productVariantId, next], transaction },
                 );
             }
@@ -94,7 +94,7 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             if (!cartId) return { kind: "item_not_found" };
 
             const items = await this.persistence.sequelize.query<MutableItemRow>(
-                `SELECT product_variants.status AS variantStatus, products.status AS productStatus
+                `SELECT product_variants.status AS "variantStatus", products.status AS "productStatus"
                  FROM cart_items
                  INNER JOIN product_variants ON product_variants.id = cart_items.product_variant_id
                  INNER JOIN products ON products.id = product_variants.product_id
@@ -107,7 +107,7 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             }
 
             await this.persistence.sequelize.query(
-                "UPDATE cart_items SET quantity = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ? AND cart_id = ?",
+                "UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp() WHERE id = ? AND cart_id = ?",
                 { replacements: [quantity, cartItemId, cartId], transaction },
             );
             return { kind: "updated", quantity };

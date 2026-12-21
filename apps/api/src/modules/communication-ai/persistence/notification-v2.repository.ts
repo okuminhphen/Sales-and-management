@@ -71,7 +71,7 @@ const toUnreadCount = (value: unknown): number => {
 };
 
 /**
- * MySQL adapter for account-owned notification reads. It selects display fields
+ * PostgreSQL adapter for account-owned notification reads. It selects display fields
  * explicitly so raw JSON payloads cannot cross this port by accident.
  */
 export class SequelizeNotificationV2Repository implements NotificationV2Repository {
@@ -85,8 +85,8 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
     }): Promise<NotificationListOutcome> {
         const rows = await this.persistence.sequelize.query<NotificationRow>(
             `SELECT notifications.id AS id, notifications.type AS type, notifications.title AS title,
-                    notifications.content AS content, notifications.read_at AS readAt,
-                    notifications.created_at AS createdAt
+                    notifications.content AS content, notifications.read_at AS "readAt",
+                    notifications.created_at AS "createdAt"
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
              WHERE notifications.recipient_account_id = ? AND accounts.status = 'active'
@@ -138,7 +138,7 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
         transaction: Transaction,
     ): Promise<NotificationMarkReadOutcome> {
         const rows = await this.persistence.sequelize.query<NotificationLockRow>(
-            `SELECT notifications.id AS id, notifications.read_at AS readAt
+            `SELECT notifications.id AS id, notifications.read_at AS "readAt"
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
              WHERE notifications.id = ? AND notifications.recipient_account_id = ?
@@ -158,7 +158,7 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
             return { kind: "already_read" };
         }
         await this.persistence.sequelize.query(
-            "UPDATE notifications SET read_at = UTC_TIMESTAMP(3) WHERE id = ?",
+            "UPDATE notifications SET read_at = statement_timestamp() WHERE id = ?",
             { replacements: [input.notificationId], transaction, type: QueryTypes.UPDATE },
         );
         return { kind: "marked" };

@@ -14,7 +14,7 @@ import { PaymentMethodV2Service } from "../../src/modules/payment/application/pa
 import { SequelizePaymentMethodV2Repository } from "../../src/modules/payment/persistence/payment-method-v2.repository.js";
 import { createPaymentMethodV2Router } from "../../src/modules/payment/interfaces/http/payment-method-v2.routes.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 payment method HTTP on MySQL", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 payment method HTTP on PostgreSQL", () => {
     let sequelize: Sequelize;
     let app: express.Express;
     let token: string;
@@ -26,9 +26,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 payment method
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw new Error("Explicit _test database required.");
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false,
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true },
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         const email = `payment-method-${suffix}@example.test`;
@@ -39,11 +38,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 payment method
         accountId = rows[0]!.id;
         token = signV2AccessToken({ version: 2, accountId, customerId: null, employeeId: null,
             roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] });
-        activeCode = `TEST_ACTIVE_${suffix}`;
-        inactiveCode = `TEST_INACTIVE_${suffix}`;
+        activeCode = `TEST_ACTIVE_${suffix.toUpperCase()}`;
+        inactiveCode = `TEST_INACTIVE_${suffix.toUpperCase()}`;
         await sequelize.query(`INSERT INTO payment_methods (code, name, description, is_active, created_at, updated_at)
-            VALUES (?, 'Test active', 'Available', TRUE, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)),
-                   (?, 'Test inactive', 'Unavailable', FALSE, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`, {
+            VALUES (?, 'Test active', 'Available', TRUE, statement_timestamp(), statement_timestamp()),
+                   (?, 'Test inactive', 'Unavailable', FALSE, statement_timestamp(), statement_timestamp())`, {
             replacements: [activeCode, inactiveCode],
         });
         const persistence = createSalesV2Persistence(sequelize);

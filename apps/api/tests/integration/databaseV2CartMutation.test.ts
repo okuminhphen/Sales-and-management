@@ -10,7 +10,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
-describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on MySQL", () => {
+describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: CartMutationV2Service;
     let owner: V2AccessContext;
@@ -29,9 +29,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on MySQL", () =>
             throw new Error("Database V2 tests require an explicit _test database.");
         }
         await runV2Migrations("up");
-        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, {
-            host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql",
-            dialectOptions: { supportBigNumbers: true, bigNumberStrings: true }, logging: false,
+        sequelize = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
+            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
         service = new CartMutationV2Service({
@@ -42,7 +41,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on MySQL", () =>
     beforeEach(async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
         await sequelize.query(
-            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (NULL, ?, NULL, 'active', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [`Mutation owner ${suffix}`, `Mutation other ${suffix}`] },
         );
         const ownerRow = await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Mutation owner ${suffix}`]);
@@ -50,27 +49,27 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on MySQL", () =>
         owner = { accountId: "1", customerId: ownerRow.id, employeeId: null, grants: [] };
         other = { accountId: "2", customerId: otherRow.id, employeeId: null, grants: [] };
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Mutation test', ?, NULL, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [`MUT_${suffix}`, `mutation-${suffix}`] },
+            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Mutation test', ?, NULL, statement_timestamp(), statement_timestamp())",
+            { replacements: [`MUT_${suffix.toUpperCase()}`, `mutation-${suffix}`] },
         );
-        const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`MUT_${suffix}`]);
+        const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`MUT_${suffix.toUpperCase()}`]);
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Mutation product', ?, NULL, '50.0000', NULL, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Mutation product', ?, NULL, '50.0000', NULL, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [category.id, `mutation-product-${suffix}`] },
         );
         const product = await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`mutation-product-${suffix}`]);
         await sequelize.query(
-            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
+            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`Mutation active ${suffix}`, `Mutation inactive ${suffix}`] },
         );
         const activeSize = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`Mutation active ${suffix}`]);
         const inactiveSize = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`Mutation inactive ${suffix}`]);
         await sequelize.query(
-            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)), (?, ?, ?, 'inactive', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))",
-            { replacements: [product.id, activeSize.id, `MUT-A-${suffix}`, product.id, inactiveSize.id, `MUT-I-${suffix}`] },
+            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())",
+            { replacements: [product.id, activeSize.id, `MUT-A-${suffix.toUpperCase()}`, product.id, inactiveSize.id, `MUT-I-${suffix.toUpperCase()}`] },
         );
-        activeVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`MUT-A-${suffix}`])).id;
-        inactiveVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`MUT-I-${suffix}`])).id;
+        activeVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`MUT-A-${suffix.toUpperCase()}`])).id;
+        inactiveVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`MUT-I-${suffix.toUpperCase()}`])).id;
     });
 
     afterAll(async () => { await sequelize?.close(); });
@@ -134,7 +133,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on MySQL", () =>
         const persisted = await one<{ quantity: number }>("SELECT quantity FROM cart_items WHERE id = ?", [item.id]);
         expect(persisted.quantity).toBe(5);
         await sequelize.query(
-            "UPDATE products JOIN product_variants ON product_variants.product_id = products.id SET products.status = 'inactive' WHERE product_variants.id = ?",
+            "UPDATE products SET status = 'inactive' FROM product_variants WHERE product_variants.product_id = products.id AND product_variants.id = ?",
             { replacements: [activeVariantId] },
         );
         await expect(service.update(owner, { cartItemId: item.id, quantity: 6 }))

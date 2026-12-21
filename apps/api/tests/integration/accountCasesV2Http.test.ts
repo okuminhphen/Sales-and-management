@@ -6,9 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { seedV2Database } from "../../src/database/v2/seed.js";
 import { createIdentityV2Router } from "../../src/routes/identity-v2.js";
 
-describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Account cases over HTTP with real MySQL", () => {
+// Each case runs several bcrypt hashes; under full-suite CPU load they exceed the 5 s default.
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Account cases over HTTP with real PostgreSQL", { timeout: 20_000 }, () => {
   let sequelize: Sequelize;
   let app: express.Express;
   const password = "account-initial-password";
@@ -20,10 +22,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Account cases ove
     return { id: created.body.DT.customerId as string, email, token: login.body.DT.token as string };
   };
   beforeAll(async () => {
-    if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test") || env.MYSQL_DATABASE !== env.V2_MIGRATIONS_TARGET_DATABASE) throw new Error("Explicit matching _test database required");
+    if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test") || env.DATABASE_NAME !== env.V2_MIGRATIONS_TARGET_DATABASE) throw new Error("Explicit matching _test database required");
     await runV2Migrations("up");
-    sequelize = new Sequelize(env.MYSQL_DATABASE, env.MYSQL_USER, env.MYSQL_PASSWORD, { host: env.MYSQL_HOST, port: env.MYSQL_PORT, dialect: "mysql", logging: false, dialectOptions: { supportBigNumbers: true, bigNumberStrings: true } });
+    sequelize = new Sequelize(env.DATABASE_NAME, env.DATABASE_USER, env.DATABASE_PASSWORD, { host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false});
     await sequelize.authenticate();
+    // Registration needs the seeded CUSTOMER role; do not depend on another file having seeded first.
+    await seedV2Database(sequelize, { email: "account-cases-admin@example.test", password: "test-only-account-cases-seed-password" });
     app = express().use(express.json()).use(createIdentityV2Router({ persistence: createSalesV2Persistence(sequelize),
       verificationGateway: { claim: async () => ({ success: true }), release: async () => true, finalize: async () => true },
       loginRateLimit: (_request, _response, next) => next(), emailVerificationRequired: true,
