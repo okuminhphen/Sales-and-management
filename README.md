@@ -79,6 +79,9 @@ Chạy từng ứng dụng ở ba terminal:
 Trước khi chạy API/AI trực tiếp trên máy, dùng `npm run db:check` để kiểm tra
 PostgreSQL theo `.env`. `DATABASE_PORT` phải là cổng Docker publish ra host; cấu hình local
 mặc định là `5432`. Các service trong Docker network dùng `postgres:5432`.
+Nếu máy đã có PostgreSQL cài trực tiếp (ví dụ Windows service) chiếm `5432`, đặt
+`DATABASE_PORT=5434` (hoặc cổng trống khác) trong `.env`; Redis đổi tương tự bằng `REDIS_PORT`
+kèm `REDIS_URL`.
 Launcher cũng kiểm tra kết nối này trước khi mở ứng dụng.
 
 ```powershell
@@ -229,12 +232,12 @@ profile `ai-indexing` không cần bật.
 
 | Service | Cổng localhost | Vai trò |
 | --- | --- | --- |
-| PostgreSQL | `5432` | Nguồn dữ liệu nghiệp vụ chuẩn |
-| Redis | `6379` | Cache, rate limit, Socket.IO adapter |
+| PostgreSQL | `5432` (`DATABASE_PORT`) | Nguồn dữ liệu nghiệp vụ chuẩn |
+| Redis | `6379` (`REDIS_PORT`) | Cache, rate limit, Socket.IO adapter |
 | Qdrant | `6333` HTTP/dashboard, `6334` gRPC | Vector search cho embedding sản phẩm |
 | RabbitMQ | `5672` AMQP, `15672` management UI | Queue cho đồng bộ embedding/retry tác vụ nền |
 
-Qdrant và RabbitMQ chỉ bind vào `127.0.0.1`, yêu cầu credential từ `.env`, có named volume
+Cả bốn service chỉ bind vào `127.0.0.1`. Qdrant và RabbitMQ yêu cầu credential từ `.env`; tất cả có named volume
 để giữ dữ liệu local. Qdrant có endpoint liveness `http://localhost:6333/healthz` và dashboard
 `http://localhost:6333/dashboard`; RabbitMQ management UI ở `http://localhost:15672`.
 
