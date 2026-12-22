@@ -11,11 +11,18 @@ chặn Database V2 compatibility-first nhưng vẫn phải hoàn thành trước
 
 ## Dependency security debt
 
-- [ ] Trước khi deploy production, refactor chuỗi upload Cloudinary và nâng dependency an toàn sau
-  khi có regression test. `npm audit --omit=dev` ngày 2026-09-23 báo 2 high tại `cloudinary` và
-  `multer-storage-cloudinary`; remediation hiện tại là breaking change nên không được tự động
-  `audit fix --force`. Review chậm nhất: 2026-09-30.
-- [ ] Triage và lên lịch nâng các runtime dependency moderate còn lại: Express/`qs`, React Router
-  và Sequelize/`uuid`. Review chậm nhất: 2026-10-07.
+Cập nhật 2026-12-22. `npm audit --omit=dev` giảm từ 20 gói (1 critical, 9 high) còn 4 gói. Hai advisory
+`cloudinary` và `multer-storage-cloudinary` ghi ngày 2026-09-23 không còn trong kết quả. CI chạy
+`npm audit` ở job `dependency-audit`.
+
+- [ ] Nâng `react-router-dom` 6 lên 7 (1 high, 1 moderate). Có advisory open redirect qua `<Link>` và
+  `useNavigate`. Đây là breaking change nên cần test lại điều hướng. Xong thì đổi mức audit của Web
+  trong CI từ `critical` sang `high`.
+- [ ] Theo dõi `sequelize`/`uuid` (2 moderate). Lỗi nằm ở UUID v3, v5, v6, còn Sequelize chỉ gọi v1 và v4.
+  Không chạy `npm audit fix --force`: lệnh này hạ Sequelize về bản 3.
+- [ ] Nâng `vitest` 3 lên 5 và `jsdom` 26 lên 29 trở lên. Advisory (2 critical, 2 high, 1 moderate) chỉ nằm trong công cụ
+  test, không vào bản chạy.
+- [ ] Bỏ override `semver` của `@rushstack/node-core-library` trong `package.json` khi `umzug` phát hành
+  bản không còn ghim `semver` cũ.
 
 `@dbml/core@10.1.1` và `@dbml/parse@10.1.1` được thêm ở T02 không xuất hiện trong advisory report.
