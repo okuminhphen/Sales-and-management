@@ -8,6 +8,9 @@ import { serializeDatabaseEntityId } from "../../src/shared/contracts/database-s
 import { SequelizeVoucherDirectoryV2Repository } from "../../src/modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { SequelizeBehaviorV2Repository } from "../../src/modules/communication-ai/persistence/behavior-v2.repository.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL", () => {
@@ -51,7 +54,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
         );
 
         const vouchers = await new SequelizeVoucherDirectoryV2Repository(createSalesV2Persistence(sequelize))
-            .listActiveOnlineVouchers();
+            .listActiveOnlineVouchers(happyshop);
         expect(vouchers).toContainEqual(expect.objectContaining({
             code: activeCode,
             discountType: "fixed",

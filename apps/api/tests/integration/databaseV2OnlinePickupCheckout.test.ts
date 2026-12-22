@@ -21,6 +21,9 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup checkout on PostgreSQL", () => {
     let db: Sequelize;
     let service: OrderCheckoutV2Service;
@@ -392,7 +395,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         await db.query("UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [holdId] });
         const expiry = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(db));
-        expect(await expiry.expireCandidate(serializeEntityId(holdId))).toEqual({ kind: "expired" });
+        expect(await expiry.expireCandidate(happyshop, serializeEntityId(holdId))).toEqual({ kind: "expired" });
         const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         expect(await cancellation.cancel(manager, checkout.orderId, "Giữ hàng quá hạn"))

@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type OnlinePickupCheckoutInput = {
     checkoutKey: unknown; branchId: unknown;
@@ -18,7 +19,7 @@ export type OnlinePickupCheckoutResult =
     | { kind: "idempotency_conflict" | "product_unavailable" | "branch_unavailable"
         | "insufficient_stock" | "voucher_not_eligible" | "checkout_unavailable" };
 export interface OrderCheckoutV2Repository {
-    checkoutOnlinePickup: (input: PreparedOnlinePickupCheckout) => Promise<OnlinePickupCheckoutResult>;
+    checkoutOnlinePickup: (scope: StoreScope, input: PreparedOnlinePickupCheckout) => Promise<OnlinePickupCheckoutResult>;
 }
 export type OnlinePickupCommandResult = OnlinePickupCheckoutResult | { kind: "forbidden" | "invalid_checkout" };
 
@@ -61,7 +62,7 @@ export class OrderCheckoutV2Service {
         const now = this.dependencies.now?.() ?? new Date();
         if (!Number.isFinite(now.getTime())) return { kind: "checkout_unavailable" };
         try {
-            return await this.dependencies.repository.checkoutOnlinePickup({
+            return await this.dependencies.repository.checkoutOnlinePickup(context, {
                 accountId, customerId, branchId, items, checkoutKey: input.checkoutKey.toLowerCase(),
                 recipientName: input.recipientName, recipientPhone: input.recipientPhone,
                 voucherCode: typeof input.voucherCode === "string" ? input.voucherCode.toUpperCase() : null,

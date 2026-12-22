@@ -45,7 +45,7 @@ describe("CartQueryV2Service", () => {
 
         await expect(service.getOwnCart(context)).resolves.toEqual({ kind: "cart", page });
         expect(store.listByCustomerId).toHaveBeenCalledWith(
-            serializeEntityId(context.customerId!),
+            context, serializeEntityId(context.customerId!),
             { page: 1, limit: 20 },
         );
     });

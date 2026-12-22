@@ -5,7 +5,7 @@ import {
     type Model,
 } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
-import { legacyStoreId } from "../../stores/persistence/legacy-store.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeEntityId } from "../../../shared/contracts/database-scalars.js";
 import type {
@@ -49,7 +49,7 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
         this.role = getIdentityAccessModel<RoleAttributes>(persistence, "Role");
     }
 
-    async registerVerifiedCustomer(input: RegisterVerifiedCustomerInput): Promise<
+    async registerVerifiedCustomer(scope: StoreScope, input: RegisterVerifiedCustomerInput): Promise<
         | { kind: "created"; accountId: string; customerId: string }
         | { kind: "email_already_exists" }
         | { kind: "username_already_exists" }
@@ -95,6 +95,7 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
                 }
                 const accountId = serializeEntityId(persistedAccount.dataValues.id);
                 await this.customer.create({
+                    storeId: scope.storeId,
                     accountId,
                     fullName: input.username,
                     phone: input.phone,
@@ -136,8 +137,8 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
         }
     }
 
-    async findCredentialByEmailOrPhone(identifier: string): Promise<CustomerCredential | null> {
-        const customer = await this.findCustomer(identifier);
+    async findCredentialByEmailOrPhone(scope: StoreScope, identifier: string): Promise<CustomerCredential | null> {
+        const customer = await this.findCustomer(scope, identifier);
         if (!customer?.dataValues.accountId) return null;
 
         const accountId = serializeEntityId(customer.dataValues.accountId);
@@ -176,9 +177,7 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
         );
     }
 
-    private async findCustomer(identifier: string): Promise<Model<CustomerAttributes, NewEntity<CustomerAttributes>> | null> {
-        // One account may buy in several shops. These routes sign customers into happyshop.
-        const storeId = await legacyStoreId(this.persistence);
+    private async findCustomer({ storeId }: StoreScope, identifier: string): Promise<Model<CustomerAttributes, NewEntity<CustomerAttributes>> | null> {
         if (identifier.includes("@")) {
             const account = await this.account.findOne({ where: { email: identifier } });
             if (!account) return null;

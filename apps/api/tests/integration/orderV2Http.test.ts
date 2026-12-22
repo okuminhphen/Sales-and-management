@@ -30,11 +30,11 @@ const setup = (context: V2AccessContext) => {
     const scopes: unknown[] = [];
     const detailScopes: unknown[] = [];
     const query = new OrderQueryV2Service({ repository: {
-        list: async (scope, page, limit) => {
+        list: async (_shop, scope, page, limit) => {
             scopes.push(scope);
             return { orders: [order], page, limit, totalItems: 1 };
         },
-        detail: async (id, scope) => {
+        detail: async (_shop, id, scope) => {
             detailScopes.push({ id, scope });
             return id === order.id && (scope.customerId === order.customerId
                 || scope.branchIds === null || scope.branchIds.includes(order.fulfillmentBranchId)) ? order : null;

@@ -2,7 +2,8 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
-import type { InventoryReservationExpiryV2Repository } from "../application/inventory-reservation-expiry-v2.worker.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
+import type { ExpiryCandidate, InventoryReservationExpiryV2Repository } from "../application/inventory-reservation-expiry-v2.worker.js";
 import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
 
 type ReservationSource = { orderId: unknown; orderItemId: unknown; inventoryId: unknown };
@@ -21,27 +22,27 @@ const positiveInt = (value: unknown): number | null => {
 export class SequelizeInventoryReservationExpiryV2Repository implements InventoryReservationExpiryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findNextCandidate(afterId: EntityId | null): Promise<EntityId | null> {
-        const rows = await this.persistence.sequelize.query<{ id: unknown }>(
-            `SELECT id FROM inventory_reservations
+    async findNextCandidate(afterId: EntityId | null): Promise<ExpiryCandidate | null> {
+        const rows = await this.persistence.sequelize.query<{ id: unknown; storeId: string }>(
+            `SELECT id, store_id AS "storeId" FROM inventory_reservations
              WHERE id > ? AND order_item_id IS NOT NULL AND status = 'active'
                AND expires_at IS NOT NULL AND expires_at <= CURRENT_TIMESTAMP(3)
              ORDER BY id ASC LIMIT 1`,
             { replacements: [afterId ?? "0"], type: QueryTypes.SELECT },
         );
-        return rows[0] ? serializeDatabaseEntityId(rows[0].id) : null;
+        return rows[0] ? { storeId: rows[0].storeId, reservationId: serializeDatabaseEntityId(rows[0].id) } : null;
     }
 
-    async expireCandidate(reservationId: EntityId): Promise<{ kind: "expired" | "skipped" }> {
-        return retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.expireLocked(reservationId, transaction)));
+    async expireCandidate(scope: StoreScope, reservationId: EntityId): Promise<{ kind: "expired" | "skipped" }> {
+        return retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.expireLocked(scope, reservationId, transaction)));
     }
 
-    private async expireLocked(reservationId: EntityId, transaction: Transaction): Promise<{ kind: "expired" | "skipped" }> {
+    private async expireLocked(scope: StoreScope, reservationId: EntityId, transaction: Transaction): Promise<{ kind: "expired" | "skipped" }> {
         // Discover immutable FKs before locking so callbacks and checkout use the same order.
         const sources = await this.persistence.sequelize.query<ReservationSource>(
             `SELECT oi.order_id AS "orderId", r.order_item_id AS "orderItemId", r.inventory_id AS "inventoryId"
-             FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id WHERE r.id = ?`,
-            { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
+             FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id WHERE r.id = ? AND r.store_id = ?`,
+            { replacements: [reservationId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const source = sources[0];
         if (!source) return { kind: "skipped" };

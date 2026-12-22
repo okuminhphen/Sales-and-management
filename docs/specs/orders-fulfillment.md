@@ -1,6 +1,6 @@
 # Spec: Đơn hàng và giao nhận
 
-Cập nhật: 2026-12-17 · Trạng thái: Một phần · PRD: C-11, C-14, C-15, C-22, A-06, A-07
+Cập nhật: 2026-12-22 · Trạng thái: Một phần · PRD: C-11, C-14, C-15, C-22, A-06, A-07
 Code: `modules/commerce` (order-query/confirmation/cancellation, delivery-shipment), `modules/address`
 
 ## 1. Trạng thái
@@ -18,7 +18,7 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 ## 2. Luật nghiệp vụ
 
 - **BR-1** Khách xem đơn của mình (`order.read.own`); nhân viên xem theo chi nhánh
-  (`order.read.branch`) hoặc toàn hệ thống (`order.read.global`). Phân trang tối đa 100.
+  (`order.read.branch`) hoặc toàn shop (`order.read.global`). Phân trang tối đa 100.
 - **BR-2** Xác nhận đơn: chỉ đơn `pending`; cần `order.manage.branch` đúng chi nhánh hoặc
   `order.manage.global`. Điều kiện: tổng payment `completed` ≥ tổng tiền đơn, không còn payment
   `pending/processing`, không có refund đang mở (nếu không: `payment_not_settled`). Reservation
@@ -32,6 +32,9 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
   nhưng chưa có route/checkout gọi tới.
 - **BR-5** Địa chỉ: `GET /address/provinces|districts|wards` proxy master-data GHN, cache 12 giờ,
   timeout `GHN_TIMEOUT_MS`, rate limit 60 lần/phút/IP. Lỗi provider trả 502.
+- **BR-6** Đọc, xác nhận và hủy chỉ áp dụng cho đơn của shop trong access context. Đơn của shop khác trả như không
+  tồn tại, kể cả với quyền `*.global`.
+- **BR-7** Bán tại quầy (POS) đã gỡ. `POST /order/in-store` trả 404. Đơn `carry_out` cũ vẫn đọc được.
 
 ## 3. API
 
@@ -41,6 +44,7 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 ## 4. Tiêu chí chấp nhận
 
 - Given nhân viên chi nhánh A, when xác nhận đơn của chi nhánh B, then 403.
+- Given chủ shop A, when mở hoặc hủy đơn của shop B, then nhận kết quả như đơn không tồn tại và đơn B không đổi.
 - Given đơn đã thanh toán VNPay, when nhân viên hủy, then 409 (`payment_unresolved`).
 - Given GHN timeout, when gọi `/address/provinces`, then 502 và log `application.dependency_failed`.
 

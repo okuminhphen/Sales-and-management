@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { EntityId, Money } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type ActiveVoucher = {
     id: EntityId;
@@ -14,7 +15,7 @@ export type ActiveVoucher = {
 };
 
 export interface VoucherDirectoryV2Repository {
-    listActiveOnlineVouchers: () => Promise<readonly ActiveVoucher[]>;
+    listActiveOnlineVouchers: (scope: StoreScope) => Promise<readonly ActiveVoucher[]>;
 }
 
 export type VoucherDirectoryResult =
@@ -29,9 +30,9 @@ export type VoucherDirectoryResult =
 export class VoucherDirectoryV2Service {
     constructor(private readonly repository: VoucherDirectoryV2Repository) {}
 
-    async listActiveOnline(): Promise<VoucherDirectoryResult> {
+    async listActiveOnline(scope: StoreScope): Promise<VoucherDirectoryResult> {
         try {
-            return { kind: "vouchers", vouchers: await this.repository.listActiveOnlineVouchers() };
+            return { kind: "vouchers", vouchers: await this.repository.listActiveOnlineVouchers(scope) };
         } catch (error) { reportDependencyFailure("commerce.voucher-directory", error);
             return { kind: "voucher_directory_unavailable" };
         }

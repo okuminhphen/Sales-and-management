@@ -9,6 +9,7 @@ import type {
 import { SequelizeInventoryReservationV2Repository } from "../../inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { SequelizeVoucherTransitionV2Repository } from "./voucher-transition-v2.repository.js";
 import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = { id: unknown; branchId: unknown; status: string; fulfillmentStatus: string;
     totalAmount: string; discountAmount: string; fulfillmentType: string };
@@ -23,31 +24,31 @@ const reject = (kind: ConfirmationFailure["kind"]): never => { throw new Rejecte
 export class SequelizeOrderConfirmationV2Repository implements OrderConfirmationV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findBranch(orderId: EntityId): Promise<EntityId | null> {
+    async findBranch(scope: StoreScope, orderId: EntityId): Promise<EntityId | null> {
         const row = (await this.persistence.sequelize.query<{ branchId: unknown }>(
-            "SELECT fulfillment_branch_id AS \"branchId\" FROM orders WHERE id = ?",
-            { replacements: [orderId], type: QueryTypes.SELECT },
+            "SELECT fulfillment_branch_id AS \"branchId\" FROM orders WHERE id = ? AND store_id = ?",
+            { replacements: [orderId, scope.storeId], type: QueryTypes.SELECT },
         ))[0];
         return row ? serializeDatabaseEntityId(row.branchId) : null;
     }
 
-    async confirm(command: ConfirmOrderCommand): Promise<ConfirmOrderResult> {
+    async confirm(scope: StoreScope, command: ConfirmOrderCommand): Promise<ConfirmOrderResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.confirmLocked(command, transaction)));
+                this.confirmLocked(scope, command, transaction)));
         } catch (error) {
             if (error instanceof RejectedConfirmation) return error.result;
             throw error;
         }
     }
 
-    private async confirmLocked(command: ConfirmOrderCommand, transaction: Transaction): Promise<ConfirmOrderResult> {
+    private async confirmLocked(scope: StoreScope, command: ConfirmOrderCommand, transaction: Transaction): Promise<ConfirmOrderResult> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
             `SELECT id, fulfillment_branch_id AS "branchId", status, fulfillment_type AS "fulfillmentType",
                     fulfillment_status AS "fulfillmentStatus", total_amount AS "totalAmount",
-                    discount_amount AS "discountAmount" FROM orders WHERE id = ? FOR UPDATE`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+                    discount_amount AS "discountAmount" FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [command.orderId, scope.storeId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order || serializeDatabaseEntityId(order.branchId) !== command.branchId) {
             throw new Error("Order confirmation branch changed.");
@@ -94,7 +95,7 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
             { replacements: [command.orderId], transaction },
         );
         const voucher = await new SequelizeVoucherTransitionV2Repository(this.persistence, transaction)
-            .transition({ orderId: command.orderId, action: "redeem" });
+            .transition(scope, { orderId: command.orderId, action: "redeem" });
         if (voucher.kind === "redemption_not_found" && serializeMoney(order.discountAmount) !== "0.0000") {
             throw new Error("Discounted order has no voucher redemption.");
         }
@@ -118,22 +119,22 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
         }
         const inventory = new SequelizeInventoryReservationV2Repository(this.persistence, transaction);
         for (const reservation of reservations) {
-            const result = await inventory.confirmOrderReservation(serializeDatabaseEntityId(reservation.id));
+            const result = await inventory.confirmOrderReservation(scope, serializeDatabaseEntityId(reservation.id));
             if (result.kind === "reservation_expired") reject("reservation_expired");
             if (result.kind !== "confirmed") throw new Error(`Reservation confirmation failed: ${result.kind}`);
         }
         await sql.query(
-            `INSERT INTO order_status_history (order_id, from_status, to_status,
+            `INSERT INTO order_status_history (store_id, order_id, from_status, to_status,
                 from_fulfillment_status, to_fulfillment_status, changed_by_account_id, changed_at)
-             VALUES (?, 'pending', 'confirmed', 'unfulfilled', 'unfulfilled', ?, statement_timestamp())`,
-            { replacements: [command.orderId, command.actorAccountId], transaction },
+             VALUES (?, ?, 'pending', 'confirmed', 'unfulfilled', 'unfulfilled', ?, statement_timestamp())`,
+            { replacements: [scope.storeId, command.orderId, command.actorAccountId], transaction },
         );
         await sql.query(
-            `INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
+            `INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
-             VALUES (?, 'commerce.order.confirmed', 'order', ?, ?, statement_timestamp(),
+             VALUES (?, ?, 'commerce.order.confirmed', 'order', ?, ?, statement_timestamp(),
                 statement_timestamp(), statement_timestamp())`,
-            { replacements: [randomUUID(), command.orderId,
+            { replacements: [scope.storeId, randomUUID(), command.orderId,
                 JSON.stringify({ orderId: command.orderId, branchId: command.branchId })], transaction },
         );
         return { kind: "confirmed", orderId: command.orderId };

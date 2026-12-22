@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type AddCartItemInput = { productVariantId: unknown; quantity: unknown };
 export type AddCartItemOutcome =
@@ -28,9 +29,9 @@ export type UpdateCartItemResult = UpdateCartItemOutcome
     | { kind: "cart_unavailable" };
 
 export interface CartMutationV2Repository {
-    add: (customerId: EntityId, productVariantId: EntityId, quantity: number) => Promise<AddCartItemOutcome>;
-    remove: (customerId: EntityId, cartItemId: EntityId) => Promise<RemoveCartItemOutcome>;
-    update: (customerId: EntityId, cartItemId: EntityId, quantity: number) => Promise<UpdateCartItemOutcome>;
+    add: (scope: StoreScope, customerId: EntityId, productVariantId: EntityId, quantity: number) => Promise<AddCartItemOutcome>;
+    remove: (scope: StoreScope, customerId: EntityId, cartItemId: EntityId) => Promise<RemoveCartItemOutcome>;
+    update: (scope: StoreScope, customerId: EntityId, cartItemId: EntityId, quantity: number) => Promise<UpdateCartItemOutcome>;
 }
 
 const isValidQuantity = (quantity: unknown): quantity is number =>
@@ -54,7 +55,7 @@ export class CartMutationV2Service {
         }
         try {
             return await this.dependencies.repository.add(
-                serializeEntityId(context.customerId), productVariantId, input.quantity,
+                context, serializeEntityId(context.customerId), productVariantId, input.quantity,
             );
         } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };
@@ -71,7 +72,7 @@ export class CartMutationV2Service {
         }
         try {
             return await this.dependencies.repository.remove(
-                serializeEntityId(context.customerId), cartItemId,
+                context, serializeEntityId(context.customerId), cartItemId,
             );
         } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };
@@ -89,7 +90,7 @@ export class CartMutationV2Service {
         }
         try {
             return await this.dependencies.repository.update(
-                serializeEntityId(context.customerId), cartItemId, input.quantity,
+                context, serializeEntityId(context.customerId), cartItemId, input.quantity,
             );
         } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };

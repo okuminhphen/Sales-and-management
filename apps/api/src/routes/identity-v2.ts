@@ -41,13 +41,14 @@ export const createIdentityV2Router = (dependencies: {
         dependencies.emailVerificationRequired ?? env.EMAIL_VERIFICATION_ENABLED;
     const contexts = new SequelizeV2AccessContextRepository(dependencies.persistence);
     const auth = createV2AuthMiddleware({ accessContexts: contexts });
+    const store = createLegacyStoreScope(dependencies.persistence);
     const router = Router();
     router.use(createOtpRouter());
     router.use(createRoleV2Router({ auth, audit: dependencies.audit,
         service: new RoleManagementV2Service({
             repository: new SequelizeRoleManagementV2Repository(dependencies.persistence),
         }) }));
-    router.use(createBranchV2Router({ auth, audit: dependencies.audit, store: createLegacyStoreScope(dependencies.persistence),
+    router.use(createBranchV2Router({ auth, audit: dependencies.audit, store,
         service: new BranchV2Service({ repository: new SequelizeBranchV2Repository(dependencies.persistence) }) }));
     router.use(createEmployeeV2Router({ auth, audit: dependencies.audit,
         service: new EmployeeV2Service({ repository: new SequelizeEmployeeV2Repository(dependencies.persistence) }),
@@ -78,6 +79,7 @@ export const createIdentityV2Router = (dependencies: {
             passwordHasher: bcryptPasswordHasher,
         }),
         contexts,
+        store,
         auth,
         audit: dependencies.audit,
         loginRateLimit: dependencies.loginRateLimit,

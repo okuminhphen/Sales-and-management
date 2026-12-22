@@ -1,6 +1,7 @@
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     AddCartItemOutcome,
     CartMutationV2Repository,
@@ -18,25 +19,25 @@ type MutableItemRow = { variantStatus: string; productStatus: string };
 export class SequelizeCartMutationV2Repository implements CartMutationV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async add(customerId: EntityId, productVariantId: EntityId, quantity: number): Promise<AddCartItemOutcome> {
+    async add(scope: StoreScope, customerId: EntityId, productVariantId: EntityId, quantity: number): Promise<AddCartItemOutcome> {
         return this.persistence.inTransaction(async (transaction) => {
             const variants = await this.persistence.sequelize.query<IdRow>(
                 `SELECT product_variants.id AS id
                  FROM product_variants
                  INNER JOIN products ON products.id = product_variants.product_id
-                 WHERE product_variants.id = ?
+                 WHERE product_variants.id = ? AND product_variants.store_id = ?
                    AND product_variants.status = 'active' AND products.status = 'active'`,
-                { replacements: [productVariantId], type: QueryTypes.SELECT, transaction },
+                { replacements: [productVariantId, scope.storeId], type: QueryTypes.SELECT, transaction },
             );
             if (!variants[0]) return { kind: "variant_unavailable" };
 
             await this.persistence.sequelize.query(
-                `INSERT INTO carts (customer_id, created_at, updated_at)
-                 VALUES (?, statement_timestamp(), statement_timestamp())
+                `INSERT INTO carts (store_id, customer_id, created_at, updated_at)
+                 VALUES (?, ?, statement_timestamp(), statement_timestamp())
                  ON CONFLICT (customer_id) DO NOTHING`,
-                { replacements: [customerId], transaction },
+                { replacements: [scope.storeId, customerId], transaction },
             );
-            const cartId = await this.lockCart(customerId, transaction);
+            const cartId = await this.lockCart(scope, customerId, transaction);
             const items = await this.persistence.sequelize.query<QuantityRow>(
                 `SELECT quantity FROM cart_items
                  WHERE cart_id = ? AND product_variant_id = ? FOR UPDATE`,
@@ -57,20 +58,20 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
                 );
             } else {
                 await this.persistence.sequelize.query(
-                    `INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at)
-                     VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())`,
-                    { replacements: [cartId, productVariantId, next], transaction },
+                    `INSERT INTO cart_items (store_id, cart_id, product_variant_id, quantity, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
+                    { replacements: [scope.storeId, cartId, productVariantId, next], transaction },
                 );
             }
             return { kind: "added", quantity: next };
         });
     }
 
-    async remove(customerId: EntityId, cartItemId: EntityId): Promise<RemoveCartItemOutcome> {
+    async remove(scope: StoreScope, customerId: EntityId, cartItemId: EntityId): Promise<RemoveCartItemOutcome> {
         return this.persistence.inTransaction(async (transaction) => {
             const carts = await this.persistence.sequelize.query<IdRow>(
-                "SELECT id FROM carts WHERE customer_id = ? FOR UPDATE",
-                { replacements: [customerId], type: QueryTypes.SELECT, transaction },
+                "SELECT id FROM carts WHERE customer_id = ? AND store_id = ? FOR UPDATE",
+                { replacements: [customerId, scope.storeId], type: QueryTypes.SELECT, transaction },
             );
             const cartId = carts[0]?.id;
             if (!cartId) return { kind: "item_not_found" };
@@ -84,11 +85,11 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
         });
     }
 
-    async update(customerId: EntityId, cartItemId: EntityId, quantity: number): Promise<UpdateCartItemOutcome> {
+    async update(scope: StoreScope, customerId: EntityId, cartItemId: EntityId, quantity: number): Promise<UpdateCartItemOutcome> {
         return this.persistence.inTransaction(async (transaction) => {
             const carts = await this.persistence.sequelize.query<IdRow>(
-                "SELECT id FROM carts WHERE customer_id = ? FOR UPDATE",
-                { replacements: [customerId], type: QueryTypes.SELECT, transaction },
+                "SELECT id FROM carts WHERE customer_id = ? AND store_id = ? FOR UPDATE",
+                { replacements: [customerId, scope.storeId], type: QueryTypes.SELECT, transaction },
             );
             const cartId = carts[0]?.id;
             if (!cartId) return { kind: "item_not_found" };
@@ -114,10 +115,10 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
         });
     }
 
-    private async lockCart(customerId: EntityId, transaction: Transaction): Promise<string | number> {
+    private async lockCart(scope: StoreScope, customerId: EntityId, transaction: Transaction): Promise<string | number> {
         const rows = await this.persistence.sequelize.query<IdRow>(
-            "SELECT id FROM carts WHERE customer_id = ? FOR UPDATE",
-            { replacements: [customerId], type: QueryTypes.SELECT, transaction },
+            "SELECT id FROM carts WHERE customer_id = ? AND store_id = ? FOR UPDATE",
+            { replacements: [customerId, scope.storeId], type: QueryTypes.SELECT, transaction },
         );
         if (!rows[0]) throw new Error("Cart was not created.");
         return rows[0].id;

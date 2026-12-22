@@ -15,6 +15,9 @@ import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-ac
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { V2HttpAuditEntry } from "../../src/observability/v2-http-audit.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const run = process.env.RUN_DATABASE_V2_TESTS === "true";
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
 const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -69,7 +72,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         const identities = new SequelizeCustomerAuthV2Repository(persistence);
         const customers: string[] = [];
         for (const kind of ["owner", "other"]) {
-            const result = await identities.registerVerifiedCustomer({
+            const result = await identities.registerVerifiedCustomer(happyshop, {
                 email: `t28-${kind}-${suffix}@example.test`, username: `t28_${kind}_${suffix}`,
                 phone: "0900000000", passwordHash: "test-only-not-used-for-login",
             });

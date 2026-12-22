@@ -11,6 +11,9 @@ import { SequelizeInventoryReturnRestockV2Repository } from "../../src/modules/i
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory reservation on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: InventoryReservationV2Service;
@@ -56,18 +59,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const data = await fixture(1);
         const expiresAt = expiry();
         const input = { orderItemId: data.firstItemId, idempotencyKey: `reserve-${data.token}`, expiresAt };
-        const first = await service.reserveOrderItem(input);
+        const first = await service.reserveOrderItem(happyshop, input);
         expect(first).toMatchObject({ kind: "reserved", quantity: 1 });
         const expiryRows = await sequelize.query<{ epoch: number }>(
             "SELECT EXTRACT(EPOCH FROM expires_at) AS epoch FROM inventory_reservations WHERE idempotency_key = ?",
             { replacements: [input.idempotencyKey], type: QueryTypes.SELECT },
         );
         expect(Number(expiryRows[0]?.epoch)).toBe(expiresAt.getTime() / 1000);
-        expect(await service.reserveOrderItem(input)).toEqual({ ...first, kind: "replayed" });
-        expect(await service.reserveOrderItem({ ...input, expiresAt: new Date(expiresAt.getTime() + 1000) })).toEqual({ kind: "idempotency_conflict" });
-        expect(await service.reserveOrderItem({ ...input, idempotencyKey: `other-${data.token}` })).toEqual({ kind: "already_reserved" });
-        expect(await service.reserveOrderItem({ ...input, orderItemId: data.secondItemId })).toEqual({ kind: "idempotency_conflict" });
-        expect(await service.reserveOrderItem({ ...input, orderItemId: data.secondItemId, idempotencyKey: `second-${data.token}` })).toEqual({ kind: "insufficient_stock" });
+        expect(await service.reserveOrderItem(happyshop, input)).toEqual({ ...first, kind: "replayed" });
+        expect(await service.reserveOrderItem(happyshop, { ...input, expiresAt: new Date(expiresAt.getTime() + 1000) })).toEqual({ kind: "idempotency_conflict" });
+        expect(await service.reserveOrderItem(happyshop, { ...input, idempotencyKey: `other-${data.token}` })).toEqual({ kind: "already_reserved" });
+        expect(await service.reserveOrderItem(happyshop, { ...input, orderItemId: data.secondItemId })).toEqual({ kind: "idempotency_conflict" });
+        expect(await service.reserveOrderItem(happyshop, { ...input, orderItemId: data.secondItemId, idempotencyKey: `second-${data.token}` })).toEqual({ kind: "insufficient_stock" });
         const rows = await sequelize.query<{ stock: number; holds: string }>(
             "SELECT i.stock, (SELECT COUNT(*) FROM inventory_reservations r WHERE r.inventory_id = i.id AND r.status = 'active') AS holds FROM inventories i WHERE i.id = ?",
             { replacements: [data.inventoryId], type: QueryTypes.SELECT },
@@ -79,8 +82,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const data = await fixture(1);
         const expiresAt = expiry();
         const results = await Promise.all([
-            service.reserveOrderItem({ orderItemId: data.firstItemId, idempotencyKey: `race-a-${data.token}`, expiresAt }),
-            service.reserveOrderItem({ orderItemId: data.secondItemId, idempotencyKey: `race-b-${data.token}`, expiresAt }),
+            service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId, idempotencyKey: `race-a-${data.token}`, expiresAt }),
+            service.reserveOrderItem(happyshop, { orderItemId: data.secondItemId, idempotencyKey: `race-b-${data.token}`, expiresAt }),
         ]);
         expect(results.map((result) => result.kind).sort()).toEqual(["insufficient_stock", "reserved"]);
         const rows = await sequelize.query<{ holds: string }>(
@@ -94,7 +97,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const data = await fixture(3);
         await sequelize.query("UPDATE orders SET status = 'cancelled', cancelled_at = statement_timestamp() WHERE id = (SELECT order_id FROM order_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
-        expect(await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        expect(await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `cancelled-${data.token}`, expiresAt: expiry() })).toEqual({ kind: "order_item_not_reservable" });
     });
 
@@ -103,7 +106,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const marker = new Error("rollback checkout fixture");
         await expect(sequelize.transaction(async (transaction) => {
             const scoped = new SequelizeInventoryReservationV2Repository(createSalesV2Persistence(sequelize), transaction);
-            const result = await scoped.reserveOrderItem({ orderItemId: serializeEntityId(data.firstItemId),
+            const result = await scoped.reserveOrderItem(happyshop, { orderItemId: serializeEntityId(data.firstItemId),
                 idempotencyKey: `atomic-${data.token}`, expiresAt: expiry() });
             expect(result.kind).toBe("reserved");
             throw marker;
@@ -117,18 +120,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("confirms a paid/confirmed order hold without reducing stock, and rolls back with its caller", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `confirm-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         const persistence = createSalesV2Persistence(sequelize);
         const repository = new SequelizeInventoryReservationV2Repository(persistence);
-        expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "order_not_confirmed" });
+        expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "order_not_confirmed" });
         const marker = new Error("rollback confirmation fixture");
         await expect(sequelize.transaction(async (transaction) => {
             await sequelize.query("UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
                 { replacements: [data.firstOrderId], transaction });
             const scoped = new SequelizeInventoryReservationV2Repository(persistence, transaction);
-            expect(await scoped.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "confirmed" });
+            expect(await scoped.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "confirmed" });
             throw marker;
         })).rejects.toBe(marker);
         const before = await sequelize.query<{ status: string; confirmedAt: Date | null; expiresAt: Date | null; stock: number }>(
@@ -139,8 +142,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         expect(before[0]?.expiresAt).not.toBeNull();
         await sequelize.query("UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
             { replacements: [data.firstOrderId] });
-        expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "confirmed" });
-        expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "replayed" });
+        expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "confirmed" });
+        expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "replayed" });
         const after = await sequelize.query<{ confirmedAt: Date | null; expiresAt: Date | null; stock: number }>(
             "SELECT r.confirmed_at AS \"confirmedAt\", r.expires_at AS \"expiresAt\", i.stock FROM inventory_reservations r JOIN inventories i ON i.id = r.inventory_id WHERE r.id = ?",
             { replacements: [reserved.reservationId], type: QueryTypes.SELECT },
@@ -151,7 +154,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("refuses to confirm a hold whose deadline passed before the payment confirmation", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `late-confirm-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
@@ -159,7 +162,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         await sequelize.query("UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
         const repository = new SequelizeInventoryReservationV2Repository(createSalesV2Persistence(sequelize));
-        expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "reservation_expired" });
+        expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "reservation_expired" });
         const rows = await sequelize.query<{ confirmedAt: Date | null; expiresAt: Date | null }>(
             "SELECT confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\" FROM inventory_reservations WHERE id = ?",
             { replacements: [reserved.reservationId], type: QueryTypes.SELECT },
@@ -170,7 +173,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("compares hold expiry correctly when the PostgreSQL session is not in UTC", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `timezone-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
@@ -181,7 +184,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
             await sequelize.query("SET LOCAL TIME ZONE INTERVAL '+07:00' HOUR TO MINUTE", { transaction });
             try {
                 const repository = new SequelizeInventoryReservationV2Repository(createSalesV2Persistence(sequelize), transaction);
-                expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "reservation_expired" });
+                expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "reservation_expired" });
             } finally {
                 await sequelize.query("SET LOCAL TIME ZONE INTERVAL '+00:00' HOUR TO MINUTE", { transaction });
             }
@@ -190,16 +193,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("expires an unpaid pending order hold without changing physical stock", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `worker-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
         const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
         expect(await repository.findNextCandidate(serializeEntityId(BigInt(reserved.reservationId) - 1n)))
-            .toBe(reserved.reservationId);
-        expect(await repository.expireCandidate(serializeEntityId(reserved.reservationId))).toEqual({ kind: "expired" });
-        expect(await repository.expireCandidate(serializeEntityId(reserved.reservationId))).toEqual({ kind: "skipped" });
+            .toEqual({ storeId: "1", reservationId: reserved.reservationId });
+        expect(await repository.expireCandidate(happyshop, serializeEntityId(reserved.reservationId))).toEqual({ kind: "expired" });
+        expect(await repository.expireCandidate(happyshop, serializeEntityId(reserved.reservationId))).toEqual({ kind: "skipped" });
         const rows = await sequelize.query<{ status: string; releasedAt: Date | null; stock: number }>(
             "SELECT r.status, r.released_at AS \"releasedAt\", i.stock FROM inventory_reservations r JOIN inventories i ON i.id = r.inventory_id WHERE r.id = ?",
             { replacements: [reserved.reservationId], type: QueryTypes.SELECT });
@@ -209,7 +212,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("retains an expired hold while a payment is pending, processing or completed", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `worker-payment-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
@@ -219,16 +222,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
             [data.firstOrderId, methodId, `worker-${data.token}`]);
         const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
         const candidateId = serializeEntityId(reserved.reservationId);
-        expect(await repository.expireCandidate(candidateId)).toEqual({ kind: "skipped" });
+        expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "skipped" });
         await sequelize.query("UPDATE payments SET status = 'processing' WHERE id = ?", { replacements: [paymentId] });
-        expect(await repository.expireCandidate(candidateId)).toEqual({ kind: "skipped" });
+        expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "skipped" });
         await sequelize.query("UPDATE payments SET status = 'completed', paid_at = CURRENT_TIMESTAMP(3) WHERE id = ?", { replacements: [paymentId] });
-        expect(await repository.expireCandidate(candidateId)).toEqual({ kind: "skipped" });
+        expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "skipped" });
     });
 
     it("waits for a failed payment and an unconfirmed order before expiring the hold", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `worker-failed-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
@@ -239,34 +242,34 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
         const candidateId = serializeEntityId(reserved.reservationId);
         await sequelize.query("UPDATE orders SET status = 'confirmed' WHERE id = ?", { replacements: [data.firstOrderId] });
-        expect(await repository.expireCandidate(candidateId)).toEqual({ kind: "skipped" });
+        expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "skipped" });
         await sequelize.query("UPDATE orders SET status = 'pending' WHERE id = ?", { replacements: [data.firstOrderId] });
-        expect(await repository.expireCandidate(candidateId)).toEqual({ kind: "expired" });
+        expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "expired" });
     });
 
     it("lets only one concurrent worker expire the same hold", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `worker-race-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
         const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
         const id = serializeEntityId(reserved.reservationId);
-        const outcomes = await Promise.all([repository.expireCandidate(id), repository.expireCandidate(id)]);
+        const outcomes = await Promise.all([repository.expireCandidate(happyshop, id), repository.expireCandidate(happyshop, id)]);
         expect(outcomes.map((outcome) => outcome.kind).sort()).toEqual(["expired", "skipped"]);
     });
 
     it("restocks only inspected sellable returned units with a typed movement", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `return-hold-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Order hold fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'confirmed', fulfillment_status = 'fulfilled' WHERE id = ?",
             { replacements: [data.firstOrderId] });
         const orderRepository = new SequelizeInventoryReservationV2Repository(createSalesV2Persistence(sequelize));
-        expect((await orderRepository.confirmOrderReservation(reserved.reservationId)).kind).toBe("confirmed");
-        expect((await orderRepository.consumeOrderReservation(reserved.reservationId, `return-handover-${data.token}`, data.accountId)).kind)
+        expect((await orderRepository.confirmOrderReservation(happyshop, reserved.reservationId)).kind).toBe("confirmed");
+        expect((await orderRepository.consumeOrderReservation(happyshop, reserved.reservationId, `return-handover-${data.token}`, data.accountId)).kind)
             .toBe("consumed");
         const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
             [`RET-${data.token}`, `ret-${data.token}`, data.firstOrderId, data.branchId]);
@@ -313,14 +316,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("serializes duplicate return restocks without double-crediting inventory", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `return-race-hold-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Order hold fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'confirmed', fulfillment_status = 'fulfilled' WHERE id = ?",
             { replacements: [data.firstOrderId] });
         const orderRepository = new SequelizeInventoryReservationV2Repository(createSalesV2Persistence(sequelize));
-        expect((await orderRepository.confirmOrderReservation(reserved.reservationId)).kind).toBe("confirmed");
-        expect((await orderRepository.consumeOrderReservation(reserved.reservationId, `return-race-handover-${data.token}`, data.accountId)).kind)
+        expect((await orderRepository.confirmOrderReservation(happyshop, reserved.reservationId)).kind).toBe("confirmed");
+        expect((await orderRepository.consumeOrderReservation(happyshop, reserved.reservationId, `return-race-handover-${data.token}`, data.accountId)).kind)
             .toBe("consumed");
         const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
             [`RET-RACE-${data.token}`, `ret-race-${data.token}`, data.firstOrderId, data.branchId]);
@@ -340,15 +343,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("rolls back return restock with the inspection transaction", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `return-rollback-hold-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Order hold fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'confirmed', fulfillment_status = 'fulfilled' WHERE id = ?",
             { replacements: [data.firstOrderId] });
         const persistence = createSalesV2Persistence(sequelize);
         const orderRepository = new SequelizeInventoryReservationV2Repository(persistence);
-        expect((await orderRepository.confirmOrderReservation(reserved.reservationId)).kind).toBe("confirmed");
-        expect((await orderRepository.consumeOrderReservation(reserved.reservationId, `return-rollback-handover-${data.token}`, data.accountId)).kind)
+        expect((await orderRepository.confirmOrderReservation(happyshop, reserved.reservationId)).kind).toBe("confirmed");
+        expect((await orderRepository.consumeOrderReservation(happyshop, reserved.reservationId, `return-rollback-handover-${data.token}`, data.accountId)).kind)
             .toBe("consumed");
         const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, created_at, updated_at) VALUES (?, ?, ?, ?, 'received', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
             [`RET-ROLLBACK-${data.token}`, `ret-rollback-${data.token}`, data.firstOrderId, data.branchId]);
@@ -374,7 +377,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("records the actual confirmation instant when the PostgreSQL session is not in UTC", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `timezone-confirm-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
@@ -383,7 +386,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
             await sequelize.query("SET LOCAL TIME ZONE INTERVAL '-07:00' HOUR TO MINUTE", { transaction });
             try {
                 const repository = new SequelizeInventoryReservationV2Repository(createSalesV2Persistence(sequelize), transaction);
-                expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "confirmed" });
+                expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "confirmed" });
                 const rows = await sequelize.query<{ driftSeconds: number }>(
                     "SELECT ABS(EXTRACT(EPOCH FROM confirmed_at) - EXTRACT(EPOCH FROM statement_timestamp())) AS \"driftSeconds\" FROM inventory_reservations WHERE id = ?",
                     { replacements: [reserved.reservationId], transaction, type: QueryTypes.SELECT },
@@ -397,7 +400,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("releases only a cancelled pre-handover order with no unresolved payment", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `release-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE orders SET status = 'cancelled', fulfillment_status = 'cancelled', cancelled_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = ?",
@@ -406,17 +409,17 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const paymentId = await insert("INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (?, ?, 'test', ?, '100.0000', 'processing', statement_timestamp(), statement_timestamp())", [data.firstOrderId, methodId, `release-payment-${data.token}`]);
         const persistence = createSalesV2Persistence(sequelize);
         const repository = new SequelizeInventoryReservationV2Repository(persistence);
-        expect(await repository.releaseCancelledOrderReservation(reserved.reservationId)).toEqual({ kind: "payment_unresolved" });
+        expect(await repository.releaseCancelledOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "payment_unresolved" });
         await sequelize.query("UPDATE payments SET status = 'failed', updated_at = statement_timestamp() WHERE id = ?",
             { replacements: [paymentId] });
         const marker = new Error("rollback release fixture");
         await expect(sequelize.transaction(async (transaction) => {
             const scoped = new SequelizeInventoryReservationV2Repository(persistence, transaction);
-            expect(await scoped.releaseCancelledOrderReservation(reserved.reservationId)).toEqual({ kind: "released" });
+            expect(await scoped.releaseCancelledOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "released" });
             throw marker;
         })).rejects.toBe(marker);
-        expect(await repository.releaseCancelledOrderReservation(reserved.reservationId)).toEqual({ kind: "released" });
-        expect(await repository.releaseCancelledOrderReservation(reserved.reservationId)).toEqual({ kind: "replayed" });
+        expect(await repository.releaseCancelledOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "released" });
+        expect(await repository.releaseCancelledOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "replayed" });
         const rows = await sequelize.query<{ status: string; releasedAt: Date | null; stock: number }>(
             "SELECT r.status, r.released_at AS \"releasedAt\", i.stock FROM inventory_reservations r JOIN inventories i ON i.id = r.inventory_id WHERE r.id = ?",
             { replacements: [reserved.reservationId], type: QueryTypes.SELECT },
@@ -427,23 +430,23 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("consumes a confirmed hold at handover with one typed movement and no partial commit", async () => {
         const data = await fixture(1);
-        const reserved = await service.reserveOrderItem({ orderItemId: data.firstItemId,
+        const reserved = await service.reserveOrderItem(happyshop, { orderItemId: data.firstItemId,
             idempotencyKey: `consume-hold-${data.token}`, expiresAt: expiry() });
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         const persistence = createSalesV2Persistence(sequelize);
         const repository = new SequelizeInventoryReservationV2Repository(persistence);
         const key = `consume-${data.token}`;
-        expect(await repository.consumeOrderReservation(reserved.reservationId, key)).toEqual({ kind: "order_not_ready" });
+        expect(await repository.consumeOrderReservation(happyshop, reserved.reservationId, key)).toEqual({ kind: "order_not_ready" });
         await sequelize.query("UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
             { replacements: [data.firstOrderId] });
-        expect(await repository.consumeOrderReservation(reserved.reservationId, key)).toEqual({ kind: "order_not_ready" });
-        expect(await repository.confirmOrderReservation(reserved.reservationId)).toEqual({ kind: "confirmed" });
+        expect(await repository.consumeOrderReservation(happyshop, reserved.reservationId, key)).toEqual({ kind: "order_not_ready" });
+        expect(await repository.confirmOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "confirmed" });
         const marker = new Error("rollback handover fixture");
         await expect(sequelize.transaction(async (transaction) => {
             await sequelize.query("UPDATE orders SET status = 'completed', fulfillment_status = 'fulfilled', fulfilled_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = ?",
                 { replacements: [data.firstOrderId], transaction });
             const scoped = new SequelizeInventoryReservationV2Repository(persistence, transaction);
-            expect(await scoped.consumeOrderReservation(reserved.reservationId, key)).toEqual({ kind: "consumed", balanceAfter: 0 });
+            expect(await scoped.consumeOrderReservation(happyshop, reserved.reservationId, key)).toEqual({ kind: "consumed", balanceAfter: 0 });
             throw marker;
         })).rejects.toBe(marker);
         const before = await sequelize.query<{ stock: number; status: string; movements: string }>(
@@ -453,9 +456,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         expect(before[0]).toEqual({ stock: 1, status: "active", movements: "0" });
         await sequelize.query("UPDATE orders SET status = 'completed', fulfillment_status = 'fulfilled', fulfilled_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = ?",
             { replacements: [data.firstOrderId] });
-        expect(await repository.consumeOrderReservation(reserved.reservationId, key)).toEqual({ kind: "consumed", balanceAfter: 0 });
-        expect(await repository.consumeOrderReservation(reserved.reservationId, key)).toEqual({ kind: "replayed", balanceAfter: 0 });
-        expect(await repository.consumeOrderReservation(reserved.reservationId, `other-${data.token}`)).toEqual({ kind: "reservation_finalized" });
+        expect(await repository.consumeOrderReservation(happyshop, reserved.reservationId, key)).toEqual({ kind: "consumed", balanceAfter: 0 });
+        expect(await repository.consumeOrderReservation(happyshop, reserved.reservationId, key)).toEqual({ kind: "replayed", balanceAfter: 0 });
+        expect(await repository.consumeOrderReservation(happyshop, reserved.reservationId, `other-${data.token}`)).toEqual({ kind: "reservation_finalized" });
         const after = await sequelize.query<{ stock: number; status: string; quantityDelta: number; balanceAfter: number; orderItemId: string; movements: string }>(
             "SELECT i.stock, r.status, m.quantity_delta AS \"quantityDelta\", m.balance_after AS \"balanceAfter\", m.order_item_id AS \"orderItemId\", (SELECT COUNT(*) FROM inventory_movements mm WHERE mm.idempotency_key = ?) AS movements FROM inventory_reservations r JOIN inventories i ON i.id = r.inventory_id JOIN inventory_movements m ON m.idempotency_key = ? WHERE r.id = ?",
             { replacements: [key, key, reserved.reservationId], type: QueryTypes.SELECT },

@@ -3,14 +3,15 @@ import {
     canAccessBranch, hasStorePermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type ConfirmOrderCommand = { orderId: EntityId; branchId: EntityId; actorAccountId: EntityId };
 export type ConfirmOrderResult =
     | { kind: "confirmed" | "replayed"; orderId: EntityId }
     | { kind: "order_not_pending" | "payment_not_settled" | "reservation_expired" | "confirmation_unavailable" };
 export interface OrderConfirmationV2Repository {
-    findBranch: (orderId: EntityId) => Promise<EntityId | null>;
-    confirm: (command: ConfirmOrderCommand) => Promise<ConfirmOrderResult>;
+    findBranch: (scope: StoreScope, orderId: EntityId) => Promise<EntityId | null>;
+    confirm: (scope: StoreScope, command: ConfirmOrderCommand) => Promise<ConfirmOrderResult>;
 }
 export type OrderConfirmationCommandResult = ConfirmOrderResult
     | { kind: "forbidden" | "invalid_order" | "order_not_found" };
@@ -32,11 +33,11 @@ export class OrderConfirmationV2Service {
             return { kind: "forbidden" };
         }
         let branchId: EntityId | null;
-        try { branchId = await this.dependencies.repository.findBranch(orderId); }
+        try { branchId = await this.dependencies.repository.findBranch(context, orderId); }
         catch (error) { reportDependencyFailure("commerce.order-confirmation", error); return { kind: "confirmation_unavailable" }; }
         if (!branchId) return { kind: "order_not_found" };
         if (!global && !canAccessBranch(context, branchId, "order.manage.branch")) return { kind: "forbidden" };
-        try { return await this.dependencies.repository.confirm({ orderId, branchId, actorAccountId }); }
+        try { return await this.dependencies.repository.confirm(context, { orderId, branchId, actorAccountId }); }
         catch (error) { reportDependencyFailure("commerce.order-confirmation", error); return { kind: "confirmation_unavailable" }; }
     }
 }

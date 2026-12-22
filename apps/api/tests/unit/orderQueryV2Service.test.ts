@@ -14,11 +14,11 @@ const staff: V2AccessContext = {
 describe("V2 order query authorization", () => {
     const scopes: unknown[] = [];
     const repository: OrderQueryV2Repository = {
-        list: async (scope, page, limit) => {
+        list: async (_shop, scope, page, limit) => {
             scopes.push(scope);
             return { orders: [], page, limit, totalItems: 0 };
         },
-        detail: async (_id, scope) => {
+        detail: async (_shop, _id, scope) => {
             scopes.push(scope);
             return null;
         },

@@ -13,7 +13,7 @@ const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "3"
 const setup = () => {
     const calls: string[] = [];
     const query = new CartQueryV2Service({ repository: {
-        listByCustomerId: async (customerId) => {
+        listByCustomerId: async (_scope, customerId) => {
             calls.push(`read:${customerId}`);
             return { items: [{ id: serializeEntityId("11"), productId: serializeEntityId("7"),
                 productVariantId: serializeEntityId("9"), sizeId: serializeEntityId("2"),
@@ -23,15 +23,15 @@ const setup = () => {
         },
     } });
     const mutation = new CartMutationV2Service({ repository: {
-        add: async (customerId, variantId, quantity) => {
+        add: async (_scope, customerId, variantId, quantity) => {
             calls.push(`add:${customerId}:${variantId}:${quantity}`);
             return { kind: "added", quantity };
         },
-        update: async (customerId, itemId, quantity) => {
+        update: async (_scope, customerId, itemId, quantity) => {
             calls.push(`update:${customerId}:${itemId}:${quantity}`);
             return { kind: "updated", quantity };
         },
-        remove: async (customerId, itemId) => {
+        remove: async (_scope, customerId, itemId) => {
             calls.push(`remove:${customerId}:${itemId}`);
             return { kind: "removed" };
         },
@@ -47,7 +47,7 @@ const setup = () => {
         }),
         query,
         mutation,
-        variants: { findActiveId: async (productId, sizeId) => {
+        variants: { findActiveId: async (_scope, productId, sizeId) => {
             calls.push(`resolve:${productId}:${sizeId}`);
             return productId === "7" && sizeId === "2" ? serializeEntityId("9") : null;
         } },

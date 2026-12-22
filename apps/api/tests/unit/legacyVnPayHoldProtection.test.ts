@@ -7,6 +7,9 @@ import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commer
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const orderId = serializeEntityId("1");
 const holdId = serializeEntityId("6");
 const command = { orderId, branchId: serializeEntityId("4"), actorAccountId: serializeEntityId("9") };
@@ -59,14 +62,14 @@ const completed: Payment = { provider: "vnpay", status: "completed", amount: "10
 describe("legacy VNPay outcomes cannot release or settle inventory holds", () => {
   it.each(["failed", "cancelled"])("keeps an overdue hold active for unproven %s payment", async status => {
     const f = fixture([legacy(status)]);
-    expect(await f.expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+    expect(await f.expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
     expect(f.hold.status).toBe("active");
     expect(f.mutations).toEqual([]);
   });
 
   it.each(["failed", "cancelled"])("rejects cancellation before any mutation for unproven %s payment", async status => {
     const f = fixture([legacy(status)]);
-    expect(await f.cancellation.cancel({ ...command, reason: "Customer requested cancellation" })).toEqual({ kind: "payment_unresolved" });
+    expect(await f.cancellation.cancel(happyshop, { ...command, reason: "Customer requested cancellation" })).toEqual({ kind: "payment_unresolved" });
     expect(f.order.status).toBe("pending");
     expect(f.hold.status).toBe("active");
     expect(f.mutations).toEqual([]);
@@ -75,14 +78,14 @@ describe("legacy VNPay outcomes cannot release or settle inventory holds", () =>
   it.each(["failed", "cancelled"])("protects the release primitive from an unproven %s payment", async status => {
     const f = fixture([legacy(status)]);
     f.order.status = "cancelled"; f.order.fulfillmentStatus = "cancelled";
-    expect(await f.inventory.releaseCancelledOrderReservation(holdId)).toEqual({ kind: "payment_unresolved" });
+    expect(await f.inventory.releaseCancelledOrderReservation(happyshop, holdId)).toEqual({ kind: "payment_unresolved" });
     expect(f.hold.status).toBe("active");
     expect(f.mutations).toEqual([]);
   });
 
   it.each(["failed", "cancelled"])("does not confirm a fully paid order while another %s attempt remains unproven", async status => {
     const f = fixture([completed, legacy(status)]);
-    expect(await f.confirmation.confirm(command)).toEqual({ kind: "payment_not_settled" });
+    expect(await f.confirmation.confirm(happyshop, command)).toEqual({ kind: "payment_not_settled" });
     expect(f.order.status).toBe("pending");
     expect(f.hold.confirmedAt).toBeNull();
     expect(f.mutations).toEqual([]);
@@ -91,7 +94,7 @@ describe("legacy VNPay outcomes cannot release or settle inventory holds", () =>
   it.each(["failed", "cancelled"])("does not confirm an overdue hold with an additional unproven %s attempt", async status => {
     const f = fixture([completed, legacy(status)]);
     f.order.status = "confirmed";
-    expect(await f.inventory.confirmOrderReservation(holdId)).toEqual({ kind: "reservation_expired" });
+    expect(await f.inventory.confirmOrderReservation(happyshop, holdId)).toEqual({ kind: "reservation_expired" });
     expect(f.hold.confirmedAt).toBeNull();
     expect(f.hold.expiresAt).not.toBeNull();
     expect(f.mutations).toEqual([]);
@@ -99,13 +102,13 @@ describe("legacy VNPay outcomes cannot release or settle inventory holds", () =>
 
   it("still expires an overdue hold after a verified definitive failure", async () => {
     const f = fixture([{ ...legacy("failed"), definitiveFailure: 1 }]);
-    expect(await f.expiry.expireCandidate(holdId)).toEqual({ kind: "expired" });
+    expect(await f.expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "expired" });
     expect(f.hold.status).toBe("expired");
   });
 
   it("still cancels and releases a hold after a verified definitive failure", async () => {
     const f = fixture([{ ...legacy("failed"), definitiveFailure: 1 }]);
-    expect(await f.cancellation.cancel({ ...command, reason: "Customer requested cancellation" })).toEqual({ kind: "cancelled", orderId });
+    expect(await f.cancellation.cancel(happyshop, { ...command, reason: "Customer requested cancellation" })).toEqual({ kind: "cancelled", orderId });
     expect(f.order.status).toBe("cancelled");
     expect(f.hold.status).toBe("released");
   });

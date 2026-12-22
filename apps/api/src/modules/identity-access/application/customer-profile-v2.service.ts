@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "./access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CustomerProfile = {
     accountId: string;
@@ -22,8 +23,8 @@ export type CustomerProfileUpdate = CustomerProfilePatch & {
 };
 
 export interface CustomerProfileV2Repository {
-    findByAccountAndCustomerId: (accountId: string, customerId: string) => Promise<CustomerProfile | null>;
-    updateOwnProfile: (input: CustomerProfileUpdate) => Promise<
+    findByAccountAndCustomerId: (scope: StoreScope, accountId: string, customerId: string) => Promise<CustomerProfile | null>;
+    updateOwnProfile: (scope: StoreScope, input: CustomerProfileUpdate) => Promise<
         CustomerProfile | { kind: "username_already_exists" } | null
     >;
 }
@@ -57,8 +58,7 @@ export class CustomerProfileV2Service {
         if (!context.customerId) return { kind: "customer_profile_required" };
         try {
             const profile = await this.dependencies.repository.findByAccountAndCustomerId(
-                context.accountId,
-                context.customerId,
+                context, context.accountId, context.customerId,
             );
             return profile ? { kind: "found", profile } : { kind: "customer_profile_required" };
         } catch (error) { reportDependencyFailure("identity-access.customer-profile", error);
@@ -75,7 +75,7 @@ export class CustomerProfileV2Service {
         if (!patch) return { kind: "invalid_profile_update" };
 
         try {
-            const result = await this.dependencies.repository.updateOwnProfile({
+            const result = await this.dependencies.repository.updateOwnProfile(context, {
                 accountId: context.accountId,
                 customerId: context.customerId,
                 ...patch,

@@ -23,6 +23,6 @@ describe("V2 order cancellation boundary", () => {
         const service = new OrderCancellationV2Service({ repository: { findBranch, cancel } });
         expect(await service.cancel(manager, "44", " ")).toEqual({ kind: "invalid_reason" });
         expect(await service.cancel(manager, "44", " Khách yêu cầu ")).toEqual({ kind: "cancelled", orderId: "44" });
-        expect(cancel).toHaveBeenCalledWith({ orderId: "44", branchId: "33", actorAccountId: "11", reason: "Khách yêu cầu" });
+        expect(cancel).toHaveBeenCalledWith(manager, { orderId: "44", branchId: "33", actorAccountId: "11", reason: "Khách yêu cầu" });
     });
 });

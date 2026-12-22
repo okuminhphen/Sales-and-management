@@ -3,6 +3,7 @@ import type { V2Persistence } from "../../../database/v2/persistence.js";
 import {
     serializeDatabaseEntityId, serializeMoney, type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = {
     customerId: unknown | null; status: string; fulfillmentStatus: string; discountAmount: string;
@@ -20,12 +21,12 @@ export type VoucherTransitionV2Result =
 export class SequelizeVoucherTransitionV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction: Transaction) {}
 
-    async transition(input: { orderId: EntityId; action: "redeem" | "release" }): Promise<VoucherTransitionV2Result> {
+    async transition(scope: StoreScope, input: { orderId: EntityId; action: "redeem" | "release" }): Promise<VoucherTransitionV2Result> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
             `SELECT customer_id AS "customerId", status, fulfillment_status AS "fulfillmentStatus",
-                    discount_amount AS "discountAmount" FROM orders WHERE id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
+                    discount_amount AS "discountAmount" FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [input.orderId, scope.storeId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order) return { kind: "redemption_not_found" };
         const eligible = input.action === "redeem"

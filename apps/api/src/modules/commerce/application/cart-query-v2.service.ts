@@ -6,6 +6,7 @@ import {
     type Money,
 } from "../../../shared/contracts/database-scalars.js";
 import type { CatalogPublicImage } from "../../catalog/application/catalog-public-media.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CartItemView = {
     id: EntityId;
@@ -31,7 +32,7 @@ export type CartPage = {
 };
 
 export interface CartQueryV2Repository {
-    listByCustomerId: (customerId: EntityId, query: CartListQuery) => Promise<CartPage>;
+    listByCustomerId: (scope: StoreScope, customerId: EntityId, query: CartListQuery) => Promise<CartPage>;
 }
 
 export type CartQueryResult =
@@ -64,7 +65,7 @@ export class CartQueryV2Service {
             return {
                 kind: "cart",
                 page: await this.dependencies.repository.listByCustomerId(
-                    serializeEntityId(context.customerId),
+                    context, serializeEntityId(context.customerId),
                     query,
                 ),
             };

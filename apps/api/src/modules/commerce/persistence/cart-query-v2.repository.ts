@@ -12,6 +12,7 @@ import type {
     CartQueryV2Repository,
 } from "../application/cart-query-v2.service.js";
 import { toCatalogPublicImages } from "../../catalog/application/catalog-public-media.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type CartItemRow = {
     id: unknown;
@@ -62,13 +63,13 @@ const toCartItem = (row: CartItemRow): CartItemView => {
 export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async listByCustomerId(customerId: EntityId, query: CartListQuery): Promise<CartPage> {
+    async listByCustomerId(scope: StoreScope, customerId: EntityId, query: CartListQuery): Promise<CartPage> {
         const counts = await this.persistence.sequelize.query<{ totalItems: number | string }>(
             `SELECT COUNT(*) AS "totalItems"
              FROM cart_items
              INNER JOIN carts ON carts.id = cart_items.cart_id
-             WHERE carts.customer_id = ?`,
-            { replacements: [customerId], type: QueryTypes.SELECT },
+             WHERE carts.customer_id = ? AND carts.store_id = ?`,
+            { replacements: [customerId, scope.storeId], type: QueryTypes.SELECT },
         );
         const totalItems = Number(counts[0]?.totalItems ?? 0);
         if (!Number.isSafeInteger(totalItems) || totalItems < 0) {
@@ -91,11 +92,11 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
              INNER JOIN product_variants ON product_variants.id = cart_items.product_variant_id
              INNER JOIN products ON products.id = product_variants.product_id
              INNER JOIN sizes ON sizes.id = product_variants.size_id
-             WHERE carts.customer_id = ?
+             WHERE carts.customer_id = ? AND carts.store_id = ?
              ORDER BY cart_items.id ASC
              LIMIT ? OFFSET ?`,
             {
-                replacements: [customerId, query.limit, (query.page - 1) * query.limit],
+                replacements: [customerId, scope.storeId, query.limit, (query.page - 1) * query.limit],
                 type: QueryTypes.SELECT,
             },
         );
