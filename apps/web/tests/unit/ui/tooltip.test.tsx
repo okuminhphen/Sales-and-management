@@ -44,5 +44,5 @@ describe("Tooltip", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
     expect(trigger).toHaveAttribute("type", "button");
-  }, 25000);
+  });
 });
