@@ -6,6 +6,9 @@ import { AccountPasswordV2Service } from "../../src/modules/identity-access/appl
 import { createRegisterV2Body, ownCustomerPatchV2, ownPasswordChangeV2 } from "../../src/modules/identity-access/interfaces/http/identity-v2.dto.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe("Customer identity regression", () => {
   it("rejects login when the accepted long password differs after byte 72", async () => {
     const original = "a".repeat(72) + "-original";
@@ -17,7 +20,7 @@ describe("Customer identity regression", () => {
       findCredentialByEmailOrPhone: vi.fn(async () => ({ accountId: "9", customerId: "7", email: "audit@example.test", passwordHash: hash, accountStatus: "active" as const, customerStatus: "active" as const, role: { code: "CUSTOMER" as const, name: "Customer" } })),
     };
     const service = new CustomerAuthV2Service({ repository, passwordHasher: bcryptPasswordHasher, verificationGateway: { claim: vi.fn(), release: vi.fn(), finalize: vi.fn() } });
-    await expect(service.login({ emailOrPhone: "audit@example.test", password: changed })).resolves.toEqual({ kind: "invalid_credentials" });
+    await expect(service.login(happyshop, { emailOrPhone: "audit@example.test", password: changed })).resolves.toEqual({ kind: "invalid_credentials" });
   });
 
   it("changes an accepted password when only its suffix after byte 72 changes", async () => {

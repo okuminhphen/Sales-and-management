@@ -48,7 +48,7 @@ Hồ sơ biểu mẫu, mock UI và fixture AI có thể làm song song khi đã 
 | C · Vòng đời nháp | Chủ shop đang bán R1. Tạo R2 bằng AI, sửa tay ở tab khác, nhận phản hồi muộn. Không mất dữ liệu, chỉ phiên hợp lệ được áp dụng. Gỡ và khôi phục trang không làm thay đổi đơn. |
 | D · Một đơn thật trong môi trường thử | Hai khách cùng mua SKU cuối. Kiểm 1 hold, 1 payment, 1 lần trừ tồn. Đối chiếu hủy, xác nhận sau hạn, IPN lặp, hoàn tiền và số báo cáo. |
 | E · Chuyển giao | Kiểm đủ [M0–M4](database.md), so sánh đúng hàng, tiền, tồn, quyền và lịch sử. Kiểm link cũ và callback đến trễ. Có biên bản thử phục hồi theo revision. |
-| F · Landing | Nạp trang từ host tĩnh khi Web, API, AI và MySQL không truy cập được. Kiểm đủ bốn ví dụ và không phát sinh request đến dịch vụ kinh doanh. |
+| F · Landing | Nạp trang từ host tĩnh khi Web, API, AI và PostgreSQL không truy cập được. Kiểm đủ bốn ví dụ và không phát sinh request đến dịch vụ kinh doanh. |
 | G · Shop tổng hợp | Thay danh mục, lọc và mua nhiều loại SKU trong một đơn. Nhận callback đúng shop, kiểm tồn, báo cáo và các tính năng V2 theo ma trận. |
 
 ## 4. Lệnh và rào chắn khi triển khai
@@ -65,7 +65,7 @@ npm run test --workspace @sales/web
 npm run build
 ```
 
-Kiểm tra integration có thực sự chạy với MySQL/Redis hay bị skip. Chỉ bật các cờ test DB trên database có hậu tố `_test` theo [quy ước dự án](../database.md). Web chạy Vitest và kiểm tra trình duyệt thủ công theo ma trận trên. Với Python dùng môi trường của `apps/ai-service`.
+Kiểm tra integration có thực sự chạy với PostgreSQL/Redis hay bị skip. Chỉ bật các cờ test DB trên database có hậu tố `_test` theo [quy ước dự án](../database.md). Web chạy Vitest và kiểm tra trình duyệt thủ công theo ma trận trên. Với Python dùng môi trường của `apps/ai-service`.
 
 ```powershell
 Set-Location apps/ai-service

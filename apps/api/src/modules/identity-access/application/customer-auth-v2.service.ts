@@ -5,6 +5,7 @@ import {
     PASSWORD_TIMING_HASH,
     type PasswordHasher,
 } from "./password-hasher.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export { bcryptPasswordHasher, type PasswordHasher } from "./password-hasher.js";
 
@@ -43,12 +44,12 @@ export type CustomerCredential = {
 };
 
 export interface CustomerAuthV2Repository {
-    registerVerifiedCustomer: (input: RegisterVerifiedCustomerInput) => Promise<
+    registerVerifiedCustomer: (scope: StoreScope, input: RegisterVerifiedCustomerInput) => Promise<
         | { kind: "created"; accountId: string; customerId: string }
         | { kind: "email_already_exists" }
         | { kind: "username_already_exists" }
     >;
-    findCredentialByEmailOrPhone: (identifier: string) => Promise<CustomerCredential | null>;
+    findCredentialByEmailOrPhone: (scope: StoreScope, identifier: string) => Promise<CustomerCredential | null>;
     recordSuccessfulLogin: (accountId: string) => Promise<void>;
 }
 
@@ -102,7 +103,7 @@ export class CustomerAuthV2Service {
         },
     ) {}
 
-    async register(input: CustomerRegistrationInput): Promise<CustomerRegistrationResult> {
+    async register(scope: StoreScope, input: CustomerRegistrationInput): Promise<CustomerRegistrationResult> {
         const email = normalizeEmail(input.email);
         const verificationToken = input.emailVerificationToken;
         const verificationRequired = this.dependencies.emailVerificationRequired !== false;
@@ -131,7 +132,7 @@ export class CustomerAuthV2Service {
 
         try {
             const passwordHash = await this.dependencies.passwordHasher.hash(input.password);
-            const created = await this.dependencies.repository.registerVerifiedCustomer({
+            const created = await this.dependencies.repository.registerVerifiedCustomer(scope, {
                 email,
                 phone: input.phone.trim(),
                 username: input.username.trim(),
@@ -157,11 +158,11 @@ export class CustomerAuthV2Service {
         }
     }
 
-    async login(input: CustomerLoginInput): Promise<CustomerLoginResult> {
+    async login(scope: StoreScope, input: CustomerLoginInput): Promise<CustomerLoginResult> {
         let credential: CustomerCredential | null;
         try {
             credential = await this.dependencies.repository.findCredentialByEmailOrPhone(
-                normalizeLoginIdentifier(input.emailOrPhone),
+                scope, normalizeLoginIdentifier(input.emailOrPhone),
             );
         } catch (error) { reportDependencyFailure("identity-access.customer-auth", error);
             return { kind: "authentication_unavailable" };

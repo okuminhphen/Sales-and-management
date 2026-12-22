@@ -16,6 +16,9 @@ import { createStudioRouter } from "../../src/modules/stores/interfaces/http/stu
 import { StudioRepository } from "../../src/modules/stores/persistence/studio.repository.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store drafts on PostgreSQL", () => {
     let db: ReturnType<typeof createV2Sequelize>;
     let app: ReturnType<typeof createApp>;
@@ -43,7 +46,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store dra
         app = createApp({ apiRouter: createStudioRouter(auth, new StudioRepository(persistence)) });
         const account = async () => {
             const name = randomUUID();
-            const result = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer({
+            const result = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer(happyshop, {
                 email: name + "@example.test", username: name, phone: "0901234567", passwordHash: "test-only",
             });
             if (result.kind !== "created") throw new Error("Fixture registration failed");

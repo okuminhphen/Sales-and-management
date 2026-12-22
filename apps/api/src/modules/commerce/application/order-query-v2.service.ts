@@ -5,8 +5,10 @@ import {
 import {
     serializeEntityId, type EntityId, type Money,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
-export type OrderReadScope = { customerId: EntityId | null; branchIds: readonly EntityId[] | null };
+/** Which orders of the shop the caller may see. Null branches mean the whole shop, never another one. */
+export type OrderVisibility = { customerId: EntityId | null; branchIds: readonly EntityId[] | null };
 export type ShipmentSummary = {
     id: EntityId; provider: string; status: "pending" | "booked" | "shipping" | "delivered"
         | "failed" | "returning" | "returned" | "cancelled";
@@ -27,8 +29,8 @@ export type OrderSummary = {
 };
 export type OrderPage = { orders: readonly OrderSummary[]; page: number; limit: number; totalItems: number };
 export interface OrderQueryV2Repository {
-    list: (scope: OrderReadScope, page: number, limit: number) => Promise<OrderPage>;
-    detail: (id: EntityId, scope: OrderReadScope) => Promise<OrderSummary | null>;
+    list: (scope: StoreScope, visible: OrderVisibility, page: number, limit: number) => Promise<OrderPage>;
+    detail: (scope: StoreScope, id: EntityId, visible: OrderVisibility) => Promise<OrderSummary | null>;
 }
 export type OrderListV2Result = { kind: "orders"; page: OrderPage }
     | { kind: "forbidden" | "invalid_order" | "order_unavailable" };
@@ -50,7 +52,7 @@ export class OrderQueryV2Service {
     async listOwn(context: V2AccessContext, page: number, limit: number): Promise<OrderListV2Result> {
         if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
         if (!canReadOwn(context)) return { kind: "forbidden" };
-        return this.list({ customerId: serializeEntityId(context.customerId), branchIds: [] }, page, limit);
+        return this.list(context, { customerId: serializeEntityId(context.customerId), branchIds: [] }, page, limit);
     }
 
     async listBranch(context: V2AccessContext, branchIdInput: unknown,
@@ -60,27 +62,27 @@ export class OrderQueryV2Service {
         try { branchId = serializeEntityId(branchIdInput); } catch { return { kind: "invalid_order" }; }
         if (!hasStorePermission(context, "order.read.global")
             && !canAccessBranch(context, branchId, "order.read.branch")) return { kind: "forbidden" };
-        return this.list({ customerId: null, branchIds: [branchId] }, page, limit);
+        return this.list(context, { customerId: null, branchIds: [branchId] }, page, limit);
     }
 
     async listAll(context: V2AccessContext, page: number, limit: number): Promise<OrderListV2Result> {
         if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
         if (!hasStorePermission(context, "order.read.global")) return { kind: "forbidden" };
-        return this.list({ customerId: null, branchIds: null }, page, limit);
+        return this.list(context, { customerId: null, branchIds: null }, page, limit);
     }
 
     async detail(context: V2AccessContext, idInput: unknown): Promise<OrderDetailV2Result> {
         let id: EntityId;
         try { id = serializeEntityId(idInput); } catch { return { kind: "invalid_order" }; }
-        const scope = this.visibleScope(context);
-        if (scope.customerId === null && scope.branchIds?.length === 0) return { kind: "forbidden" };
+        const visible = this.visibility(context);
+        if (visible.customerId === null && visible.branchIds?.length === 0) return { kind: "forbidden" };
         try {
-            const order = await this.dependencies.repository.detail(id, scope);
+            const order = await this.dependencies.repository.detail(context, id, visible);
             return order ? { kind: "order", order } : { kind: "order_not_found" };
         } catch (error) { reportDependencyFailure("commerce.order-query", error); return { kind: "order_unavailable" }; }
     }
 
-    private visibleScope(context: V2AccessContext): OrderReadScope {
+    private visibility(context: V2AccessContext): OrderVisibility {
         if (hasStorePermission(context, "order.read.global")) return { customerId: null, branchIds: null };
         const customerId = canReadOwn(context)
             ? serializeEntityId(context.customerId) : null;
@@ -93,8 +95,8 @@ export class OrderQueryV2Service {
         return { customerId, branchIds: [...branchIds] };
     }
 
-    private async list(scope: OrderReadScope, page: number, limit: number): Promise<OrderListV2Result> {
-        try { return { kind: "orders", page: await this.dependencies.repository.list(scope, page, limit) }; }
+    private async list(scope: StoreScope, visible: OrderVisibility, page: number, limit: number): Promise<OrderListV2Result> {
+        try { return { kind: "orders", page: await this.dependencies.repository.list(scope, visible, page, limit) }; }
         catch (error) { reportDependencyFailure("commerce.order-query", error); return { kind: "order_unavailable" }; }
     }
 }

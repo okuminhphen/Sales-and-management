@@ -5,6 +5,9 @@ import {
 } from "../../src/modules/commerce/application/voucher-directory-v2.service.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const voucher = {
     id: serializeEntityId("9007199254740993"),
     code: "WELCOME10",
@@ -22,7 +25,7 @@ describe("VoucherDirectoryV2Service", () => {
         const repository: VoucherDirectoryV2Repository = {
             listActiveOnlineVouchers: vi.fn(async () => [voucher]),
         };
-        await expect(new VoucherDirectoryV2Service(repository).listActiveOnline()).resolves.toEqual({
+        await expect(new VoucherDirectoryV2Service(repository).listActiveOnline(happyshop)).resolves.toEqual({
             kind: "vouchers",
             vouchers: [voucher],
         });
@@ -32,7 +35,7 @@ describe("VoucherDirectoryV2Service", () => {
         const repository: VoucherDirectoryV2Repository = {
             listActiveOnlineVouchers: vi.fn(async () => { throw new Error("database details"); }),
         };
-        await expect(new VoucherDirectoryV2Service(repository).listActiveOnline()).resolves.toEqual({
+        await expect(new VoucherDirectoryV2Service(repository).listActiveOnline(happyshop)).resolves.toEqual({
             kind: "voucher_directory_unavailable",
         });
     });

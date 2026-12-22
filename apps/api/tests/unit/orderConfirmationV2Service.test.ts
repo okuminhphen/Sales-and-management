@@ -22,6 +22,6 @@ describe("V2 order confirmation boundary", () => {
         const confirm = vi.fn().mockResolvedValue({ kind: "confirmed", orderId: "44" });
         const service = new OrderConfirmationV2Service({ repository: { findBranch, confirm } });
         expect(await service.confirm(branchManager, "44")).toEqual({ kind: "confirmed", orderId: "44" });
-        expect(confirm).toHaveBeenCalledWith({ orderId: "44", branchId: "33", actorAccountId: "11" });
+        expect(confirm).toHaveBeenCalledWith(branchManager, { orderId: "44", branchId: "33", actorAccountId: "11" });
     });
 });

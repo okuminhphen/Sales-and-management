@@ -11,6 +11,9 @@ import { InventoryReservationV2Service } from "../../src/modules/inventory-trans
 import { SequelizeInventoryAdjustmentV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-adjustment-v2.repository.js";
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory adjustment ledger on PostgreSQL", () => {
     let sequelize: Sequelize;
     let adjuster: InventoryAdjustmentV2Service;
@@ -68,7 +71,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '200.0000', '200.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())", [`ADJORD-${data.token}`, `adjcheckout-${data.token}`, data.branchId, data.accountId]);
         const itemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '100.0000', 2, '200.0000', statement_timestamp())", [orderId, data.variantId]);
         const expiresAt = new Date(Math.ceil((Date.now() + 3_600_000) / 1000) * 1000);
-        expect((await reserver.reserveOrderItem({ orderItemId: itemId, idempotencyKey: `hold-${data.token}`, expiresAt })).kind).toBe("reserved");
+        expect((await reserver.reserveOrderItem(happyshop, { orderItemId: itemId, idempotencyKey: `hold-${data.token}`, expiresAt })).kind).toBe("reserved");
         expect(await adjuster.adjust(data.context, data.input("blocked", -2))).toEqual({ kind: "insufficient_stock" });
         expect(await adjuster.adjust(data.context, data.input("allowed", -1))).toMatchObject({ kind: "adjusted", balanceAfter: 2 });
         const rows = await sequelize.query<{ stock: number; movementCount: string }>(

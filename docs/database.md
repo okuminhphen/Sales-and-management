@@ -24,7 +24,8 @@ Source of truth:
 
 ## Quy ước dữ liệu
 
-- InnoDB, `utf8mb4`, timestamp UTC và tên bảng/cột `snake_case`.
+- Timestamp là `TIMESTAMPTZ` theo UTC, tên bảng/cột `snake_case`. So khớp chữ phân biệt hoa/thường, nên email và slug
+  lưu chữ thường, mã voucher, chi nhánh và nhân viên lưu chữ hoa ([ADR-0004](adr/0004-postgresql.md)).
 - Mỗi bảng nghiệp vụ có `store_id`. FK giữa hai bảng cùng shop là `(store_id, x_id) → (store_id, id)`.
   Mã nghiệp vụ như SKU, slug, mã đơn chỉ duy nhất trong một shop. Code mới phải truyền và lọc theo
   `store_id`; mặc định `happyshop` chỉ phục vụ module chưa chuyển và sẽ bị bỏ.
@@ -44,6 +45,9 @@ npm run db:migrate:status --workspace @sales/api
 npm run db:migrate --workspace @sales/api
 npm run db:seed --workspace @sales/api
 ```
+
+PostgreSQL chỉ tự tạo database khi data volume được tạo lần đầu. Đổi `DATABASE_NAME` sau đó không đổi tên
+database trong volume đã có.
 
 Target phải khớp chính xác `DATABASE_NAME`; cờ enable/target là xác nhận rõ ràng cho release
 job, không nên bật thường trực trong API runtime. Runner đọc `.env`, kiểm tra manifest/checksum

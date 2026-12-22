@@ -17,6 +17,9 @@ import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-ac
 import { SequelizeCustomerProfileV2Repository } from "../../src/modules/identity-access/persistence/customer-profile-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
     email: "database-v2-customer-profile-admin@example.test",
@@ -60,7 +63,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer profile on PostgreSQL
         });
         const unique = crypto.randomUUID();
         const email = `customer-profile-${unique}@example.test`;
-        const registration = await customerAuth.register({
+        const registration = await customerAuth.register(happyshop, {
             email,
             phone: `07${unique.replace(/\D/g, "").slice(0, 8)}`,
             username: `profile-${unique.slice(0, 8)}`,
@@ -116,7 +119,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer profile on PostgreSQL
         });
         const unique = crypto.randomUUID();
         const firstUsername = `first-${unique.slice(0, 8)}`;
-        const createCustomer = (suffix: string, username: string) => customerAuth.register({
+        const createCustomer = (suffix: string, username: string) => customerAuth.register(happyshop, {
             email: `customer-profile-unique-${suffix}-${unique}@example.test`,
             phone: `06${unique.replace(/\D/g, "").slice(0, 7)}${suffix}`,
             username,
@@ -151,7 +154,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer profile on PostgreSQL
         const unique = crypto.randomUUID();
         const currentPassword = "customer-profile-password-123";
         const newPassword = "customer-profile-password-456";
-        const registration = await customerAuth.register({
+        const registration = await customerAuth.register(happyshop, {
             email: `customer-password-${unique}@example.test`,
             phone: `05${unique.replace(/\D/g, "").slice(0, 8)}`,
             username: `password-${unique.slice(0, 8)}`,

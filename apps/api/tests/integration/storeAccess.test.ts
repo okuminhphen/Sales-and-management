@@ -53,7 +53,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
     const register = async () => {
         const name = `sa-${tag()}`;
         const phone = `09${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
-        const result = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer({
+        const result = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer({ storeId: happyshop }, {
             email: `${name}@example.test`, username: name, phone, passwordHash: await bcryptPasswordHasher.hash(password),
         });
         if (result.kind !== "created") throw new Error("Fixture registration failed");
@@ -205,7 +205,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
         const elsewhere = await openShop((await register()).accountId);
         await insert("customers", { store_id: elsewhere, account_id: buyer.accountId, full_name: "Chi", phone: buyer.phone, ...stamps });
         for (const identifier of [buyer.phone, buyer.email]) {
-            expect(await new SequelizeCustomerAuthV2Repository(persistence).findCredentialByEmailOrPhone(identifier))
+            expect(await new SequelizeCustomerAuthV2Repository(persistence).findCredentialByEmailOrPhone({ storeId: happyshop }, identifier))
                 .toMatchObject({ accountId: buyer.accountId, customerId: buyer.customerId });
         }
     });

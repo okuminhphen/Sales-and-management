@@ -1,6 +1,6 @@
 # Runbook vận hành
 
-Cập nhật: 2026-12-17. Triển khai: [deployment.md](deployment.md). Kiến trúc: [overview](../architecture/overview.md).
+Cập nhật: 2026-12-22. Phân mức và phối hợp: [xử lý sự cố](incident-response.md). Triển khai: [deployment.md](deployment.md). Kiến trúc: [overview](../architecture/overview.md).
 
 ## Process và health check
 
@@ -10,7 +10,7 @@ Cập nhật: 2026-12-17. Triển khai: [deployment.md](deployment.md). Kiến t
 | API | `GET /health/live` | Fail-closed khi schema DB sai revision |
 | AI | `GET /health/live` (cổng 8000, private) | Chạy được không cần Gemini (TF-IDF) |
 | Outbox publisher | log `outbox.v2.broker_ready`, `outbox.v2.event_published` | Cần RabbitMQ |
-| Reservation expiry | log `inventory_reservation.expiry_worker_started`, `inventory_reservation.hold_expired` | Bắt buộc chạy, nếu không hàng giữ không được nhả |
+| Reservation expiry | log `inventory_reservation.expiry_worker_started`, `inventory_reservation.hold_expired` | Bắt buộc chạy, nếu không hàng giữ không được nhả. Một process phục vụ mọi shop |
 | AI catalog indexer | log consumer RabbitMQ | Profile `ai-indexing` |
 
 ## Tra log theo request
@@ -36,7 +36,7 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 1. Image được pin theo tag/SHA: deploy lại tag trước đó.
 2. Migration database **chỉ tiến**. Nếu bản mới có migration, rollback app chỉ an toàn khi
    migration tương thích ngược; nếu không, khôi phục từ backup theo [database.md](../database.md).
-3. Ghi postmortem không đổ lỗi cá nhân trong `docs/archive/incidents/`.
+3. Viết postmortem theo [mẫu](incident-response.md#mẫu-postmortem).
 
 ## Trước mỗi release
 

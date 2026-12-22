@@ -12,6 +12,9 @@ import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-ac
 import { createInventoryV2Router } from "../../src/routes/inventory-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP with real PostgreSQL identity", () => {
     let sequelize: Sequelize;
     let app: express.Express;
@@ -47,7 +50,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         adminToken = token(adminId);
         const persistence = createSalesV2Persistence(sequelize);
         const identities = new SequelizeCustomerAuthV2Repository(persistence);
-        const customer = await identities.registerVerifiedCustomer({
+        const customer = await identities.registerVerifiedCustomer(happyshop, {
             email: `inventory-customer-${suffix}@example.invalid`, username: `inventory_${suffix}`,
             phone: "0900000000", passwordHash: "test-only-not-used-for-login",
         });

@@ -3,6 +3,7 @@ import {
     canAccessBranch, hasStorePermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CancelOrderCommand = {
     orderId: EntityId; branchId: EntityId; actorAccountId: EntityId; reason: string;
@@ -11,8 +12,8 @@ export type CancelOrderResult =
     | { kind: "cancelled" | "replayed"; orderId: EntityId }
     | { kind: "order_not_cancellable" | "payment_unresolved" | "cancellation_unavailable" };
 export interface OrderCancellationV2Repository {
-    findBranch: (orderId: EntityId) => Promise<EntityId | null>;
-    cancel: (command: CancelOrderCommand) => Promise<CancelOrderResult>;
+    findBranch: (scope: StoreScope, orderId: EntityId) => Promise<EntityId | null>;
+    cancel: (scope: StoreScope, command: CancelOrderCommand) => Promise<CancelOrderResult>;
 }
 export type OrderCancellationCommandResult = CancelOrderResult
     | { kind: "forbidden" | "invalid_order" | "invalid_reason" | "order_not_found" };
@@ -37,11 +38,11 @@ export class OrderCancellationV2Service {
             return { kind: "forbidden" };
         }
         let branchId: EntityId | null;
-        try { branchId = await this.dependencies.repository.findBranch(orderId); }
+        try { branchId = await this.dependencies.repository.findBranch(context, orderId); }
         catch (error) { reportDependencyFailure("commerce.order-cancellation", error); return { kind: "cancellation_unavailable" }; }
         if (!branchId) return { kind: "order_not_found" };
         if (!global && !canAccessBranch(context, branchId, "order.manage.branch")) return { kind: "forbidden" };
-        try { return await this.dependencies.repository.cancel({ orderId, branchId, actorAccountId, reason }); }
+        try { return await this.dependencies.repository.cancel(context, { orderId, branchId, actorAccountId, reason }); }
         catch (error) { reportDependencyFailure("commerce.order-cancellation", error); return { kind: "cancellation_unavailable" }; }
     }
 }

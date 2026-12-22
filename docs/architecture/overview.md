@@ -101,3 +101,17 @@ không nới quyền bằng room membership hoặc payload do client tự khai.
    đường legacy đã xóa.
 4. Trước production với dữ liệu thật phải có backup, rehearsal migration, capacity test và
    runbook rollback; kết quả fresh local không thay thế các bước này.
+
+## Trạng thái kỹ thuật
+
+- Source ứng dụng đã chuyển sang TypeScript/TSX hoặc Python; không còn source JS.
+- API đã cutover hoàn toàn sang Database V2 typed; HTTP boundary dùng Zod DTO strict.
+- FastAPI strict với Mypy và có test bằng dependency injection.
+- Frontend không còn `@ts-nocheck`/`any`; còn một số component lớn (ví dụ `Register.tsx`) và
+  cấu trúc thư mục chưa theo feature. Xem [kiến trúc frontend](frontend.md).
+- Các UI chưa có policy V2 an toàn (quản trị account/customer, staff chat, xóa branch) đã
+  được ẩn; không còn trình bày nút gọi endpoint 404. Voucher admin hiện là read-only.
+- Widget chatbot đã là TSX typed, có trạng thái loading/error và giữ kết quả sản phẩm theo
+  từng lượt trả lời; phần màn hình lớn còn lại cần tách dần theo feature.
+- Database V2 đã chuẩn hóa BIGINT/DECIMAL/FK/index; migration dữ liệu production vẫn cần
+  initiative, backup và rehearsal riêng.

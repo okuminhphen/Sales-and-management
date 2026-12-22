@@ -39,7 +39,7 @@ Slug `happyshop` thuộc cửa hàng lịch sử, được migration 0008 tạo 
 
 ## Chạy lại trên môi trường phát triển
 
-Dùng một database MySQL 8.4 riêng đã tạo sẵn cho thử nghiệm, tài khoản có quyền trên database đó. Redis cần sẵn sàng cho luồng đăng nhập qua server đầy đủ. Kiểm tra host và port của môi trường riêng trước khi chạy. Từ root, với cấu hình kết nối test của bạn, đặt các biến sau trong terminal API.
+Dùng một database PostgreSQL 17 riêng, tên có hậu tố `_test`, đã tạo sẵn cho thử nghiệm, tài khoản có quyền trên database đó. Redis cần sẵn sàng cho luồng đăng nhập qua server đầy đủ. Kiểm tra host và port của môi trường riêng trước khi chạy. Từ root, với cấu hình kết nối test của bạn, đặt các biến sau trong terminal API.
 
 ```powershell
 $env:DATABASE_NAME = 'happyshop_studio_test'

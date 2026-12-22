@@ -51,7 +51,7 @@ describe("CustomerProfileV2Service", () => {
                 phone: "0912345678",
             },
         });
-        expect(repository.updateOwnProfile).toHaveBeenCalledWith({
+        expect(repository.updateOwnProfile).toHaveBeenCalledWith(customerContext, {
             accountId: customerContext.accountId,
             customerId: customerContext.customerId,
             username: "renamed-customer",

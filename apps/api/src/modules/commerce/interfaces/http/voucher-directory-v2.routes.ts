@@ -1,10 +1,16 @@
 import { Router } from "express";
-import type { VoucherDirectoryV2Service } from "../../application/voucher-directory-v2.service.js";
+import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
+import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
+import type { VoucherDirectoryResult, VoucherDirectoryV2Service } from "../../application/voucher-directory-v2.service.js";
 
-export const createVoucherDirectoryV2Router = (service: VoucherDirectoryV2Service): Router => {
+export const createVoucherDirectoryV2Router = (service: VoucherDirectoryV2Service, store: StoreScopeResolver): Router => {
     const router = Router();
     router.get("/voucher/read", async (_request, response) => {
-        const result = await service.listActiveOnline();
+        let scope: StoreScope | null = null;
+        try { scope = await store(); }
+        catch (error) { reportDependencyFailure("commerce.store-scope", error); }
+        const result: VoucherDirectoryResult = scope ? await service.listActiveOnline(scope)
+            : { kind: "voucher_directory_unavailable" };
         if (result.kind === "voucher_directory_unavailable") {
             response.status(503).json({ EM: "Voucher directory unavailable", EC: -1, DT: null });
             return;

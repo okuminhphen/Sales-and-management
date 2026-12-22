@@ -9,6 +9,7 @@ import type {
 import { SequelizeInventoryReservationV2Repository } from "../../inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { SequelizeVoucherTransitionV2Repository } from "./voucher-transition-v2.repository.js";
 import { hasUnresolvedVnPayFailure } from "../../payment/application/vnpay-payment-outcome.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = { branchId: unknown; status: string; fulfillmentStatus: string;
     fulfillmentType: string; discountAmount: string };
@@ -22,31 +23,31 @@ const reject = (kind: CancellationFailure["kind"]): never => { throw new Rejecte
 export class SequelizeOrderCancellationV2Repository implements OrderCancellationV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findBranch(orderId: EntityId): Promise<EntityId | null> {
+    async findBranch(scope: StoreScope, orderId: EntityId): Promise<EntityId | null> {
         const row = (await this.persistence.sequelize.query<{ branchId: unknown }>(
-            "SELECT fulfillment_branch_id AS \"branchId\" FROM orders WHERE id = ?",
-            { replacements: [orderId], type: QueryTypes.SELECT },
+            "SELECT fulfillment_branch_id AS \"branchId\" FROM orders WHERE id = ? AND store_id = ?",
+            { replacements: [orderId, scope.storeId], type: QueryTypes.SELECT },
         ))[0];
         return row ? serializeDatabaseEntityId(row.branchId) : null;
     }
 
-    async cancel(command: CancelOrderCommand): Promise<CancelOrderResult> {
+    async cancel(scope: StoreScope, command: CancelOrderCommand): Promise<CancelOrderResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.cancelLocked(command, transaction)));
+                this.cancelLocked(scope, command, transaction)));
         } catch (error) {
             if (error instanceof RejectedCancellation) return error.result;
             throw error;
         }
     }
 
-    private async cancelLocked(command: CancelOrderCommand, transaction: Transaction): Promise<CancelOrderResult> {
+    private async cancelLocked(scope: StoreScope, command: CancelOrderCommand, transaction: Transaction): Promise<CancelOrderResult> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
             `SELECT fulfillment_branch_id AS "branchId", status, fulfillment_status AS "fulfillmentStatus",
                     fulfillment_type AS "fulfillmentType", discount_amount AS "discountAmount"
-             FROM orders WHERE id = ? FOR UPDATE`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+             FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [command.orderId, scope.storeId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order || serializeDatabaseEntityId(order.branchId) !== command.branchId) {
             throw new Error("Order cancellation branch changed.");
@@ -103,7 +104,7 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
             { replacements: [command.actorAccountId, command.reason, command.orderId], transaction },
         );
         const voucher = await new SequelizeVoucherTransitionV2Repository(this.persistence, transaction)
-            .transition({ orderId: command.orderId, action: "release" });
+            .transition(scope, { orderId: command.orderId, action: "release" });
         if (voucher.kind === "redemption_not_found" && serializeMoney(order.discountAmount) !== "0.0000") {
             throw new Error("Discounted order has no voucher redemption.");
         }
@@ -113,22 +114,22 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
         const inventory = new SequelizeInventoryReservationV2Repository(this.persistence, transaction);
         for (const reservation of reservations) {
             if (reservation.status === "expired") continue;
-            const result = await inventory.releaseCancelledOrderReservation(serializeDatabaseEntityId(reservation.id));
+            const result = await inventory.releaseCancelledOrderReservation(scope, serializeDatabaseEntityId(reservation.id));
             if (result.kind === "payment_unresolved") reject("payment_unresolved");
             if (result.kind !== "released") throw new Error(`Reservation cancellation failed: ${result.kind}`);
         }
         await sql.query(
-            `INSERT INTO order_status_history (order_id, from_status, to_status,
+            `INSERT INTO order_status_history (store_id, order_id, from_status, to_status,
                 from_fulfillment_status, to_fulfillment_status, changed_by_account_id, note, changed_at)
-             VALUES (?, 'pending', 'cancelled', 'unfulfilled', 'cancelled', ?, ?, statement_timestamp())`,
-            { replacements: [command.orderId, command.actorAccountId, command.reason], transaction },
+             VALUES (?, ?, 'pending', 'cancelled', 'unfulfilled', 'cancelled', ?, ?, statement_timestamp())`,
+            { replacements: [scope.storeId, command.orderId, command.actorAccountId, command.reason], transaction },
         );
         await sql.query(
-            `INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
+            `INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
-             VALUES (?, 'commerce.order.cancelled', 'order', ?, ?, statement_timestamp(),
+             VALUES (?, ?, 'commerce.order.cancelled', 'order', ?, ?, statement_timestamp(),
                 statement_timestamp(), statement_timestamp())`,
-            { replacements: [randomUUID(), command.orderId,
+            { replacements: [scope.storeId, randomUUID(), command.orderId,
                 JSON.stringify({ orderId: command.orderId, branchId: command.branchId })], transaction },
         );
         return { kind: "cancelled", orderId: command.orderId };

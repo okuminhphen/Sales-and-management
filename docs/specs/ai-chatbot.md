@@ -13,7 +13,7 @@ phẩm có thật trong catalog; không bịa sản phẩm.
 ```text
 Web ─POST /api/v1/bot/chat─> API (validate, rate limit Redis, X-Request-ID, timeout)
      ─POST /chat─> AI FastAPI ─> Qdrant (semantic) + TF-IDF (lexical fallback)
-                               ─> đọc lại product từ MySQL ─> Gemini ─> trả lời + sản phẩm
+                               ─> đọc lại product từ PostgreSQL ─> Gemini ─> trả lời + sản phẩm
 ```
 
 ## 3. Luật nghiệp vụ
@@ -28,7 +28,7 @@ Web ─POST /api/v1/bot/chat─> API (validate, rate limit Redis, X-Request-ID, 
 - **BR-6** Gợi ý tương tự: `GET /product/recommend/:productId` (công khai). Cá nhân hóa:
   `GET /recommend-product` (đăng nhập), dùng tín hiệu xem/thích/giỏ/mua của account.
 - **BR-7** Index: API ghi outbox `catalog.product.*` → worker publish RabbitMQ → `ai-catalog-indexer`
-  upsert/delete vector Qdrant. Qdrant là read-model, dựng lại được từ MySQL bằng
+  upsert/delete vector Qdrant. Qdrant là read-model, dựng lại được từ PostgreSQL bằng
   `sales-ai-sync-catalog`.
 - **BR-8** Chat public rate limit `CHAT_RATE_LIMIT_MAX`/`CHAT_RATE_LIMIT_WINDOW_SECONDS`.
 
@@ -43,4 +43,4 @@ Web ─POST /api/v1/bot/chat─> API (validate, rate limit Redis, X-Request-ID, 
 
 - Mỗi request tải toàn bộ catalog và fit lại TF-IDF: ổn với vài nghìn sản phẩm, cần cache
   vectorizer khi catalog lớn.
-- AI dùng chung user MySQL với API; nên tách user chỉ-đọc.
+- AI dùng chung user PostgreSQL với API; nên tách user chỉ-đọc.

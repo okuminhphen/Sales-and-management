@@ -4,6 +4,7 @@ import {
     serializeDatabaseEntityId, serializeMoney, type EntityId, type Money,
 } from "../../../shared/contracts/database-scalars.js";
 import { calculateVoucherDiscountV2 } from "../application/voucher-pricing-v2.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = {
     id: unknown; customerId: unknown | null; branchId: unknown; channel: string;
@@ -30,7 +31,7 @@ export type VoucherClaimV2Result =
 export class SequelizeVoucherClaimV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction: Transaction) {}
 
-    async claim(input: { orderId: EntityId; code: string }): Promise<VoucherClaimV2Result> {
+    async claim(scope: StoreScope, input: { orderId: EntityId; code: string }): Promise<VoucherClaimV2Result> {
         if (typeof input.code !== "string" || input.code.length === 0 || input.code.length > 50
             || input.code.trim() !== input.code) return { kind: "voucher_not_eligible" };
         const sql = this.persistence.sequelize;
@@ -38,8 +39,8 @@ export class SequelizeVoucherClaimV2Repository {
             `SELECT id, customer_id AS "customerId", fulfillment_branch_id AS "branchId", channel,
                     status, fulfillment_status AS "fulfillmentStatus", currency,
                     subtotal_amount AS "subtotalAmount", discount_amount AS "discountAmount"
-             FROM orders WHERE id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
+             FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [input.orderId, scope.storeId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order || order.status !== "pending" || order.fulfillmentStatus !== "unfulfilled"
             || order.currency !== "VND") return { kind: "order_not_eligible" };
@@ -50,8 +51,8 @@ export class SequelizeVoucherClaimV2Repository {
                     usage_limit AS "usageLimit", per_customer_limit AS "perCustomerLimit",
                     applies_to_channel AS "appliesToChannel", branch_scope AS "branchScope", status,
                     (starts_at <= statement_timestamp() AND ends_at > statement_timestamp()) AS "inWindow"
-             FROM vouchers WHERE code = ? FOR UPDATE`,
-            { replacements: [input.code], transaction: this.transaction, type: QueryTypes.SELECT },
+             FROM vouchers WHERE code = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [input.code, scope.storeId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!voucher) return { kind: "voucher_not_eligible" };
         const voucherId = serializeDatabaseEntityId(voucher.id);
@@ -118,10 +119,10 @@ export class SequelizeVoucherClaimV2Repository {
             }
         }
         await sql.query(
-            `INSERT INTO voucher_redemptions (voucher_id, order_id, customer_id,
+            `INSERT INTO voucher_redemptions (store_id, voucher_id, order_id, customer_id,
                 voucher_code_snapshot, discount_amount, status, reserved_at)
-             VALUES (?, ?, ?, ?, ?, 'reserved', statement_timestamp())`,
-            { replacements: [voucherId, input.orderId, customerId, voucher.code, discountAmount],
+             VALUES (?, ?, ?, ?, ?, ?, 'reserved', statement_timestamp())`,
+            { replacements: [scope.storeId, voucherId, input.orderId, customerId, voucher.code, discountAmount],
                 transaction: this.transaction },
         );
         const created = (await sql.query<{ id: unknown }>(

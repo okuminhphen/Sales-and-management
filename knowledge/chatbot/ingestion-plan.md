@@ -4,7 +4,7 @@ Trạng thái: đề xuất, 2026-10-20. Chưa có thay đổi runtime.
 
 ## Tận dụng project hiện có
 
-`apps/ai-service/app/scripts/sync_catalog.py` và consumer catalog hiện đọc sản phẩm từ MySQL, tạo embedding rồi ghi Qdrant. `QdrantProductStore` đang lưu ID sản phẩm và trả danh sách ID; nó chưa có payload nội dung đoạn văn hoặc bộ lọc tài liệu. Không đưa tài liệu vào collection catalog vì consumer và search đang giả định point ID là ID sản phẩm.
+`apps/ai-service/app/scripts/sync_catalog.py` và consumer catalog hiện đọc sản phẩm từ PostgreSQL, tạo embedding rồi ghi Qdrant. `QdrantProductStore` đang lưu ID sản phẩm và trả danh sách ID; nó chưa có payload nội dung đoạn văn hoặc bộ lọc tài liệu. Không đưa tài liệu vào collection catalog vì consumer và search đang giả định point ID là ID sản phẩm.
 
 Có thể tái sử dụng adapter Gemini embedding. Với model `gemini-embedding-001` đang được cấu hình mặc định trong code, adapter đã phân biệt `RETRIEVAL_DOCUMENT` và `RETRIEVAL_QUERY`. Không cần đổi model để làm bản đầu. Cần lưu model, số chiều và phiên bản tiền xử lý; đổi không gian embedding phải dựng lại index tương ứng.
 

@@ -1,5 +1,6 @@
 import { isRetryableV2TransactionError } from "../../../database/v2/transaction-retry.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type ReserveOrderItemInput = { orderItemId: EntityId; idempotencyKey: string; expiresAt: Date };
 export type ReserveOrderItemResult =
@@ -7,7 +8,7 @@ export type ReserveOrderItemResult =
     | { kind: "order_item_not_reservable" | "insufficient_stock" | "already_reserved" | "idempotency_conflict" };
 
 export interface InventoryReservationV2Repository {
-    reserveOrderItem: (input: ReserveOrderItemInput) => Promise<ReserveOrderItemResult>;
+    reserveOrderItem: (scope: StoreScope, input: ReserveOrderItemInput) => Promise<ReserveOrderItemResult>;
 }
 
 export type InventoryReservationCommandResult = ReserveOrderItemResult
@@ -20,7 +21,7 @@ export class InventoryReservationV2Service {
         now?: () => Date;
     }) {}
 
-    async reserveOrderItem(input: { orderItemId: unknown; idempotencyKey: unknown; expiresAt: unknown }): Promise<InventoryReservationCommandResult> {
+    async reserveOrderItem(scope: StoreScope, input: { orderItemId: unknown; idempotencyKey: unknown; expiresAt: unknown }): Promise<InventoryReservationCommandResult> {
         let orderItemId: EntityId;
         try { orderItemId = serializeEntityId(input.orderItemId); }
         catch { return { kind: "invalid_reservation_input" }; }
@@ -33,7 +34,7 @@ export class InventoryReservationV2Service {
         const expiresAt = new Date(Math.floor(input.expiresAt.getTime() / 1000) * 1000);
         if (expiresAt.getTime() <= now.getTime()) return { kind: "invalid_reservation_input" };
         try {
-            return await this.dependencies.repository.reserveOrderItem({
+            return await this.dependencies.repository.reserveOrderItem(scope, {
                 orderItemId, idempotencyKey: input.idempotencyKey as string, expiresAt,
             });
         } catch (error) {

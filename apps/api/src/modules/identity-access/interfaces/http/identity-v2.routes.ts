@@ -4,10 +4,12 @@ import { rateLimit } from "../../../../middlewares/rateLimit.js";
 import { createV2HttpAudit, type V2HttpAuditWriter } from "../../../../observability/v2-http-audit.js";
 import { signV2AccessToken } from "../../../../security/v2-access-token.js";
 import { STORE_OWNER_ROLE, type V2AccessContext, type V2AccessContextReader } from "../../application/access-context.js";
-import type { CustomerAuthV2Service } from "../../application/customer-auth-v2.service.js";
+import type { CustomerAuthV2Service, CustomerRegistrationResult } from "../../application/customer-auth-v2.service.js";
 import type { BackofficeAuthV2Service } from "../../application/backoffice-auth-v2.service.js";
 import type { CustomerProfileV2Service } from "../../application/customer-profile-v2.service.js";
 import type { AccountPasswordV2Service } from "../../application/account-password-v2.service.js";
+import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
+import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
 import type { V2AuthenticatedRequest } from "./v2-auth.middleware.js";
 import { backofficeLoginV2Body, customerLoginV2Body, ownCustomerParamsV2,
     ownCustomerPatchV2, ownCustomerUpdateParamsV2, ownPasswordChangeV2,
@@ -31,6 +33,8 @@ export const createIdentityV2Routes = (dependencies: {
     profiles: CustomerProfileV2Service;
     passwords: AccountPasswordV2Service;
     contexts: V2AccessContextReader;
+    /** The shop customers sign up and in for. */
+    store: StoreScopeResolver;
     auth: RequestHandler;
     audit?: V2HttpAuditWriter;
     loginRateLimit?: RequestHandler;
@@ -41,10 +45,17 @@ export const createIdentityV2Routes = (dependencies: {
     const loginLimit = dependencies.loginRateLimit ?? rateLimit({ keyPrefix: "rate-limit:v2-auth:ip",
         maxRequests: 10, windowSeconds: 60, failClosed: true });
 
+    const shop = async (): Promise<StoreScope | null> => {
+        try { return await dependencies.store(); }
+        catch (error) { reportDependencyFailure("identity-access.store-scope", error); return null; }
+    };
+
     router.post("/register", createV2HttpAudit("auth.register", dependencies.audit), loginLimit,
         validateRequest({ body: createRegisterV2Body(dependencies.emailVerificationRequired !== false) }),
         async (request, response) => {
-            const result = await dependencies.customerAuth.register(request.body);
+            const scope = await shop();
+            const result: CustomerRegistrationResult = scope
+                ? await dependencies.customerAuth.register(scope, request.body) : { kind: "registration_unavailable" };
             switch (result.kind) {
                 case "registered":
                     response.locals.auditResourceId = result.accountId;
@@ -65,7 +76,9 @@ export const createIdentityV2Routes = (dependencies: {
     router.post("/login", loginLimit, ...(dependencies.loginRecaptcha ? [dependencies.loginRecaptcha] : []),
         validateRequest({ body: customerLoginV2Body }),
         async (request, response) => {
-            const result = await dependencies.customerAuth.login(request.body);
+            const scope = await shop();
+            if (!scope) { response.status(503).json(envelope("Authentication unavailable", -1, null)); return; }
+            const result = await dependencies.customerAuth.login(scope, request.body);
             if (result.kind === "invalid_credentials") {
                 response.status(401).json(envelope("Invalid credentials", 1, null)); return;
             }
@@ -73,7 +86,7 @@ export const createIdentityV2Routes = (dependencies: {
                 response.status(503).json(envelope("Authentication unavailable", -1, null)); return;
             }
             try {
-                const context = await dependencies.contexts.findActiveByAccountId(result.accountId);
+                const context = await dependencies.contexts.findActiveByAccountId(result.accountId, scope.storeId);
                 if (!context || context.customerId !== result.customerId) {
                     response.status(401).json(envelope("Invalid credentials", 1, null)); return;
                 }

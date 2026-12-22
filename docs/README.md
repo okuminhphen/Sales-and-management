@@ -1,12 +1,12 @@
 # Tài liệu HappyShop
 
-Cập nhật: 2026-12-19. Đây là điểm vào duy nhất cho mọi tài liệu của dự án. Tài liệu sống
+Cập nhật: 2026-12-22. Đây là điểm vào duy nhất cho mọi tài liệu của dự án. Tài liệu sống
 (phản ánh hệ thống hiện tại) nằm ở các thư mục chính; báo cáo có ngày đã hoàn thành nằm
 trong `archive/`.
 
 ## HappyShop Platform đang phát triển
 
-Xem [kết quả review](platform/review-2026-12-19.md) và [bản Studio nháp riêng tư](platform/studio-m1a.md) đã kiểm thử trên MySQL tạm.
+Xem [kết quả review](platform/review-2026-12-19.md) và [bản Studio nháp riêng tư](platform/studio-m1a.md) đã kiểm thử trên database tạm.
 
 [HappyShop Platform](platform/README.md) đề xuất nhiều shop độc lập, ba giải pháp chuyên ngành, cửa hàng tổng hợp
 và agent hỗ trợ dựng trang. Xem [landing độc lập](../apps/landing/index.html),
@@ -16,6 +16,8 @@ và agent hỗ trợ dựng trang. Xem [landing độc lập](../apps/landing/in
 Các phần bên dưới tiếp tục mô tả hệ thống hiện tại.
 
 ## Thứ tự đọc cho người mới
+
+Làm theo [onboarding](process/onboarding.md) để vừa chạy vừa đọc. Chỉ đọc thì theo thứ tự này:
 
 1. [Product brief](product/brief.md): sản phẩm là gì, cho ai, vì sao.
 2. [PRD](product/prd.md): phạm vi, tính năng, ưu tiên, yêu cầu phi chức năng.
@@ -36,9 +38,11 @@ Các phần bên dưới tiếp tục mô tả hệ thống hiện tại.
 | [`adr/`](adr/) | Architecture Decision Record: quyết định quan trọng và lý do | Tech lead, reviewer |
 | [`design/`](design/) | Design system, checklist responsive, ghi chú migration UI | Dev FE, designer |
 | [`ai/`](ai/) | Contract và nhật ký kỹ thuật của chatbot agent | Dev AI |
-| [`operations/`](operations/) | Triển khai, runbook sự cố | DevOps, on-call |
-| [`quality/`](quality/) | Chiến lược kiểm thử, bảo mật, báo cáo review code | Dev, QA |
-| [`process/`](process/) | Git flow, Definition of Done, quy ước tài liệu | Cả team |
+| [`operations/`](operations/) | [Cấu hình](operations/configuration.md), [triển khai](operations/deployment.md), [runbook](operations/runbook.md), [xử lý sự cố](operations/incident-response.md) | DevOps, on-call |
+| [`quality/`](quality/) | Chiến lược kiểm thử, bảo mật, [dữ liệu cá nhân](quality/data-privacy.md), báo cáo review code | Dev, QA |
+| [`process/`](process/) | [Onboarding](process/onboarding.md), [chạy local](process/local-development.md), [đóng góp](process/contributing.md), [Spec Kit](process/spec-kit.md), [release](process/release.md) | Cả team |
+| [`../specs/`](../specs/) | Spec, plan và tasks của từng lần thay đổi | Dev, reviewer |
+| [`../.specify/memory/constitution.md`](../.specify/memory/constitution.md) | Nguyên tắc bắt buộc | Cả team |
 | [`archive/`](archive/) | Báo cáo audit/validation có ngày, chỉ để tra cứu lịch sử | Khi cần truy vết |
 
 > `docs/database-v2/` giữ nguyên đường dẫn vì runtime API, migration runner và
@@ -61,7 +65,12 @@ Các phần bên dưới tiếp tục mô tả hệ thống hiện tại.
 | Security | Mô hình đe dọa, kiểm soát, checklist release | Có |
 | Deployment + runbook | Triển khai, rollback, xử lý sự cố | Có |
 | Contributing/DoD | Quy trình làm việc của team | Có |
-| Changelog/Release notes | Lịch sử phát hành | Chưa có: tạo khi có tag `v*` đầu tiên |
+| Constitution + Spec Kit | Nguyên tắc và cách đi từ spec tới code | Có |
+| Onboarding | Người mới chạy được và mở PR đầu tiên | Có |
+| Xử lý sự cố | Phân mức, vai trò, mẫu postmortem | Có quy trình; chưa có lịch trực và kênh liên lạc |
+| Dữ liệu cá nhân | Lưu gì, gửi cho ai | Có kiểm kê; chưa có thời hạn lưu và cách xóa |
+| Release + Changelog | Cách phát hành và lịch sử thay đổi | Có; chưa có tag `v*` nào |
+| Giấy phép | Ai được dùng mã nguồn | Chưa có: chủ repository quyết định |
 
 ## Quy ước viết tài liệu
 
@@ -69,5 +78,6 @@ Các phần bên dưới tiếp tục mô tả hệ thống hiện tại.
 - Mỗi tài liệu sống ghi ngày cập nhật ở đầu. Khi code đổi hành vi, sửa spec trong cùng PR.
 - Spec mới copy từ [mẫu spec](specs/README.md#mẫu-spec). Quyết định kiến trúc mới viết ADR
   đánh số tiếp theo trong `adr/`.
+- Chạy `npm run docs:check` để tìm liên kết hỏng. CI chạy cùng lệnh này.
 - Báo cáo audit/validation có ngày đặt vào `archive/<chủ-đề>/` sau khi xong việc; không
   để lẫn với tài liệu sống.

@@ -10,6 +10,7 @@ import type {
 import type { ReservationConfirmationOutcome } from "../application/inventory-reservation-confirmation-v2.service.js";
 import type { ReservationReleaseOutcome } from "../application/inventory-reservation-release-v2.service.js";
 import type { ReservationConsumeOutcome } from "../application/inventory-reservation-consume-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderItemRow = { orderId: unknown; variantId: unknown; quantity: unknown };
 type OrderRow = { branchId: unknown; status: string; fulfillmentStatus: string };
@@ -30,13 +31,13 @@ const nonnegativeInt = (value: unknown): number | null => {
 export class SequelizeInventoryReservationV2Repository implements InventoryReservationV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction?: Transaction) {}
 
-    private async findOrderReservationIdentity(reservationId: string, transaction: Transaction): Promise<ReservationIdentity | null> {
+    private async findOrderReservationIdentity(scope: StoreScope, reservationId: string, transaction: Transaction): Promise<ReservationIdentity | null> {
         // Source FKs cannot be changed by these flows. Discover them before
         // locking so every transition starts with the order row.
         const rows = await this.persistence.sequelize.query<{ orderId: unknown; inventoryId: unknown; orderItemId: unknown }>(
             `SELECT oi.order_id AS "orderId", r.inventory_id AS "inventoryId", r.order_item_id AS "orderItemId"
-             FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id WHERE r.id = ?`,
-            { replacements: [reservationId], transaction, type: QueryTypes.SELECT },
+             FROM inventory_reservations r JOIN order_items oi ON oi.id = r.order_item_id WHERE r.id = ? AND r.store_id = ?`,
+            { replacements: [reservationId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const row = rows[0];
         return row ? { orderId: serializeDatabaseEntityId(row.orderId), inventoryId: serializeDatabaseEntityId(row.inventoryId),
@@ -57,15 +58,15 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         }
     }
 
-    async reserveOrderItem(input: ReserveOrderItemInput): Promise<ReserveOrderItemResult> {
+    async reserveOrderItem(scope: StoreScope, input: ReserveOrderItemInput): Promise<ReserveOrderItemResult> {
         try {
             // Checkout injects its existing transaction: creating the order and
             // its hold must commit or roll back together. Standalone callers
             // get a private transaction. Retry the whole checkout, not this
             // sub-operation, when a scoped transaction hits a deadlock.
             return this.transaction
-                ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, (savepoint) => this.reserveLocked(input, savepoint))
-                : await retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.reserveLocked(input, transaction)));
+                ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, (savepoint) => this.reserveLocked(scope, input, savepoint))
+                : await retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.reserveLocked(scope, input, transaction)));
         } catch (error) {
             const code = (error as { parent?: { code?: string } })?.parent?.code;
             if (code === "23505") return { kind: "idempotency_conflict" };
@@ -74,13 +75,13 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
     }
 
     /** Called in the same transaction that confirms payment/COD order state. */
-    async confirmOrderReservation(reservationId: string): Promise<ReservationConfirmationOutcome> {
-        const work = (transaction: Transaction) => this.confirmLocked(reservationId, transaction);
+    async confirmOrderReservation(scope: StoreScope, reservationId: string): Promise<ReservationConfirmationOutcome> {
+        const work = (transaction: Transaction) => this.confirmLocked(scope, reservationId, transaction);
         return this.transaction ? work(this.transaction) : this.persistence.inTransaction(work);
     }
 
-    private async confirmLocked(reservationId: string, transaction: Transaction): Promise<ReservationConfirmationOutcome> {
-        const identity = await this.findOrderReservationIdentity(reservationId, transaction);
+    private async confirmLocked(scope: StoreScope, reservationId: string, transaction: Transaction): Promise<ReservationConfirmationOutcome> {
+        const identity = await this.findOrderReservationIdentity(scope, reservationId, transaction);
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
         const orders = await this.persistence.sequelize.query<{ branchId: unknown; status: string; totalAmount: string }>(
@@ -138,13 +139,13 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
     }
 
     /** Release only after cancellation, while no payment attempt can still succeed. */
-    async releaseCancelledOrderReservation(reservationId: string): Promise<ReservationReleaseOutcome> {
-        const work = (transaction: Transaction) => this.releaseCancelledLocked(reservationId, transaction);
+    async releaseCancelledOrderReservation(scope: StoreScope, reservationId: string): Promise<ReservationReleaseOutcome> {
+        const work = (transaction: Transaction) => this.releaseCancelledLocked(scope, reservationId, transaction);
         return this.transaction ? work(this.transaction) : this.persistence.inTransaction(work);
     }
 
-    private async releaseCancelledLocked(reservationId: string, transaction: Transaction): Promise<ReservationReleaseOutcome> {
-        const identity = await this.findOrderReservationIdentity(reservationId, transaction);
+    private async releaseCancelledLocked(scope: StoreScope, reservationId: string, transaction: Transaction): Promise<ReservationReleaseOutcome> {
+        const identity = await this.findOrderReservationIdentity(scope, reservationId, transaction);
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
         const orders = await this.persistence.sequelize.query<{ branchId: unknown; status: string; fulfillmentStatus: string }>(
@@ -192,9 +193,9 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
     }
 
     /** Handover primitive: caller owns the order/payment/fulfillment transaction. */
-    async consumeOrderReservation(reservationId: string, operationKey: string, actorAccountId: string | null = null): Promise<ReservationConsumeOutcome> {
+    async consumeOrderReservation(scope: StoreScope, reservationId: string, operationKey: string, actorAccountId: string | null = null): Promise<ReservationConsumeOutcome> {
         if (!/^[A-Za-z0-9._:-]{1,191}$/.test(operationKey)) throw new TypeError("Invalid inventory operation key.");
-        const work = (transaction: Transaction) => this.consumeLocked(reservationId, operationKey, actorAccountId, transaction);
+        const work = (transaction: Transaction) => this.consumeLocked(scope, reservationId, operationKey, actorAccountId, transaction);
         try {
             return this.transaction
                 ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, work)
@@ -206,9 +207,9 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         }
     }
 
-    private async consumeLocked(reservationId: string, operationKey: string, actorAccountId: string | null,
+    private async consumeLocked(scope: StoreScope, reservationId: string, operationKey: string, actorAccountId: string | null,
         transaction: Transaction): Promise<ReservationConsumeOutcome> {
-        const identity = await this.findOrderReservationIdentity(reservationId, transaction);
+        const identity = await this.findOrderReservationIdentity(scope, reservationId, transaction);
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
         const orders = await this.persistence.sequelize.query<OrderRow>(
@@ -243,8 +244,8 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         const movements = await this.persistence.sequelize.query<{
             orderItemId: unknown; branchId: unknown; variantId: unknown; quantityDelta: unknown; balanceAfter: unknown;
         }>(
-            "SELECT order_item_id AS \"orderItemId\", branch_id AS \"branchId\", product_variant_id AS \"variantId\", quantity_delta AS \"quantityDelta\", balance_after AS \"balanceAfter\" FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE",
-            { replacements: [operationKey], transaction, type: QueryTypes.SELECT },
+            "SELECT order_item_id AS \"orderItemId\", branch_id AS \"branchId\", product_variant_id AS \"variantId\", quantity_delta AS \"quantityDelta\", balance_after AS \"balanceAfter\" FROM inventory_movements WHERE idempotency_key = ? AND store_id = ? FOR UPDATE",
+            { replacements: [operationKey, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         if (movements[0]) {
             const movement = movements[0];
@@ -278,18 +279,18 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
             { replacements: [reservationId], transaction },
         );
         await this.persistence.sequelize.query(
-            "INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after, order_item_id, reason, reference_type, reference_id, idempotency_key, created_by_account_id, occurred_at, created_at) VALUES (?, ?, ?, ?, ?, 'order_handover', 'order', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
-            { replacements: [order.branchId, item.variantId, -itemQuantity, balanceAfter, orderItemId,
+            "INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after, order_item_id, reason, reference_type, reference_id, idempotency_key, created_by_account_id, occurred_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'order_handover', 'order', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+            { replacements: [scope.storeId, order.branchId, item.variantId, -itemQuantity, balanceAfter, orderItemId,
                 orderId, operationKey, actorAccountId], transaction, type: QueryTypes.INSERT },
         );
         return { kind: "consumed", balanceAfter };
     }
 
-    private async reserveLocked(input: ReserveOrderItemInput, transaction: Transaction): Promise<ReserveOrderItemResult> {
+    private async reserveLocked(scope: StoreScope, input: ReserveOrderItemInput, transaction: Transaction): Promise<ReserveOrderItemResult> {
         // order_id is immutable; discover it before taking locks so order is always first.
         const identity = await this.persistence.sequelize.query<{ orderId: unknown }>(
-            "SELECT order_id AS \"orderId\" FROM order_items WHERE id = ?",
-            { replacements: [input.orderItemId], transaction, type: QueryTypes.SELECT },
+            "SELECT order_id AS \"orderId\" FROM order_items WHERE id = ? AND store_id = ?",
+            { replacements: [input.orderItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         if (!identity[0]) return { kind: "order_item_not_reservable" };
         const orderId = serializeDatabaseEntityId(identity[0].orderId);
@@ -322,8 +323,8 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (stock === null) throw new Error("Invalid stock in database.");
 
         const existing = await this.persistence.sequelize.query<HoldRow>(
-            "SELECT id, inventory_id AS \"inventoryId\", order_item_id AS \"orderItemId\", quantity, status, CAST(EXTRACT(EPOCH FROM expires_at) AS BIGINT) AS \"expiresAtEpoch\" FROM inventory_reservations WHERE idempotency_key = ? FOR UPDATE",
-            { replacements: [input.idempotencyKey], transaction, type: QueryTypes.SELECT },
+            "SELECT id, inventory_id AS \"inventoryId\", order_item_id AS \"orderItemId\", quantity, status, CAST(EXTRACT(EPOCH FROM expires_at) AS BIGINT) AS \"expiresAtEpoch\" FROM inventory_reservations WHERE idempotency_key = ? AND store_id = ? FOR UPDATE",
+            { replacements: [input.idempotencyKey, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         if (existing[0]) {
             const hold = existing[0];
@@ -355,8 +356,8 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         if (reserved > stock) throw new Error("Invalid active reservation total in database.");
         if (quantity > stock - reserved) return { kind: "insufficient_stock" };
         const id = insertedId(await this.persistence.sequelize.query(
-            "INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at) VALUES (?, ?, ?, 'active', to_timestamp(?), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id",
-            { replacements: [inventoryId, input.orderItemId, quantity, input.expiresAt.getTime() / 1000, input.idempotencyKey], transaction, type: QueryTypes.INSERT },
+            "INSERT INTO inventory_reservations (store_id, inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', to_timestamp(?), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id",
+            { replacements: [scope.storeId, inventoryId, input.orderItemId, quantity, input.expiresAt.getTime() / 1000, input.idempotencyKey], transaction, type: QueryTypes.INSERT },
         ));
         return { kind: "reserved", reservationId: serializeDatabaseEntityId(id), quantity };
     }

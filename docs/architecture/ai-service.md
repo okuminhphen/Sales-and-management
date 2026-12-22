@@ -32,3 +32,13 @@ app/
 | Không có xác thực service-to-service, dựa vào network private | Thêm header token nội bộ (`AI_INTERNAL_TOKEN`) API gửi, AI kiểm tra |
 | Mỗi request tải toàn bộ catalog + fit TF-IDF | Cache vectorizer/ma trận, làm mới theo event catalog hoặc TTL |
 | `database_user` mặc định `postgres` | Bỏ mặc định, bắt buộc cấu hình ở production |
+
+## Luồng RAG catalog
+
+Mỗi sản phẩm ngắn được index thành một vector với `name + category + description`; không
+chunk máy móc theo từng đoạn. Khi chat, AI kết hợp thứ hạng semantic Qdrant và lexical
+TF-IDF (fallback khi Qdrant/embedding lỗi), đọc lại product từ PostgreSQL, rồi chỉ đưa tối đa
+`RAG_PRODUCT_LIMIT` product và `RAG_DESCRIPTION_CHAR_LIMIT` ký tự mô tả/product vào Gemini.
+Client có thể gửi tối đa 6 lượt lịch sử `{ role: "user" | "assistant", content }`; API
+validate trước khi chuyển tiếp. `app/application/chunking.py` chỉ dành cho FAQ, policy hoặc
+tài liệu dài khi được bổ sung sau này.

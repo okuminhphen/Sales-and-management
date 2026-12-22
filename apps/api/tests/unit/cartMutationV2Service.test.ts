@@ -13,7 +13,7 @@ describe("CartMutationV2Service", () => {
 
         await expect(service.add(customer, { productVariantId: "0007", quantity: 3 }))
             .resolves.toEqual({ kind: "added", quantity: 3 });
-        expect(add).toHaveBeenCalledWith("42", "7", 3);
+        expect(add).toHaveBeenCalledWith(customer, "42", "7", 3);
     });
 
     it("rejects non-customer contexts and invalid IDs/quantities without a write", async () => {
@@ -57,7 +57,7 @@ describe("CartMutationV2Service", () => {
         const service = new CartMutationV2Service({ repository: { add: vi.fn(), remove, update: vi.fn() } });
         await expect(service.remove(customer, { cartItemId: "0009" }))
             .resolves.toEqual({ kind: "removed" });
-        expect(remove).toHaveBeenCalledWith("42", "9");
+        expect(remove).toHaveBeenCalledWith(customer, "42", "9");
         await expect(service.remove(customer, { cartItemId: 9 }))
             .resolves.toEqual({ kind: "invalid_cart_item" });
         await expect(service.remove({ ...customer, customerId: null }, { cartItemId: "9" }))
@@ -80,7 +80,7 @@ describe("CartMutationV2Service", () => {
         });
         await expect(service.update(customer, { cartItemId: "0009", quantity: 4 }))
             .resolves.toEqual({ kind: "updated", quantity: 4 });
-        expect(update).toHaveBeenCalledWith("42", "9", 4);
+        expect(update).toHaveBeenCalledWith(customer, "42", "9", 4);
         await expect(service.update(customer, { cartItemId: 9, quantity: 4 }))
             .resolves.toEqual({ kind: "invalid_cart_item" });
         await expect(service.update(customer, { cartItemId: "9", quantity: 0 }))

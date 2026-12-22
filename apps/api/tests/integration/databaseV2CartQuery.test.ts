@@ -10,6 +10,9 @@ import { SequelizeCartVariantV2Resolver } from "../../src/modules/commerce/persi
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", () => {
@@ -120,9 +123,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         expect(result.page.items.some((item) => item.quantity === 9)).toBe(false);
 
         const resolver = new SequelizeCartVariantV2Resolver(createSalesV2Persistence(sequelize));
-        await expect(resolver.findActiveId(serializeEntityId(product[0]!.id), serializeEntityId(activeSizeId)))
+        await expect(resolver.findActiveId(happyshop, serializeEntityId(product[0]!.id), serializeEntityId(activeSizeId)))
             .resolves.toBe(activeVariantId);
-        await expect(resolver.findActiveId(serializeEntityId(product[0]!.id), serializeEntityId(inactiveSizeId)))
+        await expect(resolver.findActiveId(happyshop, serializeEntityId(product[0]!.id), serializeEntityId(inactiveSizeId)))
             .resolves.toBeNull();
     });
 });

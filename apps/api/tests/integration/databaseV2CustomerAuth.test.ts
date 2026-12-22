@@ -12,6 +12,9 @@ import {
 } from "../../src/modules/identity-access/application/customer-auth-v2.service.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
     email: "database-v2-customer-auth-admin@example.test",
@@ -57,7 +60,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on Pos
         const email = `v2-customer-${unique}@example.test`;
         const phone = `09${unique.replace(/\D/g, "").slice(0, 8)}`;
 
-        const registration = await service.register({
+        const registration = await service.register(happyshop, {
             email,
             phone,
             username: `customer-${unique.slice(0, 8)}`,
@@ -84,7 +87,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on Pos
         expect(assignments).toHaveLength(1);
         expect(assignments[0]!.total).toBe("1");
 
-        await expect(service.login({ emailOrPhone: email.toUpperCase(), password: "customer-password-123" }))
+        await expect(service.login(happyshop, { emailOrPhone: email.toUpperCase(), password: "customer-password-123" }))
             .resolves.toMatchObject({
                 kind: "authenticated",
                 accountId: registration.accountId,
@@ -92,10 +95,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on Pos
                 email,
                 role: { code: "CUSTOMER" },
             });
-        await expect(service.login({ emailOrPhone: phone, password: "customer-password-123" }))
+        await expect(service.login(happyshop, { emailOrPhone: phone, password: "customer-password-123" }))
             .resolves.toMatchObject({ kind: "authenticated", accountId: registration.accountId });
 
-        const secondRegistration = await service.register({
+        const secondRegistration = await service.register(happyshop, {
             email: `v2-second-${unique}@example.test`,
             phone,
             username: `second-${unique.slice(0, 8)}`,
@@ -103,7 +106,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on Pos
             emailVerificationToken: crypto.randomUUID(),
         });
         expect(secondRegistration.kind).toBe("registered");
-        await expect(service.login({ emailOrPhone: phone, password: "customer-password-123" }))
+        await expect(service.login(happyshop, { emailOrPhone: phone, password: "customer-password-123" }))
             .resolves.toEqual({ kind: "invalid_credentials" });
     });
 
@@ -115,7 +118,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer authentication on Pos
             passwordHasher: bcryptPasswordHasher,
         });
         const unique = crypto.randomUUID();
-        const registrations = await Promise.all(["1", "2"].map((suffix) => service.register({
+        const registrations = await Promise.all(["1", "2"].map((suffix) => service.register(happyshop, {
             email: `v2-concurrent-customer-${suffix}-${unique}@example.test`,
             phone: `06${unique.replace(/\D/g, "").slice(0, 7)}${suffix}`,
             username: `concurrent-${suffix}-${unique.slice(0, 8)}`,

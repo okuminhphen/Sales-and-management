@@ -12,6 +12,7 @@ import type {
     OrderCheckoutV2Repository, OnlinePickupCheckoutResult, PreparedOnlinePickupCheckout,
 } from "../application/order-checkout-v2.service.js";
 import { SequelizeVoucherClaimV2Repository } from "./voucher-claim-v2.repository.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type ExistingOrder = {
     id: unknown; checkoutKey: string; accountId: unknown; customerId: unknown; branchId: unknown;
@@ -38,30 +39,30 @@ const sameId = (actual: unknown, expected: EntityId): boolean =>
 export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async checkoutOnlinePickup(input: PreparedOnlinePickupCheckout): Promise<OnlinePickupCheckoutResult> {
-        const existing = await this.replay(input);
+    async checkoutOnlinePickup(scope: StoreScope, input: PreparedOnlinePickupCheckout): Promise<OnlinePickupCheckoutResult> {
+        const existing = await this.replay(scope, input);
         if (existing) return existing;
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.createLocked(input, transaction)));
+                this.createLocked(scope, input, transaction)));
         } catch (error) {
             if (error instanceof RejectedCheckout) return error.result;
             if ((error as { parent?: { code?: string } })?.parent?.code === "23505") {
-                const winner = await this.replay(input);
+                const winner = await this.replay(scope, input);
                 if (winner) return winner;
             }
             throw error;
         }
     }
 
-    private async replay(input: PreparedOnlinePickupCheckout): Promise<OnlinePickupCheckoutResult | null> {
+    private async replay(scope: StoreScope, input: PreparedOnlinePickupCheckout): Promise<OnlinePickupCheckoutResult | null> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<ExistingOrder>(
             `SELECT id, checkout_key AS "checkoutKey", created_by_account_id AS "accountId", customer_id AS "customerId",
                     fulfillment_branch_id AS "branchId", channel, fulfillment_type AS "fulfillmentType",
                     customer_name AS "recipientName", customer_phone AS "recipientPhone"
-             FROM orders WHERE checkout_key = ?`,
-            { replacements: [input.checkoutKey], type: QueryTypes.SELECT },
+             FROM orders WHERE checkout_key = ? AND store_id = ?`,
+            { replacements: [input.checkoutKey, scope.storeId], type: QueryTypes.SELECT },
         ))[0];
         if (!order) return null;
         const conflict = { kind: "idempotency_conflict" } as const;
@@ -86,16 +87,16 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         return { kind: "replayed", orderId };
     }
 
-    private async createLocked(input: PreparedOnlinePickupCheckout, transaction: Transaction): Promise<OnlinePickupCheckoutResult> {
+    private async createLocked(scope: StoreScope, input: PreparedOnlinePickupCheckout, transaction: Transaction): Promise<OnlinePickupCheckoutResult> {
         const sql = this.persistence.sequelize;
         const customer = await sql.query<{ id: unknown }>(
             `SELECT c.id FROM customers c JOIN accounts a ON a.id = c.account_id
-             WHERE c.id = ? AND a.id = ? AND c.status = 'active' AND a.status = 'active' FOR UPDATE`,
-            { replacements: [input.customerId, input.accountId], transaction, type: QueryTypes.SELECT },
+             WHERE c.id = ? AND c.store_id = ? AND a.id = ? AND c.status = 'active' AND a.status = 'active' FOR UPDATE`,
+            { replacements: [input.customerId, scope.storeId, input.accountId], transaction, type: QueryTypes.SELECT },
         );
         if (!customer[0]) return { kind: "checkout_unavailable" };
-        const branch = await sql.query<{ id: unknown }>("SELECT id FROM branches WHERE id = ?",
-            { replacements: [input.branchId], transaction, type: QueryTypes.SELECT });
+        const branch = await sql.query<{ id: unknown }>("SELECT id FROM branches WHERE id = ? AND store_id = ?",
+            { replacements: [input.branchId, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (!branch[0]) reject("branch_unavailable");
 
         const placeholders = input.items.map(() => "?").join(", ");
@@ -104,8 +105,8 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
                     s.name AS "sizeName", p.base_price AS "basePrice", CAST(p.images AS TEXT) AS "imagesText"
              FROM product_variants pv JOIN products p ON p.id = pv.product_id
              JOIN sizes s ON s.id = pv.size_id
-             WHERE pv.id IN (${placeholders}) AND pv.status = 'active' AND p.status = 'active'`,
-            { replacements: input.items.map((item) => item.variantId), transaction, type: QueryTypes.SELECT },
+             WHERE pv.id IN (${placeholders}) AND pv.store_id = ? AND pv.status = 'active' AND p.status = 'active'`,
+            { replacements: [...input.items.map((item) => item.variantId), scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         if (products.length !== input.items.length) reject("product_unavailable");
         const byVariant = new Map(products.map((product) => [serializeDatabaseEntityId(product.variantId), product]));
@@ -117,8 +118,8 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         if (input.voucherCode !== null) {
             const voucher = (await sql.query<VoucherQuote>(
                 `SELECT discount_type AS "discountType", discount_value AS "discountValue",
-                        max_discount_amount AS "maxDiscountAmount" FROM vouchers WHERE code = ?`,
-                { replacements: [input.voucherCode], transaction, type: QueryTypes.SELECT },
+                        max_discount_amount AS "maxDiscountAmount" FROM vouchers WHERE code = ? AND store_id = ?`,
+                { replacements: [input.voucherCode, scope.storeId], transaction, type: QueryTypes.SELECT },
             ))[0];
             if (!voucher) reject("voucher_not_eligible");
             try { discount = calculateVoucherDiscountV2({ subtotal: gross.subtotalAmount, ...voucher }); }
@@ -127,13 +128,13 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         const amounts = allocateOrderDiscountV2(priced, discount);
         const code = `O-${randomUUID()}`;
         const createdId = insertedId(await sql.query(
-            `INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id,
+            `INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id,
                 created_by_account_id, channel, fulfillment_type, fulfillment_status, status,
                 currency, subtotal_amount, discount_amount, shipping_fee, total_amount,
                 customer_name, customer_phone, placed_at, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, 'online', 'store_pickup', 'unfulfilled', 'pending',
+             VALUES (?, ?, ?, ?, ?, ?, 'online', 'store_pickup', 'unfulfilled', 'pending',
                 'VND', ?, ?, '0.0000', ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp()) RETURNING id`,
-            { replacements: [code, input.checkoutKey, input.customerId, input.branchId, input.accountId,
+            { replacements: [scope.storeId, code, input.checkoutKey, input.customerId, input.branchId, input.accountId,
                 amounts.subtotalAmount, amounts.discountAmount, amounts.totalAmount,
                 input.recipientName, input.recipientPhone], transaction, type: QueryTypes.INSERT },
         ));
@@ -142,11 +143,11 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         for (const [index, item] of input.items.entries()) {
             const product = ordered[index]!;
             const itemId = insertedId(await sql.query(
-                `INSERT INTO order_items (order_id, product_id, product_variant_id, sku_snapshot,
+                `INSERT INTO order_items (store_id, order_id, product_id, product_variant_id, sku_snapshot,
                     product_name_snapshot, size_name_snapshot, image_snapshot, unit_price,
                     discount_amount, quantity, line_total, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, statement_timestamp()) RETURNING id`,
-                { replacements: [orderId, product.productId, item.variantId, product.sku,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, statement_timestamp()) RETURNING id`,
+                { replacements: [scope.storeId, orderId, product.productId, item.variantId, product.sku,
                     // A JSON document is one SQL scalar, not an expanded array replacement.
                     product.productName, product.sizeName, product.imagesText,
                     roundCatalogUnitPriceV2(product.basePrice), amounts.lines[index]!.discountAmount,
@@ -155,14 +156,14 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             itemIds.set(item.variantId, serializeDatabaseEntityId(itemId));
         }
         await sql.query(
-            `INSERT INTO order_status_history (order_id, from_status, to_status,
+            `INSERT INTO order_status_history (store_id, order_id, from_status, to_status,
                 from_fulfillment_status, to_fulfillment_status, changed_by_account_id, changed_at)
-             VALUES (?, NULL, 'pending', NULL, 'unfulfilled', ?, statement_timestamp())`,
-            { replacements: [orderId, input.accountId], transaction },
+             VALUES (?, ?, NULL, 'pending', NULL, 'unfulfilled', ?, statement_timestamp())`,
+            { replacements: [scope.storeId, orderId, input.accountId], transaction },
         );
         if (input.voucherCode !== null) {
             const claim = await new SequelizeVoucherClaimV2Repository(this.persistence, transaction)
-                .claim({ orderId, code: input.voucherCode });
+                .claim(scope, { orderId, code: input.voucherCode });
             if ("discountAmount" in claim && claim.kind === "claimed") {
                 if (claim.discountAmount !== serializeMoney(discount)) throw new Error("Voucher discount drift.");
             } else reject("voucher_not_eligible");
@@ -183,18 +184,18 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             const variantId = serializeDatabaseEntityId(inventory.variantId);
             const itemId = itemIds.get(variantId);
             if (!itemId) throw new Error("Inventory variant does not match checkout item.");
-            const hold = await reservation.reserveOrderItem({ orderItemId: itemId,
+            const hold = await reservation.reserveOrderItem(scope, { orderItemId: itemId,
                 idempotencyKey: `${input.checkoutKey}:item:${itemId}`, expiresAt: input.expiresAt });
             if (hold.kind === "insufficient_stock") reject("insufficient_stock");
             if (hold.kind !== "reserved") throw new Error(`Checkout hold failed: ${hold.kind}`);
         }
         await this.consumePurchasedCartItems(input, transaction);
         await sql.query(
-            `INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
+            `INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
-             VALUES (?, 'commerce.order.created', 'order', ?, ?, statement_timestamp(),
+             VALUES (?, ?, 'commerce.order.created', 'order', ?, ?, statement_timestamp(),
                 statement_timestamp(), statement_timestamp())`,
-            { replacements: [randomUUID(), orderId, JSON.stringify({ orderId, customerId: input.customerId,
+            { replacements: [scope.storeId, randomUUID(), orderId, JSON.stringify({ orderId, customerId: input.customerId,
                 branchId: input.branchId, channel: "online", fulfillmentType: "store_pickup" })], transaction },
         );
         return { kind: "created", orderId };

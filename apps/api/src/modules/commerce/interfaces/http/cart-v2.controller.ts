@@ -48,7 +48,7 @@ export const createCartV2Controller = (dependencies: {
             let variantId;
             try {
                 variantId = await dependencies.variants.findActiveId(
-                    serializeEntityId(request.body.id), serializeEntityId(request.body.sizeId),
+                    context, serializeEntityId(request.body.id), serializeEntityId(request.body.sizeId),
                 );
             } catch {
                 response.status(503).json({ EM: "Cart service unavailable", EC: -1, DT: null }); return;

@@ -14,6 +14,9 @@ import { canAccessBranch } from "../../src/modules/identity-access/application/a
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
     email: "database-v2-access-context-admin@example.test",
@@ -56,7 +59,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 access context on PostgreSQL",
             passwordHasher: bcryptPasswordHasher,
         });
         const unique = crypto.randomUUID();
-        const registration = await customerAuth.register({
+        const registration = await customerAuth.register(happyshop, {
             email: `access-context-${unique}@example.test`,
             phone: `08${unique.replace(/\D/g, "").slice(0, 8)}`,
             username: `access-${unique.slice(0, 8)}`,
@@ -97,7 +100,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 access context on PostgreSQL",
         const persistence = createSalesV2Persistence(sequelize);
         const contexts = new SequelizeV2AccessContextRepository(persistence);
         const unique = crypto.randomUUID();
-        const registration = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer({
+        const registration = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer(happyshop, {
             email: `revoked-${unique}@example.test`, username: `revoke-${unique.slice(0, 8)}`,
             phone: "0900000000", passwordHash: "unused-test-hash",
         });

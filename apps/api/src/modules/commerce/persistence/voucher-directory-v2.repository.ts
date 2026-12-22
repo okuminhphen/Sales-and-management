@@ -8,6 +8,7 @@ import type {
     ActiveVoucher,
     VoucherDirectoryV2Repository,
 } from "../application/voucher-directory-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type VoucherRow = {
     id: unknown;
@@ -31,7 +32,7 @@ const toIsoTimestamp = (value: Date | string): string => {
 export class SequelizeVoucherDirectoryV2Repository implements VoucherDirectoryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async listActiveOnlineVouchers(): Promise<readonly ActiveVoucher[]> {
+    async listActiveOnlineVouchers(scope: StoreScope): Promise<readonly ActiveVoucher[]> {
         const rows = await this.persistence.sequelize.query<VoucherRow>(
             `SELECT v.id, v.code, v.description, v.discount_type AS "discountType",
                     v.discount_value AS "discountValue", v.min_order_amount AS "minOrderAmount",
@@ -40,14 +41,14 @@ export class SequelizeVoucherDirectoryV2Repository implements VoucherDirectoryV2
                     SUM(CASE WHEN vr.status IN ('reserved', 'redeemed') THEN 1 ELSE 0 END) AS "usedCount"
              FROM vouchers v
              LEFT JOIN voucher_redemptions vr ON vr.voucher_id = v.id
-             WHERE v.status = 'active'
+             WHERE v.store_id = ? AND v.status = 'active'
                AND v.applies_to_channel IN ('all', 'online')
                AND CURRENT_TIMESTAMP(3) BETWEEN v.starts_at AND v.ends_at
              GROUP BY v.id, v.code, v.description, v.discount_type, v.discount_value,
                       v.min_order_amount, v.max_discount_amount, v.usage_limit, v.ends_at
              HAVING v.usage_limit IS NULL OR SUM(CASE WHEN vr.status IN ('reserved', 'redeemed') THEN 1 ELSE 0 END) < v.usage_limit
              ORDER BY v.ends_at ASC, v.code ASC`,
-            { type: QueryTypes.SELECT },
+            { replacements: [scope.storeId], type: QueryTypes.SELECT },
         );
 
         return rows.map((row) => {

@@ -21,6 +21,9 @@ import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/per
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup hold lifecycle on PostgreSQL", () => {
     let db: Sequelize;
     let checkout: OrderCheckoutV2Service;
@@ -256,7 +259,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const holdId = serializeEntityId((await one<{ id: string }>(`SELECT r.id FROM inventory_reservations r
             JOIN order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = ?`, [orderId])).id);
         await advancePastPaymentDeadline(holdId);
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         await assertPendingActive(orderId, holdId);
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
         expect(await one<{ status: string; confirmedAt: Date | null; expiresAt: Date | null }>(
@@ -272,7 +275,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const callback = verifiedSuccess(payment);
         expect(await callbacks.apply(callback)).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
         await advancePastPaymentDeadline(holdId);
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "replayed", orderId });
         expect(await callbacks.apply(callback)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
@@ -362,7 +365,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await callbacks.apply(verifiedSuccess(payment));
         await advancePastPaymentDeadline(holdId);
         const [confirmed, expired] = await Promise.all([
-            confirmation.confirm(manager, orderId), expiry.expireCandidate(holdId),
+            confirmation.confirm(manager, orderId), expiry.expireCandidate(happyshop, holdId),
         ]);
         expect(confirmed).toEqual({ kind: "confirmed", orderId });
         expect(expired).toEqual({ kind: "skipped" });
@@ -373,7 +376,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const { orderId, holdId } = await createPickup("late-callback");
         const payment = await reservePayment(orderId);
         await advancePastPaymentDeadline(holdId);
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         expect(await callbacks.apply(verifiedSuccess(payment))).toMatchObject({ kind: "processed", status: "completed" });
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
     });
@@ -383,8 +386,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await advancePastPaymentDeadline(holdId);
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
         await assertPendingActive(orderId, holdId);
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "expired" });
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "expired" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         expect((await one<{ stock: number }>("SELECT stock FROM inventories WHERE branch_id = ? AND product_variant_id = ?", [branchId, variantId])).stock).toBe(100);
         expect(Number((await one<{ n: string }>(`SELECT COUNT(*) AS n FROM inventory_movements m
             JOIN order_items oi ON oi.id = m.order_item_id WHERE oi.order_id = ?`, [orderId])).n)).toBe(0);
@@ -395,7 +398,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await addPayment(orderId, "completed", "40.0000");
         await advancePastPaymentDeadline(holdId);
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         await assertPendingActive(orderId, holdId);
     });
 
@@ -404,7 +407,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await addPayment(orderId, status, "100.0000");
         await advancePastPaymentDeadline(holdId);
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         await assertPendingActive(orderId, holdId);
     });
 
@@ -418,7 +421,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
         await assertPendingActive(orderId, holdId);
         await advancePastPaymentDeadline(holdId);
-        expect(await expiry.expireCandidate(holdId)).toEqual({ kind: "skipped" });
+        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
     });
 
     it.each(["released", "expired"])("never resurrects a %s hold merely because the payment completed", async (status) => {

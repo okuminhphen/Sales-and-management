@@ -1,0 +1,40 @@
+name: Báo lỗi
+description: Hệ thống chạy sai so với spec hoặc mong đợi
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issue này công khai. Không dán secret, email, số điện thoại hoặc dữ liệu khách thật.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Phần bị lỗi
+      options: [Web bán hàng, Trang quản trị, API, Worker, Chatbot và AI, Hạ tầng local, Tài liệu]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      placeholder: |
+        1. Mở ...
+        2. Bấm ...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Kết quả mong đợi và kết quả thực tế
+    validations:
+      required: true
+  - type: input
+    id: request
+    attributes:
+      label: X-Request-ID
+      description: Có trong response của API. Dùng để tìm log.
+  - type: input
+    id: version
+    attributes:
+      label: Commit hoặc phiên bản
+    validations:
+      required: true

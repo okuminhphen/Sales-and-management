@@ -1,6 +1,6 @@
 # Spec: Xác thực và tài khoản
 
-Cập nhật: 2026-12-17 · Trạng thái: Đã triển khai · PRD: C-01…C-04, A-01
+Cập nhật: 2026-12-22 · Trạng thái: Đã triển khai · PRD: C-01…C-04, A-01
 Code: `modules/identity-access`, `modules/auth/otp`, `security/v2-access-token.ts`
 
 ## 1. Mục tiêu
@@ -33,6 +33,8 @@ nhập backoffice với quyền theo chi nhánh.
 - **BR-7** Khách chỉ đọc/sửa hồ sơ và mật khẩu của chính mình: `:userId` trên URL phải trùng
   `customerId` trong access context, nếu không trả 403.
 - **BR-8** Google/Facebook login đóng fail-closed cho tới khi có schema liên kết provider subject.
+- **BR-9** Tài khoản dùng chung, hồ sơ khách thuộc từng shop. Đăng ký, đăng nhập và sửa hồ sơ chỉ đụng hồ sơ của shop
+  đang phục vụ, hiện là `happyshop`. Không xác định được shop thì trả 503.
 
 ## 4. API
 

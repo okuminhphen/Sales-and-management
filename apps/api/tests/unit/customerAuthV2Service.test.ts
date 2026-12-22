@@ -6,6 +6,9 @@ import {
     type VerificationTokenGateway,
 } from "../../src/modules/identity-access/application/customer-auth-v2.service.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const passwordHasher: PasswordHasher = {
     hash: vi.fn(async (value: string) => `hash:${value}`),
     compare: vi.fn(async (value: string, hash: string) => hash === `hash:${value}`),
@@ -38,7 +41,7 @@ describe("CustomerAuthV2Service", () => {
             emailVerificationRequired: false,
         });
 
-        const result = await service.register({
+        const result = await service.register(happyshop, {
             email: "local@example.test",
             phone: "0901234567",
             username: "local-user",
@@ -56,7 +59,7 @@ describe("CustomerAuthV2Service", () => {
         const repository = createRepository();
         const service = new CustomerAuthV2Service({ repository, verificationGateway, passwordHasher });
 
-        const result = await service.register({
+        const result = await service.register(happyshop, {
             email: "  Mai.Nguyen@Example.Test ",
             phone: "0901234567",
             username: "Mai Nguyen",
@@ -70,7 +73,7 @@ describe("CustomerAuthV2Service", () => {
             customerId: "9007199254740994",
         });
         expect(verificationGateway.claim).toHaveBeenCalledWith("verification-token", "mai.nguyen@example.test");
-        expect(repository.registerVerifiedCustomer).toHaveBeenCalledWith({
+        expect(repository.registerVerifiedCustomer).toHaveBeenCalledWith(happyshop, {
             email: "mai.nguyen@example.test",
             phone: "0901234567",
             username: "Mai Nguyen",
@@ -86,7 +89,7 @@ describe("CustomerAuthV2Service", () => {
         vi.mocked(repository.registerVerifiedCustomer).mockResolvedValueOnce({ kind: "email_already_exists" });
         const service = new CustomerAuthV2Service({ repository, verificationGateway, passwordHasher });
 
-        const result = await service.register({
+        const result = await service.register(happyshop, {
             email: "customer@example.test",
             phone: "0901234567",
             username: "customer",
@@ -123,9 +126,9 @@ describe("CustomerAuthV2Service", () => {
             });
         const service = new CustomerAuthV2Service({ repository, verificationGateway, passwordHasher });
 
-        await expect(service.login({ emailOrPhone: "customer@example.test", password: "password123" }))
+        await expect(service.login(happyshop, { emailOrPhone: "customer@example.test", password: "password123" }))
             .resolves.toEqual({ kind: "invalid_credentials" });
-        await expect(service.login({ emailOrPhone: "customer@example.test", password: "password123" }))
+        await expect(service.login(happyshop, { emailOrPhone: "customer@example.test", password: "password123" }))
             .resolves.toEqual({ kind: "invalid_credentials" });
         expect(repository.recordSuccessfulLogin).not.toHaveBeenCalled();
     });

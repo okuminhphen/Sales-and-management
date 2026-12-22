@@ -8,6 +8,9 @@ import { SequelizeVoucherClaimV2Repository } from "../../src/modules/commerce/pe
 import { SequelizeVoucherTransitionV2Repository } from "../../src/modules/commerce/persistence/voucher-transition-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", () => {
@@ -66,11 +69,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
 
     const claim = async (orderId: string, code: string) => sequelize.transaction(async (transaction) =>
         new SequelizeVoucherClaimV2Repository(createSalesV2Persistence(sequelize), transaction)
-            .claim({ orderId: serializeEntityId(orderId), code }));
+            .claim(happyshop, { orderId: serializeEntityId(orderId), code }));
     const transition = async (orderId: string, action: "redeem" | "release") =>
         sequelize.transaction(async (transaction) =>
             new SequelizeVoucherTransitionV2Repository(createSalesV2Persistence(sequelize), transaction)
-                .transition({ orderId: serializeEntityId(orderId), action }));
+                .transition(happyshop, { orderId: serializeEntityId(orderId), action }));
 
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) {
@@ -134,7 +137,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
             });
             expect((await claim(orderId, code)).kind).toBe("claimed");
             const replay = await new SequelizeVoucherClaimV2Repository(createSalesV2Persistence(sequelize), transaction)
-                .claim({ orderId: serializeEntityId(orderId), code });
+                .claim(happyshop, { orderId: serializeEntityId(orderId), code });
             expect(replay.kind).toBe("replayed");
         });
     });
@@ -199,7 +202,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
         const orderId = await createOrder();
         await expect(sequelize.transaction(async (transaction) => {
             const result = await new SequelizeVoucherClaimV2Repository(createSalesV2Persistence(sequelize), transaction)
-                .claim({ orderId: serializeEntityId(orderId), code });
+                .claim(happyshop, { orderId: serializeEntityId(orderId), code });
             expect(result.kind).toBe("claimed");
             throw new Error("checkout failed after voucher claim");
         })).rejects.toThrow("checkout failed after voucher claim");

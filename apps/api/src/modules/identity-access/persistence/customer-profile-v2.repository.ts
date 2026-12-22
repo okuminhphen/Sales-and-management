@@ -6,6 +6,7 @@ import type {
     CustomerProfileUpdate,
     CustomerProfileV2Repository,
 } from "../application/customer-profile-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { AccountAttributes, CustomerAttributes } from "./identity-access.models.js";
 import { getIdentityAccessModel, type IdentityAccessModel } from "./identity-access.model-types.js";
 
@@ -40,10 +41,10 @@ export class SequelizeCustomerProfileV2Repository implements CustomerProfileV2Re
         this.customer = getIdentityAccessModel<CustomerAttributes>(persistence, "Customer");
     }
 
-    async findByAccountAndCustomerId(accountId: string, customerId: string): Promise<CustomerProfile | null> {
+    async findByAccountAndCustomerId(scope: StoreScope, accountId: string, customerId: string): Promise<CustomerProfile | null> {
         const [account, customer] = await Promise.all([
             this.account.findByPk(accountId),
-            this.customer.findOne({ where: { id: customerId, accountId } }),
+            this.customer.findOne({ where: { id: customerId, accountId, storeId: scope.storeId } }),
         ]);
         if (
             !account
@@ -55,13 +56,13 @@ export class SequelizeCustomerProfileV2Repository implements CustomerProfileV2Re
         return toProfile(account.dataValues, customer.dataValues);
     }
 
-    async updateOwnProfile(input: CustomerProfileUpdate): Promise<
+    async updateOwnProfile(scope: StoreScope, input: CustomerProfileUpdate): Promise<
         CustomerProfile | { kind: "username_already_exists" } | null
     > {
         try {
             return await this.persistence.inTransaction(async (transaction) => {
                 const customer = await this.customer.findOne({
-                    where: { id: input.customerId, accountId: input.accountId },
+                    where: { id: input.customerId, accountId: input.accountId, storeId: scope.storeId },
                     transaction,
                     lock: transaction.LOCK.UPDATE,
                 });

@@ -4,8 +4,9 @@ import {
     serializeDatabaseEntityId, serializeMoney, type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
 import type {
-    OrderPage, OrderQueryV2Repository, OrderReadScope, OrderSummary, ShipmentSummary,
+    OrderPage, OrderQueryV2Repository, OrderSummary, OrderVisibility, ShipmentSummary,
 } from "../application/order-query-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = {
     id: unknown; code: string; customerId: unknown | null; fulfillmentBranchId: unknown;
@@ -39,8 +40,8 @@ const shipmentStatus = (value: string): ShipmentSummary["status"] => {
 export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async list(scope: OrderReadScope, page: number, limit: number): Promise<OrderPage> {
-        const filter = this.filter(scope);
+    async list(scope: StoreScope, visible: OrderVisibility, page: number, limit: number): Promise<OrderPage> {
+        const filter = this.filter(scope, visible);
         const count = (await this.persistence.sequelize.query<{ totalItems: unknown }>(
             `SELECT COUNT(*) AS "totalItems" FROM orders o WHERE ${filter.clause}`,
             { replacements: filter.values, type: QueryTypes.SELECT },
@@ -54,26 +55,27 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         return { orders: await this.attachItems(rows), page, limit, totalItems };
     }
 
-    async detail(id: EntityId, scope: OrderReadScope): Promise<OrderSummary | null> {
-        const filter = this.filter(scope);
+    async detail(scope: StoreScope, id: EntityId, visible: OrderVisibility): Promise<OrderSummary | null> {
+        const filter = this.filter(scope, visible);
         const rows = await this.orderRows(`o.id = ? AND ${filter.clause} LIMIT 1`, [id, ...filter.values]);
         return (await this.attachItems(rows))[0] ?? null;
     }
 
-    private filter(scope: OrderReadScope): { clause: string; values: EntityId[] } {
-        if (scope.branchIds === null) return { clause: "1 = 1", values: [] };
-        const branches = scope.branchIds;
+    private filter(scope: StoreScope, visible: OrderVisibility): { clause: string; values: string[] } {
+        const inShop = "o.store_id = ?";
+        if (visible.branchIds === null) return { clause: inShop, values: [scope.storeId] };
+        const branches = visible.branchIds;
         const clauses: string[] = [];
-        const values: EntityId[] = [];
-        if (scope.customerId !== null) {
+        const values: string[] = [scope.storeId];
+        if (visible.customerId !== null) {
             clauses.push("o.customer_id = ?");
-            values.push(scope.customerId);
+            values.push(visible.customerId);
         }
         if (branches.length > 0) {
             clauses.push(`o.fulfillment_branch_id IN (${branches.map(() => "?").join(", ")})`);
             values.push(...branches);
         }
-        return { clause: clauses.length > 0 ? `(${clauses.join(" OR ")})` : "1 = 0", values };
+        return { clause: `${inShop} AND (${clauses.length > 0 ? clauses.join(" OR ") : "1 = 0"})`, values };
     }
 
     private orderRows(whereAndTail: string, replacements: readonly unknown[]): Promise<OrderRow[]> {
