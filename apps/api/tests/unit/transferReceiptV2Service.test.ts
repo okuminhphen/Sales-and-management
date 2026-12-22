@@ -26,6 +26,6 @@ describe("TransferReceiptV2Service", () => {
         const admin: V2AccessContext = { ...context, grants: [{ roleCode: "SUPER_ADMIN",
             scope: { type: "global" }, permissions: ["transfer.manage.branch"] }] };
         expect(await service.complete(admin, "41", [item])).toEqual({ kind: "completed", transferReceiptId: "41" });
-        expect(complete).toHaveBeenCalledExactlyOnceWith("41", "11", "32", [item]);
+        expect(complete).toHaveBeenCalledExactlyOnceWith(admin, "41", "11", "32", [item]);
     });
 });

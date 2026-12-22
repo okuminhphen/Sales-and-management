@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type TransferDispatchOutcome =
     | { kind: "dispatched" | "replayed"; balanceAfter: number }
@@ -26,11 +27,11 @@ const quantity = (value: unknown, minimum: number): number | null => {
 export class SequelizeInventoryTransferDispatchV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction?: Transaction) {}
 
-    async dispatchTransferItem(transferItemId: EntityId, operationKey: string,
+    async dispatchTransferItem(scope: StoreScope, transferItemId: EntityId, operationKey: string,
         actorAccountId: EntityId): Promise<TransferDispatchOutcome> {
         if (!/^[A-Za-z0-9._:-]{1,191}$/.test(operationKey)) throw new TypeError("Invalid inventory operation key.");
         try {
-            const work = (transaction: Transaction) => this.dispatchLocked(transferItemId, operationKey, actorAccountId, transaction);
+            const work = (transaction: Transaction) => this.dispatchLocked(scope, transferItemId, operationKey, actorAccountId, transaction);
             return this.transaction ? await work(this.transaction)
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
@@ -42,13 +43,13 @@ export class SequelizeInventoryTransferDispatchV2Repository {
         }
     }
 
-    private async dispatchLocked(transferItemId: EntityId, operationKey: string,
+    private async dispatchLocked(scope: StoreScope, transferItemId: EntityId, operationKey: string,
         actorAccountId: EntityId, transaction: Transaction): Promise<TransferDispatchOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
             `SELECT ti.transfer_receipt_id AS "receiptId", tr.stock_request_id AS "requestId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
-             WHERE ti.id = ?`,
-            { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
+             WHERE ti.id = ? AND ti.store_id = ?`,
+            { replacements: [transferItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const identity = identities[0];
         if (!identity) return { kind: "transfer_item_not_dispatchable" };
@@ -103,8 +104,8 @@ export class SequelizeInventoryTransferDispatchV2Repository {
             `SELECT transfer_receipt_item_id AS "transferItemId", branch_id AS "branchId",
                     product_variant_id AS "variantId", quantity_delta AS "quantityDelta",
                     balance_after AS "balanceAfter", reference_type AS "referenceType", reference_id AS "referenceId"
-             FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE`,
-            { replacements: [operationKey], transaction, type: QueryTypes.SELECT },
+             FROM inventory_movements WHERE store_id = ? AND idempotency_key = ? FOR UPDATE`,
+            { replacements: [scope.storeId, operationKey], transaction, type: QueryTypes.SELECT },
         );
         if (movements[0]) {
             const movement = movements[0];
@@ -142,11 +143,11 @@ export class SequelizeInventoryTransferDispatchV2Repository {
             { replacements: [hold.id], transaction },
         );
         await this.persistence.sequelize.query(
-            `INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after,
+            `INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after,
                 transfer_receipt_item_id, reason, reference_type, reference_id, idempotency_key,
                 created_by_account_id, occurred_at, created_at)
-             VALUES (?, ?, ?, ?, ?, 'transfer_dispatch', 'transfer_receipt', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
-            { replacements: [receipt.fromBranchId, item.variantId, -itemQuantity, balanceAfter,
+             VALUES (?, ?, ?, ?, ?, ?, 'transfer_dispatch', 'transfer_receipt', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, receipt.fromBranchId, item.variantId, -itemQuantity, balanceAfter,
                 transferItemId, receiptId, operationKey, actorAccountId], transaction, type: QueryTypes.INSERT },
         );
         return { kind: "dispatched", balanceAfter };

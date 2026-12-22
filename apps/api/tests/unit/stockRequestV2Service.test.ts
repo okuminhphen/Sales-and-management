@@ -15,7 +15,7 @@ describe("StockRequestV2Service.create", () => {
         const create = vi.fn().mockResolvedValue({ kind: "created", id: serializeEntityId("7"), code: "RQ7" });
         const service = new StockRequestV2Service({ repository: { create } as unknown as StockRequestV2Repository });
         expect(await service.create(context("1"), input)).toEqual({ kind: "created", id: "7", code: "RQ7" });
-        expect(create).toHaveBeenCalledWith({ fromBranchId: "1", toBranchId: "2", actorAccountId: "10",
+        expect(create).toHaveBeenCalledWith(context("1"), { fromBranchId: "1", toBranchId: "2", actorAccountId: "10",
             items: [{ variantId: "3", quantity: 2, note: null }] });
         expect(await service.create(context("4"), input)).toEqual({ kind: "forbidden" });
         expect(create).toHaveBeenCalledTimes(1);
@@ -62,9 +62,9 @@ describe("StockRequestV2Service.update/cancel", () => {
         expect(await service.update(context("1"), "7", { items: [{ productSizeId: "3", quantity: 2 }] }))
             .toEqual({ kind: "updated" });
         expect(await service.cancel(context("1"), "7")).toEqual({ kind: "cancelled" });
-        expect(update).toHaveBeenCalledWith(serializeEntityId("7"), serializeEntityId("10"),
+        expect(update).toHaveBeenCalledWith(context("1"), serializeEntityId("7"), serializeEntityId("10"),
             serializeEntityId("1"), { items: [{ variantId: "3", quantity: 2, note: null }] });
-        expect(cancel).toHaveBeenCalledWith(serializeEntityId("7"), serializeEntityId("10"), serializeEntityId("1"));
+        expect(cancel).toHaveBeenCalledWith(context("1"), serializeEntityId("7"), serializeEntityId("10"), serializeEntityId("1"));
         expect(await service.cancel(context("2"), "7")).toEqual({ kind: "forbidden" });
         expect(cancel).toHaveBeenCalledTimes(1);
     });

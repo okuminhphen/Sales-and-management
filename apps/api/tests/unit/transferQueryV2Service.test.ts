@@ -21,9 +21,9 @@ describe("TransferQueryV2Service", () => {
                 permissions: ["transfer.read.branch"] },
         ] };
         expect((await service.list(branch, 1, 20)).kind).toBe("receipts");
-        expect(list).toHaveBeenCalledExactlyOnceWith(["31", "32"], 1, 20);
+        expect(list).toHaveBeenCalledExactlyOnceWith(branch, ["31", "32"], 1, 20);
         expect(await service.detail(branch, "41")).toEqual({ kind: "transfer_not_found" });
-        expect(detail).toHaveBeenCalledExactlyOnceWith("41", ["31", "32"]);
+        expect(detail).toHaveBeenCalledExactlyOnceWith(branch, "41", ["31", "32"]);
     });
 
     it("allows global readers all receipts while validating pagination and string IDs", async () => {
@@ -35,8 +35,8 @@ describe("TransferQueryV2Service", () => {
         expect(await service.list(global, 0, 10)).toEqual({ kind: "invalid_transfer" });
         expect(await service.detail(global, 41)).toEqual({ kind: "invalid_transfer" });
         expect((await service.list(global, 2, 10)).kind).toBe("receipts");
-        expect(list).toHaveBeenCalledExactlyOnceWith(null, 2, 10);
+        expect(list).toHaveBeenCalledExactlyOnceWith(global, null, 2, 10);
         expect(await service.detail(global, "41")).toEqual({ kind: "receipt", receipt: { id: "41" } });
-        expect(detail).toHaveBeenCalledExactlyOnceWith("41", null);
+        expect(detail).toHaveBeenCalledExactlyOnceWith(global, "41", null);
     });
 });

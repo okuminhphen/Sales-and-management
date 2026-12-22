@@ -21,6 +21,6 @@ describe("TransferApprovalV2Service", () => {
             scope: { type: "branch", branchId: "31" }, permissions: ["transfer.manage.branch"] }] };
         expect(await service.approve(branchContext, "21")).toEqual({ kind: "forbidden" });
         expect(await service.approve(context, "21")).toEqual({ kind: "approved", transferReceiptId: "21" });
-        expect(approve).toHaveBeenCalledExactlyOnceWith("21", accountId);
+        expect(approve).toHaveBeenCalledExactlyOnceWith(context, "21", accountId);
     });
 });

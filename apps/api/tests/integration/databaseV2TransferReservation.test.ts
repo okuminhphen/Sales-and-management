@@ -11,10 +11,13 @@ import { SequelizeInventoryTransferReceiptV2Repository } from "../../src/modules
 import { SequelizeInventoryTransferReleaseV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-transfer-release-v2.repository.js";
 import { SequelizeInventoryTransferReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-transfer-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { createLegacyStoreScope } from "../../src/modules/stores/persistence/legacy-store.js";
+import type { StoreScope } from "../../src/modules/stores/application/store-scope.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer reservation on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: InventoryTransferReservationV2Service;
+    let shop: StoreScope;
     beforeAll(async () => {
         if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) throw Error("An explicit _test database is required.");
         await runV2Migrations("up");
@@ -22,6 +25,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
+        shop = await createLegacyStoreScope(createSalesV2Persistence(sequelize))();
         service = new InventoryTransferReservationV2Service({ repository:
             new SequelizeInventoryTransferReservationV2Repository(createSalesV2Persistence(sequelize)) });
     });
@@ -55,18 +59,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("holds supplier stock without dispatching it, and replays only the matching key", async () => {
         const data = await fixture(1);
-        expect(await service.reserveTransferItem({ transferItemId: data.pendingItemId, idempotencyKey: `pending-${data.token}` }))
+        expect(await service.reserveTransferItem(shop, { transferItemId: data.pendingItemId, idempotencyKey: `pending-${data.token}` }))
             .toEqual({ kind: "transfer_item_not_approvable" });
         const key = `transfer-${data.token}`;
-        const first = await service.reserveTransferItem({ transferItemId: data.firstItemId, idempotencyKey: key });
+        const first = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId, idempotencyKey: key });
         expect(first).toMatchObject({ kind: "reserved", quantity: 1 });
-        expect(await service.reserveTransferItem({ transferItemId: data.firstItemId, idempotencyKey: key }))
+        expect(await service.reserveTransferItem(shop, { transferItemId: data.firstItemId, idempotencyKey: key }))
             .toEqual({ ...first, kind: "replayed" });
-        expect(await service.reserveTransferItem({ transferItemId: data.secondItemId, idempotencyKey: key }))
+        expect(await service.reserveTransferItem(shop, { transferItemId: data.secondItemId, idempotencyKey: key }))
             .toEqual({ kind: "idempotency_conflict" });
-        expect(await service.reserveTransferItem({ transferItemId: data.firstItemId, idempotencyKey: `different-${data.token}` }))
+        expect(await service.reserveTransferItem(shop, { transferItemId: data.firstItemId, idempotencyKey: `different-${data.token}` }))
             .toEqual({ kind: "already_reserved" });
-        expect(await service.reserveTransferItem({ transferItemId: data.secondItemId, idempotencyKey: `second-${data.token}` }))
+        expect(await service.reserveTransferItem(shop, { transferItemId: data.secondItemId, idempotencyKey: `second-${data.token}` }))
             .toEqual({ kind: "insufficient_stock" });
         const rows = await sequelize.query<{ stock: number; holds: string; confirmed: string }>(
             `SELECT i.stock, (SELECT COUNT(*) FROM inventory_reservations r WHERE r.inventory_id = i.id AND r.status = 'active') AS holds,
@@ -83,7 +87,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const marker = Error("rollback approval");
         await expect(sequelize.transaction(async (transaction) => {
             const repository = new SequelizeInventoryTransferReservationV2Repository(createSalesV2Persistence(sequelize), transaction);
-            expect(await repository.reserveTransferItem({ transferItemId: serializeEntityId(data.firstItemId), idempotencyKey: key }))
+            expect(await repository.reserveTransferItem(shop, { transferItemId: serializeEntityId(data.firstItemId), idempotencyKey: key }))
                 .toMatchObject({ kind: "reserved", quantity: 1 });
             throw marker;
         })).rejects.toBe(marker);
@@ -97,8 +101,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
     it("serializes two transfer approvals competing for the last unit", async () => {
         const data = await fixture(1);
         const results = await Promise.all([
-            service.reserveTransferItem({ transferItemId: data.firstItemId, idempotencyKey: `race-a-${data.token}` }),
-            service.reserveTransferItem({ transferItemId: data.secondItemId, idempotencyKey: `race-b-${data.token}` }),
+            service.reserveTransferItem(shop, { transferItemId: data.firstItemId, idempotencyKey: `race-a-${data.token}` }),
+            service.reserveTransferItem(shop, { transferItemId: data.secondItemId, idempotencyKey: `race-b-${data.token}` }),
         ]);
         expect(results.map((result) => result.kind).sort()).toEqual(["insufficient_stock", "reserved"]);
         const rows = await sequelize.query<{ holds: string; stock: number }>(
@@ -111,29 +115,29 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("dispatches a confirmed source hold exactly once with a typed transfer movement", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `dispatch-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const repository = new SequelizeInventoryTransferDispatchV2Repository(createSalesV2Persistence(sequelize));
         const key = `dispatch-${data.token}`;
         const actorId = serializeEntityId(data.accountId);
-        expect(await repository.dispatchTransferItem(serializeEntityId(data.firstItemId), key, actorId))
+        expect(await repository.dispatchTransferItem(shop, serializeEntityId(data.firstItemId), key, actorId))
             .toEqual({ kind: "transfer_item_not_dispatchable" });
         await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
-        expect(await repository.dispatchTransferItem(serializeEntityId(data.firstItemId), key, actorId))
+        expect(await repository.dispatchTransferItem(shop, serializeEntityId(data.firstItemId), key, actorId))
             .toEqual({ kind: "dispatched", balanceAfter: 0 });
-        expect(await repository.dispatchTransferItem(serializeEntityId(data.firstItemId), key, actorId))
+        expect(await repository.dispatchTransferItem(shop, serializeEntityId(data.firstItemId), key, actorId))
             .toEqual({ kind: "replayed", balanceAfter: 0 });
         await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.secondItemId] });
-        expect(await repository.dispatchTransferItem(serializeEntityId(data.secondItemId), key, actorId))
+        expect(await repository.dispatchTransferItem(shop, serializeEntityId(data.secondItemId), key, actorId))
             .toEqual({ kind: "idempotency_conflict" });
         await sequelize.query("UPDATE transfer_receipts SET status = 'completed', completed_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
         await sequelize.query("UPDATE stock_requests SET status = 'fulfilled' WHERE id = (SELECT tr.stock_request_id FROM transfer_receipts tr JOIN transfer_receipt_items ti ON ti.transfer_receipt_id = tr.id WHERE ti.id = ?)",
             { replacements: [data.firstItemId] });
-        expect(await repository.dispatchTransferItem(serializeEntityId(data.firstItemId), key, actorId))
+        expect(await repository.dispatchTransferItem(shop, serializeEntityId(data.firstItemId), key, actorId))
             .toEqual({ kind: "replayed", balanceAfter: 0 });
         const rows = await sequelize.query<{ stock: number; status: string; movements: string; actorId: string }>(
             `SELECT i.stock, r.status,
@@ -147,7 +151,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back dispatch with its owner transaction", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `dispatch-rollback-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const key = `dispatch-rollback-${data.token}`;
@@ -156,7 +160,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
                 { replacements: [data.firstItemId], transaction });
             const scoped = new SequelizeInventoryTransferDispatchV2Repository(createSalesV2Persistence(sequelize), transaction);
-            expect(await scoped.dispatchTransferItem(serializeEntityId(data.firstItemId), key, serializeEntityId(data.accountId)))
+            expect(await scoped.dispatchTransferItem(shop, serializeEntityId(data.firstItemId), key, serializeEntityId(data.accountId)))
                 .toEqual({ kind: "dispatched", balanceAfter: 0 });
             throw marker;
         })).rejects.toBe(marker);
@@ -169,7 +173,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("serializes duplicate dispatch attempts without double-debiting stock", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `dispatch-race-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
@@ -179,8 +183,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const actor = serializeEntityId(data.accountId);
         const key = `dispatch-race-${data.token}`;
         const results = await Promise.all([
-            repository.dispatchTransferItem(id, key, actor),
-            repository.dispatchTransferItem(id, key, actor),
+            repository.dispatchTransferItem(shop, id, key, actor),
+            repository.dispatchTransferItem(shop, id, key, actor),
         ]);
         expect(results.map((result) => result.kind).sort()).toEqual(["dispatched", "replayed"]);
         const rows = await sequelize.query<{ stock: number; movements: string }>(
@@ -192,26 +196,26 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("receives dispatched sellable stock at the destination exactly once", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `receive-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const id = serializeEntityId(data.firstItemId);
         const actor = serializeEntityId(data.accountId);
         const receiver = new SequelizeInventoryTransferReceiptV2Repository(createSalesV2Persistence(sequelize));
-        expect(await receiver.receiveTransferItem(id, `receive-${data.token}`, actor))
+        expect(await receiver.receiveTransferItem(shop, id, `receive-${data.token}`, actor))
             .toEqual({ kind: "transfer_item_not_receivable" });
         await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
         const dispatcher = new SequelizeInventoryTransferDispatchV2Repository(createSalesV2Persistence(sequelize));
-        expect((await dispatcher.dispatchTransferItem(id, `receive-dispatch-${data.token}`, actor)).kind).toBe("dispatched");
+        expect((await dispatcher.dispatchTransferItem(shop, id, `receive-dispatch-${data.token}`, actor)).kind).toBe("dispatched");
         await sequelize.query("UPDATE transfer_receipt_items SET received_quantity = quantity WHERE id = ?",
             { replacements: [data.firstItemId] });
         await sequelize.query("UPDATE transfer_receipts SET status = 'completed', completed_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
         const key = `receive-${data.token}`;
-        expect(await receiver.receiveTransferItem(id, key, actor)).toEqual({ kind: "received", balanceAfter: 1 });
-        expect(await receiver.receiveTransferItem(id, key, actor)).toEqual({ kind: "replayed", balanceAfter: 1 });
-        expect(await receiver.receiveTransferItem(id, `receive-again-${data.token}`, actor)).toEqual({ kind: "already_received" });
+        expect(await receiver.receiveTransferItem(shop, id, key, actor)).toEqual({ kind: "received", balanceAfter: 1 });
+        expect(await receiver.receiveTransferItem(shop, id, key, actor)).toEqual({ kind: "replayed", balanceAfter: 1 });
+        expect(await receiver.receiveTransferItem(shop, id, `receive-again-${data.token}`, actor)).toEqual({ kind: "already_received" });
         const rows = await sequelize.query<{ stock: number; movements: string }>(
             `SELECT stock, (SELECT COUNT(*) FROM inventory_movements m WHERE m.transfer_receipt_item_id = ?
                 AND m.quantity_delta = 1 AND m.branch_id = ? AND m.reference_type = 'transfer_receipt') AS movements
@@ -222,7 +226,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("does not credit the destination without dispatch or with unresolved discrepancy", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `receive-guard-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         await sequelize.query("UPDATE transfer_receipt_items SET received_quantity = quantity WHERE id = ?",
@@ -232,7 +236,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const repository = new SequelizeInventoryTransferReceiptV2Repository(createSalesV2Persistence(sequelize));
         const id = serializeEntityId(data.firstItemId);
         const actor = serializeEntityId(data.accountId);
-        expect(await repository.receiveTransferItem(id, `receive-guard-${data.token}`, actor))
+        expect(await repository.receiveTransferItem(shop, id, `receive-guard-${data.token}`, actor))
             .toEqual({ kind: "source_not_dispatched" });
         await sequelize.query(
             `INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after,
@@ -243,11 +247,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             { replacements: [data.supplierId, data.variantId, data.firstItemId, data.firstItemId,
                 `fake-dispatch-${data.token}`, data.accountId] },
         );
-        expect(await repository.receiveTransferItem(id, `receive-guard-${data.token}`, actor))
+        expect(await repository.receiveTransferItem(shop, id, `receive-guard-${data.token}`, actor))
             .toEqual({ kind: "source_not_dispatched" });
         await sequelize.query("UPDATE transfer_receipt_items SET received_quantity = 0, lost_quantity = quantity, note = 'Missing in transit' WHERE id = ?",
             { replacements: [data.firstItemId] });
-        expect(await repository.receiveTransferItem(id, `receive-guard-${data.token}`, actor))
+        expect(await repository.receiveTransferItem(shop, id, `receive-guard-${data.token}`, actor))
             .toEqual({ kind: "discrepancy_requires_approval" });
         const rows = await sequelize.query<{ count: string }>(
             "SELECT COUNT(*) AS count FROM inventories WHERE branch_id = ? AND product_variant_id = ?",
@@ -257,7 +261,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back the destination stock and movement with receipt completion", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `receive-rollback-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const id = serializeEntityId(data.firstItemId);
@@ -265,7 +269,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
         const dispatcher = new SequelizeInventoryTransferDispatchV2Repository(createSalesV2Persistence(sequelize));
-        expect((await dispatcher.dispatchTransferItem(id, `receive-rollback-dispatch-${data.token}`, actor)).kind).toBe("dispatched");
+        expect((await dispatcher.dispatchTransferItem(shop, id, `receive-rollback-dispatch-${data.token}`, actor)).kind).toBe("dispatched");
         const marker = Error("rollback receipt");
         const key = `receive-rollback-${data.token}`;
         await expect(sequelize.transaction(async (transaction) => {
@@ -274,7 +278,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             await sequelize.query("UPDATE transfer_receipts SET status = 'completed', completed_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
                 { replacements: [data.firstItemId], transaction });
             const scoped = new SequelizeInventoryTransferReceiptV2Repository(createSalesV2Persistence(sequelize), transaction);
-            expect(await scoped.receiveTransferItem(id, key, actor)).toEqual({ kind: "received", balanceAfter: 1 });
+            expect(await scoped.receiveTransferItem(shop, id, key, actor)).toEqual({ kind: "received", balanceAfter: 1 });
             throw marker;
         })).rejects.toBe(marker);
         const rows = await sequelize.query<{ stockRows: string; movements: string }>(
@@ -286,7 +290,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("serializes duplicate receipt attempts without double-crediting stock", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `receive-race-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const id = serializeEntityId(data.firstItemId);
@@ -294,7 +298,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         await sequelize.query("UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
         const dispatcher = new SequelizeInventoryTransferDispatchV2Repository(createSalesV2Persistence(sequelize));
-        expect((await dispatcher.dispatchTransferItem(id, `receive-race-dispatch-${data.token}`, actor)).kind).toBe("dispatched");
+        expect((await dispatcher.dispatchTransferItem(shop, id, `receive-race-dispatch-${data.token}`, actor)).kind).toBe("dispatched");
         await sequelize.query("UPDATE transfer_receipt_items SET received_quantity = quantity WHERE id = ?",
             { replacements: [data.firstItemId] });
         await sequelize.query("UPDATE transfer_receipts SET status = 'completed', completed_at = CURRENT_TIMESTAMP(3) WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
@@ -302,7 +306,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const receiver = new SequelizeInventoryTransferReceiptV2Repository(createSalesV2Persistence(sequelize));
         const key = `receive-race-${data.token}`;
         const outcomes = await Promise.all([
-            receiver.receiveTransferItem(id, key, actor), receiver.receiveTransferItem(id, key, actor),
+            receiver.receiveTransferItem(shop, id, key, actor), receiver.receiveTransferItem(shop, id, key, actor),
         ]);
         expect(outcomes.map((outcome) => outcome.kind).sort()).toEqual(["received", "replayed"]);
         const rows = await sequelize.query<{ stock: number; movements: string }>(
@@ -314,16 +318,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("releases an approved source hold when its transfer is cancelled before dispatch", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `release-transfer-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const repository = new SequelizeInventoryTransferReleaseV2Repository(createSalesV2Persistence(sequelize));
         const id = serializeEntityId(data.firstItemId);
-        expect(await repository.releaseCancelledTransferItem(id)).toEqual({ kind: "transfer_not_cancelled" });
+        expect(await repository.releaseCancelledTransferItem(shop, id)).toEqual({ kind: "transfer_not_cancelled" });
         await sequelize.query("UPDATE transfer_receipts SET status = 'cancelled' WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
             { replacements: [data.firstItemId] });
-        expect(await repository.releaseCancelledTransferItem(id)).toEqual({ kind: "released" });
-        expect(await repository.releaseCancelledTransferItem(id)).toEqual({ kind: "replayed" });
+        expect(await repository.releaseCancelledTransferItem(shop, id)).toEqual({ kind: "released" });
+        expect(await repository.releaseCancelledTransferItem(shop, id)).toEqual({ kind: "replayed" });
         const rows = await sequelize.query<{ stock: number; status: string; releasedAt: Date | null }>(
             "SELECT i.stock, r.status, r.released_at AS \"releasedAt\" FROM inventories i JOIN inventory_reservations r ON r.inventory_id = i.id WHERE r.id = ?",
             { replacements: [hold.reservationId], type: QueryTypes.SELECT });
@@ -333,7 +337,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back transfer hold release with receipt cancellation", async () => {
         const data = await fixture(1);
-        const hold = await service.reserveTransferItem({ transferItemId: data.firstItemId,
+        const hold = await service.reserveTransferItem(shop, { transferItemId: data.firstItemId,
             idempotencyKey: `release-rollback-hold-${data.token}` });
         if (hold.kind !== "reserved") throw Error("Transfer hold fixture failed.");
         const marker = Error("rollback transfer cancellation");
@@ -341,7 +345,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             await sequelize.query("UPDATE transfer_receipts SET status = 'cancelled' WHERE id = (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?)",
                 { replacements: [data.firstItemId], transaction });
             const scoped = new SequelizeInventoryTransferReleaseV2Repository(createSalesV2Persistence(sequelize), transaction);
-            expect(await scoped.releaseCancelledTransferItem(serializeEntityId(data.firstItemId)))
+            expect(await scoped.releaseCancelledTransferItem(shop, serializeEntityId(data.firstItemId)))
                 .toEqual({ kind: "released" });
             throw marker;
         })).rejects.toBe(marker);

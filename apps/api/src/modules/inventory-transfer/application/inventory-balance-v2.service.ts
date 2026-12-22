@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type InventoryBalance = {
     branchId: EntityId;
@@ -10,7 +11,7 @@ export type InventoryBalance = {
 };
 
 export interface InventoryBalanceV2Repository {
-    findByBranchAndVariant: (branchId: EntityId, variantId: EntityId) => Promise<Omit<InventoryBalance, "available"> | null>;
+    findByBranchAndVariant: (scope: StoreScope, branchId: EntityId, variantId: EntityId) => Promise<Omit<InventoryBalance, "available"> | null>;
 }
 
 export type InventoryBalanceQueryResult =
@@ -27,12 +28,12 @@ const parseId = (value: unknown): EntityId | null => {
 export class InventoryBalanceV2Service {
     constructor(private readonly dependencies: { repository: InventoryBalanceV2Repository }) {}
 
-    async get(branchIdInput: unknown, variantIdInput: unknown): Promise<InventoryBalanceQueryResult> {
+    async get(scope: StoreScope, branchIdInput: unknown, variantIdInput: unknown): Promise<InventoryBalanceQueryResult> {
         const branchId = parseId(branchIdInput);
         const variantId = parseId(variantIdInput);
         if (!branchId || !variantId) return { kind: "invalid_inventory_query" };
         try {
-            const row = await this.dependencies.repository.findByBranchAndVariant(branchId, variantId);
+            const row = await this.dependencies.repository.findByBranchAndVariant(scope, branchId, variantId);
             if (!row) return { kind: "inventory_not_found" };
             if (!Number.isSafeInteger(row.stock) || !Number.isSafeInteger(row.reserved)
                 || row.stock < 0 || row.reserved < 0 || row.reserved > row.stock

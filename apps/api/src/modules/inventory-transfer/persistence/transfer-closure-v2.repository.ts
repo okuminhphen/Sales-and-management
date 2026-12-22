@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferClosureResult, TransferClosureV2Repository } from "../application/transfer-closure-v2.service.js";
 import { SequelizeInventoryTransferReleaseV2Repository } from "./inventory-transfer-release-v2.repository.js";
 
@@ -11,30 +12,30 @@ class ClosureAbort extends Error { constructor() { super("Transfer release faile
 export class SequelizeTransferClosureV2Repository implements TransferClosureV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findSourceBranch(id: EntityId): Promise<EntityId | null> {
+    async findSourceBranch(scope: StoreScope, id: EntityId): Promise<EntityId | null> {
         const rows = await this.persistence.sequelize.query<{ fromBranchId: unknown }>(
-            "SELECT from_branch_id AS \"fromBranchId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], type: QueryTypes.SELECT });
+            "SELECT from_branch_id AS \"fromBranchId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], type: QueryTypes.SELECT });
         return rows[0] ? serializeDatabaseEntityId(rows[0].fromBranchId) : null;
     }
 
-    async close(id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
+    async close(scope: StoreScope, id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
         action: "cancelled" | "rejected", note: string | null): Promise<TransferClosureResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.closeLocked(id, actorAccountId, fromBranchId, action, note, transaction)));
+                this.closeLocked(scope, id, actorAccountId, fromBranchId, action, note, transaction)));
         } catch (error) {
             if (error instanceof ClosureAbort) return { kind: "transfer_conflict" };
             throw error;
         }
     }
 
-    private async closeLocked(id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
+    private async closeLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
         action: "cancelled" | "rejected", note: string | null,
         transaction: Transaction): Promise<TransferClosureResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         if (requestId !== null) {
@@ -62,15 +63,15 @@ export class SequelizeTransferClosureV2Repository implements TransferClosureV2Re
             { replacements: [action, id], transaction });
         const release = new SequelizeInventoryTransferReleaseV2Repository(this.persistence, transaction);
         for (const item of items) {
-            const outcome = await release.releaseCancelledTransferItem(serializeDatabaseEntityId(item.id));
+            const outcome = await release.releaseCancelledTransferItem(scope, serializeDatabaseEntityId(item.id));
             if (outcome.kind !== "released" && !(receipt.status === "pending" && outcome.kind === "hold_not_found")) {
                 throw new ClosureAbort();
             }
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, action.toUpperCase(), actorAccountId, note], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, action.toUpperCase(), actorAccountId, note], transaction });
         return { kind: action };
     }
 }

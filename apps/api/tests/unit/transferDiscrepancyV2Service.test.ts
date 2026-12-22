@@ -28,7 +28,7 @@ describe("TransferDiscrepancyV2Service", () => {
             approve: vi.fn(),
         } });
         expect(await service.record(context, "41", [item], "  Missing  ")).toEqual({ kind: "recorded" });
-        expect(record).toHaveBeenCalledExactlyOnceWith("41", "11", "31", [item], "Missing");
+        expect(record).toHaveBeenCalledExactlyOnceWith(context, "41", "11", "31", [item], "Missing");
     });
 
     it("requires a global grant to approve and never takes an approver from the body", async () => {
@@ -42,6 +42,6 @@ describe("TransferDiscrepancyV2Service", () => {
         expect(await service.approve(admin, "41", "   ")).toEqual({ kind: "invalid_discrepancy" });
         expect(await service.approve(admin, "41", "  Approved  "))
             .toEqual({ kind: "completed", transferReceiptId: "41" });
-        expect(approve).toHaveBeenCalledExactlyOnceWith("41", "11", "Approved");
+        expect(approve).toHaveBeenCalledExactlyOnceWith(admin, "41", "11", "Approved");
     });
 });

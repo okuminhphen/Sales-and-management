@@ -33,9 +33,9 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 - [ ] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B. Từ chối chi nhánh hoặc sản phẩm của shop khác trong URL.
   - [x] **T07a** · Danh mục, sản phẩm, biến thể, ảnh, banner. [Test hai shop](../../apps/api/tests/integration/storeScopeCatalog.test.ts) kiểm đọc, đếm, ghi, ID của shop khác và outbox.
-  - [ ] **T07b** · Chi nhánh, nhân viên, tồn kho, yêu cầu hàng, chuyển kho.
-  - [ ] **T07c** · Khách hàng, giỏ, voucher, đơn, giữ hàng.
-  - [ ] **T07d** · Thanh toán, callback VNPay, hoàn tiền, trả hàng, giao hàng.
+  - [x] **T07b** · Chi nhánh, nhân viên, tồn kho, yêu cầu hàng, chuyển kho. [Test hai shop](../../apps/api/tests/integration/storeScopeInventory.test.ts) chạy trọn phiếu chuyển kho ở cả hai shop, kiểm đọc, đếm, ghi, ID của shop khác và khóa thao tác trùng.
+  - [ ] **T07c** · Khách hàng, giỏ, voucher, đơn, giữ hàng cho đơn và worker hết hạn giữ hàng.
+  - [ ] **T07d** · Thanh toán, callback VNPay, hoàn tiền, trả hàng và nhập lại kho, giao hàng.
   - [ ] **T07e** · Đánh giá, yêu thích, hội thoại, thông báo, thống kê và hành vi.
 - [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được. Sự kiện `catalog.product.*` đã có `store_id` ở cột outbox nhưng payload gửi AI chưa có shop, nên chưa mở đường ghi sản phẩm cho shop thứ hai trước khi xong mục này.
 - [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop.

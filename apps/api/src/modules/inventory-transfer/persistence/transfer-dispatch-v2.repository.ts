@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferDispatchResult, TransferDispatchV2Repository } from "../application/transfer-dispatch-v2.service.js";
 import { SequelizeInventoryTransferDispatchV2Repository } from "./inventory-transfer-dispatch-v2.repository.js";
 
@@ -11,29 +12,29 @@ class DispatchAbort extends Error { constructor() { super("Transfer item dispatc
 export class SequelizeTransferDispatchV2Repository implements TransferDispatchV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findSourceBranch(id: EntityId): Promise<EntityId | null> {
+    async findSourceBranch(scope: StoreScope, id: EntityId): Promise<EntityId | null> {
         const rows = await this.persistence.sequelize.query<{ fromBranchId: unknown }>(
-            "SELECT from_branch_id AS \"fromBranchId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], type: QueryTypes.SELECT });
+            "SELECT from_branch_id AS \"fromBranchId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], type: QueryTypes.SELECT });
         return rows[0] ? serializeDatabaseEntityId(rows[0].fromBranchId) : null;
     }
 
-    async dispatch(id: EntityId, actorAccountId: EntityId,
+    async dispatch(scope: StoreScope, id: EntityId, actorAccountId: EntityId,
         fromBranchId: EntityId): Promise<TransferDispatchResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.dispatchLocked(id, actorAccountId, fromBranchId, transaction)));
+                this.dispatchLocked(scope, id, actorAccountId, fromBranchId, transaction)));
         } catch (error) {
             if (error instanceof DispatchAbort) return { kind: "transfer_conflict" };
             throw error;
         }
     }
 
-    private async dispatchLocked(id: EntityId, actorAccountId: EntityId,
+    private async dispatchLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId,
         fromBranchId: EntityId, transaction: Transaction): Promise<TransferDispatchResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         if (requestId !== null) {
@@ -62,13 +63,13 @@ export class SequelizeTransferDispatchV2Repository implements TransferDispatchV2
         const primitive = new SequelizeInventoryTransferDispatchV2Repository(this.persistence, transaction);
         for (const item of items) {
             const itemId = serializeDatabaseEntityId(item.id);
-            const outcome = await primitive.dispatchTransferItem(itemId, `transfer:${id}:dispatch:${itemId}`, actorAccountId);
+            const outcome = await primitive.dispatchTransferItem(scope, itemId, `transfer:${id}:dispatch:${itemId}`, actorAccountId);
             if (outcome.kind !== "dispatched" && outcome.kind !== "replayed") throw new DispatchAbort();
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'DISPATCHED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'DISPATCHED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId], transaction });
         return { kind: "dispatched", transferReceiptId: id };
     }
 }

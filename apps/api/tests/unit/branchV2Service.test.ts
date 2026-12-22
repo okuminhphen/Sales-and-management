@@ -52,7 +52,7 @@ describe("BranchV2Service", () => {
         const repository = createRepository();
         const service = new BranchV2Service({ repository });
 
-        await expect((service as any).listPickup({ page: 1, limit: 20 })).resolves.toEqual({
+        await expect(service.listPickup({ storeId: "1" }, { page: 1, limit: 20 })).resolves.toEqual({
             kind: "pickup_branches",
             page: {
                 branches: [{ id: branch.id, name: branch.name, address: branch.address, type: branch.type }],
@@ -62,7 +62,7 @@ describe("BranchV2Service", () => {
                 totalPages: 1,
             },
         });
-        expect(repository.listBranches).toHaveBeenCalledWith({ page: 1, limit: 20 });
+        expect(repository.listBranches).toHaveBeenCalledWith({ storeId: "1" }, { page: 1, limit: 20 });
     });
 
     it("normalizes a new branch and keeps its manager pointer outside the generic create path", async () => {
@@ -78,7 +78,7 @@ describe("BranchV2Service", () => {
             type: "branch",
         })).resolves.toEqual({ kind: "created", branch });
 
-        expect(repository.createBranch).toHaveBeenCalledWith({
+        expect(repository.createBranch).toHaveBeenCalledWith(globalBranchManager, {
             code: "BRANCH_HANOI",
             name: "HappyShop Hà Nội",
             address: "1 Phố Huế, Hà Nội",
@@ -123,7 +123,7 @@ describe("BranchV2Service", () => {
         await expect(service.update(globalBranchManager, branch.id, { address: "  3 Lê Lợi, Hồ Chí Minh  " }))
             .resolves.toEqual({ kind: "updated", branch });
 
-        expect(repository.updateBranch).toHaveBeenCalledWith(branch.id, {
+        expect(repository.updateBranch).toHaveBeenCalledWith(globalBranchManager, branch.id, {
             address: "3 Lê Lợi, Hồ Chí Minh",
         });
     });
@@ -154,7 +154,7 @@ describe("BranchV2Service", () => {
             .resolves.toEqual({ kind: "invalid_branch_input" });
         await expect(service.get(customerWithErroneousPermission, branch.id))
             .resolves.toEqual({ kind: "forbidden" });
-        expect(repository.listBranches).toHaveBeenLastCalledWith({ page: 2, limit: 50 });
+        expect(repository.listBranches).toHaveBeenLastCalledWith(globalBranchManager, { page: 2, limit: 50 });
         expect(repository.findById).not.toHaveBeenCalled();
     });
 });

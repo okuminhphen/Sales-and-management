@@ -35,7 +35,7 @@ describe("V2 inventory reservation transaction boundary", () => {
             sequelize: { query: async () => [] },
         } as unknown as V2Persistence;
         const repository = new SequelizeInventoryTransferReservationV2Repository(persistence);
-        expect(await repository.reserveTransferItem({ transferItemId: serializeEntityId("1"), idempotencyKey: "key" }))
+        expect(await repository.reserveTransferItem({ storeId: "1" }, { transferItemId: serializeEntityId("1"), idempotencyKey: "key" }))
             .toEqual({ kind: "transfer_item_not_approvable" });
         expect(transactions).toBe(2);
     });

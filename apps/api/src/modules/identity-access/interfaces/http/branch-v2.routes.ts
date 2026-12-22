@@ -1,6 +1,8 @@
 import { Router, type RequestHandler, type Response } from "express";
 import { validateRequest } from "../../../../middlewares/validateRequest.js";
 import { createV2HttpAudit, type V2HttpAuditWriter } from "../../../../observability/v2-http-audit.js";
+import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
+import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
 import type { BranchResult, PickupBranchResult, BranchV2Service } from "../../application/branch-v2.service.js";
 import type { V2AuthenticatedRequest } from "./v2-auth.middleware.js";
 import { assignBranchManagerV2Body, branchV2Params, branchV2Query,
@@ -44,12 +46,21 @@ const sendPickupDirectory = (response: Response, result: PickupBranchResult): vo
 export const createBranchV2Router = (dependencies: {
     auth: RequestHandler;
     service: BranchV2Service;
+    /** The shop of the public pickup directory, which carries no session. */
+    store: StoreScopeResolver;
     audit?: V2HttpAuditWriter;
 }): Router => {
     const router = Router();
     router.get("/branch/pickup/read", validateRequest({ query: branchV2Query }),
         async (request, response) => {
-            sendPickupDirectory(response, await dependencies.service.listPickup(request.query));
+            let scope: StoreScope;
+            try { scope = await dependencies.store(); }
+            catch (error) {
+                reportDependencyFailure("identity-access.store-scope", error);
+                sendPickupDirectory(response, { kind: "branch_unavailable" });
+                return;
+            }
+            sendPickupDirectory(response, await dependencies.service.listPickup(scope, request.query));
         });
     router.get("/branch/read", dependencies.auth, validateRequest({ query: branchV2Query }),
         async (request, response) => {

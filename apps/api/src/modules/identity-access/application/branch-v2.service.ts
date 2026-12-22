@@ -3,6 +3,7 @@ import {
     serializeEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { hasStorePermission, type V2AccessContext } from "./access-context.js";
 
 export type BranchProfile = {
@@ -81,11 +82,11 @@ export type BranchMutationResult =
 
 /** Persistence port for the branch aggregate. Manager assignment is a separate use-case. */
 export interface BranchV2Repository {
-    findById: (branchId: EntityId) => Promise<BranchProfile | null>;
-    listBranches: (query: BranchListQuery) => Promise<BranchPage>;
-    createBranch: (input: NewBranch) => Promise<BranchMutationResult>;
-    updateBranch: (branchId: EntityId, patch: BranchPatch) => Promise<BranchMutationResult>;
-    assignManager: (branchId: EntityId, employeeId: EntityId | null) => Promise<BranchMutationResult>;
+    findById: (scope: StoreScope, branchId: EntityId) => Promise<BranchProfile | null>;
+    listBranches: (scope: StoreScope, query: BranchListQuery) => Promise<BranchPage>;
+    createBranch: (scope: StoreScope, input: NewBranch) => Promise<BranchMutationResult>;
+    updateBranch: (scope: StoreScope, branchId: EntityId, patch: BranchPatch) => Promise<BranchMutationResult>;
+    assignManager: (scope: StoreScope, branchId: EntityId, employeeId: EntityId | null) => Promise<BranchMutationResult>;
 }
 
 export type BranchResult =
@@ -174,7 +175,7 @@ export class BranchV2Service {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_branch_input" };
         try {
-            return { kind: "branches", page: await this.dependencies.repository.listBranches(query) };
+            return { kind: "branches", page: await this.dependencies.repository.listBranches(context, query) };
         } catch (error) { reportDependencyFailure("identity-access.branch", error);
             return { kind: "branch_unavailable" };
         }
@@ -185,11 +186,11 @@ export class BranchV2Service {
      * receive employee, contact or branch-management metadata. This endpoint
      * intentionally has no session requirement and returns an allowlisted view.
      */
-    async listPickup(input?: BranchListInput): Promise<PickupBranchResult> {
+    async listPickup(scope: StoreScope, input?: BranchListInput): Promise<PickupBranchResult> {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_branch_input" };
         try {
-            const page = await this.dependencies.repository.listBranches(query);
+            const page = await this.dependencies.repository.listBranches(scope, query);
             return {
                 kind: "pickup_branches",
                 page: {
@@ -210,7 +211,7 @@ export class BranchV2Service {
         if (!branchId) return { kind: "invalid_branch_input" };
         if (!this.canReadBranches(context)) return { kind: "forbidden" };
         try {
-            const branch = await this.dependencies.repository.findById(branchId);
+            const branch = await this.dependencies.repository.findById(context, branchId);
             return branch ? { kind: "branch", branch } : { kind: "branch_not_found" };
         } catch (error) { reportDependencyFailure("identity-access.branch", error);
             return { kind: "branch_unavailable" };
@@ -221,7 +222,7 @@ export class BranchV2Service {
         if (!hasStorePermission(context, branchManagePermission)) return { kind: "forbidden" };
         const branch = this.normalizeNewBranch(input);
         if (!branch) return { kind: "invalid_branch_input" };
-        return this.mapMutation(() => this.dependencies.repository.createBranch(branch), "created");
+        return this.mapMutation(() => this.dependencies.repository.createBranch(context, branch), "created");
     }
 
     async update(
@@ -233,7 +234,7 @@ export class BranchV2Service {
         const branchId = parseEntityId(rawBranchId);
         const patch = this.normalizePatch(input);
         if (!branchId || !patch) return { kind: "invalid_branch_input" };
-        return this.mapMutation(() => this.dependencies.repository.updateBranch(branchId, patch), "updated");
+        return this.mapMutation(() => this.dependencies.repository.updateBranch(context, branchId, patch), "updated");
     }
 
     async assignManager(context: V2AccessContext, rawBranchId: string, rawEmployeeId: string | null): Promise<BranchResult> {
@@ -241,7 +242,7 @@ export class BranchV2Service {
         const branchId = parseEntityId(rawBranchId);
         const employeeId = rawEmployeeId === null ? null : parseEntityId(rawEmployeeId);
         if (!branchId || (rawEmployeeId !== null && !employeeId)) return { kind: "invalid_branch_input" };
-        return this.mapMutation(() => this.dependencies.repository.assignManager(branchId, employeeId), "updated");
+        return this.mapMutation(() => this.dependencies.repository.assignManager(context, branchId, employeeId), "updated");
     }
 
     private canReadBranches(context: V2AccessContext): boolean {

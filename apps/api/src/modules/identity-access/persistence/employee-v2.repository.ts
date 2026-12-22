@@ -13,6 +13,7 @@ import type {
     EmployeeV2Repository,
     NewEmployee,
 } from "../application/employee-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     AccountAttributes,
     BranchAttributes,
@@ -69,14 +70,14 @@ export class SequelizeEmployeeV2Repository implements EmployeeV2Repository {
         this.employee = getIdentityAccessModel<EmployeeAttributes>(persistence, "Employee");
     }
 
-    async findById(employeeId: string): Promise<EmployeeProfile | null> {
-        const employee = await this.employee.findByPk(employeeId);
+    async findById(scope: StoreScope, employeeId: string): Promise<EmployeeProfile | null> {
+        const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId } });
         return employee ? toEmployeeProfile(employee.dataValues) : null;
     }
 
-    async listByBranch(branchId: string, query: EmployeeListQuery): Promise<EmployeePage> {
+    async listByBranch(scope: StoreScope, branchId: string, query: EmployeeListQuery): Promise<EmployeePage> {
         const { count, rows } = await this.employee.findAndCountAll({
-            where: { branchId },
+            where: { branchId, storeId: scope.storeId },
             offset: (query.page - 1) * query.limit,
             limit: query.limit,
             order: [["code", "ASC"]],
@@ -90,10 +91,11 @@ export class SequelizeEmployeeV2Repository implements EmployeeV2Repository {
         };
     }
 
-    async createEmployee(input: NewEmployee): Promise<EmployeeMutationResult> {
+    async createEmployee(scope: StoreScope, input: NewEmployee): Promise<EmployeeMutationResult> {
         try {
             return await this.persistence.inTransaction(async (transaction) => {
-                const branch = await this.branch.findByPk(input.branchId, { transaction, lock: transaction.LOCK.UPDATE });
+                const branch = await this.branch.findOne({ where: { id: input.branchId, storeId: scope.storeId },
+                    transaction, lock: transaction.LOCK.UPDATE });
                 if (!branch) return { kind: "branch_not_found" };
                 if (input.accountId !== null) {
                     const account = await this.account.findByPk(input.accountId, { transaction, lock: transaction.LOCK.UPDATE });
@@ -104,6 +106,7 @@ export class SequelizeEmployeeV2Repository implements EmployeeV2Repository {
                 const now = new Date();
                 const employee = await this.employee.create({
                     ...input,
+                    storeId: scope.storeId,
                     status: "active",
                     createdAt: now,
                     updatedAt: now,
@@ -119,13 +122,14 @@ export class SequelizeEmployeeV2Repository implements EmployeeV2Repository {
     }
 
     async updateEmployee(
+        scope: StoreScope,
         employeeId: string,
         expectedBranchId: string,
         patch: EmployeePatch,
     ): Promise<EmployeeMutationResult> {
         return this.persistence.inTransaction(async (transaction) => {
             const employee = await this.employee.findOne({
-                where: { id: employeeId, branchId: expectedBranchId },
+                where: { id: employeeId, branchId: expectedBranchId, storeId: scope.storeId },
                 transaction,
                 lock: transaction.LOCK.UPDATE,
             });
@@ -135,15 +139,15 @@ export class SequelizeEmployeeV2Repository implements EmployeeV2Repository {
         });
     }
 
-    async deactivateEmployee(employeeId: string, expectedBranchId: string): Promise<EmployeeMutationResult> {
+    async deactivateEmployee(scope: StoreScope, employeeId: string, expectedBranchId: string): Promise<EmployeeMutationResult> {
         return this.persistence.inTransaction(async (transaction) => {
             // Match manager assignment's lock order (branch, then employee).
-            const branch = await this.branch.findByPk(expectedBranchId, {
+            const branch = await this.branch.findOne({ where: { id: expectedBranchId, storeId: scope.storeId },
                 transaction, lock: transaction.LOCK.UPDATE,
             });
             if (!branch) return { kind: "branch_not_found" };
             const employee = await this.employee.findOne({
-                where: { id: employeeId, branchId: expectedBranchId },
+                where: { id: employeeId, branchId: expectedBranchId, storeId: scope.storeId },
                 transaction,
                 lock: transaction.LOCK.UPDATE,
             });

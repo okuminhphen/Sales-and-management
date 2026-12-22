@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferDiscrepancyResult, TransferDiscrepancyV2Repository } from "../application/transfer-discrepancy-v2.service.js";
 import type { TransferReceiptWrite } from "../application/transfer-receipt-v2.service.js";
 import { SequelizeInventoryTransferReceiptV2Repository } from "./inventory-transfer-receipt-v2.repository.js";
@@ -15,35 +16,35 @@ class DiscrepancyAbort extends Error { constructor() { super("Discrepancy receip
 export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrepancyV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findDestinationBranch(id: EntityId): Promise<EntityId | null> {
+    async findDestinationBranch(scope: StoreScope, id: EntityId): Promise<EntityId | null> {
         const rows = await this.persistence.sequelize.query<{ toBranchId: unknown }>(
-            "SELECT to_branch_id AS \"toBranchId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], type: QueryTypes.SELECT });
+            "SELECT to_branch_id AS \"toBranchId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], type: QueryTypes.SELECT });
         return rows[0] ? serializeDatabaseEntityId(rows[0].toBranchId) : null;
     }
 
-    async record(id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
+    async record(scope: StoreScope, id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[], note: string): Promise<TransferDiscrepancyResult> {
         return retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-            this.recordLocked(id, actorAccountId, toBranchId, items, note, transaction)));
+            this.recordLocked(scope, id, actorAccountId, toBranchId, items, note, transaction)));
     }
 
-    async approve(id: EntityId, actorAccountId: EntityId, note: string): Promise<TransferDiscrepancyResult> {
+    async approve(scope: StoreScope, id: EntityId, actorAccountId: EntityId, note: string): Promise<TransferDiscrepancyResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.approveLocked(id, actorAccountId, note, transaction)));
+                this.approveLocked(scope, id, actorAccountId, note, transaction)));
         } catch (error) {
             if (error instanceof DiscrepancyAbort) return { kind: "transfer_conflict" };
             throw error;
         }
     }
 
-    private async recordLocked(id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
+    private async recordLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[], note: string,
         transaction: Transaction): Promise<TransferDiscrepancyResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         if (requestId !== null) {
@@ -91,17 +92,17 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
                     input.nonSellableQuantity, item.id], transaction });
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'RECEIPT_RECORDED', ?, ?, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId, note], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'RECEIPT_RECORDED', ?, ?, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId, note], transaction });
         return { kind: "recorded" };
     }
 
-    private async approveLocked(id: EntityId, actorAccountId: EntityId, note: string,
+    private async approveLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId, note: string,
         transaction: Transaction): Promise<TransferDiscrepancyResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<{
@@ -156,20 +157,20 @@ export class SequelizeTransferDiscrepancyV2Repository implements TransferDiscrep
                 updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?`,
             { replacements: [id], transaction });
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'DISCREPANCY_APPROVED', ?, ?, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId, note], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'DISCREPANCY_APPROVED', ?, ?, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId, note], transaction });
         const primitive = new SequelizeInventoryTransferReceiptV2Repository(this.persistence, transaction);
         for (const item of items) {
             if (Number(item.receivedQuantity) === 0) continue;
             const itemId = serializeDatabaseEntityId(item.id);
-            const outcome = await primitive.receiveTransferItem(itemId, `transfer:${id}:receive:${itemId}`, actorAccountId);
+            const outcome = await primitive.receiveTransferItem(scope, itemId, `transfer:${id}:receive:${itemId}`, actorAccountId);
             if (outcome.kind !== "received") throw new DiscrepancyAbort();
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'COMPLETED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'COMPLETED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId], transaction });
         return { kind: "completed", transferReceiptId: id };
     }
 

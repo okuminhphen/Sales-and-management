@@ -84,10 +84,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on PostgreS
         if (created.kind !== "created") return;
 
         const wrongBranchId = branchRows[0]!.id === "1" ? serializeEntityId("2") : serializeEntityId("1");
-        await expect(employees.updateEmployee(created.employee.id, wrongBranchId, {
+        await expect(employees.updateEmployee(actor, created.employee.id, wrongBranchId, {
             fullName: "This update must not persist",
         })).resolves.toEqual({ kind: "employee_not_found" });
-        await expect(employees.findById(created.employee.id)).resolves.toMatchObject({
+        await expect(employees.findById(actor, created.employee.id)).resolves.toMatchObject({
             fullName: "Nguyễn Văn Integration",
         });
 

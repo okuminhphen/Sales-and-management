@@ -10,6 +10,7 @@ import type {
     BranchV2Repository,
     NewBranch,
 } from "../application/branch-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { BranchAttributes, EmployeeAttributes } from "./identity-access.models.js";
 import { getIdentityAccessModel, type IdentityAccessModel } from "./identity-access.model-types.js";
 
@@ -56,13 +57,14 @@ export class SequelizeBranchV2Repository implements BranchV2Repository {
         this.employee = getIdentityAccessModel<EmployeeAttributes>(persistence, "Employee");
     }
 
-    async findById(branchId: string): Promise<BranchProfile | null> {
-        const branch = await this.branch.findByPk(branchId);
+    async findById(scope: StoreScope, branchId: string): Promise<BranchProfile | null> {
+        const branch = await this.branch.findOne({ where: { id: branchId, storeId: scope.storeId } });
         return branch ? toBranchProfile(branch.dataValues) : null;
     }
 
-    async listBranches(query: BranchListQuery): Promise<BranchPage> {
+    async listBranches(scope: StoreScope, query: BranchListQuery): Promise<BranchPage> {
         const { count, rows } = await this.branch.findAndCountAll({
+            where: { storeId: scope.storeId },
             offset: (query.page - 1) * query.limit,
             limit: query.limit,
             order: [["code", "ASC"]],
@@ -76,12 +78,13 @@ export class SequelizeBranchV2Repository implements BranchV2Repository {
         };
     }
 
-    async createBranch(input: NewBranch): Promise<BranchMutationResult> {
+    async createBranch(scope: StoreScope, input: NewBranch): Promise<BranchMutationResult> {
         try {
             return await this.persistence.inTransaction(async (transaction) => {
                 const now = new Date();
                 const branch = await this.branch.create({
                     ...input,
+                    storeId: scope.storeId,
                     managerEmployeeId: null,
                     createdAt: now,
                     updatedAt: now,
@@ -94,21 +97,24 @@ export class SequelizeBranchV2Repository implements BranchV2Repository {
         }
     }
 
-    async updateBranch(branchId: string, patch: BranchPatch): Promise<BranchMutationResult> {
+    async updateBranch(scope: StoreScope, branchId: string, patch: BranchPatch): Promise<BranchMutationResult> {
         return this.persistence.inTransaction(async (transaction) => {
-            const branch = await this.branch.findByPk(branchId, { transaction, lock: transaction.LOCK.UPDATE });
+            const branch = await this.branch.findOne({ where: { id: branchId, storeId: scope.storeId },
+                transaction, lock: transaction.LOCK.UPDATE });
             if (!branch) return { kind: "branch_not_found" };
             await branch.update({ ...patch, updatedAt: new Date() }, { transaction });
             return toBranchProfile(branch.dataValues);
         });
     }
 
-    async assignManager(branchId: string, employeeId: string | null): Promise<BranchMutationResult> {
+    async assignManager(scope: StoreScope, branchId: string, employeeId: string | null): Promise<BranchMutationResult> {
         return this.persistence.inTransaction(async (transaction) => {
-            const branch = await this.branch.findByPk(branchId, { transaction, lock: transaction.LOCK.UPDATE });
+            const branch = await this.branch.findOne({ where: { id: branchId, storeId: scope.storeId },
+                transaction, lock: transaction.LOCK.UPDATE });
             if (!branch) return { kind: "branch_not_found" };
             if (employeeId !== null) {
-                const employee = await this.employee.findByPk(employeeId, { transaction, lock: transaction.LOCK.UPDATE });
+                const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId },
+                    transaction, lock: transaction.LOCK.UPDATE });
                 if (!employee || employee.dataValues.status !== "active"
                     || serializeDatabaseEntityId(employee.dataValues.branchId) !== branchId) {
                     return { kind: "manager_not_eligible" };

@@ -4,6 +4,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { StockRequestDecisionOutcome, StockRequestDecisionV2Repository } from "../application/stock-request-decision-v2.service.js";
 
 type DecisionResult = Exclude<StockRequestDecisionOutcome,
@@ -14,13 +15,13 @@ type ItemRow = { variantId: unknown; quantity: unknown; note: string | null };
 export class SequelizeStockRequestDecisionV2Repository implements StockRequestDecisionV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async approve(id: EntityId, actorAccountId: EntityId): Promise<DecisionResult> {
-        return retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.approveLocked(id, actorAccountId, transaction)));
+    async approve(scope: StoreScope, id: EntityId, actorAccountId: EntityId): Promise<DecisionResult> {
+        return retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.approveLocked(scope, id, actorAccountId, transaction)));
     }
 
-    private async approveLocked(id: EntityId, actorAccountId: EntityId,
+    private async approveLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId,
         transaction: Transaction): Promise<DecisionResult> {
-        const request = await this.lockRequest(id, transaction);
+        const request = await this.lockRequest(scope, id, transaction);
         if (!request) return { kind: "request_not_found" };
         if (request.status !== "pending") return { kind: "request_already_processed" };
         const existing = await this.persistence.sequelize.query<{ id: unknown }>(
@@ -42,10 +43,10 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
         }
         const provisionalCode = `TR-${randomUUID()}`;
         const rawReceiptId = insertedId(await this.persistence.sequelize.query(
-            `INSERT INTO transfer_receipts (stock_request_id, code, from_branch_id, to_branch_id,
+            `INSERT INTO transfer_receipts (store_id, stock_request_id, code, from_branch_id, to_branch_id,
                 status, created_by_account_id, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
-            { replacements: [id, provisionalCode, request.toBranchId, request.fromBranchId, actorAccountId],
+             VALUES (?, ?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
+            { replacements: [scope.storeId, id, provisionalCode, request.toBranchId, request.fromBranchId, actorAccountId],
                 transaction, type: QueryTypes.INSERT },
         ));
         const transferReceiptId = serializeDatabaseEntityId(rawReceiptId);
@@ -53,10 +54,10 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
             { replacements: [`TR${transferReceiptId}`, transferReceiptId], transaction });
         for (const item of items) {
             await this.persistence.sequelize.query(
-                `INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity,
+                `INSERT INTO transfer_receipt_items (store_id, transfer_receipt_id, product_variant_id, quantity,
                     note, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
-                { replacements: [transferReceiptId, item.variantId, item.quantity, item.note], transaction },
+                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+                { replacements: [scope.storeId, transferReceiptId, item.variantId, item.quantity, item.note], transaction },
             );
         }
         await this.persistence.sequelize.query(
@@ -65,21 +66,21 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
             { replacements: [actorAccountId, id], transaction },
         );
         await this.persistence.sequelize.query(
-            `INSERT INTO stock_request_history (stock_request_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'APPROVED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId], transaction },
+            `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'APPROVED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId], transaction },
         );
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'CREATED', ?, ?, CURRENT_TIMESTAMP(3))`,
-            { replacements: [transferReceiptId, actorAccountId, `Created from ${request.code}`], transaction },
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'CREATED', ?, ?, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, transferReceiptId, actorAccountId, `Created from ${request.code}`], transaction },
         );
         return { kind: "approved", stockRequestId: id, transferReceiptId };
     }
 
-    async reject(id: EntityId, actorAccountId: EntityId, note: string): Promise<DecisionResult> {
+    async reject(scope: StoreScope, id: EntityId, actorAccountId: EntityId, note: string): Promise<DecisionResult> {
         return retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
-            const request = await this.lockRequest(id, transaction);
+            const request = await this.lockRequest(scope, id, transaction);
             if (!request) return { kind: "request_not_found" };
             if (request.status !== "pending") return { kind: "request_already_processed" };
             await this.persistence.sequelize.query(
@@ -87,19 +88,19 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
                 { replacements: [id], transaction },
             );
             await this.persistence.sequelize.query(
-                `INSERT INTO stock_request_history (stock_request_id, action, performed_by_account_id, note, created_at)
-                 VALUES (?, 'REJECTED', ?, ?, CURRENT_TIMESTAMP(3))`,
-                { replacements: [id, actorAccountId, note], transaction },
+                `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
+                 VALUES (?, ?, 'REJECTED', ?, ?, CURRENT_TIMESTAMP(3))`,
+                { replacements: [scope.storeId, id, actorAccountId, note], transaction },
             );
             return { kind: "rejected" };
         }));
     }
 
-    private async lockRequest(id: EntityId, transaction: Transaction): Promise<RequestRow | undefined> {
+    private async lockRequest(scope: StoreScope, id: EntityId, transaction: Transaction): Promise<RequestRow | undefined> {
         const rows = await this.persistence.sequelize.query<RequestRow>(
             `SELECT from_branch_id AS "fromBranchId", to_branch_id AS "toBranchId", status, code
-             FROM stock_requests WHERE id = ? FOR UPDATE`,
-            { replacements: [id], transaction, type: QueryTypes.SELECT },
+             FROM stock_requests WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         return rows[0];
     }

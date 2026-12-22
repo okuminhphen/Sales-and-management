@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type TransferReleaseOutcome = { kind:
     "released" | "replayed" | "transfer_not_cancelled" | "hold_not_found" | "already_dispatched" | "reservation_finalized";
@@ -23,19 +24,20 @@ const positiveInt = (value: unknown): number | null => {
 export class SequelizeInventoryTransferReleaseV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction?: Transaction) {}
 
-    async releaseCancelledTransferItem(transferItemId: EntityId): Promise<TransferReleaseOutcome> {
-        const work = (transaction: Transaction) => this.releaseLocked(transferItemId, transaction);
+    async releaseCancelledTransferItem(scope: StoreScope, transferItemId: EntityId): Promise<TransferReleaseOutcome> {
+        const work = (transaction: Transaction) => this.releaseLocked(scope, transferItemId, transaction);
         return this.transaction ? work(this.transaction)
             : retryV2Transaction(() => this.persistence.inTransaction(work));
     }
 
-    private async releaseLocked(transferItemId: EntityId, transaction: Transaction): Promise<TransferReleaseOutcome> {
+    private async releaseLocked(scope: StoreScope, transferItemId: EntityId,
+        transaction: Transaction): Promise<TransferReleaseOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
             `SELECT tr.id AS "receiptId", tr.stock_request_id AS "requestId",
                     r.inventory_id AS "inventoryId", r.id AS "reservationId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
-             LEFT JOIN inventory_reservations r ON r.transfer_receipt_item_id = ti.id WHERE ti.id = ?`,
-            { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
+             LEFT JOIN inventory_reservations r ON r.transfer_receipt_item_id = ti.id WHERE ti.id = ? AND ti.store_id = ?`,
+            { replacements: [transferItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const identity = identities[0];
         if (!identity || identity.inventoryId === null || identity.reservationId === null) return { kind: "hold_not_found" };

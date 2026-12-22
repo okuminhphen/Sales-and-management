@@ -13,7 +13,7 @@ describe("TransferClosureV2Service", () => {
             findSourceBranch: vi.fn().mockResolvedValue("31"), close,
         } });
         expect(await service.cancel(manager, "41")).toEqual({ kind: "cancelled" });
-        expect(close).toHaveBeenCalledExactlyOnceWith("41", "11", "31", "cancelled", null);
+        expect(close).toHaveBeenCalledExactlyOnceWith(manager, "41", "11", "31", "cancelled", null);
         expect(await service.reject(manager, "41", "Reason")).toEqual({ kind: "forbidden" });
         expect(close).toHaveBeenCalledTimes(1);
     });

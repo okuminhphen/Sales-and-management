@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferReceiptItemInput, TransferReceiptWrite } from "./transfer-receipt-v2.service.js";
 
 export type TransferDiscrepancyResult = { kind: "completed"; transferReceiptId: EntityId }
@@ -8,10 +9,10 @@ export type TransferDiscrepancyResult = { kind: "completed"; transferReceiptId: 
     | "transfer_not_found" | "transfer_already_processed" | "already_recorded"
     | "transfer_conflict" | "transfer_unavailable" };
 export interface TransferDiscrepancyV2Repository {
-    findDestinationBranch: (id: EntityId) => Promise<EntityId | null>;
-    record: (id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
+    findDestinationBranch: (scope: StoreScope, id: EntityId) => Promise<EntityId | null>;
+    record: (scope: StoreScope, id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[], note: string) => Promise<TransferDiscrepancyResult>;
-    approve: (id: EntityId, actorAccountId: EntityId, note: string) => Promise<TransferDiscrepancyResult>;
+    approve: (scope: StoreScope, id: EntityId, actorAccountId: EntityId, note: string) => Promise<TransferDiscrepancyResult>;
 }
 
 /** Records observed loss/damage without changing destination stock; approval is a separate actor's action. */
@@ -45,11 +46,11 @@ export class TransferDiscrepancyV2Service {
             return { kind: "invalid_discrepancy" };
         }
         try {
-            const branchId = await this.dependencies.repository.findDestinationBranch(id);
+            const branchId = await this.dependencies.repository.findDestinationBranch(context, id);
             if (!branchId) return { kind: "transfer_not_found" };
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
                 && !hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
-            return await this.dependencies.repository.record(id, actorAccountId, branchId, items, note);
+            return await this.dependencies.repository.record(context, id, actorAccountId, branchId, items, note);
         } catch (error) { reportDependencyFailure("inventory-transfer.transfer-discrepancy", error); return { kind: "transfer_unavailable" }; }
     }
 
@@ -61,7 +62,7 @@ export class TransferDiscrepancyV2Service {
         const note = typeof noteInput === "string" ? noteInput.trim() : "";
         if (note.length < 1 || note.length > 500) return { kind: "invalid_discrepancy" };
         if (!hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
-        try { return await this.dependencies.repository.approve(id, actorAccountId, note); }
+        try { return await this.dependencies.repository.approve(context, id, actorAccountId, note); }
         catch (error) { reportDependencyFailure("inventory-transfer.transfer-discrepancy", error); return { kind: "transfer_unavailable" }; }
     }
 }

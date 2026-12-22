@@ -7,6 +7,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { InventoryBalanceV2Service } from "../../src/modules/inventory-transfer/application/inventory-balance-v2.service.js";
 import { SequelizeInventoryBalanceV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-balance-v2.repository.js";
+import { createLegacyStoreScope } from "../../src/modules/stores/persistence/legacy-store.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory balance query on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -44,9 +45,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         await hold(2, "active", `active-${suffix}`, "2020-01-01 00:00:00");
         await hold(1, "released", `released-${suffix}`, null);
         const service = new InventoryBalanceV2Service({ repository: new SequelizeInventoryBalanceV2Repository(createSalesV2Persistence(sequelize)) });
-        expect(await service.get(branchId, variantId)).toEqual({
+        const shop = await createLegacyStoreScope(createSalesV2Persistence(sequelize))();
+        expect(await service.get(shop, branchId, variantId)).toEqual({
             kind: "balance", balance: { branchId, productVariantId: variantId, stock: 5, reserved: 2, available: 3 },
         });
-        expect(await service.get(branchId, "999999999999999999")).toEqual({ kind: "inventory_not_found" });
+        expect(await service.get(shop, branchId, "999999999999999999")).toEqual({ kind: "inventory_not_found" });
     });
 });

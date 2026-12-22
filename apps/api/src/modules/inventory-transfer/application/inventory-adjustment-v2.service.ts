@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 
 export type InventoryAdjustmentInput = {
@@ -11,7 +12,7 @@ export type InventoryAdjustmentOutcome =
     | { kind: "adjusted" | "replayed"; movementId: EntityId; balanceAfter: number }
     | { kind: "insufficient_stock" | "idempotency_conflict" };
 export interface InventoryAdjustmentV2Repository {
-    adjust: (input: InventoryAdjustmentInput) => Promise<InventoryAdjustmentOutcome>;
+    adjust: (scope: StoreScope, input: InventoryAdjustmentInput) => Promise<InventoryAdjustmentOutcome>;
 }
 export type InventoryAdjustmentResult = InventoryAdjustmentOutcome
     | { kind: "forbidden" | "invalid_adjustment_input" | "inventory_unavailable" };
@@ -42,7 +43,7 @@ export class InventoryAdjustmentV2Service {
             return { kind: "invalid_adjustment_input" };
         }
         try {
-            return await retryV2Transaction(() => this.dependencies.repository.adjust({
+            return await retryV2Transaction(() => this.dependencies.repository.adjust(context, {
                 branchId, variantId, actorAccountId, quantityDelta: input.quantityDelta as number,
                 reason: (input.reason as string).trim(), idempotencyKey: input.idempotencyKey as string,
             }));
