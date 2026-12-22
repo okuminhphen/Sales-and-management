@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferReceiptResult, TransferReceiptV2Repository,
     TransferReceiptWrite } from "../application/transfer-receipt-v2.service.js";
 import { SequelizeInventoryTransferReceiptV2Repository } from "./inventory-transfer-receipt-v2.repository.js";
@@ -13,29 +14,29 @@ class ReceiptAbort extends Error { constructor() { super("Destination receipt fa
 export class SequelizeTransferReceiptV2Repository implements TransferReceiptV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async findDestinationBranch(id: EntityId): Promise<EntityId | null> {
+    async findDestinationBranch(scope: StoreScope, id: EntityId): Promise<EntityId | null> {
         const rows = await this.persistence.sequelize.query<{ toBranchId: unknown }>(
-            "SELECT to_branch_id AS \"toBranchId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], type: QueryTypes.SELECT });
+            "SELECT to_branch_id AS \"toBranchId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], type: QueryTypes.SELECT });
         return rows[0] ? serializeDatabaseEntityId(rows[0].toBranchId) : null;
     }
 
-    async complete(id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
+    async complete(scope: StoreScope, id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[]): Promise<TransferReceiptResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.completeLocked(id, actorAccountId, toBranchId, items, transaction)));
+                this.completeLocked(scope, id, actorAccountId, toBranchId, items, transaction)));
         } catch (error) {
             if (error instanceof ReceiptAbort) return { kind: "transfer_conflict" };
             throw error;
         }
     }
 
-    private async completeLocked(id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
+    private async completeLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[], transaction: Transaction): Promise<TransferReceiptResult> {
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         if (requestId !== null) {
@@ -89,13 +90,13 @@ export class SequelizeTransferReceiptV2Repository implements TransferReceiptV2Re
         const primitive = new SequelizeInventoryTransferReceiptV2Repository(this.persistence, transaction);
         for (const item of storedItems) {
             const itemId = serializeDatabaseEntityId(item.id);
-            const outcome = await primitive.receiveTransferItem(itemId, `transfer:${id}:receive:${itemId}`, actorAccountId);
+            const outcome = await primitive.receiveTransferItem(scope, itemId, `transfer:${id}:receive:${itemId}`, actorAccountId);
             if (outcome.kind !== "received") throw new ReceiptAbort();
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'COMPLETED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'COMPLETED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId], transaction });
         return { kind: "completed", transferReceiptId: id };
     }
 }

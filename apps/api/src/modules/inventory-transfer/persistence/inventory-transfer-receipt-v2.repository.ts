@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type TransferReceiptOutcome =
     | { kind: "received" | "replayed"; balanceAfter: number }
@@ -26,11 +27,11 @@ const nonnegativeInt = (value: unknown): number | null => {
 export class SequelizeInventoryTransferReceiptV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction?: Transaction) {}
 
-    async receiveTransferItem(transferItemId: EntityId, operationKey: string,
+    async receiveTransferItem(scope: StoreScope, transferItemId: EntityId, operationKey: string,
         actorAccountId: EntityId): Promise<TransferReceiptOutcome> {
         if (!/^[A-Za-z0-9._:-]{1,191}$/.test(operationKey)) throw new TypeError("Invalid inventory operation key.");
         try {
-            const work = (transaction: Transaction) => this.receiveLocked(transferItemId, operationKey, actorAccountId, transaction);
+            const work = (transaction: Transaction) => this.receiveLocked(scope, transferItemId, operationKey, actorAccountId, transaction);
             return this.transaction ? await work(this.transaction)
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
@@ -42,13 +43,13 @@ export class SequelizeInventoryTransferReceiptV2Repository {
         }
     }
 
-    private async receiveLocked(transferItemId: EntityId, operationKey: string,
+    private async receiveLocked(scope: StoreScope, transferItemId: EntityId, operationKey: string,
         actorAccountId: EntityId, transaction: Transaction): Promise<TransferReceiptOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
             `SELECT ti.transfer_receipt_id AS "receiptId", tr.stock_request_id AS "requestId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
-             WHERE ti.id = ?`,
-            { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
+             WHERE ti.id = ? AND ti.store_id = ?`,
+            { replacements: [transferItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const identity = identities[0];
         if (!identity) return { kind: "transfer_item_not_receivable" };
@@ -120,8 +121,8 @@ export class SequelizeInventoryTransferReceiptV2Repository {
             `SELECT transfer_receipt_item_id AS "transferItemId", branch_id AS "branchId",
                     product_variant_id AS "variantId", quantity_delta AS "quantityDelta",
                     balance_after AS "balanceAfter", reason, reference_type AS "referenceType", reference_id AS "referenceId"
-             FROM inventory_movements WHERE idempotency_key = ? FOR UPDATE`,
-            { replacements: [operationKey], transaction, type: QueryTypes.SELECT },
+             FROM inventory_movements WHERE store_id = ? AND idempotency_key = ? FOR UPDATE`,
+            { replacements: [scope.storeId, operationKey], transaction, type: QueryTypes.SELECT },
         );
         if (byKey[0]) {
             const row = byKey[0];
@@ -140,9 +141,9 @@ export class SequelizeInventoryTransferReceiptV2Repository {
             && serializeDatabaseEntityId(row.branchId) === serializeDatabaseEntityId(receipt.toBranchId)
             && Number(row.quantityDelta) > 0)) return { kind: "already_received" };
         await this.persistence.sequelize.query(
-            `INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at)
-             VALUES (?, ?, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON CONFLICT (branch_id, product_variant_id) DO NOTHING`,
-            { replacements: [receipt.toBranchId, item.variantId], transaction },
+            `INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at)
+             VALUES (?, ?, ?, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON CONFLICT (branch_id, product_variant_id) DO NOTHING`,
+            { replacements: [scope.storeId, receipt.toBranchId, item.variantId], transaction },
         );
         const inventory = (await this.persistence.sequelize.query<InventoryRow>(
             "SELECT id, stock FROM inventories WHERE branch_id = ? AND product_variant_id = ? FOR UPDATE",
@@ -164,11 +165,11 @@ export class SequelizeInventoryTransferReceiptV2Repository {
             { replacements: [balanceAfter, inventory.id], transaction },
         );
         await this.persistence.sequelize.query(
-            `INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after,
+            `INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after,
                 transfer_receipt_item_id, reason, reference_type, reference_id, idempotency_key,
                 created_by_account_id, occurred_at, created_at)
-             VALUES (?, ?, ?, ?, ?, 'transfer_receive', 'transfer_receipt', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
-            { replacements: [receipt.toBranchId, item.variantId, received, balanceAfter,
+             VALUES (?, ?, ?, ?, ?, ?, 'transfer_receive', 'transfer_receipt', ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, receipt.toBranchId, item.variantId, received, balanceAfter,
                 transferItemId, receiptId, operationKey, actorAccountId], transaction, type: QueryTypes.INSERT },
         );
         return { kind: "received", balanceAfter };

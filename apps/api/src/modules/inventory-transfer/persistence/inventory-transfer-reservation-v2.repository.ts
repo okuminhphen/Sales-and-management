@@ -3,6 +3,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     InventoryTransferReservationV2Repository, ReserveTransferItemInput, ReserveTransferItemOutcome,
 } from "../application/inventory-transfer-reservation-v2.service.js";
@@ -26,9 +27,9 @@ const nonnegativeInt = (value: unknown): number | null => {
 export class SequelizeInventoryTransferReservationV2Repository implements InventoryTransferReservationV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction?: Transaction) {}
 
-    async reserveTransferItem(input: ReserveTransferItemInput): Promise<ReserveTransferItemOutcome> {
+    async reserveTransferItem(scope: StoreScope, input: ReserveTransferItemInput): Promise<ReserveTransferItemOutcome> {
         try {
-            const work = (transaction: Transaction) => this.reserveLocked(input, transaction);
+            const work = (transaction: Transaction) => this.reserveLocked(scope, input, transaction);
             return this.transaction ? await this.persistence.sequelize.transaction({ transaction: this.transaction }, work)
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
@@ -39,15 +40,16 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         }
     }
 
-    private async reserveLocked(input: ReserveTransferItemInput, transaction: Transaction): Promise<ReserveTransferItemOutcome> {
+    private async reserveLocked(scope: StoreScope, input: ReserveTransferItemInput,
+        transaction: Transaction): Promise<ReserveTransferItemOutcome> {
         // Discover immutable FK identities first. Every approval takes request -> receipt
         // -> item -> inventory -> reservation locks in this order.
         const identities = await this.persistence.sequelize.query<IdentityRow>(
             `SELECT ti.transfer_receipt_id AS "receiptId", tr.stock_request_id AS "requestId",
                     ti.product_variant_id AS "variantId"
              FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
-             WHERE ti.id = ?`,
-            { replacements: [input.transferItemId], transaction, type: QueryTypes.SELECT },
+             WHERE ti.id = ? AND ti.store_id = ?`,
+            { replacements: [input.transferItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const identity = identities[0];
         if (!identity) return { kind: "transfer_item_not_approvable" };
@@ -95,8 +97,8 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         const existing = (await this.persistence.sequelize.query<HoldRow>(
             `SELECT id, transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId",
                     quantity, status, confirmed_at AS "confirmedAt", expires_at AS "expiresAt"
-             FROM inventory_reservations WHERE idempotency_key = ? FOR UPDATE`,
-            { replacements: [input.idempotencyKey], transaction, type: QueryTypes.SELECT },
+             FROM inventory_reservations WHERE store_id = ? AND idempotency_key = ? FOR UPDATE`,
+            { replacements: [scope.storeId, input.idempotencyKey], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (existing) {
             const same = existing.transferItemId !== null
@@ -121,10 +123,10 @@ export class SequelizeInventoryTransferReservationV2Repository implements Invent
         if (reserved > stock) throw new Error("Inventory invariant violated before transfer approval.");
         if (stock - reserved < quantity) return { kind: "insufficient_stock" };
         const id = insertedId(await this.persistence.sequelize.query(
-            `INSERT INTO inventory_reservations (inventory_id, transfer_receipt_item_id, quantity, status,
+            `INSERT INTO inventory_reservations (store_id, inventory_id, transfer_receipt_item_id, quantity, status,
                 confirmed_at, idempotency_key, created_at, updated_at)
-             VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP(3), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
-            { replacements: [inventoryId, input.transferItemId, quantity, input.idempotencyKey],
+             VALUES (?, ?, ?, ?, 'active', CURRENT_TIMESTAMP(3), ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
+            { replacements: [scope.storeId, inventoryId, input.transferItemId, quantity, input.idempotencyKey],
                 transaction, type: QueryTypes.INSERT },
         ));
         return { kind: "reserved", reservationId: serializeDatabaseEntityId(id), quantity };

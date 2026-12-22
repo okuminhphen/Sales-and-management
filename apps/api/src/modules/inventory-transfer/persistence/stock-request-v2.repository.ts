@@ -4,6 +4,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { StockRequestCreateOutcome, StockRequestPage, StockRequestSummary,
     StockRequestV2Repository, StockRequestWrite, StockRequestPatch,
     PersistenceMutationOutcome } from "../application/stock-request-v2.service.js";
@@ -24,14 +25,14 @@ const timestamp = (value: Date | string): string => new Date(value).toISOString(
 export class SequelizeStockRequestV2Repository implements StockRequestV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async create(input: StockRequestWrite): Promise<CreateResult> {
-        return retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.createLocked(input, transaction)));
+    async create(scope: StoreScope, input: StockRequestWrite): Promise<CreateResult> {
+        return retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.createLocked(scope, input, transaction)));
     }
 
-    async list(filter: { fromBranchId?: EntityId; status?: "pending" }, page: number,
+    async list(scope: StoreScope, filter: { fromBranchId?: EntityId; status?: "pending" }, page: number,
         limit: number): Promise<StockRequestPage> {
-        const where = filter.fromBranchId ? "sr.from_branch_id = ?" : "sr.status = 'pending'";
-        const filterValues = filter.fromBranchId ? [filter.fromBranchId] : [];
+        const where = `sr.store_id = ? AND ${filter.fromBranchId ? "sr.from_branch_id = ?" : "sr.status = 'pending'"}`;
+        const filterValues = [scope.storeId, ...(filter.fromBranchId ? [filter.fromBranchId] : [])];
         const counts = await this.persistence.sequelize.query<{ totalItems: unknown }>(
             `SELECT COUNT(*) AS "totalItems" FROM stock_requests sr WHERE ${where}`,
             { replacements: filterValues, type: QueryTypes.SELECT },
@@ -101,26 +102,26 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         }) };
     }
 
-    async findOwner(id: EntityId): Promise<{ fromBranchId: EntityId; createdBy: EntityId } | null> {
+    async findOwner(scope: StoreScope, id: EntityId): Promise<{ fromBranchId: EntityId; createdBy: EntityId } | null> {
         const rows = await this.persistence.sequelize.query<OwnerRow>(
-            "SELECT from_branch_id AS \"fromBranchId\", created_by_account_id AS \"createdBy\", status FROM stock_requests WHERE id = ?",
-            { replacements: [id], type: QueryTypes.SELECT },
+            "SELECT from_branch_id AS \"fromBranchId\", created_by_account_id AS \"createdBy\", status FROM stock_requests WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], type: QueryTypes.SELECT },
         );
         const row = rows[0];
         return row ? { fromBranchId: serializeDatabaseEntityId(row.fromBranchId),
             createdBy: serializeDatabaseEntityId(row.createdBy) } : null;
     }
 
-    async update(id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
+    async update(scope: StoreScope, id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
         patch: StockRequestPatch): Promise<PersistenceMutationOutcome> {
         return retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
-            const request = await this.lockOwned(id, actorAccountId, fromBranchId, transaction);
+            const request = await this.lockOwned(scope, id, actorAccountId, fromBranchId, transaction);
             if ("kind" in request) return request;
             if (request.status !== "pending") return { kind: "request_already_processed" };
             if (patch.toBranchId) {
                 const branches = await this.persistence.sequelize.query<{ id: unknown }>(
-                    "SELECT id FROM branches WHERE id = ? FOR SHARE",
-                    { replacements: [patch.toBranchId], transaction, type: QueryTypes.SELECT },
+                    "SELECT id FROM branches WHERE id = ? AND store_id = ? FOR SHARE",
+                    { replacements: [patch.toBranchId, scope.storeId], transaction, type: QueryTypes.SELECT },
                 );
                 if (branches.length !== 1) return { kind: "branch_not_found" };
             }
@@ -129,9 +130,9 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
                 const placeholders = variantIds.map(() => "?").join(", ");
                 const variants = await this.persistence.sequelize.query<{ id: unknown }>(
                     `SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-                     WHERE v.id IN (${placeholders}) AND v.status = 'active' AND p.status = 'active'
+                     WHERE v.id IN (${placeholders}) AND v.store_id = ? AND v.status = 'active' AND p.status = 'active'
                      ORDER BY v.id ASC FOR SHARE`,
-                    { replacements: variantIds, transaction, type: QueryTypes.SELECT },
+                    { replacements: [...variantIds, scope.storeId], transaction, type: QueryTypes.SELECT },
                 );
                 if (variants.length !== variantIds.length) return { kind: "variant_not_found" };
             }
@@ -147,25 +148,25 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
                     { replacements: [id], transaction });
                 for (const item of patch.items) {
                     await this.persistence.sequelize.query(
-                        `INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, note, created_at, updated_at)
-                         VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
-                        { replacements: [id, item.variantId, item.quantity, item.note], transaction },
+                        `INSERT INTO stock_request_items (store_id, stock_request_id, product_variant_id, quantity, note, created_at, updated_at)
+                         VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+                        { replacements: [scope.storeId, id, item.variantId, item.quantity, item.note], transaction },
                     );
                 }
             }
             await this.persistence.sequelize.query(
-                `INSERT INTO stock_request_history (stock_request_id, action, performed_by_account_id, note, created_at)
-                 VALUES (?, 'UPDATED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-                { replacements: [id, actorAccountId], transaction },
+                `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
+                 VALUES (?, ?, 'UPDATED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+                { replacements: [scope.storeId, id, actorAccountId], transaction },
             );
             return { kind: "updated" };
         }));
     }
 
-    async cancel(id: EntityId, actorAccountId: EntityId,
+    async cancel(scope: StoreScope, id: EntityId, actorAccountId: EntityId,
         fromBranchId: EntityId): Promise<PersistenceMutationOutcome> {
         return retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
-            const request = await this.lockOwned(id, actorAccountId, fromBranchId, transaction);
+            const request = await this.lockOwned(scope, id, actorAccountId, fromBranchId, transaction);
             if ("kind" in request) return request;
             if (request.status !== "pending") return { kind: "request_already_processed" };
             await this.persistence.sequelize.query(
@@ -173,20 +174,20 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
                 { replacements: [id], transaction },
             );
             await this.persistence.sequelize.query(
-                `INSERT INTO stock_request_history (stock_request_id, action, performed_by_account_id, note, created_at)
-                 VALUES (?, 'CANCELLED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-                { replacements: [id, actorAccountId], transaction },
+                `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
+                 VALUES (?, ?, 'CANCELLED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+                { replacements: [scope.storeId, id, actorAccountId], transaction },
             );
             return { kind: "cancelled" };
         }));
     }
 
-    private async lockOwned(id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
+    private async lockOwned(scope: StoreScope, id: EntityId, actorAccountId: EntityId, fromBranchId: EntityId,
         transaction: Transaction): Promise<{ status: string } | PersistenceMutationOutcome> {
         const rows = await this.persistence.sequelize.query<OwnerRow>(
             `SELECT from_branch_id AS "fromBranchId", created_by_account_id AS "createdBy", status
-             FROM stock_requests WHERE id = ? FOR UPDATE`,
-            { replacements: [id], transaction, type: QueryTypes.SELECT },
+             FROM stock_requests WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const row = rows[0];
         if (!row) return { kind: "request_not_found" };
@@ -195,10 +196,11 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         return { status: row.status };
     }
 
-    private async createLocked(input: StockRequestWrite, transaction: Transaction): Promise<CreateResult> {
+    private async createLocked(scope: StoreScope, input: StockRequestWrite,
+        transaction: Transaction): Promise<CreateResult> {
         const branches = await this.persistence.sequelize.query<{ id: unknown }>(
-            "SELECT id FROM branches WHERE id IN (?, ?) ORDER BY id ASC FOR SHARE",
-            { replacements: [input.fromBranchId, input.toBranchId], transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM branches WHERE id IN (?, ?) AND store_id = ? ORDER BY id ASC FOR SHARE",
+            { replacements: [input.fromBranchId, input.toBranchId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         if (branches.length !== 2) return { kind: "branch_not_found" };
 
@@ -206,19 +208,19 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         const placeholders = variantIds.map(() => "?").join(", ");
         const variants = await this.persistence.sequelize.query<{ id: unknown }>(
             `SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
-             WHERE v.id IN (${placeholders}) AND v.status = 'active' AND p.status = 'active'
+             WHERE v.id IN (${placeholders}) AND v.store_id = ? AND v.status = 'active' AND p.status = 'active'
              ORDER BY v.id ASC FOR SHARE`,
-            { replacements: variantIds, transaction, type: QueryTypes.SELECT },
+            { replacements: [...variantIds, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         if (variants.length !== variantIds.length) return { kind: "variant_not_found" };
 
         // The provisional UUID prevents a code race; the final public code derives from the inserted BIGINT ID.
         const provisionalCode = `RQ-${randomUUID()}`;
         const rawId = insertedId(await this.persistence.sequelize.query(
-            `INSERT INTO stock_requests (code, from_branch_id, to_branch_id, status,
+            `INSERT INTO stock_requests (store_id, code, from_branch_id, to_branch_id, status,
                 created_by_account_id, created_at, updated_at)
-             VALUES (?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
-            { replacements: [provisionalCode, input.fromBranchId, input.toBranchId, input.actorAccountId],
+             VALUES (?, ?, ?, ?, 'pending', ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) RETURNING id`,
+            { replacements: [scope.storeId, provisionalCode, input.fromBranchId, input.toBranchId, input.actorAccountId],
                 transaction, type: QueryTypes.INSERT },
         ));
         const id = serializeDatabaseEntityId(rawId);
@@ -227,15 +229,15 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
             { replacements: [code, id], transaction });
         for (const item of input.items) {
             await this.persistence.sequelize.query(
-                `INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, note, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
-                { replacements: [id, item.variantId, item.quantity, item.note], transaction },
+                `INSERT INTO stock_request_items (store_id, stock_request_id, product_variant_id, quantity, note, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+                { replacements: [scope.storeId, id, item.variantId, item.quantity, item.note], transaction },
             );
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO stock_request_history (stock_request_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'REQUESTED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, input.actorAccountId], transaction },
+            `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'REQUESTED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, input.actorAccountId], transaction },
         );
         return { kind: "created", id, code };
     }

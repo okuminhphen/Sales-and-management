@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type Outcome<K extends string> = K extends string ? { kind: K } : never;
 
@@ -10,9 +11,9 @@ export type StockRequestDecisionOutcome =
         | "forbidden" | "invalid_stock_request" | "stock_request_unavailable">;
 
 export interface StockRequestDecisionV2Repository {
-    approve: (id: EntityId, actorAccountId: EntityId) => Promise<Exclude<StockRequestDecisionOutcome,
+    approve: (scope: StoreScope, id: EntityId, actorAccountId: EntityId) => Promise<Exclude<StockRequestDecisionOutcome,
         { kind: "forbidden" | "invalid_stock_request" | "stock_request_unavailable" }>>;
-    reject: (id: EntityId, actorAccountId: EntityId, note: string) => Promise<Exclude<StockRequestDecisionOutcome,
+    reject: (scope: StoreScope, id: EntityId, actorAccountId: EntityId, note: string) => Promise<Exclude<StockRequestDecisionOutcome,
         { kind: "forbidden" | "invalid_stock_request" | "stock_request_unavailable" }>>;
 }
 
@@ -29,7 +30,7 @@ export class StockRequestDecisionV2Service {
         const actor = parseId(context.accountId);
         if (!id || !actor) return { kind: "invalid_stock_request" };
         if (!hasStorePermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
-        try { return await this.dependencies.repository.approve(id, actor); }
+        try { return await this.dependencies.repository.approve(context, id, actor); }
         catch (error) { reportDependencyFailure("inventory-transfer.stock-request-decision", error); return { kind: "stock_request_unavailable" }; }
     }
 
@@ -39,7 +40,7 @@ export class StockRequestDecisionV2Service {
         const note = typeof noteInput === "string" ? noteInput.trim() : "";
         if (!id || !actor || note.length === 0 || note.length > 500) return { kind: "invalid_stock_request" };
         if (!hasStorePermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
-        try { return await this.dependencies.repository.reject(id, actor, note); }
+        try { return await this.dependencies.repository.reject(context, id, actor, note); }
         catch (error) { reportDependencyFailure("inventory-transfer.stock-request-decision", error); return { kind: "stock_request_unavailable" }; }
     }
 }

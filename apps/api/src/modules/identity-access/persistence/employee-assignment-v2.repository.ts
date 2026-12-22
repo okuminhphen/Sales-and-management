@@ -5,6 +5,7 @@ import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { EmployeeAssignmentResult, EmployeeAssignmentV2Repository } from "../application/employee-assignment-v2.service.js";
 import type { EmployeeProfile } from "../application/employee-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { AccountAttributes, AccountRoleAttributes, BranchAttributes,
     EmployeeAttributes } from "./identity-access.models.js";
 import { getIdentityAccessModel, type IdentityAccessModel } from "./identity-access.model-types.js";
@@ -34,10 +35,11 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
         this.accountRole = getIdentityAccessModel<AccountRoleAttributes>(persistence, "AccountRole");
     }
 
-    async linkAccount(employeeId: EntityId, accountId: EntityId | null): Promise<EmployeeAssignmentResult> {
+    async linkAccount(scope: StoreScope, employeeId: EntityId, accountId: EntityId | null): Promise<EmployeeAssignmentResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
-                const employee = await this.employee.findByPk(employeeId, { transaction, lock: transaction.LOCK.UPDATE });
+                const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId },
+                    transaction, lock: transaction.LOCK.UPDATE });
                 if (!employee) return { kind: "employee_not_found" };
                 if (employee.dataValues.status !== "active") return { kind: "employee_not_active" };
                 if (employee.dataValues.accountId === accountId) {
@@ -52,7 +54,7 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
                     // assigned while the account lacked an employee profile. Grants of other shops stay inert here.
                     const roles = await this.persistence.sequelize.query<{ id: string }>(
                         "SELECT ar.id FROM account_roles ar JOIN roles r ON r.id = ar.role_id WHERE ar.account_id = ? AND r.code <> 'CUSTOMER' AND (ar.store_id IS NULL OR ar.store_id = ?) LIMIT 1 FOR UPDATE",
-                        { replacements: [accountId, employee.dataValues.storeId], transaction, type: QueryTypes.SELECT });
+                        { replacements: [accountId, scope.storeId], transaction, type: QueryTypes.SELECT });
                     if (roles.length) return { kind: "account_roles_require_review" };
                 }
                 await employee.update({ accountId, updatedAt: new Date() }, { transaction });
@@ -67,22 +69,23 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
         }
     }
 
-    async transfer(employeeId: EntityId, targetBranchId: EntityId): Promise<EmployeeAssignmentResult> {
+    async transfer(scope: StoreScope, employeeId: EntityId, targetBranchId: EntityId): Promise<EmployeeAssignmentResult> {
         for (let attempt = 0; attempt < 3; attempt += 1) {
             try {
                 return await retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
             // Lock branches in a stable order before the employee so manager
             // assignment and deactivation use the same lock order.
-            const current = await this.employee.findByPk(employeeId, { transaction });
+            const current = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId }, transaction });
             if (!current) return { kind: "employee_not_found" };
             const currentBranchId = serializeDatabaseEntityId(current.dataValues.branchId);
             if (currentBranchId === targetBranchId) return { kind: "same_branch" };
             const branchIds = [currentBranchId, targetBranchId].sort((a, b) =>
                 BigInt(a) < BigInt(b) ? -1 : 1);
-            const branches = await this.branch.findAll({ where: { id: { [Op.in]: branchIds } },
+            const branches = await this.branch.findAll({ where: { id: { [Op.in]: branchIds }, storeId: scope.storeId },
                 order: [["id", "ASC"]], transaction, lock: transaction.LOCK.UPDATE });
             if (branches.length !== 2) return { kind: "branch_not_found" };
-            const employee = await this.employee.findByPk(employeeId, { transaction, lock: transaction.LOCK.UPDATE });
+            const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId },
+                transaction, lock: transaction.LOCK.UPDATE });
             if (!employee) return { kind: "employee_not_found" };
             if (employee.dataValues.status !== "active") return { kind: "employee_not_active" };
             if (serializeDatabaseEntityId(employee.dataValues.branchId) !== currentBranchId) {

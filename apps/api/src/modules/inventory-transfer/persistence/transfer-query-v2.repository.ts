@@ -1,6 +1,7 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferQueryV2Repository, TransferReceiptPage,
     TransferReceiptSummary } from "../application/transfer-query-v2.service.js";
 
@@ -24,8 +25,8 @@ const optionalId = (value: unknown): EntityId | null => value === null ? null : 
 export class SequelizeTransferQueryV2Repository implements TransferQueryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async list(visibleBranchIds: readonly EntityId[] | null, page: number, limit: number): Promise<TransferReceiptPage> {
-        const { clause, values } = this.scope(visibleBranchIds);
+    async list(scope: StoreScope, visibleBranchIds: readonly EntityId[] | null, page: number, limit: number): Promise<TransferReceiptPage> {
+        const { clause, values } = this.visible(scope, visibleBranchIds);
         const counts = await this.persistence.sequelize.query<{ totalItems: unknown }>(
             `SELECT COUNT(*) AS "totalItems" FROM transfer_receipts tr WHERE ${clause}`,
             { replacements: values, type: QueryTypes.SELECT });
@@ -36,18 +37,19 @@ export class SequelizeTransferQueryV2Repository implements TransferQueryV2Reposi
         return { receipts: await this.attachDetails(rows), page, limit, totalItems };
     }
 
-    async detail(id: EntityId, visibleBranchIds: readonly EntityId[] | null): Promise<TransferReceiptSummary | null> {
-        const { clause, values } = this.scope(visibleBranchIds);
+    async detail(scope: StoreScope, id: EntityId, visibleBranchIds: readonly EntityId[] | null): Promise<TransferReceiptSummary | null> {
+        const { clause, values } = this.visible(scope, visibleBranchIds);
         const rows = await this.receiptRows(`tr.id = ? AND ${clause} LIMIT 1`, [id, ...values]);
         return (await this.attachDetails(rows))[0] ?? null;
     }
 
-    private scope(branches: readonly EntityId[] | null): { clause: string; values: EntityId[] } {
-        if (branches === null) return { clause: "1 = 1", values: [] };
+    private visible(scope: StoreScope,
+        branches: readonly EntityId[] | null): { clause: string; values: string[] } {
+        if (branches === null) return { clause: "tr.store_id = ?", values: [scope.storeId] };
         if (branches.length === 0) return { clause: "1 = 0", values: [] };
         const placeholders = branches.map(() => "?").join(", ");
-        return { clause: `(tr.from_branch_id IN (${placeholders}) OR tr.to_branch_id IN (${placeholders}))`,
-            values: [...branches, ...branches] };
+        return { clause: `tr.store_id = ? AND (tr.from_branch_id IN (${placeholders}) OR tr.to_branch_id IN (${placeholders}))`,
+            values: [scope.storeId, ...branches, ...branches] };
     }
 
     private receiptRows(whereAndTail: string, replacements: readonly unknown[]): Promise<ReceiptRow[]> {

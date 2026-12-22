@@ -20,7 +20,7 @@ describe("V2 transfer receipt discrepancy guard", () => {
         const persistence = { sequelize: { query }, inTransaction: (work: (tx: unknown) => Promise<unknown>) =>
             work(transaction) } as unknown as V2Persistence;
         const repository = new SequelizeTransferReceiptV2Repository(persistence);
-        expect(await repository.complete(serializeEntityId("1"), serializeEntityId("9"), serializeEntityId("2"),
+        expect(await repository.complete({ storeId: "1" }, serializeEntityId("1"), serializeEntityId("9"), serializeEntityId("2"),
             [{ itemId: serializeEntityId("10"), receivedQuantity: 3,
             lostQuantity: 0, nonSellableQuantity: 0 }])).toEqual({ kind: "discrepancy_requires_approval" });
         expect(query.mock.calls.some(([sql]) => sql.includes("UPDATE transfer_receipt_items"))).toBe(false);

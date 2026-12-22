@@ -73,7 +73,7 @@ describe("EmployeeV2Service", () => {
         });
         await expect(service.listByBranch(branchManager, branchId, { page: "2", limit: 20 }))
             .resolves.toEqual({ kind: "invalid_employee_input" });
-        expect(repository.listByBranch).toHaveBeenLastCalledWith(branchId, { page: 2, limit: 50 });
+        expect(repository.listByBranch).toHaveBeenLastCalledWith(branchManager, branchId, { page: 2, limit: 50 });
         vi.mocked(repository.findById).mockResolvedValueOnce({
             ...employee,
             branchId: serializeEntityId("9007199254740996"),
@@ -97,7 +97,7 @@ describe("EmployeeV2Service", () => {
             email: " EMPLOYEE@EXAMPLE.TEST ",
             salary: "10000000",
         })).resolves.toEqual({ kind: "created", employee });
-        expect(repository.createEmployee).toHaveBeenCalledWith({
+        expect(repository.createEmployee).toHaveBeenCalledWith(globalManager, {
             branchId,
             accountId: null,
             code: "EMP_ANALYTICS",
@@ -121,7 +121,7 @@ describe("EmployeeV2Service", () => {
             employee,
         });
         expect(repository.updateEmployee).not.toHaveBeenCalled();
-        expect(repository.deactivateEmployee).toHaveBeenCalledWith(employee.id, branchId);
+        expect(repository.deactivateEmployee).toHaveBeenCalledWith(globalManager, employee.id, branchId);
     });
 
     it("binds a mutation to the branch that was authorized before persistence", async () => {
@@ -131,7 +131,7 @@ describe("EmployeeV2Service", () => {
         await expect(service.update(globalManager, employee.id, { position: "Senior analytics" }))
             .resolves.toEqual({ kind: "updated", employee });
 
-        expect(repository.updateEmployee).toHaveBeenCalledWith(employee.id, branchId, {
+        expect(repository.updateEmployee).toHaveBeenCalledWith(globalManager, employee.id, branchId, {
             position: "Senior analytics",
         });
     });

@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { hasStorePermission, type V2AccessContext } from "./access-context.js";
 import type { EmployeeProfile } from "./employee-v2.service.js";
 
@@ -10,8 +11,8 @@ export type EmployeeAssignmentResult =
         | "account_already_linked" | "account_roles_require_review" | "assignment_unavailable" };
 
 export interface EmployeeAssignmentV2Repository {
-    linkAccount: (employeeId: EntityId, accountId: EntityId | null) => Promise<EmployeeAssignmentResult>;
-    transfer: (employeeId: EntityId, branchId: EntityId) => Promise<EmployeeAssignmentResult>;
+    linkAccount: (scope: StoreScope, employeeId: EntityId, accountId: EntityId | null) => Promise<EmployeeAssignmentResult>;
+    transfer: (scope: StoreScope, employeeId: EntityId, branchId: EntityId) => Promise<EmployeeAssignmentResult>;
 }
 
 const id = (value: string): EntityId | null => {
@@ -27,7 +28,7 @@ export class EmployeeAssignmentV2Service {
         const employeeId = id(rawEmployeeId);
         const accountId = rawAccountId === null ? null : id(rawAccountId);
         if (!employeeId || (rawAccountId !== null && !accountId)) return { kind: "invalid_input" };
-        try { return await this.dependencies.repository.linkAccount(employeeId, accountId); }
+        try { return await this.dependencies.repository.linkAccount(context, employeeId, accountId); }
         catch (error) { reportDependencyFailure("identity-access.employee-assignment", error); return { kind: "assignment_unavailable" }; }
     }
 
@@ -36,7 +37,7 @@ export class EmployeeAssignmentV2Service {
         const employeeId = id(rawEmployeeId);
         const branchId = id(rawBranchId);
         if (!employeeId || !branchId) return { kind: "invalid_input" };
-        try { return await this.dependencies.repository.transfer(employeeId, branchId); }
+        try { return await this.dependencies.repository.transfer(context, employeeId, branchId); }
         catch (error) { reportDependencyFailure("identity-access.employee-assignment", error); return { kind: "assignment_unavailable" }; }
     }
 }

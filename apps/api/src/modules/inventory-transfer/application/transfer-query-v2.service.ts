@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type TransferReceiptSummary = {
     id: EntityId; code: string; stockRequestId: EntityId | null;
@@ -24,9 +25,9 @@ export type TransferDetailOutcome = { kind: "receipt"; receipt: TransferReceiptS
     | { kind: "forbidden" | "invalid_transfer" | "transfer_not_found" | "transfer_unavailable" };
 
 export interface TransferQueryV2Repository {
-    /** null = global visibility; an explicit list scopes source or destination branch. */
-    list: (visibleBranchIds: readonly EntityId[] | null, page: number, limit: number) => Promise<TransferReceiptPage>;
-    detail: (id: EntityId, visibleBranchIds: readonly EntityId[] | null) => Promise<TransferReceiptSummary | null>;
+    /** null = every branch of the shop; an explicit list scopes source or destination branch. */
+    list: (scope: StoreScope, visibleBranchIds: readonly EntityId[] | null, page: number, limit: number) => Promise<TransferReceiptPage>;
+    detail: (scope: StoreScope, id: EntityId, visibleBranchIds: readonly EntityId[] | null) => Promise<TransferReceiptSummary | null>;
 }
 
 const visibility = (context: V2AccessContext): readonly EntityId[] | null => {
@@ -49,7 +50,7 @@ export class TransferQueryV2Service {
             || !Number.isSafeInteger((page - 1) * limit)) return { kind: "invalid_transfer" };
         const branches = visibility(context);
         if (branches !== null && branches.length === 0) return { kind: "forbidden" };
-        try { return { kind: "receipts", page: await this.dependencies.repository.list(branches, page, limit) }; }
+        try { return { kind: "receipts", page: await this.dependencies.repository.list(context, branches, page, limit) }; }
         catch (error) { reportDependencyFailure("inventory-transfer.transfer-query", error); return { kind: "transfer_unavailable" }; }
     }
 
@@ -59,7 +60,7 @@ export class TransferQueryV2Service {
         const branches = visibility(context);
         if (branches !== null && branches.length === 0) return { kind: "forbidden" };
         try {
-            const receipt = await this.dependencies.repository.detail(id, branches);
+            const receipt = await this.dependencies.repository.detail(context, id, branches);
             return receipt ? { kind: "receipt", receipt } : { kind: "transfer_not_found" };
         } catch (error) { reportDependencyFailure("inventory-transfer.transfer-query", error); return { kind: "transfer_unavailable" }; }
     }

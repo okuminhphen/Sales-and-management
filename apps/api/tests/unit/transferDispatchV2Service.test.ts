@@ -22,6 +22,6 @@ describe("TransferDispatchV2Service", () => {
             findSourceBranch: vi.fn().mockResolvedValue("31"), dispatch,
         } });
         expect(await service.dispatch(context, "41")).toEqual({ kind: "dispatched", transferReceiptId: "41" });
-        expect(dispatch).toHaveBeenCalledExactlyOnceWith("41", "11", "31");
+        expect(dispatch).toHaveBeenCalledExactlyOnceWith(context, "41", "11", "31");
     });
 });

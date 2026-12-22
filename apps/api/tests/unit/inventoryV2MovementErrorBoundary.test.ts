@@ -13,13 +13,13 @@ describe("V2 movement transaction error boundary", () => {
             name: "transfer dispatch",
             create: (persistence: V2Persistence, transaction?: Transaction) =>
                 new SequelizeInventoryTransferDispatchV2Repository(persistence, transaction)
-                    .dispatchTransferItem(serializeEntityId("1"), "dispatch-key", serializeEntityId("1")),
+                    .dispatchTransferItem({ storeId: "1" }, serializeEntityId("1"), "dispatch-key", serializeEntityId("1")),
         },
         {
             name: "transfer receipt",
             create: (persistence: V2Persistence, transaction?: Transaction) =>
                 new SequelizeInventoryTransferReceiptV2Repository(persistence, transaction)
-                    .receiveTransferItem(serializeEntityId("1"), "receive-key", serializeEntityId("1")),
+                    .receiveTransferItem({ storeId: "1" }, serializeEntityId("1"), "receive-key", serializeEntityId("1")),
         },
         {
             name: "return restock",

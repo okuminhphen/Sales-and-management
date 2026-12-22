@@ -5,6 +5,7 @@ import {
     type EntityId,
     type Money,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { canAccessBranch, type V2AccessContext } from "./access-context.js";
 
 export type EmployeeProfile = {
@@ -83,15 +84,16 @@ export type EmployeeMutationResult =
     | { kind: "account_already_linked" };
 
 export interface EmployeeV2Repository {
-    findById: (employeeId: EntityId) => Promise<EmployeeProfile | null>;
-    listByBranch: (branchId: EntityId, query: EmployeeListQuery) => Promise<EmployeePage>;
-    createEmployee: (input: NewEmployee) => Promise<EmployeeMutationResult>;
+    findById: (scope: StoreScope, employeeId: EntityId) => Promise<EmployeeProfile | null>;
+    listByBranch: (scope: StoreScope, branchId: EntityId, query: EmployeeListQuery) => Promise<EmployeePage>;
+    createEmployee: (scope: StoreScope, input: NewEmployee) => Promise<EmployeeMutationResult>;
     updateEmployee: (
+        scope: StoreScope,
         employeeId: EntityId,
         expectedBranchId: EntityId,
         patch: EmployeePatch,
     ) => Promise<EmployeeMutationResult>;
-    deactivateEmployee: (employeeId: EntityId, expectedBranchId: EntityId) => Promise<EmployeeMutationResult>;
+    deactivateEmployee: (scope: StoreScope, employeeId: EntityId, expectedBranchId: EntityId) => Promise<EmployeeMutationResult>;
 }
 
 export type EmployeeResult =
@@ -199,7 +201,7 @@ export class EmployeeV2Service {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_employee_input" };
         try {
-            return { kind: "employees", page: await this.dependencies.repository.listByBranch(branchId, query) };
+            return { kind: "employees", page: await this.dependencies.repository.listByBranch(context, branchId, query) };
         } catch (error) { reportDependencyFailure("identity-access.employee", error);
             return { kind: "employee_unavailable" };
         }
@@ -209,7 +211,7 @@ export class EmployeeV2Service {
         const employee = this.normalizeNewEmployee(input);
         if (!employee) return { kind: "invalid_employee_input" };
         if (!canManageEmployeesAt(context, employee.branchId)) return { kind: "forbidden" };
-        return this.mapMutation(() => this.dependencies.repository.createEmployee(employee), "created");
+        return this.mapMutation(() => this.dependencies.repository.createEmployee(context, employee), "created");
     }
 
     async update(
@@ -223,7 +225,7 @@ export class EmployeeV2Service {
         const existing = await this.findForManagement(context, employeeId);
         if ("kind" in existing) return existing;
         return this.mapMutation(
-            () => this.dependencies.repository.updateEmployee(employeeId, existing.branchId, patch),
+            () => this.dependencies.repository.updateEmployee(context, employeeId, existing.branchId, patch),
             "updated",
         );
     }
@@ -234,7 +236,7 @@ export class EmployeeV2Service {
         const existing = await this.findForManagement(context, employeeId);
         if ("kind" in existing) return existing;
         return this.mapMutation(
-            () => this.dependencies.repository.deactivateEmployee(employeeId, existing.branchId),
+            () => this.dependencies.repository.deactivateEmployee(context, employeeId, existing.branchId),
             "deactivated",
         );
     }
@@ -293,7 +295,7 @@ export class EmployeeV2Service {
         employeeId: EntityId,
     ): Promise<EmployeeProfile | Exclude<EmployeeResult, { kind: "employees" }>> {
         try {
-            const employee = await this.dependencies.repository.findById(employeeId);
+            const employee = await this.dependencies.repository.findById(context, employeeId);
             if (!employee) return { kind: "employee_not_found" };
             return canManageEmployeesAt(context, employee.branchId) ? employee : { kind: "forbidden" };
         } catch (error) { reportDependencyFailure("identity-access.employee", error);

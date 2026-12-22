@@ -1,6 +1,7 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { toCatalogPublicImages } from "../../catalog/application/catalog-public-media.js";
 import type { BranchInventoryProduct, InventoryBranchV2Repository } from "../application/inventory-branch-query-v2.service.js";
 
@@ -18,9 +19,9 @@ const count = (value: unknown): number => {
 export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async listByBranch(branchId: EntityId): Promise<readonly BranchInventoryProduct[] | null> {
+    async listByBranch(scope: StoreScope, branchId: EntityId): Promise<readonly BranchInventoryProduct[] | null> {
         const branches = await this.persistence.sequelize.query<{ id: unknown }>(
-            "SELECT id FROM branches WHERE id = ?", { replacements: [branchId], type: QueryTypes.SELECT },
+            "SELECT id FROM branches WHERE id = ? AND store_id = ?", { replacements: [branchId, scope.storeId], type: QueryTypes.SELECT },
         );
         if (branches.length === 0) return null;
         const rows = await this.persistence.sequelize.query<InventoryRow>(

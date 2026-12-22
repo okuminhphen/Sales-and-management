@@ -1,6 +1,7 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { ProductAvailabilityV2Repository, PublicVariantAvailability } from "../application/product-availability-v2.service.js";
 
 type AvailabilityRow = { productId: unknown; variantId: unknown | null; available: unknown };
@@ -8,7 +9,7 @@ type AvailabilityRow = { productId: unknown; variantId: unknown | null; availabl
 export class SequelizeProductAvailabilityV2Repository implements ProductAvailabilityV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async list(productId: EntityId): Promise<readonly PublicVariantAvailability[] | null> {
+    async list(scope: StoreScope, productId: EntityId): Promise<readonly PublicVariantAvailability[] | null> {
         // MAX reflects a single pickup location. SUM would allow quantities no branch can fulfill.
         // Active holds remain unavailable until released, even if their expiry worker is delayed.
         const rows = await this.persistence.sequelize.query<AvailabilityRow>(
@@ -25,9 +26,9 @@ export class SequelizeProductAvailabilityV2Repository implements ProductAvailabi
                 WHERE hv.product_id = ? AND r.status = 'active'
                 GROUP BY r.inventory_id
              ) h ON h.inventory_id = i.id
-             WHERE p.id = ? AND p.status = 'active'
+             WHERE p.id = ? AND p.store_id = ? AND p.status = 'active'
              GROUP BY p.id, v.id ORDER BY v.id`,
-            { replacements: [productId, productId], type: QueryTypes.SELECT },
+            { replacements: [productId, productId, scope.storeId], type: QueryTypes.SELECT },
         );
         if (rows.length === 0) return null;
         return rows.filter(row => row.variantId !== null).map(row => {

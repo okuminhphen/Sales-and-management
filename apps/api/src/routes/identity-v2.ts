@@ -28,6 +28,7 @@ import { createRequireRecaptcha } from "../modules/auth/otp/recaptcha.guard.js";
 import { AccountPasswordV2Service } from "../modules/identity-access/application/account-password-v2.service.js";
 import { SequelizeAccountPasswordV2Repository } from "../modules/identity-access/persistence/account-password-v2.repository.js";
 import { env } from "../config/env.js";
+import { createLegacyStoreScope } from "../modules/stores/persistence/legacy-store.js";
 
 export const createIdentityV2Router = (dependencies: {
     persistence: V2Persistence;
@@ -46,7 +47,7 @@ export const createIdentityV2Router = (dependencies: {
         service: new RoleManagementV2Service({
             repository: new SequelizeRoleManagementV2Repository(dependencies.persistence),
         }) }));
-    router.use(createBranchV2Router({ auth, audit: dependencies.audit,
+    router.use(createBranchV2Router({ auth, audit: dependencies.audit, store: createLegacyStoreScope(dependencies.persistence),
         service: new BranchV2Service({ repository: new SequelizeBranchV2Repository(dependencies.persistence) }) }));
     router.use(createEmployeeV2Router({ auth, audit: dependencies.audit,
         service: new EmployeeV2Service({ repository: new SequelizeEmployeeV2Repository(dependencies.persistence) }),

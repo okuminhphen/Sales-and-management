@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type TransferReceiptItemInput = {
     itemId: string; receivedQuantity: number; lostQuantity: number; nonSellableQuantity: number;
@@ -12,8 +13,8 @@ export type TransferReceiptResult = { kind: "completed"; transferReceiptId: Enti
     | { kind: "forbidden" | "invalid_transfer" | "transfer_not_found" | "transfer_already_processed"
         | "transfer_conflict" | "discrepancy_requires_approval" | "transfer_unavailable" };
 export interface TransferReceiptV2Repository {
-    findDestinationBranch: (id: EntityId) => Promise<EntityId | null>;
-    complete: (id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
+    findDestinationBranch: (scope: StoreScope, id: EntityId) => Promise<EntityId | null>;
+    complete: (scope: StoreScope, id: EntityId, actorAccountId: EntityId, toBranchId: EntityId,
         items: readonly TransferReceiptWrite[]) => Promise<TransferReceiptResult>;
 }
 
@@ -43,11 +44,11 @@ export class TransferReceiptV2Service {
                 lostQuantity: item.lostQuantity, nonSellableQuantity: item.nonSellableQuantity });
         }
         try {
-            const branchId = await this.dependencies.repository.findDestinationBranch(id);
+            const branchId = await this.dependencies.repository.findDestinationBranch(context, id);
             if (!branchId) return { kind: "transfer_not_found" };
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
                 && !hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
-            return await this.dependencies.repository.complete(id, actorAccountId, branchId, items);
+            return await this.dependencies.repository.complete(context, id, actorAccountId, branchId, items);
         } catch (error) { reportDependencyFailure("inventory-transfer.transfer-receipt", error); return { kind: "transfer_unavailable" }; }
     }
 }

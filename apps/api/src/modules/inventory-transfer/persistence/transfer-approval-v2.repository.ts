@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferApprovalOutcome, TransferApprovalV2Repository } from "../application/transfer-approval-v2.service.js";
 import { SequelizeInventoryTransferReservationV2Repository } from "./inventory-transfer-reservation-v2.repository.js";
 
@@ -17,22 +18,22 @@ class ApprovalAbort extends Error {
 export class SequelizeTransferApprovalV2Repository implements TransferApprovalV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async approve(id: EntityId, actorAccountId: EntityId): Promise<TransferApprovalOutcome> {
+    async approve(scope: StoreScope, id: EntityId, actorAccountId: EntityId): Promise<TransferApprovalOutcome> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-                this.approveLocked(id, actorAccountId, transaction)));
+                this.approveLocked(scope, id, actorAccountId, transaction)));
         } catch (error) {
             if (error instanceof ApprovalAbort) return { kind: error.kind };
             throw error;
         }
     }
 
-    private async approveLocked(id: EntityId, actorAccountId: EntityId,
+    private async approveLocked(scope: StoreScope, id: EntityId, actorAccountId: EntityId,
         transaction: Transaction): Promise<TransferApprovalOutcome> {
         // Discover FK before acquiring locks, then lock request -> receipt -> item -> inventory -> hold.
         const identities = await this.persistence.sequelize.query<{ requestId: unknown }>(
-            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ? AND store_id = ?",
+            { replacements: [id, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (identities.length === 0) return { kind: "transfer_not_found" };
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<RequestRow>(
@@ -87,16 +88,16 @@ export class SequelizeTransferApprovalV2Repository implements TransferApprovalV2
         const reservation = new SequelizeInventoryTransferReservationV2Repository(this.persistence, transaction);
         for (const item of items) {
             const itemId = serializeDatabaseEntityId(item.id);
-            const result = await reservation.reserveTransferItem({ transferItemId: itemId,
+            const result = await reservation.reserveTransferItem(scope, { transferItemId: itemId,
                 idempotencyKey: `transfer:${id}:reserve:${itemId}` });
             if (result.kind !== "reserved" && result.kind !== "replayed") {
                 throw new ApprovalAbort(result.kind === "insufficient_stock" ? "insufficient_stock" : "transfer_conflict");
             }
         }
         await this.persistence.sequelize.query(
-            `INSERT INTO transfer_history (transfer_receipt_id, action, performed_by_account_id, note, created_at)
-             VALUES (?, 'APPROVED', ?, NULL, CURRENT_TIMESTAMP(3))`,
-            { replacements: [id, actorAccountId], transaction });
+            `INSERT INTO transfer_history (store_id, transfer_receipt_id, action, performed_by_account_id, note, created_at)
+             VALUES (?, ?, 'APPROVED', ?, NULL, CURRENT_TIMESTAMP(3))`,
+            { replacements: [scope.storeId, id, actorAccountId], transaction });
         return { kind: "approved", transferReceiptId: id };
     }
 }
