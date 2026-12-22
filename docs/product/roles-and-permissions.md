@@ -1,22 +1,25 @@
 # Vai trò và phân quyền
 
-Cập nhật: 2026-12-17. Nguồn: `apps/api/src/database/v2/seed.ts`,
+Cập nhật: 2026-12-22. Nguồn: `apps/api/src/database/v2/seed.ts`,
 `modules/identity-access/application/access-context.ts`.
 
 ## Mô hình
 
 - Một **account** có thể là khách (`customers`) và/hoặc nhân viên (`employees`).
-- Account nhận **role grant** kèm **scope**: `global` hoặc `branch:<branchId>`.
+- Account nhận **role grant** kèm **scope**: `global`, `store:<storeId>` hoặc `branch:<branchId>`.
+- Quyền được phân giải trong một shop. Hồ sơ và grant của shop khác không được tính. Grant `global`
+  chỉ có hiệu lực trong `happyshop`.
 - Role gồm nhiều **permission** dạng `<tài nguyên>.<hành động>[.<phạm vi>]`.
 - Mỗi request đọc lại grant từ database (`V2AccessContextReader`), không tin role trong JWT.
 - Quyền `.branch` chỉ có hiệu lực trên chi nhánh của grant; quyền `.global` chỉ tính khi
-  grant có scope global.
+  grant có scope global hoặc scope của chính shop đó.
 
 ## Vai trò hệ thống
 
 | Code | Tên | Phạm vi điển hình |
 | --- | --- | --- |
 | `SUPER_ADMIN` | Quản trị hệ thống | global; seed cấp **toàn bộ** permission |
+| `STORE_OWNER` | Chủ shop | store; suy từ `stores.owner_account_id`, không gán được trong màn hình Vai trò |
 | `BRANCH_MANAGER` | Quản lý chi nhánh | branch |
 | `SALES_STAFF` | Nhân viên bán hàng | branch |
 | `INVENTORY_STAFF` | Nhân viên kho | branch |

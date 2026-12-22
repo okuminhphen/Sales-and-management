@@ -10,6 +10,7 @@ import {
   DataTableShell,
 } from "../../components/admin/AdminOperations";
 import { Button, StatusBadge, type UiStatus } from "../../components/ui";
+import { isShopWideRole } from "../../components/AdminShell/adminNavigation";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchBranches } from "../../store/slices/branchSlice";
 import {
@@ -132,7 +133,7 @@ const TransferReceiptPage = () => {
 
       <AdminDialog onClose={() => setDetailOpen(false)} open={detailOpen} title={selectedReceipt ? `Chi tiết ${selectedReceipt.code ?? selectedReceipt.id}` : error ? "Không tải được phiếu" : "Đang tải chi tiết phiếu"}>
         {!selectedReceipt && error && <p role="alert">{error}. Đóng hộp thoại và mở lại phiếu để thử lại.</p>}
-        {selectedReceipt && adminInfo && <TransferLifecycleActions key={selectedReceipt.id} receipt={selectedReceipt} accountId={adminInfo.accountId} branchId={adminInfo.branchId ?? null} globalActor={adminInfo.role === "SUPER_ADMIN"} onChanged={async () => { await dispatch(fetchTransferReceiptDetail(selectedReceipt.id)).unwrap(); await dispatch(fetchTransferReceipts()).unwrap(); }} />}
+        {selectedReceipt && adminInfo && <TransferLifecycleActions key={selectedReceipt.id} receipt={selectedReceipt} accountId={adminInfo.accountId} branchId={adminInfo.branchId ?? null} globalActor={isShopWideRole(adminInfo.role)} onChanged={async () => { await dispatch(fetchTransferReceiptDetail(selectedReceipt.id)).unwrap(); await dispatch(fetchTransferReceipts()).unwrap(); }} />}
         {selectedReceipt ? <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh gửi</dt><dd>{branchName(selectedReceipt.fromBranchId)}</dd></div><div><dt>Chi nhánh nhận</dt><dd>{branchName(selectedReceipt.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={TRANSFER_STATUS_VIEW[selectedReceipt.status].status}>{TRANSFER_STATUS_VIEW[selectedReceipt.status].label}</StatusBadge></dd></div></dl><ul>{readTransferItems(selectedReceipt.items).map((item) => <li key={item.productSizeId}><div><strong>{item.name} · {item.size}</strong><span>{item.note || `Biến thể #${item.productSizeId}`}</span></div><strong>{item.quantity}</strong></li>)}</ul></div> : !error && <p role="status">Đang tải dữ liệu phiếu...</p>}
       </AdminDialog>
       <ConfirmDialog confirmLabel="Duyệt phiếu" description={`Duyệt phiếu ${toApprove?.code ?? toApprove?.id ?? "đã chọn"}?`} loading={mutating} onCancel={() => setToApprove(null)} onConfirm={() => toApprove && void runMutation("approve", toApprove)} open={Boolean(toApprove)} title="Xác nhận duyệt phiếu" />

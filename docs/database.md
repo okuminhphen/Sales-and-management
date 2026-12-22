@@ -51,6 +51,22 @@ và chỉ áp migration còn thiếu. Seed là idempotent.
 API startup không chạy migration; nó dùng runtime gate để từ chối khởi động nếu schema không
 đúng revision đã build.
 
+### Gán chủ cho `happyshop`
+
+Sau migrate và seed, `happyshop` chưa có chủ. Đặt `STORE_OWNER_EMAIL` và `STORE_OWNER_PASSWORD`
+(từ 12 ký tự) trong `.env`, rồi chạy một lần:
+
+```powershell
+npm run db:claim-store --workspace @sales/api
+```
+
+Lệnh tạo tài khoản chủ shop, gán shop và tạo bản nháp đầu tiên. Nếu email đã có tài khoản hoạt động
+và đã xác minh thì dùng luôn tài khoản đó, không đổi mật khẩu. Chạy lại không thay đổi gì. Lệnh từ
+chối tài khoản `SUPER_ADMIN` và không thay chủ hiện có. Xóa mật khẩu khỏi `.env` sau khi xong.
+
+Chủ shop đăng nhập tại `/admin/login`. Để dùng cả Studio trên Web, hãy đăng ký tài khoản khách trước
+rồi mới chạy lệnh với email đó, vì `/studio` hiện dùng phiên đăng nhập của khách.
+
 Cutover/reset local chỉ dành cho database development mới và có target guard riêng:
 
 ```powershell

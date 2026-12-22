@@ -6,7 +6,7 @@ import type { OrderSummary } from "../../src/modules/commerce/application/order-
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 
-const context: V2AccessContext = { accountId: "1", customerId: "10", employeeId: null, grants: [] };
+const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "10", employeeId: null, grants: [] };
 const now = new Date("2026-10-23T00:10:00.000Z");
 const gateway = new VnPayGatewayV2({ tmnCode: "TEST", hashSecret: "test-only-recovery-secret",
     paymentUrl: "https://pay.example.test/pay", returnUrl: "https://shop.example.test/return" });

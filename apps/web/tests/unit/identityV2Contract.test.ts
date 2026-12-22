@@ -102,6 +102,18 @@ describe("identity V2 response contract", () => {
     expect(session?.branchId).toBeNull();
   });
 
+  it("accepts a shop owner without an employee or branch", () => {
+    const owner = (storeId: unknown) => parseV2BackofficeSession({
+      token: "signed-token", accountId: "7", adminId: "7", employeeId: null, role: "STORE_OWNER",
+      roleGrants: [{ roleCode: "STORE_OWNER", scope: { type: "store", storeId } }],
+    });
+
+    expect(owner("1")).toMatchObject({ role: "STORE_OWNER", branchId: null,
+      roleGrants: [{ scope: { type: "store", storeId: "1" } }] });
+    expect(owner(1)).toBeNull();
+    expect(owner(undefined)).toBeNull();
+  });
+
   it("rejects an ungranted backoffice role and invalid branch ID", () => {
     expect(parseV2BackofficeSession({
       token: "signed-token",

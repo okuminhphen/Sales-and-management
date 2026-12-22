@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type TransferReceiptSummary = {
@@ -30,7 +30,7 @@ export interface TransferQueryV2Repository {
 }
 
 const visibility = (context: V2AccessContext): readonly EntityId[] | null => {
-    if (hasGlobalPermission(context, "transfer.read.branch")) return null;
+    if (hasStorePermission(context, "transfer.read.branch")) return null;
     const ids = new Set<EntityId>();
     for (const grant of context.grants) {
         if (grant.roleCode === "CUSTOMER" || grant.scope.type !== "branch"

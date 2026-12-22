@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type VariantStatusV2 = "draft" | "active" | "inactive";
@@ -29,7 +29,7 @@ export class CatalogVariantCommandV2Service {
 
     async create(context: V2AccessContext, productIdInput: unknown,
         input: { sizeId: string; sku: string; status?: VariantStatusV2 }): Promise<VariantCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const productId = parseId(productIdInput);
         const sizeId = parseId(input.sizeId);
         const sku = parseSku(input.sku);
@@ -40,7 +40,7 @@ export class CatalogVariantCommandV2Service {
 
     async update(context: V2AccessContext, productIdInput: unknown, variantIdInput: unknown,
         input: VariantPatchV2): Promise<VariantCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const productId = parseId(productIdInput);
         const variantId = parseId(variantIdInput);
         const sku = input.sku === undefined ? undefined : parseSku(input.sku);
@@ -55,7 +55,7 @@ export class CatalogVariantCommandV2Service {
     }
 
     async deactivate(context: V2AccessContext, productIdInput: unknown, variantIdInput: unknown): Promise<VariantCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const productId = parseId(productIdInput);
         const variantId = parseId(variantIdInput);
         if (!productId || !variantId) return { kind: "invalid_variant_input" };

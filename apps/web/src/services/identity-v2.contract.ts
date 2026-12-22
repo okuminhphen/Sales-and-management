@@ -28,6 +28,10 @@ const parseNullableText = (value: unknown): string | null | undefined =>
 const parseRoleScope = (value: unknown): V2RoleScope | null => {
   if (!isRecord(value) || typeof value.type !== "string") return null;
   if (value.type === "global") return { type: "global" };
+  if (value.type === "store") {
+    const storeId = parseV2EntityId(value.storeId);
+    return storeId ? { type: "store", storeId } : null;
+  }
   if (value.type !== "branch") return null;
 
   const branchId = parseV2EntityId(value.branchId);

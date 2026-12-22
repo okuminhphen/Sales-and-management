@@ -9,7 +9,7 @@ import { createPaymentStatusV2Router } from "../../src/modules/payment/interface
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 
 const context: V2AccessContext = {
-    accountId: "7", customerId: "3", employeeId: null,
+    accountId: "7", storeId: "1", customerId: "3", employeeId: null,
     grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: [] }],
 };
 const orderId = "9007199254740993";

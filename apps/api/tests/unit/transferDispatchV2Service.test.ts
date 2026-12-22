@@ -3,7 +3,7 @@ import { TransferDispatchV2Service } from "../../src/modules/inventory-transfer/
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 describe("TransferDispatchV2Service", () => {
-    const context: V2AccessContext = { accountId: "11", customerId: null, employeeId: null,
+    const context: V2AccessContext = { accountId: "11", storeId: "1", customerId: null, employeeId: null,
         grants: [{ roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: "31" },
             permissions: ["transfer.manage.branch"] }] };
 

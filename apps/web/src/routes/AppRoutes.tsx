@@ -34,7 +34,7 @@ const AppRoutes = () => (
   <RouteErrorBoundary>
     <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
       <Routes>
-        <Route path="/admin" element={<AdminLayout allowedRoles={["SUPER_ADMIN", "BRANCH_MANAGER"]}><AdminPage /></AdminLayout>} />
+        <Route path="/admin" element={<AdminLayout allowedRoles={["SUPER_ADMIN", "STORE_OWNER", "BRANCH_MANAGER"]}><AdminPage /></AdminLayout>} />
         <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
         <Route path="/admin/products" element={<AdminLayout><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
         <Route path="/admin/stock-request" element={<AdminLayout><AdminPage /></AdminLayout>} />

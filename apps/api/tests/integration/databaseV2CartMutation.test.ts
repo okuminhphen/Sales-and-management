@@ -46,8 +46,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", 
         );
         const ownerRow = await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Mutation owner ${suffix}`]);
         const otherRow = await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Mutation other ${suffix}`]);
-        owner = { accountId: "1", customerId: ownerRow.id, employeeId: null, grants: [] };
-        other = { accountId: "2", customerId: otherRow.id, employeeId: null, grants: [] };
+        owner = { accountId: "1", storeId: "1", customerId: ownerRow.id, employeeId: null, grants: [] };
+        other = { accountId: "2", storeId: "1", customerId: otherRow.id, employeeId: null, grants: [] };
         await sequelize.query(
             "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Mutation test', ?, NULL, statement_timestamp(), statement_timestamp())",
             { replacements: [`MUT_${suffix.toUpperCase()}`, `mutation-${suffix}`] },

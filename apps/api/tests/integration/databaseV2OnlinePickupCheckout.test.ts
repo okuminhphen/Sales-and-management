@@ -58,8 +58,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
         await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Checkout test', 'active', 0, statement_timestamp(), statement_timestamp())", { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
-        actor = { accountId, customerId, employeeId: null, grants: [] };
-        manager = { accountId, customerId: null, employeeId: null,
+        actor = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
+        manager = { accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         httpApp = express();
         httpApp.use(express.json());
@@ -119,7 +119,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM inventory_reservations WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id = ?)", [first.orderId])).n)).toBe(1);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM voucher_redemptions WHERE order_id = ?", [first.orderId])).n)).toBe(1);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM outbox_events WHERE aggregate_type = 'order' AND aggregate_id = ?", [first.orderId])).n)).toBe(1);
-        const manager: V2AccessContext = { accountId: actor.accountId, customerId: null, employeeId: null,
+        const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         expect(await confirmation.confirm(manager, first.orderId)).toEqual({ kind: "payment_not_settled" });
         expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [first.orderId])).status).toBe("pending");
@@ -342,7 +342,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         });
         expect(checkout.kind).toBe("created");
         if (checkout.kind !== "created") throw new Error("Cancellation fixture checkout failed.");
-        const manager: V2AccessContext = { accountId: actor.accountId, customerId: null, employeeId: null,
+        const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         const methodCode = `OC-CANCEL-PAY-${suffix.toUpperCase()}`;
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Cancel test prepaid', TRUE, statement_timestamp(), statement_timestamp())",
@@ -393,7 +393,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             { replacements: [holdId] });
         const expiry = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(db));
         expect(await expiry.expireCandidate(serializeEntityId(holdId))).toEqual({ kind: "expired" });
-        const manager: V2AccessContext = { accountId: actor.accountId, customerId: null, employeeId: null,
+        const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         expect(await cancellation.cancel(manager, checkout.orderId, "Giữ hàng quá hạn"))
             .toEqual({ kind: "cancelled", orderId: checkout.orderId });
@@ -407,7 +407,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("does not report replay for an unsupported delivery order", async () => {
-        const manager: V2AccessContext = { accountId: actor.accountId, customerId: null, employeeId: null,
+        const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         for (const status of ["cancelled", "confirmed"] as const) {
             const code = `OC-DEL-${status}-${suffix}`;

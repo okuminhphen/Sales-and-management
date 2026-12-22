@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type CategoryCreateV2 = { name: string; description?: string | null; parentId?: string | null };
@@ -43,7 +43,7 @@ export class CatalogCategoryCommandV2Service {
     constructor(private readonly dependencies: { repository: CatalogCategoryCommandV2Repository }) {}
 
     async create(context: V2AccessContext, input: CategoryCreateV2): Promise<CategoryCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const name = parseName(input.name);
         const description = parseDescription(input.description);
         const parentId = parseParent(input.parentId);
@@ -55,7 +55,7 @@ export class CatalogCategoryCommandV2Service {
     }
 
     async update(context: V2AccessContext, idInput: unknown, input: CategoryPatchV2): Promise<CategoryCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         const name = input.name === undefined ? undefined : parseName(input.name);
         const description = parseDescription(input.description);
@@ -73,7 +73,7 @@ export class CatalogCategoryCommandV2Service {
     }
 
     async remove(context: V2AccessContext, idInput: unknown): Promise<CategoryCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_category_input" };
         try { return await this.dependencies.repository.remove(id); }

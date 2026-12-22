@@ -21,6 +21,7 @@ const branch: BranchProfile = {
 
 const globalBranchManager: V2AccessContext = {
     accountId: serializeEntityId("9007199254740993"),
+    storeId: "1",
     customerId: null,
     employeeId: null,
     grants: [{

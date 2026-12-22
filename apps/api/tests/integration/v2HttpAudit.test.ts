@@ -10,7 +10,7 @@ describe("V2 HTTP mutation audit", () => {
         const app = express();
         app.use(express.json());
         app.post("/test", createV2HttpAudit("banner.create", (entry) => entries.push(entry)), (req, res) => {
-            (req as V2AuthenticatedRequest).v2AccessContext = { accountId: "7", customerId: null, employeeId: null, grants: [] };
+            (req as V2AuthenticatedRequest).v2AccessContext = { accountId: "7", storeId: "1", customerId: null, employeeId: null, grants: [] };
             res.locals.auditResourceId = "9007199254740993";
             res.json({ EC: 0 });
         });

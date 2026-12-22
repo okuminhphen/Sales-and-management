@@ -41,7 +41,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
         const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Request', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())", [categoryId, `sr-p-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`SR-Z-${token.toUpperCase()}`]);
         const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `SR-V-${token.toUpperCase()}`]);
-        const context: V2AccessContext = { accountId, customerId: null, employeeId: null, grants: [{
+        const context: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null, grants: [{
             roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: requesterId },
             permissions: ["stock_request.manage.branch"],
         }] };

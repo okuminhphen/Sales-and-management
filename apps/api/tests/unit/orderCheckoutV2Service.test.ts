@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { OrderCheckoutV2Service } from "../../src/modules/commerce/application/order-checkout-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
-const context: V2AccessContext = { accountId: "11", customerId: "22", employeeId: null, grants: [] };
+const context: V2AccessContext = { accountId: "11", storeId: "1", customerId: "22", employeeId: null, grants: [] };
 const input = { checkoutKey: "retry-123", branchId: "33", items: [
     { variantId: "55", quantity: 1 }, { variantId: "44", quantity: 2 },
 ], recipientName: "Nguyen A", recipientPhone: "0900000000", voucherCode: null };

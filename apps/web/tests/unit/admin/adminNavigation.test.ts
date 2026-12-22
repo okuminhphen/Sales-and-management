@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getAdminNavigation } from "../../../src/components/AdminShell/adminNavigation";
+import { getAdminNavigation, isAdminTabAllowed } from "../../../src/components/AdminShell/adminNavigation";
 
 describe("admin navigation", () => {
   it("keeps global-only operations out of the branch manager menu", () => {
@@ -18,5 +18,13 @@ describe("admin navigation", () => {
     expect(tabs).toContain("branch-manager");
     expect(tabs).toContain("roles");
     expect(tabs).not.toContain("stock-request");
+  });
+
+  it("gives a shop owner every shop operation but no platform dictionary", () => {
+    const owner = getAdminNavigation("STORE_OWNER").map((item) => item.id);
+    const admin = getAdminNavigation("SUPER_ADMIN").map((item) => item.id);
+    expect(owner).toEqual(admin.filter((id) => id !== "roles" && id !== "sizes"));
+    expect(isAdminTabAllowed("branch-detail", "STORE_OWNER")).toBe(true);
+    expect(isAdminTabAllowed("roles", "STORE_OWNER")).toBe(false);
   });
 });

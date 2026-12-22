@@ -14,7 +14,7 @@ import type { CatalogMediaCleanupLog } from "../../src/modules/catalog/applicati
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const manager: V2AccessContext = {
-    accountId: "1", customerId: null, employeeId: null,
+    accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
 };
 

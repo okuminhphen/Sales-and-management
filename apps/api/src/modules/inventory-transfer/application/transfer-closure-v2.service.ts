@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type TransferClosureResult = { kind: "cancelled" | "rejected" | "forbidden" | "invalid_transfer"
@@ -28,9 +28,9 @@ export class TransferClosureV2Service {
             const branchId = await this.dependencies.repository.findSourceBranch(id);
             if (!branchId) return { kind: "transfer_not_found" };
             const allowed = action === "rejected"
-                ? hasGlobalPermission(context, "transfer.manage.branch")
+                ? hasStorePermission(context, "transfer.manage.branch")
                 : canAccessBranch(context, branchId, "transfer.manage.branch")
-                    || hasGlobalPermission(context, "transfer.manage.branch");
+                    || hasStorePermission(context, "transfer.manage.branch");
             if (!allowed) return { kind: "forbidden" };
             return await this.dependencies.repository.close(id, actorAccountId, branchId,
                 action, action === "rejected" ? normalizedNote : null);

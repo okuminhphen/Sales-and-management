@@ -41,7 +41,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Adjust', ?, '100.0000', statement_timestamp(), statement_timestamp())", [categoryId, `adjproduct-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`ADJSIZE-${token.toUpperCase()}`]);
         const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `ADJSKU-${token.toUpperCase()}`]);
-        const context: V2AccessContext = { accountId, customerId: null, employeeId: null, grants: [
+        const context: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null, grants: [
             { roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["inventory.manage.branch"] },
         ] };
         const input = (key: string, delta: number) => ({ branchId, variantId, quantityDelta: delta,

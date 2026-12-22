@@ -8,7 +8,7 @@ import { createV2AuthMiddleware } from "../../src/modules/identity-access/interf
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const context: V2AccessContext = {
-    accountId: "7", customerId: "8", employeeId: null, grants: [],
+    accountId: "7", storeId: "1", customerId: "8", employeeId: null, grants: [],
 };
 
 const setup = (result: OnlinePickupCommandResult = { kind: "created", orderId: serializeEntityId("12") }) => {

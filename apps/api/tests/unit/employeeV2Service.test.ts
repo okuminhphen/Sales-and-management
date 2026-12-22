@@ -28,6 +28,7 @@ const employee: EmployeeProfile = {
 
 const globalManager: V2AccessContext = {
     accountId: "9007199254740993",
+    storeId: "1",
     customerId: null,
     employeeId: null,
     grants: [{

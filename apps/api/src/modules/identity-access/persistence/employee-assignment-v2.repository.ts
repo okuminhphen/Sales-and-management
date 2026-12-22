@@ -49,10 +49,10 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
                         return { kind: "account_not_active_or_not_found" };
                     }
                     // Linking must not activate stale backoffice grants that were
-                    // assigned while the account lacked an employee profile.
+                    // assigned while the account lacked an employee profile. Grants of other shops stay inert here.
                     const roles = await this.persistence.sequelize.query<{ id: string }>(
-                        "SELECT ar.id FROM account_roles ar JOIN roles r ON r.id = ar.role_id WHERE ar.account_id = ? AND r.code <> 'CUSTOMER' LIMIT 1 FOR UPDATE",
-                        { replacements: [accountId], transaction, type: QueryTypes.SELECT });
+                        "SELECT ar.id FROM account_roles ar JOIN roles r ON r.id = ar.role_id WHERE ar.account_id = ? AND r.code <> 'CUSTOMER' AND (ar.store_id IS NULL OR ar.store_id = ?) LIMIT 1 FOR UPDATE",
+                        { replacements: [accountId, employee.dataValues.storeId], transaction, type: QueryTypes.SELECT });
                     if (roles.length) return { kind: "account_roles_require_review" };
                 }
                 await employee.update({ accountId, updatedAt: new Date() }, { transaction });

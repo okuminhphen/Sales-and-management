@@ -76,6 +76,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 access context on PostgreSQL",
 
         expect(customerContext).toMatchObject({
             accountId: registration.accountId,
+            storeId: "1",
             customerId: registration.customerId,
             employeeId: null,
             grants: [{

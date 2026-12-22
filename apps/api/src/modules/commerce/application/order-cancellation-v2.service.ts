@@ -1,6 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
-    canAccessBranch, hasGlobalPermission, type V2AccessContext,
+    canAccessBranch, hasStorePermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
@@ -31,7 +31,7 @@ export class OrderCancellationV2Service {
         if (typeof reasonInput !== "string") return { kind: "invalid_reason" };
         const reason = reasonInput.trim();
         if (!reason || reason.length > 500) return { kind: "invalid_reason" };
-        const global = hasGlobalPermission(context, "order.manage.global");
+        const global = hasStorePermission(context, "order.manage.global");
         if (!global && !context.grants.some((grant) => grant.roleCode !== "CUSTOMER"
             && grant.scope.type === "branch" && grant.permissions.includes("order.manage.branch"))) {
             return { kind: "forbidden" };

@@ -11,7 +11,7 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 const socket = vi.hoisted(() => ({ emit: vi.fn(), room: vi.fn(), connection: null as ((client: unknown) => void) | null }));
 vi.mock("../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js", () => ({
   createV2AuthMiddleware: () => (req: { v2AccessContext?: unknown }, _res: unknown, next: () => void) => {
-    req.v2AccessContext = { accountId: "9", customerId: "7", employeeId: null, grants: [] }; next();
+    req.v2AccessContext = { accountId: "9", storeId: "1", customerId: "7", employeeId: null, grants: [] }; next();
   },
 }));
 vi.mock("socket.io", () => ({ Server: class {
@@ -22,7 +22,7 @@ vi.mock("socket.io", () => ({ Server: class {
 } }));
 import { closeV2Socket, initV2Socket } from "../../src/socket-v2.js";
 
-const context = { accountId: "9", customerId: "7", employeeId: null, grants: [] };
+const context = { accountId: "9", storeId: "1", customerId: "7", employeeId: null, grants: [] };
 const message = { id: serializeEntityId("22"), conversationId: serializeEntityId("11"), seq: "2", senderType: "customer" as const,
   content: "Customer audit synthetic message", createdAt: "2026-10-23T00:00:00.000Z" };
 const persistence = { models: new Map() } as unknown as V2Persistence;

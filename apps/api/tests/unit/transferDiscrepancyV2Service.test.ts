@@ -3,7 +3,7 @@ import { TransferDiscrepancyV2Service } from "../../src/modules/inventory-transf
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 describe("TransferDiscrepancyV2Service", () => {
-    const context: V2AccessContext = { accountId: "11", customerId: null, employeeId: null,
+    const context: V2AccessContext = { accountId: "11", storeId: "1", customerId: null, employeeId: null,
         grants: [{ roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: "31" },
             permissions: ["transfer.manage.branch"] }] };
     const item = { itemId: "51", receivedQuantity: 2, lostQuantity: 1, nonSellableQuantity: 0 };

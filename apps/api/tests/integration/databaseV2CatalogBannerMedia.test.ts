@@ -21,7 +21,7 @@ import type {
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const manager: V2AccessContext = {
-    accountId: "1", customerId: null, employeeId: null,
+    accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
 };
 const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);

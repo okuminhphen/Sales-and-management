@@ -9,6 +9,8 @@ const envSchema = databaseEnvSchema
     JWT_SECRET: z.string().min(3).default("development-only-secret"),
     SUPER_ADMIN_EMAIL: z.string().trim().optional().transform((value) => value || undefined),
     SUPER_ADMIN_PASSWORD: z.string().optional().transform((value) => value || undefined),
+    STORE_OWNER_EMAIL: z.string().trim().optional().transform((value) => value || undefined),
+    STORE_OWNER_PASSWORD: z.string().optional().transform((value) => value || undefined),
     V2_MIGRATIONS_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
     V2_MIGRATIONS_TARGET_DATABASE: z.string().trim().optional().transform((value) => value || undefined),
     V2_LOCAL_CUTOVER_CONFIRM: z.string().trim().optional().transform((value) => value || undefined),

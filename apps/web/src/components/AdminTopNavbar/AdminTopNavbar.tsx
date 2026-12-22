@@ -15,11 +15,16 @@ type AdminTopNavbarProps = {
   theme: "light" | "dark";
 };
 
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  SUPER_ADMIN: "Quản trị hệ thống",
+  STORE_OWNER: "Chủ shop",
+};
+
 const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, theme }: AdminTopNavbarProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const displayName = adminInfo.username || adminInfo.email || "Admin";
-  const roleLabel = adminInfo.role === "SUPER_ADMIN" ? "Quản trị hệ thống" : "Quản lý chi nhánh";
+  const roleLabel = ROLE_LABELS[adminInfo.role] ?? "Quản lý chi nhánh";
 
   const handleLogout = () => {
     dispatch(logoutAdmin());

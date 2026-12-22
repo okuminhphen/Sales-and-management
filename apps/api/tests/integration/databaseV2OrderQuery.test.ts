@@ -91,11 +91,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on PostgreSQL
             { replacements: [createdIds[2], `shipment-order-query-${suffix}`] },
         );
         const owner: V2AccessContext = {
-            accountId: "1", customerId: customerIds[0]!, employeeId: null,
+            accountId: "1", storeId: "1", customerId: customerIds[0]!, employeeId: null,
             grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: ["order.read.own"] }],
         };
         const branchStaff: V2AccessContext = {
-            accountId: "2", customerId: null, employeeId: "1",
+            accountId: "2", storeId: "1", customerId: null, employeeId: "1",
             grants: [{ roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: branchIds[1]! },
                 permissions: ["order.read.branch"] }],
         };

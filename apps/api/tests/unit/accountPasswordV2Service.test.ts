@@ -3,7 +3,7 @@ import { AccountPasswordV2Service, type AccountPasswordV2Repository } from "../.
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { PasswordHasher } from "../../src/modules/identity-access/application/password-hasher.js";
 
-const context = { accountId: "7", customerId: "8", employeeId: null, grants: [] } as unknown as V2AccessContext;
+const context = { accountId: "7", storeId: "1", customerId: "8", employeeId: null, grants: [] } as unknown as V2AccessContext;
 const setup = () => {
     const repository: AccountPasswordV2Repository = {
         getActivePasswordHash: vi.fn(async () => "old-hash"),

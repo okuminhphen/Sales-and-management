@@ -3,7 +3,7 @@ import { CatalogSizeCommandV2Service, type CatalogSizeCommandV2Repository } from
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 const manager: V2AccessContext = {
-    accountId: "1", customerId: null, employeeId: null,
+    accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
 };
 

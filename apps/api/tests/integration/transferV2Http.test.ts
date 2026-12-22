@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { createTransferV2Router } from "../../src/modules/inventory-transfer/interfaces/http/transfer-v2.routes.js";
 
-const context: V2AccessContext = { accountId: "11", customerId: null, employeeId: null,
+const context: V2AccessContext = { accountId: "11", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" },
         permissions: ["transfer.read.branch", "transfer.manage.branch"] }] };
 

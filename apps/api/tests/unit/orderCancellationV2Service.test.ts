@@ -3,7 +3,7 @@ import { OrderCancellationV2Service } from "../../src/modules/commerce/applicati
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 const manager: V2AccessContext = {
-    accountId: "11", customerId: null, employeeId: "12",
+    accountId: "11", storeId: "1", customerId: null, employeeId: "12",
     grants: [{ roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: "33" }, permissions: ["order.manage.branch"] }],
 };
 

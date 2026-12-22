@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "./access-context.js";
+import { hasGlobalPermission, STORE_OWNER_ROLE, type V2AccessContext } from "./access-context.js";
 
 export type ManagedRole = {
     id: number;
@@ -113,7 +113,7 @@ const normalizeCreateInput = (input: CreateManagedRoleInput): NormalizedManagedR
     const name = normalizeText(input.name, 150);
     const description = input.description === undefined ? null : normalizeDescription(input.description);
     const permissionCodes = normalizePermissionCodes(input.permissionCodes);
-    if (!roleCodePattern.test(code) || !name || description === undefined || !permissionCodes) return null;
+    if (!roleCodePattern.test(code) || code === STORE_OWNER_ROLE || !name || description === undefined || !permissionCodes) return null;
     return { code, name, description, permissionCodes };
 };
 

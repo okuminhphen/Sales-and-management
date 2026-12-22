@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { TransferQueryV2Service } from "../../src/modules/inventory-transfer/application/transfer-query-v2.service.js";
 
-const base: V2AccessContext = { accountId: "11", customerId: null, employeeId: null, grants: [] };
+const base: V2AccessContext = { accountId: "11", storeId: "1", customerId: null, employeeId: null, grants: [] };
 
 describe("TransferQueryV2Service", () => {
     it("limits branch readers to their assigned branches and rejects an ungranted actor", async () => {

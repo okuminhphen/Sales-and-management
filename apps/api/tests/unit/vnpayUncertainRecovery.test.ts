@@ -59,7 +59,7 @@ function fixture(initialStatus = "pending") {
   return { payment, events, statements, callbacks, attempts, status };
 }
 
-const context = { accountId: "1", customerId: "10", employeeId: null, grants: [] };
+const context = { accountId: "1", storeId: "1", customerId: "10", employeeId: null, grants: [] };
 const reserve = { orderId: serializeEntityId("9"), customerId: serializeEntityId("10"), requestKey: "new-key" };
 
 describe("signed VNPay uncertainty cannot authorize another charge", () => {

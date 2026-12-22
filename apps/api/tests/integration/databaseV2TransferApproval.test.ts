@@ -59,7 +59,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const closureService = new TransferClosureV2Service({ repository: new SequelizeTransferClosureV2Repository(persistence) });
         const receiptService = new TransferReceiptV2Service({ repository: new SequelizeTransferReceiptV2Repository(persistence) });
         const discrepancyService = new TransferDiscrepancyV2Service({ repository: new SequelizeTransferDiscrepancyV2Repository(persistence) });
-        const manager: V2AccessContext = { accountId, customerId: null, employeeId: null, grants: [{
+        const manager: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null, grants: [{
             roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: requesterId },
             permissions: ["stock_request.manage.branch"],
         }] };

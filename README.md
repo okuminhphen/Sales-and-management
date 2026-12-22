@@ -74,6 +74,8 @@ npm run db:migrate:status --workspace @sales/api
 npm run db:seed --workspace @sales/api
 ```
 
+Cửa hàng `happyshop` cần một tài khoản chủ riêng, xem [Gán chủ cho `happyshop`](docs/database.md#gán-chủ-cho-happyshop).
+
 Chạy từng ứng dụng ở ba terminal:
 
 Trước khi chạy API/AI trực tiếp trên máy, dùng `npm run db:check` để kiểm tra

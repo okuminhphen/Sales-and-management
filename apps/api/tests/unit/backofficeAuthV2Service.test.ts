@@ -26,6 +26,7 @@ const createRepository = (): BackofficeAuthV2Repository => ({
 const createAccessContextReader = (): V2AccessContextReader => ({
     findActiveByAccountId: vi.fn(async (): Promise<V2AccessContext> => ({
         accountId: "9007199254740993",
+        storeId: "1",
         customerId: null,
         employeeId: null,
         grants: [{
@@ -57,6 +58,7 @@ describe("BackofficeAuthV2Service", () => {
         const accessContexts = createAccessContextReader();
         vi.mocked(accessContexts.findActiveByAccountId).mockResolvedValueOnce({
             accountId: "9007199254740993",
+            storeId: "1",
             customerId: "9007199254740994",
             employeeId: null,
             grants: [{
@@ -77,6 +79,7 @@ describe("BackofficeAuthV2Service", () => {
         const accessContexts = createAccessContextReader();
         vi.mocked(accessContexts.findActiveByAccountId).mockResolvedValueOnce({
             accountId: "9007199254740993",
+            storeId: "1",
             customerId: null,
             employeeId: null,
             grants: [{

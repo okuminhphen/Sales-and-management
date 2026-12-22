@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { TransferReceiptItemInput, TransferReceiptWrite } from "./transfer-receipt-v2.service.js";
 
@@ -48,7 +48,7 @@ export class TransferDiscrepancyV2Service {
             const branchId = await this.dependencies.repository.findDestinationBranch(id);
             if (!branchId) return { kind: "transfer_not_found" };
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
-                && !hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
+                && !hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
             return await this.dependencies.repository.record(id, actorAccountId, branchId, items, note);
         } catch (error) { reportDependencyFailure("inventory-transfer.transfer-discrepancy", error); return { kind: "transfer_unavailable" }; }
     }
@@ -60,7 +60,7 @@ export class TransferDiscrepancyV2Service {
         catch { return { kind: "invalid_discrepancy" }; }
         const note = typeof noteInput === "string" ? noteInput.trim() : "";
         if (note.length < 1 || note.length > 500) return { kind: "invalid_discrepancy" };
-        if (!hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.approve(id, actorAccountId, note); }
         catch (error) { reportDependencyFailure("inventory-transfer.transfer-discrepancy", error); return { kind: "transfer_unavailable" }; }
     }

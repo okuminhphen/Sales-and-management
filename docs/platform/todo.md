@@ -26,11 +26,12 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 - [x] **T04** · DB. Migration 0008 gắn `store_id` cho 43 bảng, FK ghép, unique theo shop. Checksum, registry và startup gate theo revision 5. Bỏ phụ thuộc T03 vì chưa có dữ liệu thật ([ADR-0003](../adr/0003-multi-store-platform.md)).
 - [x] **T05 ← 04** · DB. Dữ liệu và quyền chi nhánh cũ thuộc `happyshop`. Đã thử nâng cấp từ 6 và 7 migration có dữ liệu, chạy lại không đổi gì. [Test hai shop](../../apps/api/tests/integration/multiStoreSchema.test.ts) từ chối FK chéo.
-- [ ] **T06 ← 05** · API identity-access. Xác nhận chủ `happyshop`. Phân giải scope và quyền. S2 với người mua, chủ shop và nhân viên bị thu hồi quyền.
+- [x] **T06 ← 05** · API identity-access. Lệnh `db:claim-store` gán chủ riêng cho `happyshop`. Hồ sơ và quyền phân giải theo từng shop. [Test S2](../../apps/api/tests/integration/storeAccess.test.ts) với người mua, chủ shop và nhân viên bị thu hồi quyền. Phần ngắt realtime của S2 thuộc T08.
+- [ ] **T06b ← 06** · API. `PUT /stores/:storeId/staff/:employeeId/grants` để chủ shop cấp quyền nhân viên. Hiện chưa có route nào cấp quyền chi nhánh.
 
 **Sau T06** · Chặn mọi đường thiếu shop trước khi bật fixture bán hàng thứ hai trên môi trường dùng chung.
 
-- [ ] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B.
+- [ ] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B. Từ chối chi nhánh hoặc sản phẩm của shop khác trong URL.
 - [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được.
 - [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop.
 

@@ -9,7 +9,7 @@ import { createV2AuthMiddleware } from "../../src/modules/identity-access/interf
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const context: V2AccessContext = {
-    accountId: "7", customerId: null, employeeId: "9",
+    accountId: "7", storeId: "1", customerId: null, employeeId: "9",
     grants: [{ roleCode: "SALES_STAFF", scope: { type: "branch", branchId: "3" },
         permissions: ["order.manage.branch"] }],
 };

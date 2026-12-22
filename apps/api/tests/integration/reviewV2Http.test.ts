@@ -9,7 +9,7 @@ import { createReviewV2Router } from "../../src/modules/review/interfaces/http/r
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const customer: V2AccessContext = {
-    accountId: "1", customerId: "3", employeeId: null,
+    accountId: "1", storeId: "1", customerId: "3", employeeId: null,
     grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: [] }],
 };
 

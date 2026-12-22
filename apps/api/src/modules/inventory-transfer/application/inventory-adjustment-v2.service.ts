@@ -1,7 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
-import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 
 export type InventoryAdjustmentInput = {
     branchId: EntityId; variantId: EntityId; quantityDelta: number;
@@ -31,7 +31,7 @@ export class InventoryAdjustmentV2Service {
         const branchId = id(input.branchId);
         if (!branchId) return { kind: "invalid_adjustment_input" };
         if (!canAccessBranch(context, branchId, "inventory.manage.branch")
-            && !hasGlobalPermission(context, "inventory.manage.branch")) return { kind: "forbidden" };
+            && !hasStorePermission(context, "inventory.manage.branch")) return { kind: "forbidden" };
         const variantId = id(input.variantId);
         const actorAccountId = id(context.accountId);
         if (!variantId || !actorAccountId || typeof input.quantityDelta !== "number"

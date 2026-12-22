@@ -4,7 +4,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 describe("TransferApprovalV2Service", () => {
     const accountId = "11";
-    const context: V2AccessContext = { accountId, customerId: null, employeeId: null,
+    const context: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null,
         grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["transfer.manage.branch"] }] };
 
     it("rejects numeric IDs before repository access", async () => {

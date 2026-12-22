@@ -16,6 +16,7 @@ const managedRole: ManagedRole = {
 
 const globalRoleManager: V2AccessContext = {
     accountId: "9007199254740993",
+    storeId: "1",
     customerId: null,
     employeeId: null,
     grants: [{
@@ -100,6 +101,12 @@ describe("RoleManagementV2Service", () => {
             code: "ANALYTICS_VIEWER",
             name: "Analytics viewer",
             description: "   ",
+            permissionCodes: ["audit.read.global"],
+        })).resolves.toEqual({ kind: "invalid_role_input" });
+        // Ownership comes from the shop itself, so no stored role may imitate it.
+        await expect(service.createRole(globalRoleManager, {
+            code: "STORE_OWNER",
+            name: "Owner",
             permissionCodes: ["audit.read.global"],
         })).resolves.toEqual({ kind: "invalid_role_input" });
         expect(repository.createRole).not.toHaveBeenCalled();

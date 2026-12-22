@@ -144,7 +144,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
         const persistence = createSalesV2Persistence(db);
         const auth: RequestHandler = (req, _res, next) => {
             (req as V2AuthenticatedRequest).v2AccessContext = {
-                accountId: accountA, customerId: customerA, employeeId: null, grants: [],
+                accountId: accountA, storeId: "1", customerId: customerA, employeeId: null, grants: [],
             };
             next();
         };

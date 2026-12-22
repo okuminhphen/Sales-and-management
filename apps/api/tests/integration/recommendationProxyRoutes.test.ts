@@ -8,7 +8,7 @@ import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/i
 const app = () => createApp({ apiRouter: createRecommendationProxyRouter({
     auth: (request, _response, next) => {
         (request as V2AuthenticatedRequest).v2AccessContext = {
-            accountId: "42", customerId: "7", employeeId: null, grants: [],
+            accountId: "42", storeId: "1", customerId: "7", employeeId: null, grants: [],
         };
         next();
     },

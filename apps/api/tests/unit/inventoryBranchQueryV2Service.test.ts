@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { InventoryBranchQueryV2Service } from "../../src/modules/inventory-transfer/application/inventory-branch-query-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
-const context: V2AccessContext = { accountId: "1", customerId: null, employeeId: "2", grants: [
+const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: null, employeeId: "2", grants: [
     { roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: "3" }, permissions: ["inventory.read.branch"] },
 ] };
 

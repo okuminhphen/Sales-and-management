@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type TransferApprovalOutcome = { kind: "approved"; transferReceiptId: EntityId }
@@ -21,7 +21,7 @@ export class TransferApprovalV2Service {
             id = serializeEntityId(idInput);
             actorAccountId = serializeEntityId(context.accountId);
         } catch { return { kind: "invalid_transfer" }; }
-        if (!hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.approve(id, actorAccountId); }
         catch (error) { reportDependencyFailure("inventory-transfer.transfer-approval", error); return { kind: "transfer_unavailable" }; }
     }
