@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CategoryCreateV2 = { name: string; description?: string | null; parentId?: string | null };
 export type CategoryPatchV2 = { name?: string; description?: string | null; parentId?: string | null };
@@ -13,9 +14,9 @@ export type CategoryCommandOutcome =
     | { kind: "category_not_found" | "parent_not_found" | "category_cycle" | "category_in_use" };
 
 export interface CatalogCategoryCommandV2Repository {
-    create: (input: CategoryWriteV2) => Promise<CategoryCommandOutcome>;
-    update: (id: EntityId, patch: CategoryChangeV2) => Promise<CategoryCommandOutcome>;
-    remove: (id: EntityId) => Promise<CategoryCommandOutcome>;
+    create: (scope: StoreScope, input: CategoryWriteV2) => Promise<CategoryCommandOutcome>;
+    update: (scope: StoreScope, id: EntityId, patch: CategoryChangeV2) => Promise<CategoryCommandOutcome>;
+    remove: (scope: StoreScope, id: EntityId) => Promise<CategoryCommandOutcome>;
 }
 
 export type CategoryCommandResult = CategoryCommandOutcome
@@ -38,7 +39,7 @@ const parseParent = (value: unknown): EntityId | null | undefined => {
     return parseId(value) ?? undefined;
 };
 
-/** Catalog writes require an internal global grant; category code/slug are immutable. */
+/** Catalog writes require a shop-wide grant and touch only the shop of that grant; category code/slug are immutable. */
 export class CatalogCategoryCommandV2Service {
     constructor(private readonly dependencies: { repository: CatalogCategoryCommandV2Repository }) {}
 
@@ -50,7 +51,7 @@ export class CatalogCategoryCommandV2Service {
         if (!name || description === undefined && input.description !== undefined || parentId === undefined && input.parentId !== undefined) {
             return { kind: "invalid_category_input" };
         }
-        try { return await this.dependencies.repository.create({ name, description: description ?? null, parentId: parentId ?? null }); }
+        try { return await this.dependencies.repository.create(context, { name, description: description ?? null, parentId: parentId ?? null }); }
         catch (error) { reportDependencyFailure("catalog.catalog-category-command", error); return { kind: "catalog_unavailable" }; }
     }
 
@@ -68,7 +69,7 @@ export class CatalogCategoryCommandV2Service {
             ...(input.description === undefined ? {} : { description: description ?? null }),
             ...(input.parentId === undefined ? {} : { parentId: parentId ?? null }),
         };
-        try { return await this.dependencies.repository.update(id, patch); }
+        try { return await this.dependencies.repository.update(context, id, patch); }
         catch (error) { reportDependencyFailure("catalog.catalog-category-command", error); return { kind: "catalog_unavailable" }; }
     }
 
@@ -76,7 +77,7 @@ export class CatalogCategoryCommandV2Service {
         if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_category_input" };
-        try { return await this.dependencies.repository.remove(id); }
+        try { return await this.dependencies.repository.remove(context, id); }
         catch (error) { reportDependencyFailure("catalog.catalog-category-command", error); return { kind: "catalog_unavailable" }; }
     }
 }

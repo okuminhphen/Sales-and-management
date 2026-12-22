@@ -22,7 +22,7 @@ describe("Catalog product command V2", () => {
         await expect(service.create(manager, {
             name: "Shoes", price: "250000.0000", categoryId: "1", status: "active",
         })).resolves.toEqual({ kind: "created", id: "9" });
-        expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ status: "active" }));
+        expect(repository.create).toHaveBeenCalledWith(manager, expect.objectContaining({ status: "active" }));
     });
 
     it("rejects number money and branch-only grants before persistence", async () => {

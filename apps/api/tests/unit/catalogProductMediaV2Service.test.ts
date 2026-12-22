@@ -13,7 +13,7 @@ const setup = (failCommit = false) => {
     const deletions: string[] = [];
     const repository: CatalogProductMediaV2Repository = {
         exists: async () => true,
-        reserveUpload: async (publicId) => { reservations.push(publicId); },
+        reserveUpload: async (_scope: unknown, publicId: string) => { reservations.push(publicId); },
         replaceImages: async () => { if (failCommit) throw new Error("acknowledgement lost"); return "updated"; },
         clearImages: async () => "updated",
     };

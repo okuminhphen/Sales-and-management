@@ -78,6 +78,10 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
 5. Mutation nhiều bảng dùng transaction, khóa theo thứ tự cố định, có idempotency key.
 6. Sự kiện cho hệ thống khác ghi vào `outbox_events` trong cùng transaction.
 7. Không import `persistence/` hoặc `interfaces/` từ `application/`.
+8. Hàm repository trên dữ liệu của shop nhận `StoreScope` làm tham số đầu và lọc theo `storeId` ở mọi lệnh
+   đọc, đếm, khóa, ghi và outbox. Service truyền thẳng access context. Route công khai không có shop trong đường
+   dẫn dùng `createLegacyStoreScope`. Dữ liệu của shop khác trả như không tồn tại. `catalog` đã theo quy tắc này,
+   các module còn lại theo [T07](../platform/todo.md).
 
 ## Nợ kỹ thuật backend
 

@@ -8,6 +8,7 @@ import type {
 } from "../application/catalog-category-query-v2.service.js";
 import type { CategoryAttributes } from "./catalog.models.js";
 import { getCatalogModel, type CatalogModel } from "./catalog.model-types.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 const toCatalogCategory = (category: CategoryAttributes): CatalogCategory => ({
     id: serializeDatabaseEntityId(category.id),
@@ -26,8 +27,9 @@ export class SequelizeCatalogCategoryV2Repository implements CatalogCategoryV2Re
         this.category = getCatalogModel<CategoryAttributes>(persistence, "Category");
     }
 
-    async listCategories(query: CatalogCategoryListQuery): Promise<CatalogCategoryPage> {
+    async listCategories(scope: StoreScope, query: CatalogCategoryListQuery): Promise<CatalogCategoryPage> {
         const { count, rows } = await this.category.findAndCountAll({
+            where: { storeId: scope.storeId },
             offset: (query.page - 1) * query.limit,
             limit: query.limit,
             order: [["code", "ASC"]],

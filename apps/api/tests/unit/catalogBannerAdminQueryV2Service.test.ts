@@ -23,7 +23,7 @@ describe("CatalogBannerAdminQueryV2Service", () => {
         const listAll = vi.fn(async () => page);
         const service = new CatalogBannerAdminQueryV2Service({ repository: { listAll } });
         await expect(service.list(superAdmin)).resolves.toEqual({ kind: "banners", page });
-        expect(listAll).toHaveBeenCalledWith({ page: 1, limit: 20 });
+        expect(listAll).toHaveBeenCalledWith(superAdmin, { page: 1, limit: 20 });
     });
 
     it("rejects customer grants, branch grants and malformed pagination before querying", async () => {

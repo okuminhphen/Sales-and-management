@@ -124,6 +124,7 @@ describe("Banner media lifecycle — uploadImage", () => {
         expect(media.uploads).toHaveLength(1);
         expect(media.uploads[0]).toBe(jpegFile);
         expect(repo.setImage).toHaveBeenCalledWith(
+            manager,
             serializeEntityId("7"),
             { url: "https://res.cloudinary.com/demo/image/upload/banners/new.jpg", publicId: media.requestedIds[0] },
         );
@@ -184,7 +185,7 @@ describe("Banner media lifecycle — uploadImage", () => {
         media.deleteResult = { kind: "provider_error", message: "timeout" };
         const result = await new CatalogBannerCommandV2Service(deps).uploadImage(manager, "7", jpegFile);
         expect(result).toEqual({ kind: "catalog_unavailable" });
-        expect(repo.reserveUpload).toHaveBeenCalledWith(media.requestedIds[0]);
+        expect(repo.reserveUpload).toHaveBeenCalledWith(manager, media.requestedIds[0]);
         expect(media.deletions).toEqual([]);
     });
 

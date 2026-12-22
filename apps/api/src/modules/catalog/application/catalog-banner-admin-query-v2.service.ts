@@ -8,6 +8,7 @@ import {
 } from "./catalog-banner-query-v2.service.js";
 import { canManageBanners } from "./catalog-banner-policy.js";
 import type { BannerStatus } from "./catalog-banner-command-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CatalogAdminBanner = CatalogBanner & { status: BannerStatus };
 export type CatalogAdminBannerPage = {
@@ -19,7 +20,7 @@ export type CatalogAdminBannerPage = {
 };
 
 export interface CatalogBannerAdminV2Repository {
-    listAll: (query: CatalogBannerListQuery) => Promise<CatalogAdminBannerPage>;
+    listAll: (scope: StoreScope, query: CatalogBannerListQuery) => Promise<CatalogAdminBannerPage>;
 }
 
 export type CatalogBannerAdminQueryResult =
@@ -39,7 +40,7 @@ export class CatalogBannerAdminQueryV2Service {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_banner_query" };
         try {
-            return { kind: "banners", page: await this.dependencies.repository.listAll(query) };
+            return { kind: "banners", page: await this.dependencies.repository.listAll(context, query) };
         } catch (error) { reportDependencyFailure("catalog.catalog-banner-admin-query", error);
             return { kind: "catalog_unavailable" };
         }

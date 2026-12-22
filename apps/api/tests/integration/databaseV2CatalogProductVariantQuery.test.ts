@@ -6,6 +6,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogProductVariantQueryV2Service } from "../../src/modules/catalog/application/catalog-product-variant-query-v2.service.js";
 import { SequelizeCatalogProductVariantV2Repository } from "../../src/modules/catalog/persistence/catalog-product-variant-query-v2.repository.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -76,10 +77,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
         );
 
         const persistence = createSalesV2Persistence(sequelize);
+        const happyshop = { storeId: await legacyStoreId(persistence) };
         const service = new CatalogProductVariantQueryV2Service({
             repository: new SequelizeCatalogProductVariantV2Repository(persistence),
         });
-        const listed = await service.listByProductId(productId);
+        const listed = await service.listByProductId(happyshop, productId);
 
         expect(listed).toEqual({
             kind: "product_variants",

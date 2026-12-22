@@ -2,9 +2,12 @@ import type { Request, RequestHandler, Response } from "express";
 import type { BannerCommandResult, CatalogBannerCommandV2Service } from "../../application/catalog-banner-command-v2.service.js";
 import type { CatalogBannerQueryV2Service, CatalogBannerQueryResult } from "../../application/catalog-banner-query-v2.service.js";
 import type { CatalogBannerAdminQueryV2Service, CatalogBannerAdminQueryResult } from "../../application/catalog-banner-admin-query-v2.service.js";
+import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
+import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
 import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces/http/v2-auth.middleware.js";
 
 export type BannerV2HttpServices = {
+    store: StoreScopeResolver;
     command: CatalogBannerCommandV2Service;
     query: CatalogBannerQueryV2Service;
     adminQuery: CatalogBannerAdminQueryV2Service;
@@ -54,7 +57,15 @@ const sendPage = (response: Response, result: CatalogBannerQueryResult | Catalog
 };
 
 export const createBannerV2Controller = (services: BannerV2HttpServices) => ({
-    listActive: handle(async (request, response) => { sendPage(response, await services.query.list(request.query)); }),
+    listActive: handle(async (request, response) => {
+        let scope: StoreScope;
+        try { scope = await services.store(); }
+        catch (error) {
+            reportDependencyFailure("catalog.store-scope", error);
+            sendPage(response, { kind: "catalog_unavailable" }); return;
+        }
+        sendPage(response, await services.query.list(scope, request.query));
+    }),
     listAll: handle(async (request, response) => {
         const context = contextOf(request);
         if (!context) { response.status(401).json({ EM: "Authentication required", EC: 3, DT: null }); return; }
