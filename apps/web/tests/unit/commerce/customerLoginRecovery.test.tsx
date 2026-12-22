@@ -194,7 +194,8 @@ describe("customer login journey recovery", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Thông tin đăng nhập không đúng");
     expect(screen.getByRole("textbox", { name: "Email hoặc số điện thoại" })).toHaveValue("customer@example.com");
     expect(screen.getByLabelText("Mật khẩu")).toHaveValue("synthetic-password");
-    expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeEnabled();
+    // The rejected request shows its message first; the guard is released right after that.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeEnabled());
     submitPassword();
     expect(await screen.findByRole("heading", { name: "Trang chủ sau đăng nhập" })).toBeVisible();
     expect(boundary.password).toHaveBeenCalledTimes(2);
