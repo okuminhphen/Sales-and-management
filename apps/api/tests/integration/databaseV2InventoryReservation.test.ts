@@ -279,9 +279,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const key = `return-restock-${data.token}`;
         const id = serializeEntityId(returnItemId);
         const actor = serializeEntityId(data.accountId);
-        expect(await restock.restockReturnItem(id, key, actor)).toEqual({ kind: "restocked", balanceAfter: 1 });
-        expect(await restock.restockReturnItem(id, key, actor)).toEqual({ kind: "replayed", balanceAfter: 1 });
-        expect(await restock.restockReturnItem(id, `return-again-${data.token}`, actor)).toEqual({ kind: "already_restocked" });
+        expect(await restock.restockReturnItem(happyshop, id, key, actor)).toEqual({ kind: "restocked", balanceAfter: 1 });
+        expect(await restock.restockReturnItem(happyshop, id, key, actor)).toEqual({ kind: "replayed", balanceAfter: 1 });
+        expect(await restock.restockReturnItem(happyshop, id, `return-again-${data.token}`, actor)).toEqual({ kind: "already_restocked" });
         const rows = await sequelize.query<{ stock: number; movements: string }>(
             `SELECT stock, (SELECT COUNT(*) FROM inventory_movements WHERE return_item_id = ? AND quantity_delta = 1 AND reference_type = 'return') AS movements
              FROM inventories WHERE branch_id = ? AND product_variant_id = ?`,
@@ -296,7 +296,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const returnItemId = await insert("INSERT INTO return_items (return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
             [returnId, data.firstItemId]);
         const restock = new SequelizeInventoryReturnRestockV2Repository(createSalesV2Persistence(sequelize));
-        expect(await restock.restockReturnItem(serializeEntityId(returnItemId), `return-no-source-${data.token}`,
+        expect(await restock.restockReturnItem(happyshop, serializeEntityId(returnItemId), `return-no-source-${data.token}`,
             serializeEntityId(data.accountId))).toEqual({ kind: "source_not_handed_over" });
         await sequelize.query(
             `INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after,
@@ -306,7 +306,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
             { replacements: [data.branchId, data.variantId, data.firstItemId,
                 `fake-handover-${data.token}`, data.accountId] },
         );
-        expect(await restock.restockReturnItem(serializeEntityId(returnItemId), `return-no-source-${data.token}`,
+        expect(await restock.restockReturnItem(happyshop, serializeEntityId(returnItemId), `return-no-source-${data.token}`,
             serializeEntityId(data.accountId))).toEqual({ kind: "source_not_handed_over" });
         const rows = await sequelize.query<{ stock: number; movements: string }>(
             "SELECT stock, (SELECT COUNT(*) FROM inventory_movements WHERE return_item_id = ?) AS movements FROM inventories WHERE id = ?",
@@ -333,7 +333,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const id = serializeEntityId(returnItemId);
         const actor = serializeEntityId(data.accountId);
         const key = `return-race-${data.token}`;
-        const outcomes = await Promise.all([restock.restockReturnItem(id, key, actor), restock.restockReturnItem(id, key, actor)]);
+        const outcomes = await Promise.all([restock.restockReturnItem(happyshop, id, key, actor), restock.restockReturnItem(happyshop, id, key, actor)]);
         expect(outcomes.map((outcome) => outcome.kind).sort()).toEqual(["replayed", "restocked"]);
         const rows = await sequelize.query<{ stock: number; movements: string }>(
             "SELECT stock, (SELECT COUNT(*) FROM inventory_movements WHERE idempotency_key = ?) AS movements FROM inventories WHERE id = ?",
@@ -365,7 +365,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
             await sequelize.query("UPDATE return_items SET restocked_quantity = 1 WHERE id = ?",
                 { replacements: [returnItemId], transaction });
             const scoped = new SequelizeInventoryReturnRestockV2Repository(persistence, transaction);
-            expect(await scoped.restockReturnItem(serializeEntityId(returnItemId), key, serializeEntityId(data.accountId)))
+            expect(await scoped.restockReturnItem(happyshop, serializeEntityId(returnItemId), key, serializeEntityId(data.accountId)))
                 .toEqual({ kind: "restocked", balanceAfter: 1 });
             throw marker;
         })).rejects.toBe(marker);

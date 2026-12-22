@@ -5,7 +5,7 @@ import { serializeDatabaseEntityId, serializeMoney } from "../../../shared/contr
 import type { ApplyVnPayCallback, VnPayPaymentCallbackResult, VnPayPaymentCallbackV2Repository } from "../application/vnpay-payment-callback-v2.service.js";
 import { VNPAY_DEFINITIVE_FAILURE_EVENT, vnPayOutcome } from "../application/vnpay-payment-outcome.js";
 
-type PaymentLocatorRow = { orderId: unknown };
+type PaymentLocatorRow = { orderId: unknown; storeId: string };
 type OrderRow = { id: unknown; currency: string };
 type PaymentRow = { id: unknown; orderId: unknown; provider: string; merchantReference: string;
     providerTransactionId: string | null; amount: string; status: string };
@@ -14,6 +14,7 @@ type PaymentEventRow = { paymentId: unknown };
 /**
  * Writes only verified provider facts. It locks `order -> payment` to match checkout,
  * creates one idempotent event, and prevents completed payments from regressing.
+ * A callback names no shop: the shop is the one that owns the payment in the signed reference.
  */
 export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCallbackV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
@@ -28,7 +29,7 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         // The immutable payment -> order FK lets us discover the parent before acquiring
         // locks in the global order -> payment sequence used by checkout and cancellation.
         const locator = (await sql.query<PaymentLocatorRow>(
-            "SELECT order_id AS \"orderId\" FROM payments WHERE id = ?",
+            "SELECT order_id AS \"orderId\", store_id AS \"storeId\" FROM payments WHERE id = ?",
             { replacements: [callback.paymentId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!locator) return { kind: "payment_not_found", paymentId: callback.paymentId };
@@ -55,8 +56,8 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
             return { kind: "amount_mismatch", paymentId };
         }
         const existingEvent = (await sql.query<PaymentEventRow>(
-            "SELECT payment_id AS \"paymentId\" FROM payment_events WHERE provider = 'vnpay' AND event_key = ? FOR UPDATE",
-            { replacements: [callback.eventKey], transaction, type: QueryTypes.SELECT },
+            "SELECT payment_id AS \"paymentId\" FROM payment_events WHERE store_id = ? AND provider = 'vnpay' AND event_key = ? FOR UPDATE",
+            { replacements: [locator.storeId, callback.eventKey], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (existingEvent) {
             if (serializeDatabaseEntityId(existingEvent.paymentId) !== paymentId) {
@@ -73,8 +74,8 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         }
         if (callback.providerTransactionId) {
             const transactionOwner = (await sql.query<{ id: unknown }>(
-                "SELECT id FROM payments WHERE provider = 'vnpay' AND provider_transaction_id = ? FOR UPDATE",
-                { replacements: [callback.providerTransactionId], transaction, type: QueryTypes.SELECT },
+                "SELECT id FROM payments WHERE store_id = ? AND provider = 'vnpay' AND provider_transaction_id = ? FOR UPDATE",
+                { replacements: [locator.storeId, callback.providerTransactionId], transaction, type: QueryTypes.SELECT },
             ))[0];
             if (transactionOwner && serializeDatabaseEntityId(transactionOwner.id) !== paymentId) {
                 return { kind: "provider_transaction_conflict", paymentId };
@@ -89,9 +90,9 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
             { replacements: [callback.providerTransactionId, callback.outcome, callback.outcome, paymentId], transaction },
         );
         await sql.query(
-            `INSERT INTO payment_events (payment_id, provider, event_key, event_type, verified_at, processed_at, created_at)
-             VALUES (?, 'vnpay', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
-            { replacements: [paymentId, callback.eventKey,
+            `INSERT INTO payment_events (store_id, payment_id, provider, event_key, event_type, verified_at, processed_at, created_at)
+             VALUES (?, ?, 'vnpay', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            { replacements: [locator.storeId, paymentId, callback.eventKey,
                 callback.outcome === "failed" && vnPayOutcome(callback.responseCode, callback.transactionStatus) === "failed"
                     ? VNPAY_DEFINITIVE_FAILURE_EVENT : `vnpay.payment.${callback.outcome}`], transaction },
         );

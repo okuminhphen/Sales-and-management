@@ -29,7 +29,7 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
   `store_pickup` và không có thanh toán thành công; nhả voucher và reservation trong cùng
   transaction. Khách **chưa** tự hủy được.
 - **BR-4** Giao hàng: service tạo shipment GHN cho đơn `delivery` `pending` (COD hợp lệ) đã có
-  nhưng chưa có route/checkout gọi tới.
+  nhưng chưa có route/checkout gọi tới. Chỉ tạo được cho đơn của shop. Mã yêu cầu gửi hãng duy nhất trên mọi shop.
 - **BR-5** Địa chỉ: `GET /address/provinces|districts|wards` proxy master-data GHN, cache 12 giờ,
   timeout `GHN_TIMEOUT_MS`, rate limit 60 lần/phút/IP. Lỗi provider trả 502.
 - **BR-6** Đọc, xác nhận và hủy chỉ áp dụng cho đơn của shop trong access context. Đơn của shop khác trả như không

@@ -8,6 +8,9 @@ import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/da
 import { DeliveryShipmentV2Service } from "../../src/modules/commerce/application/delivery-shipment-v2.service.js";
 import { SequelizeDeliveryShipmentV2Repository } from "../../src/modules/commerce/persistence/delivery-shipment-v2.repository.js";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delivery shipment on PostgreSQL", () => {
     let db: Sequelize;
     let service: DeliveryShipmentV2Service;
@@ -57,9 +60,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
         const input = { orderId, provider: "ghn", providerRequestKey: `delivery:${orderId}:1`,
             recipientName: "Nguyen Van A", recipientPhone: "0900000000", shippingAddress: "1 Test Street",
             provinceId: 1, districtId: 2, wardCode: "00001", codAmount: "100.0000" };
-        const created = await service.create(input);
+        const created = await service.create(happyshop, input);
         expect(created).toMatchObject({ kind: "created", provider: "ghn", status: "pending", codAmount: "100.0000" });
-        expect(await service.create(input)).toEqual({ ...created, kind: "replayed" });
+        expect(await service.create(happyshop, input)).toEqual({ ...created, kind: "replayed" });
         const stored = await one<{ status: string; codAmount: string; n: string }>(
             `SELECT status, cod_amount AS "codAmount", COUNT(*) OVER () AS n FROM shipments WHERE order_id = ?`, [orderId]);
         expect(stored).toEqual({ status: "pending", codAmount: "100.0000", n: "1" });
@@ -70,11 +73,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
         const input = { orderId: pickupId, provider: "ghn", providerRequestKey: `delivery:${pickupId}:1`,
             recipientName: "Nguyen Van A", recipientPhone: "0900000000", shippingAddress: "1 Test Street",
             provinceId: null, districtId: null, wardCode: null, codAmount: "0.0000" };
-        expect(await service.create(input)).toEqual({ kind: "order_not_delivery" });
+        expect(await service.create(happyshop, input)).toEqual({ kind: "order_not_delivery" });
         const deliveryId = await createOrder(`DS-CONFLICT-${suffix.toUpperCase()}`);
         const initial = { ...input, orderId: deliveryId, providerRequestKey: `delivery:${deliveryId}:1`, codAmount: "100.0000" };
-        expect((await service.create(initial)).kind).toBe("created");
-        expect(await service.create({ ...initial, recipientPhone: "0911111111" }))
+        expect((await service.create(happyshop, initial)).kind).toBe("created");
+        expect(await service.create(happyshop, { ...initial, recipientPhone: "0911111111" }))
             .toEqual({ kind: "idempotency_conflict" });
     });
 
@@ -85,7 +88,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
             provinceId: null, districtId: null, wardCode: null, codAmount: "100.0000" };
         await expect(createSalesV2Persistence(db).inTransaction(async (transaction) => {
             const repository = new SequelizeDeliveryShipmentV2Repository(createSalesV2Persistence(db), transaction);
-            expect((await repository.create({ ...input, orderId: serializeEntityId(input.orderId),
+            expect((await repository.create(happyshop, { ...input, orderId: serializeEntityId(input.orderId),
                 codAmount: serializeMoney(input.codAmount) })).kind).toBe("created");
             throw new Error("Rollback delivery shipment fixture.");
         })).rejects.toThrow("Rollback delivery shipment fixture.");

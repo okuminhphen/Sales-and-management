@@ -29,21 +29,21 @@ function fixture(initialStatus = "pending") {
   const query = async (sql: string, options: { replacements?: unknown[] }) => {
     statements.push(sql);
     const values = options.replacements ?? [];
-    if (sql.startsWith("SELECT order_id")) return [{ orderId: "9" }];
+    if (sql.startsWith("SELECT order_id")) return [{ orderId: "9", storeId: "1" }];
     if (sql.includes("FROM orders")) return [{ id: "9", currency: "VND", customerId: "10", branchId: "2",
       channel: "online", status: "pending", fulfillmentStatus: "unfulfilled", totalAmount: "100000.0000" }];
     if (sql.includes("FROM payment_methods")) return [{ id: "1", isActive: 1 }];
     if (sql.includes("FROM refunds")) return [];
     if (sql.includes("FROM payments")) return [payment];
-    if (sql.includes("FROM payment_events")) return events.has(String(values[0])) ? [{ paymentId: "42" }] : [];
+    if (sql.includes("FROM payment_events")) return events.has(String(values[1])) ? [{ paymentId: "42" }] : [];
     if (sql.startsWith("UPDATE payments")) {
       payment.providerTransactionId = values[0] as string | null;
       payment.status = String(values[1]);
       return [];
     }
     if (sql.includes("INSERT INTO payment_events")) {
-      events.set(String(values[1]), String(values[2]));
-      if (values[2] === "vnpay.payment.failed.definitive") payment.definitiveFailure = 1;
+      events.set(String(values[2]), String(values[3]));
+      if (values[3] === "vnpay.payment.failed.definitive") payment.definitiveFailure = 1;
       return [];
     }
     throw new Error(`Unexpected mutation/query: ${sql}`);
@@ -71,7 +71,7 @@ describe("signed VNPay uncertainty cannot authorize another charge", () => {
     expect(await f.callbacks.handle(uncertain)).toMatchObject({ kind: "processed", status: "processing" });
     expect(await f.callbacks.handle(uncertain)).toMatchObject({ kind: "replayed", status: "processing" });
     expect(await f.status.read(context, "9")).toMatchObject({ status: { paymentStatus: "pending", recovery: { action: "wait" } } });
-    expect(await f.attempts.reserve(reserve)).toEqual({ kind: "payment_in_progress" });
+    expect(await f.attempts.reserve(context, reserve)).toEqual({ kind: "payment_in_progress" });
     expect(f.statements.some(sql => sql.includes("INSERT INTO payments"))).toBe(false);
     expect(await f.callbacks.handle(payload("00", "00"))).toMatchObject({ kind: "processed", status: "completed" });
     expect(await f.callbacks.handle(payload("00", "00"))).toMatchObject({ kind: "replayed", status: "completed" });
@@ -82,8 +82,8 @@ describe("signed VNPay uncertainty cannot authorize another charge", () => {
   it("does not trust historical failed rows whose discarded callback codes cannot be recovered", async () => {
     const f = fixture("failed");
     expect(await f.status.read(context, "9")).toMatchObject({ status: { recovery: { action: "wait" } } });
-    expect(await f.attempts.reserve(reserve)).toEqual({ kind: "payment_in_progress" });
-    expect(await f.attempts.reserve({ ...reserve, requestKey: "old-key" })).toEqual({ kind: "payment_in_progress" });
+    expect(await f.attempts.reserve(context, reserve)).toEqual({ kind: "payment_in_progress" });
+    expect(await f.attempts.reserve(context, { ...reserve, requestKey: "old-key" })).toEqual({ kind: "payment_in_progress" });
   });
 
   it("records new definitive failure proof and offers a retry only after signed terminal rejection", async () => {
@@ -91,7 +91,7 @@ describe("signed VNPay uncertainty cannot authorize another charge", () => {
     expect(await f.callbacks.handle(payload("24", "02"))).toMatchObject({ kind: "processed", status: "failed" });
     expect(f.payment.definitiveFailure).toBe(1);
     expect(await f.status.read(context, "9")).toMatchObject({ status: { recovery: { action: "pay" } } });
-    expect(await f.attempts.reserve({ ...reserve, requestKey: "old-key" })).toMatchObject({ kind: "replayed", status: "failed" });
+    expect(await f.attempts.reserve(context, { ...reserve, requestKey: "old-key" })).toMatchObject({ kind: "replayed", status: "failed" });
   });
 
   it("accepts success for a historical failed event with the same transaction number", async () => {

@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type ReserveVnPayAttempt = {
     orderId: EntityId;
@@ -12,7 +13,7 @@ export type VnPayAttemptV2Result =
         amount: Money; status: "pending" | "processing" | "completed" | "failed" | "cancelled"; createdAt: Date }
     | { kind: "forbidden" | "order_not_payable" | "payment_in_progress" | "payment_unavailable" };
 export interface VnPayAttemptV2Repository {
-    reserve: (input: ReserveVnPayAttempt) => Promise<VnPayAttemptV2Result>;
+    reserve: (scope: StoreScope, input: ReserveVnPayAttempt) => Promise<VnPayAttemptV2Result>;
 }
 export type VnPayAttemptV2CommandResult = VnPayAttemptV2Result | { kind: "invalid_attempt" };
 
@@ -32,7 +33,7 @@ export class VnPayAttemptV2Service {
         if (typeof input.requestKey !== "string" || !/^[A-Za-z0-9._:-]{1,120}$/.test(input.requestKey)) {
             return { kind: "invalid_attempt" };
         }
-        try { return await this.dependencies.repository.reserve({ orderId, customerId,
+        try { return await this.dependencies.repository.reserve(context, { orderId, customerId,
             requestKey: input.requestKey.toLowerCase() }); }
         catch (error) { reportDependencyFailure("payment.vnpay-attempt", error); return { kind: "payment_unavailable" }; }
     }

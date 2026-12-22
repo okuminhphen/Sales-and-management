@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { OrderQueryV2Service, OrderSummary } from "../../commerce/application/order-query-v2.service.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import { vnPayPaymentExpiresAt } from "./vnpay-payment-expiry.js";
 import { hasUnresolvedVnPayFailure } from "./vnpay-payment-outcome.js";
@@ -12,7 +13,7 @@ export type PaymentStateRows = {
 };
 export type PaymentRecovery = { action: "pay" | "wait" | "none" }
     | { action: "resume"; requestKey: string; expiresAt: string };
-export interface PaymentStatusRepository { read: (orderId: EntityId) => Promise<PaymentStateRows> }
+export interface PaymentStatusRepository { read: (scope: StoreScope, orderId: EntityId) => Promise<PaymentStateRows> }
 const scaled = (amount: string) => BigInt(serializeMoney(amount).replace(".", ""));
 const money = (amount: bigint) => serializeMoney(`${amount / 10000n}.${(amount % 10000n).toString().padStart(4, "0")}`);
 
@@ -50,7 +51,7 @@ export class PaymentStatusV2Service {
         const result = await this.dependencies.orders.detail(context, orderId);
         if (result.kind !== "order") return result;
         try {
-            const { payments, refunds } = await this.dependencies.repository.read(result.order.id);
+            const { payments, refunds } = await this.dependencies.repository.read(context, result.order.id);
             const paid = payments.reduce((sum, payment) => sum + (payment.status === "completed" ? scaled(payment.amount) : 0n), 0n);
             const refunded = refunds.reduce((sum, refund) => sum + (refund.status === "completed" ? scaled(refund.amount) : 0n), 0n);
             if (refunded > paid) return { kind: "order_unavailable" as const };

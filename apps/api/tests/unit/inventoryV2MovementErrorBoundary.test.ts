@@ -25,7 +25,7 @@ describe("V2 movement transaction error boundary", () => {
             name: "return restock",
             create: (persistence: V2Persistence, transaction?: Transaction) =>
                 new SequelizeInventoryReturnRestockV2Repository(persistence, transaction)
-                    .restockReturnItem(serializeEntityId("1"), "restock-key", serializeEntityId("1")),
+                    .restockReturnItem({ storeId: "1" }, serializeEntityId("1"), "restock-key", serializeEntityId("1")),
         },
     ];
 

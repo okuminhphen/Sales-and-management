@@ -1,10 +1,12 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { PaymentStateRows, PaymentStatusRepository } from "../application/payment-status-v2.service.js";
 
 export class SequelizePaymentStatusV2Repository implements PaymentStatusRepository {
     constructor(private readonly persistence: V2Persistence) {}
+    /** For the browser return, which names no shop. Call it only with a payment id from a verified signature. */
     async orderForVnPayPayment(paymentId: EntityId): Promise<string | null> {
         const rows = await this.persistence.sequelize.query<{ orderId: string }>(
             "SELECT CAST(order_id AS TEXT) AS \"orderId\" FROM payments WHERE id = ? AND provider = 'vnpay'",
@@ -12,7 +14,7 @@ export class SequelizePaymentStatusV2Repository implements PaymentStatusReposito
         );
         return rows[0]?.orderId ?? null;
     }
-    async read(orderId: EntityId): Promise<PaymentStateRows> {
+    async read(scope: StoreScope, orderId: EntityId): Promise<PaymentStateRows> {
         // One statement: payment and refund facts must come from the same DB snapshot.
         const rows = await this.persistence.sequelize.query<{ kind: string; status: string; amount: string;
             provider: string; merchantReference: string; createdAt: Date | string | null; definitiveFailure: number }>(
@@ -21,11 +23,11 @@ export class SequelizePaymentStatusV2Repository implements PaymentStatusReposito
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
                         AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
-             FROM payments WHERE order_id = ?
+             FROM payments WHERE order_id = ? AND store_id = ?
              UNION ALL
              SELECT 'refund' AS kind, r.status, r.amount, NULL, NULL, NULL, NULL FROM refunds r
-             JOIN payments p ON p.id = r.payment_id WHERE p.order_id = ?`,
-            { replacements: [orderId, orderId], type: QueryTypes.SELECT },
+             JOIN payments p ON p.id = r.payment_id WHERE p.order_id = ? AND p.store_id = ?`,
+            { replacements: [orderId, scope.storeId, orderId, scope.storeId], type: QueryTypes.SELECT },
         );
         return { payments: rows.filter(row => row.kind === "payment"), refunds: rows.filter(row => row.kind === "refund") };
     }

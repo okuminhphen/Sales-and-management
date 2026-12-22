@@ -19,6 +19,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - **Breaking:** chuyển từ MySQL 8.4 sang PostgreSQL 17. Biến `MYSQL_*` đổi thành `DATABASE_*`.
 - Catalog, chi nhánh, nhân viên, tồn kho và chuyển kho chỉ đọc và ghi trong một shop.
 - Khách hàng, giỏ, voucher, đơn, giữ hàng và worker hết hạn chỉ đọc và ghi trong một shop.
+- Thanh toán, trạng thái hoàn tiền, nhập lại hàng trả và phiếu giao chỉ đọc và ghi trong một shop. IPN của VNPay ghi vào shop của khoản thanh toán.
 - PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
 
 ### Fixed
