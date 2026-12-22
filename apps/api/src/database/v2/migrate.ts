@@ -14,7 +14,6 @@ import {
 } from "umzug";
 import { env } from "../../config/env.js";
 import { createV2Sequelize } from "./connection.js";
-import { studioEnabled, withStudioChecksums } from "./studio-extension.js";
 import {
     assertExecutedMigrationChecksums,
     assertMigrationSources,
@@ -110,7 +109,7 @@ const loadMigrationChecksums = (schemaRevision: number): ReadonlyMap<string, str
                 readFileSync(path.join(sourceDirectory, entry.name), "utf8"),
             ]),
     );
-    return withStudioChecksums(assertMigrationSources(manifest, sources, schemaRevision), schemaRevision, true);
+    return assertMigrationSources(manifest, sources, schemaRevision);
 };
 
 const assertV2MigrationMetadata = async (
@@ -206,12 +205,9 @@ const loadMigrations = (checksums: ReadonlyMap<string, string>) => {
         throw new Error("Database V2 runtime migration directory is missing.");
     }
 
-    const directories = [migrationsDirectory];
-    if (studioEnabled) directories.push(path.join(path.dirname(currentFile), "studio-migrations"));
-    const migrationFileNames = directories.flatMap((directory) =>
-        readdirSync(directory, { withFileTypes: true })
-            .filter((entry) => entry.isFile() && path.extname(entry.name) === runtimeExtension)
-            .map((entry) => path.join(directory, entry.name)))
+    const migrationFileNames = readdirSync(migrationsDirectory, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && path.extname(entry.name) === runtimeExtension)
+        .map((entry) => path.join(migrationsDirectory, entry.name))
         .sort((left, right) => path.basename(left).localeCompare(path.basename(right)));
 
     const runtimeNames = migrationFileNames.map((fileName) => path.parse(fileName).name);

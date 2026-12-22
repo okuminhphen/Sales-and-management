@@ -164,9 +164,9 @@ tài liệu dài khi được bổ sung sau này.
 
 ## Database
 
-Database V2 revision 4 là runtime duy nhất: 49 bảng nghiệp vụ, 104 khóa ngoại và một bảng
+Database V2 revision 5 là runtime duy nhất: 55 bảng nghiệp vụ, 160 khóa ngoại và một bảng
 metadata migration. API tạo một typed V2 persistence, mount composition V2 và có startup gate
-kiểm tra đúng sáu migration/checksum/table allowlist. Migration, model registry, router và
+kiểm tra đúng tám migration/checksum/table allowlist. Migration, model registry, router và
 worker legacy đã bị xóa; không còn dual-write hoặc schema compatibility chạy song song.
 Integration test dùng database riêng có hậu tố `_test`. Xem
 [Database V2](docs/database-v2/README.md), [quy ước database](docs/database.md) và
@@ -174,7 +174,7 @@ Integration test dùng database riêng có hậu tố `_test`. Xem
 
 Tính năng POS đã được gỡ khỏi API và client Web; `POST /api/v1/order/in-store` trả
 404. Không có command tạo đơn tại quầy thay thế. Các enum/constraint và read contract
-của đơn lịch sử vẫn giữ nguyên trong revision 4 để bảo toàn migration/checksum và dữ liệu.
+của đơn lịch sử vẫn được giữ để bảo toàn migration/checksum và dữ liệu.
 Kết quả sửa năm lỗi backend và giới hạn nghiệp vụ còn lại được ghi tại
 [backend readiness validation](docs/database-v2/backend-readiness-validation.md).
 

@@ -20,7 +20,6 @@ COPY --from=build /app/apps/api/dist apps/api/dist
 COPY apps/api/templates apps/api/templates
 COPY docs/database-v2 docs/database-v2
 COPY apps/api/src/database/v2/migrations apps/api/src/database/v2/migrations
-COPY apps/api/src/database/v2/studio-migrations apps/api/src/database/v2/studio-migrations
 WORKDIR /app/apps/api
 EXPOSE 8080
 USER node

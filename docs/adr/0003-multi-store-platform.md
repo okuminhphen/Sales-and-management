@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Proposed — 2026-12-18. Chờ review. [ADR-0002](0002-database-v2-fresh-cutover.md) vẫn mô tả runtime V2 hiện hành.
+Accepted cho phần schema — 2026-12-22. Schema revision 5 đã gắn `store_id` cho dữ liệu bán hàng. Phần ứng dụng, agent và các mục còn lại vẫn là đề xuất.
 
 ## Bối cảnh
 
@@ -16,6 +16,15 @@ HappyShop cần phục vụ nhiều chủ shop, mỗi shop có thể có nhiều
 4. Giữ các runtime hiện có, đưa tác vụ tạo phương án vào worker. Dùng lộ trình chuyển đổi có đối soát lịch sử thay vì tái sử dụng quy trình reset local của ADR-0002.
 
 5. Tách landing tĩnh ra host và vòng phát hành độc lập. Gắn hồ sơ thuộc tính vào danh mục để một shop tổng hợp bán nhiều nhóm sản phẩm. Mọi shop giữ chức năng bán lẻ online hiện có và cấu hình nhận tiền riêng.
+
+## Triển khai schema (2026-12-22)
+
+Dự án chỉ chạy local và chưa có dữ liệu thật, nên gộp phần tách shop của M1, M2 và M4 vào một migration, [0008](../../apps/api/src/database/v2/migrations/0008-store-scope.ts), thay vì cột nullable, backfill theo lô rồi siết ràng buộc. Migration chạy trong một giao dịch và áp được lên database đã có dữ liệu.
+
+- **Bảng shop luôn có.** Migration 0007 vào chuỗi chính. Cờ `V2_STORE_STUDIO_ENABLED` chỉ còn mở API nháp.
+- **Shop cũ là `happyshop`.** Dữ liệu và quyền theo chi nhánh hiện có thuộc shop này. Chưa xác nhận chủ nên `owner_account_id` để trống, không suy từ vai trò admin. Check `ck_stores_owner` buộc mọi shop khác phải có chủ. Chưa tạo nháp hoặc storefront cho tới khi có chủ.
+- **Mặc định tạm thời.** `store_id` mặc định là `happyshop` để module chưa chuyển vẫn chạy. Ghi thiếu shop vào dữ liệu của shop khác bị FK ghép từ chối. Bản ghi gốc không có cha, ví dụ danh mục hoặc banner, vẫn rơi vào `happyshop` mà không báo lỗi. Vì vậy chỉ mở bán shop thứ hai sau khi chuyển hết module và bỏ mặc định này.
+- **Đọc chưa được tách.** FK chỉ bảo vệ lúc ghi. Truy vấn hiện tại chưa lọc theo shop. T06–T09 xử lý phần này.
 
 ## Phương án đã cân nhắc
 

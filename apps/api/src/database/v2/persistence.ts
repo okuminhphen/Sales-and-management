@@ -1,9 +1,11 @@
-import type {
-    Model,
-    ModelStatic,
-    Sequelize,
-    Transaction,
-    TransactionOptions,
+import {
+    DataTypes,
+    literal,
+    type Model,
+    type ModelStatic,
+    type Sequelize,
+    type Transaction,
+    type TransactionOptions,
 } from "sequelize";
 
 export const V2_PERSISTENCE_MODULE_NAMES = [
@@ -44,6 +46,19 @@ export type V2Persistence = {
         options?: TransactionOptions,
     ) => Promise<Result>;
 };
+
+/**
+ * Owning shop of a business row. A writer that names no shop gets the column default (happyshop)
+ * from migration 0008. Remove defaultValue together with that default once every module passes its scope.
+ */
+export const shopScope = () => ({
+    storeId: {
+        type: DataTypes.BIGINT, allowNull: false, field: "store_id", defaultValue: literal("DEFAULT"),
+    },
+});
+
+/** Attributes a creator may leave out: the generated id and, for now, the shop. */
+export type GeneratedKeys<Attributes> = Extract<keyof Attributes, "id" | "storeId">;
 
 const tableNamePattern = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 

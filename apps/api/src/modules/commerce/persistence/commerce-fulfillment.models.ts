@@ -5,7 +5,9 @@ import {
     type Sequelize,
 } from "sequelize";
 import {
+    shopScope,
     v2ModelOptions,
+    type GeneratedKeys,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
 
@@ -19,9 +21,9 @@ type PaymentStatus = "pending" | "processing" | "completed" | "failed" | "cancel
 type ShipmentStatus = "pending" | "booked" | "shipping" | "delivered" | "failed" | "returning" | "returned" | "cancelled";
 type ReturnStatus = "requested" | "approved" | "received" | "inspected" | "completed" | "rejected" | "cancelled";
 
-export type CartAttributes = Timestamps & { id: BigIntId; customerId: BigIntId };
-export type CartItemAttributes = Timestamps & { id: BigIntId; cartId: BigIntId; productVariantId: BigIntId; quantity: number };
-export type OrderAttributes = Timestamps & {
+export type CartAttributes = Timestamps & { storeId: BigIntId; id: BigIntId; customerId: BigIntId };
+export type CartItemAttributes = Timestamps & { storeId: BigIntId; id: BigIntId; cartId: BigIntId; productVariantId: BigIntId; quantity: number };
+export type OrderAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; code: string; checkoutKey: string; customerId: BigIntId | null;
     fulfillmentBranchId: BigIntId; createdByAccountId: BigIntId | null; channel: "online" | "in_store";
     fulfillmentType: "delivery" | "store_pickup" | "carry_out"; fulfillmentStatus: FulfillmentStatus;
@@ -30,25 +32,25 @@ export type OrderAttributes = Timestamps & {
     customerMessage: string | null; cancelledAt: Date | null; cancelledByAccountId: BigIntId | null;
     cancellationReason: string | null; fulfilledAt: Date | null; placedAt: Date;
 };
-export type OrderItemAttributes = {
+export type OrderItemAttributes = { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; productId: BigIntId | null; productVariantId: BigIntId | null;
     skuSnapshot: string; productNameSnapshot: string; sizeNameSnapshot: string; imageSnapshot: JsonValue | null;
     unitPrice: Money; discountAmount: Money; quantity: number; lineTotal: Money; createdAt: Date;
 };
-export type OrderStatusHistoryAttributes = {
+export type OrderStatusHistoryAttributes = { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; fromStatus: OrderStatus | null; toStatus: OrderStatus;
     fromFulfillmentStatus: FulfillmentStatus | null; toFulfillmentStatus: FulfillmentStatus;
     changedByAccountId: BigIntId | null; note: string | null; changedAt: Date;
 };
-export type VoucherAttributes = Timestamps & {
+export type VoucherAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; code: string; description: string | null; discountType: "percent" | "fixed";
     discountValue: Money; minOrderAmount: Money; maxDiscountAmount: Money | null; usageLimit: number | null;
     perCustomerLimit: number | null; appliesToChannel: "all" | "online" | "in_store";
     branchScope: "all" | "selected"; startsAt: Date; endsAt: Date;
     status: "draft" | "active" | "inactive" | "expired";
 };
-export type VoucherBranchAttributes = { voucherId: BigIntId; branchId: BigIntId };
-export type VoucherRedemptionAttributes = {
+export type VoucherBranchAttributes = { storeId: BigIntId; voucherId: BigIntId; branchId: BigIntId };
+export type VoucherRedemptionAttributes = { storeId: BigIntId;
     id: BigIntId; voucherId: BigIntId; orderId: BigIntId; customerId: BigIntId | null;
     voucherCodeSnapshot: string; discountAmount: Money; status: "reserved" | "redeemed" | "released";
     reservedAt: Date; redeemedAt: Date | null; releasedAt: Date | null;
@@ -56,45 +58,45 @@ export type VoucherRedemptionAttributes = {
 export type PaymentMethodAttributes = Timestamps & {
     id: BigIntId; code: string; name: string; description: string | null; isActive: boolean;
 };
-export type PaymentAttributes = Timestamps & {
+export type PaymentAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; paymentMethodId: BigIntId; collectedByAccountId: BigIntId | null;
     provider: string; merchantReference: string; providerTransactionId: string | null; amount: Money;
     status: PaymentStatus; paidAt: Date | null;
 };
-export type PaymentEventAttributes = {
+export type PaymentEventAttributes = { storeId: BigIntId;
     id: BigIntId; paymentId: BigIntId; provider: string; eventKey: string; eventType: string;
     verifiedAt: Date; processedAt: Date | null; createdAt: Date;
 };
-export type ShipmentAttributes = Timestamps & {
+export type ShipmentAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; provider: string; providerRequestKey: string;
     providerOrderId: string | null; trackingNumber: string | null; recipientName: string; recipientPhone: string;
     shippingAddress: string; provinceId: number | null; districtId: number | null; wardCode: string | null;
     status: ShipmentStatus; carrierFee: Money | null; codAmount: Money; shippedAt: Date | null;
     deliveredAt: Date | null; returnedAt: Date | null;
 };
-export type ShipmentEventAttributes = {
+export type ShipmentEventAttributes = { storeId: BigIntId;
     id: BigIntId; shipmentId: BigIntId; eventKey: string; status: ShipmentStatus; occurredAt: Date;
     receivedAt: Date; processedAt: Date | null;
 };
-export type ReturnAttributes = Timestamps & {
+export type ReturnAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; code: string; requestKey: string; orderId: BigIntId; receivingBranchId: BigIntId;
     createdByAccountId: BigIntId | null; approvedByAccountId: BigIntId | null; processedByAccountId: BigIntId | null;
     status: ReturnStatus; reason: string; approvedAt: Date | null; receivedAt: Date | null;
     inspectedAt: Date | null; completedAt: Date | null;
 };
-export type ReturnItemAttributes = Timestamps & {
+export type ReturnItemAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; returnId: BigIntId; orderItemId: BigIntId; requestedQuantity: number;
     approvedQuantity: number; receivedQuantity: number; restockedQuantity: number; nonSellableQuantity: number;
     approvedRefundAmount: Money; note: string | null;
 };
-export type RefundAttributes = Timestamps & {
+export type RefundAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; paymentId: BigIntId; returnId: BigIntId | null; idempotencyKey: string;
     providerRefundId: string | null; amount: Money; status: PaymentStatus; reason: string;
     requestedByAccountId: BigIntId | null; approvedByAccountId: BigIntId | null;
     processedByAccountId: BigIntId | null; completedAt: Date | null;
 };
 
-type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
+type New<Attributes extends { id: unknown }> = Optional<Attributes, GeneratedKeys<Attributes>>;
 const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const timestamps = {
     createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
@@ -109,14 +111,17 @@ const returnStatus = () => DataTypes.ENUM("requested", "approved", "received", "
 
 export const createCommercePersistenceModule = (sequelize: Sequelize): V2PersistenceModule => {
     const Cart = sequelize.define<Model<CartAttributes, New<CartAttributes>>>("Cart", {
+        ...shopScope(),
         id: bigintId(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" }, ...timestamps,
     }, v2ModelOptions("carts"));
     const CartItem = sequelize.define<Model<CartItemAttributes, New<CartItemAttributes>>>("CartItem", {
+        ...shopScope(),
         id: bigintId(), cartId: { type: DataTypes.BIGINT, allowNull: false, field: "cart_id" },
         productVariantId: { type: DataTypes.BIGINT, allowNull: false, field: "product_variant_id" },
         quantity: { type: DataTypes.INTEGER, allowNull: false }, ...timestamps,
     }, v2ModelOptions("cart_items"));
     const Order = sequelize.define<Model<OrderAttributes, New<OrderAttributes>>>("Order", {
+        ...shopScope(),
         id: bigintId(), code: { type: DataTypes.STRING(50), allowNull: false },
         checkoutKey: { type: DataTypes.STRING(191), allowNull: false, field: "checkout_key" },
         customerId: { type: DataTypes.BIGINT, allowNull: true, field: "customer_id" },
@@ -141,6 +146,7 @@ export const createCommercePersistenceModule = (sequelize: Sequelize): V2Persist
         placedAt: { type: DataTypes.DATE, allowNull: false, field: "placed_at" }, ...timestamps,
     }, v2ModelOptions("orders"));
     const OrderItem = sequelize.define<Model<OrderItemAttributes, New<OrderItemAttributes>>>("OrderItem", {
+        ...shopScope(),
         id: bigintId(), orderId: { type: DataTypes.BIGINT, allowNull: false, field: "order_id" },
         productId: { type: DataTypes.BIGINT, allowNull: true, field: "product_id" },
         productVariantId: { type: DataTypes.BIGINT, allowNull: true, field: "product_variant_id" },
@@ -154,6 +160,7 @@ export const createCommercePersistenceModule = (sequelize: Sequelize): V2Persist
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("order_items"));
     const OrderStatusHistory = sequelize.define<Model<OrderStatusHistoryAttributes, New<OrderStatusHistoryAttributes>>>("OrderStatusHistory", {
+        ...shopScope(),
         id: bigintId(), orderId: { type: DataTypes.BIGINT, allowNull: false, field: "order_id" },
         fromStatus: { type: orderStatus(), allowNull: true, field: "from_status" },
         toStatus: { type: orderStatus(), allowNull: false, field: "to_status" },
@@ -163,6 +170,7 @@ export const createCommercePersistenceModule = (sequelize: Sequelize): V2Persist
         note: { type: DataTypes.STRING(500), allowNull: true }, changedAt: { type: DataTypes.DATE, allowNull: false, field: "changed_at" },
     }, v2ModelOptions("order_status_history"));
     const Voucher = sequelize.define<Model<VoucherAttributes, New<VoucherAttributes>>>("Voucher", {
+        ...shopScope(),
         id: bigintId(), code: { type: DataTypes.STRING(50), allowNull: false }, description: { type: DataTypes.STRING(500), allowNull: true },
         discountType: { type: DataTypes.ENUM("percent", "fixed"), allowNull: false, field: "discount_type" },
         discountValue: { type: money(), allowNull: false, field: "discount_value" },
@@ -176,11 +184,13 @@ export const createCommercePersistenceModule = (sequelize: Sequelize): V2Persist
         endsAt: { type: DataTypes.DATE, allowNull: false, field: "ends_at" },
         status: { type: DataTypes.ENUM("draft", "active", "inactive", "expired"), allowNull: false }, ...timestamps,
     }, v2ModelOptions("vouchers"));
-    const VoucherBranch = sequelize.define<Model<VoucherBranchAttributes, VoucherBranchAttributes>>("VoucherBranch", {
+    const VoucherBranch = sequelize.define<Model<VoucherBranchAttributes, Optional<VoucherBranchAttributes, "storeId">>>("VoucherBranch", {
+        ...shopScope(),
         voucherId: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, field: "voucher_id" },
         branchId: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, field: "branch_id" },
     }, v2ModelOptions("voucher_branches"));
     const VoucherRedemption = sequelize.define<Model<VoucherRedemptionAttributes, New<VoucherRedemptionAttributes>>>("VoucherRedemption", {
+        ...shopScope(),
         id: bigintId(), voucherId: { type: DataTypes.BIGINT, allowNull: false, field: "voucher_id" },
         orderId: { type: DataTypes.BIGINT, allowNull: false, field: "order_id" },
         customerId: { type: DataTypes.BIGINT, allowNull: true, field: "customer_id" },
@@ -224,6 +234,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         ...timestamps,
     }, v2ModelOptions("payment_methods"));
     const Payment = sequelize.define<Model<PaymentAttributes, New<PaymentAttributes>>>("Payment", {
+        ...shopScope(),
         id: bigintId(), orderId: { type: DataTypes.BIGINT, allowNull: false, field: "order_id" },
         paymentMethodId: { type: DataTypes.BIGINT, allowNull: false, field: "payment_method_id" },
         collectedByAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "collected_by_account_id" },
@@ -234,6 +245,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         paidAt: { type: DataTypes.DATE, allowNull: true, field: "paid_at" }, ...timestamps,
     }, v2ModelOptions("payments"));
     const PaymentEvent = sequelize.define<Model<PaymentEventAttributes, New<PaymentEventAttributes>>>("PaymentEvent", {
+        ...shopScope(),
         id: bigintId(), paymentId: { type: DataTypes.BIGINT, allowNull: false, field: "payment_id" },
         provider: { type: DataTypes.STRING(50), allowNull: false }, eventKey: { type: DataTypes.STRING(191), allowNull: false, field: "event_key" },
         eventType: { type: DataTypes.STRING(100), allowNull: false, field: "event_type" },
@@ -242,6 +254,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("payment_events"));
     const Shipment = sequelize.define<Model<ShipmentAttributes, New<ShipmentAttributes>>>("Shipment", {
+        ...shopScope(),
         id: bigintId(), orderId: { type: DataTypes.BIGINT, allowNull: false, field: "order_id" },
         provider: { type: DataTypes.STRING(50), allowNull: false },
         providerRequestKey: { type: DataTypes.STRING(191), allowNull: false, field: "provider_request_key" },
@@ -260,6 +273,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         returnedAt: { type: DataTypes.DATE, allowNull: true, field: "returned_at" }, ...timestamps,
     }, v2ModelOptions("shipments"));
     const ShipmentEvent = sequelize.define<Model<ShipmentEventAttributes, New<ShipmentEventAttributes>>>("ShipmentEvent", {
+        ...shopScope(),
         id: bigintId(), shipmentId: { type: DataTypes.BIGINT, allowNull: false, field: "shipment_id" },
         eventKey: { type: DataTypes.STRING(191), allowNull: false, field: "event_key" }, status: { type: shipmentStatus(), allowNull: false },
         occurredAt: { type: DataTypes.DATE, allowNull: false, field: "occurred_at" },
@@ -267,6 +281,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         processedAt: { type: DataTypes.DATE, allowNull: true, field: "processed_at" },
     }, v2ModelOptions("shipment_events"));
     const Return = sequelize.define<Model<ReturnAttributes, New<ReturnAttributes>>>("Return", {
+        ...shopScope(),
         id: bigintId(), code: { type: DataTypes.STRING(50), allowNull: false }, requestKey: { type: DataTypes.STRING(191), allowNull: false, field: "request_key" },
         orderId: { type: DataTypes.BIGINT, allowNull: false, field: "order_id" },
         receivingBranchId: { type: DataTypes.BIGINT, allowNull: false, field: "receiving_branch_id" },
@@ -280,6 +295,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         completedAt: { type: DataTypes.DATE, allowNull: true, field: "completed_at" }, ...timestamps,
     }, v2ModelOptions("returns"));
     const ReturnItem = sequelize.define<Model<ReturnItemAttributes, New<ReturnItemAttributes>>>("ReturnItem", {
+        ...shopScope(),
         id: bigintId(), returnId: { type: DataTypes.BIGINT, allowNull: false, field: "return_id" },
         orderItemId: { type: DataTypes.BIGINT, allowNull: false, field: "order_item_id" },
         requestedQuantity: { type: DataTypes.INTEGER, allowNull: false, field: "requested_quantity" },
@@ -291,6 +307,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         note: { type: DataTypes.STRING(500), allowNull: true }, ...timestamps,
     }, v2ModelOptions("return_items"));
     const Refund = sequelize.define<Model<RefundAttributes, New<RefundAttributes>>>("Refund", {
+        ...shopScope(),
         id: bigintId(), paymentId: { type: DataTypes.BIGINT, allowNull: false, field: "payment_id" },
         returnId: { type: DataTypes.BIGINT, allowNull: true, field: "return_id" },
         idempotencyKey: { type: DataTypes.STRING(191), allowNull: false, field: "idempotency_key" },

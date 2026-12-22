@@ -9,7 +9,6 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { assertV2RuntimeReady } from "../../src/database/v2/runtime.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
-import { studioEnabled } from "../../src/database/v2/studio-extension.js";
 import { createV2AuthMiddleware } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
@@ -17,8 +16,7 @@ import { createStudioRouter } from "../../src/modules/stores/interfaces/http/stu
 import { StudioRepository } from "../../src/modules/stores/persistence/studio.repository.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 
-const enabled = process.env.RUN_DATABASE_V2_TESTS === "true" && studioEnabled;
-describe.skipIf(!enabled)("Private store drafts on PostgreSQL 8.4", () => {
+describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store drafts on PostgreSQL", () => {
     let db: ReturnType<typeof createV2Sequelize>;
     let app: ReturnType<typeof createApp>;
     let a: string, b: string;
@@ -97,9 +95,9 @@ describe.skipIf(!enabled)("Private store drafts on PostgreSQL 8.4", () => {
         const other = two.find((r) => r.status === 201)!.body.data;
         await expect(db.query("UPDATE storefronts SET draft_revision_id=? WHERE store_id=?",
             { replacements: [other.draftRevisionId, storeId] })).rejects.toThrow(/foreign key/i);
-        const events = await db.query("SELECT id FROM outbox_events WHERE aggregate_id=? AND event_type='store.created'",
+        const events = await db.query("SELECT store_id::text AS \"storeId\" FROM outbox_events WHERE aggregate_id=? AND event_type='store.created'",
             { type: QueryTypes.SELECT, replacements: [storeId] });
-        expect(events).toHaveLength(1);
+        expect(events).toEqual([{ storeId }]);
     });
 
     it("replays the original command before version comparison and rejects stale edits", async () => {

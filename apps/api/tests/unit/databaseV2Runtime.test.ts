@@ -2,12 +2,11 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertV2RuntimeReady, createV2RuntimePersistence } from "../../src/database/v2/runtime.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
-import { studioEnabled, withStudioChecksums } from "../../src/database/v2/studio-extension.js";
 
 const manifest = JSON.parse(readFileSync(
     new URL("../../../../docs/database-v2/migration-manifest.json", import.meta.url), "utf8",
 )) as { migrations: Record<string, string> };
-const approvedMigrations = [...withStudioChecksums(new Map(Object.entries(manifest.migrations)), 4, true)]
+const approvedMigrations = Object.entries(manifest.migrations)
     .map(([name, checksum]) => ({ name, checksum }));
 const opened: V2Persistence[] = [];
 
@@ -48,8 +47,8 @@ describe("Database V2 runtime persistence", () => {
     it("creates one closed registry containing all V2 models", () => {
         const persistence = createPersistence();
 
-        expect(persistence.models.names()).toHaveLength(studioEnabled ? 55 : 49);
-        expect(persistence.models.names().includes("StorefrontRevision")).toBe(studioEnabled);
+        expect(persistence.models.names()).toHaveLength(55);
+        expect(persistence.models.names()).toContain("StorefrontRevision");
         expect(persistence.models.names()).toContain("Account");
         expect(persistence.models.names()).toContain("OutboxEvent");
     });
@@ -72,9 +71,9 @@ describe("Database V2 runtime persistence", () => {
         ["tampered checksum", approvedMigrations.map((row, index) => index === 0
             ? { ...row, checksum: "0".repeat(64) } : row)],
         ["unknown migration replacing an approved one", approvedMigrations.map((row, index) => index === 0
-            ? { ...row, name: "0007-unapproved" } : row)],
+            ? { ...row, name: "0009-unapproved" } : row)],
         ["duplicate replacing a required migration", [approvedMigrations[0], ...approvedMigrations.slice(0, -1)]],
-        ["extra migration", [...approvedMigrations, { name: "0007-unapproved", checksum: "0".repeat(64) }]],
+        ["extra migration", [...approvedMigrations, { name: "0009-unapproved", checksum: "0".repeat(64) }]],
     ])("fails closed for %s even when tables are complete", async (_reason, migrations) => {
         const persistence = createPersistence();
         stubSchema(persistence, migrations);

@@ -1,6 +1,6 @@
 # Checklist dự kiến · HappyShop Platform
 
-Cập nhật 2026-12-19 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
+Cập nhật 2026-12-22 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
 
 ## M1a · Nháp riêng tư trên database thử
 
@@ -24,15 +24,17 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Tách dữ liệu shop
 
-- [ ] **T04 ← 03** · DB. Chuẩn bị migration M1 theo từng nhóm bảng. Kiểm checksum, registry và startup khi sai revision.
-- [ ] **T05 ← 04** · DB. Backfill M2 theo lô và mapping quyền. Chạy hai lần, đối chiếu M3 và test từ chối FK chéo.
-- [ ] **T06 ← 05** · API identity-access. Phân giải scope và quyền. S2 với người mua, chủ shop và nhân viên bị thu hồi quyền.
+- [x] **T04** · DB. Migration 0008 gắn `store_id` cho 43 bảng, FK ghép, unique theo shop. Checksum, registry và startup gate theo revision 5. Bỏ phụ thuộc T03 vì chưa có dữ liệu thật ([ADR-0003](../adr/0003-multi-store-platform.md)).
+- [x] **T05 ← 04** · DB. Dữ liệu và quyền chi nhánh cũ thuộc `happyshop`. Đã thử nâng cấp từ 6 và 7 migration có dữ liệu, chạy lại không đổi gì. [Test hai shop](../../apps/api/tests/integration/multiStoreSchema.test.ts) từ chối FK chéo.
+- [ ] **T06 ← 05** · API identity-access. Xác nhận chủ `happyshop`. Phân giải scope và quyền. S2 với người mua, chủ shop và nhân viên bị thu hồi quyền.
 
 **Sau T06** · Chặn mọi đường thiếu shop trước khi bật fixture bán hàng thứ hai trên môi trường dùng chung.
 
 - [ ] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B.
 - [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được.
 - [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop.
+
+- [ ] **T09b ← 07,08** · DB. Bỏ mặc định `store_id = happyshop` trong DB và trong `shopScope()` để mọi lệnh ghi thiếu shop đều lỗi.
 
 **Mốc 1b** · Đạt bài A ở các module đã mở. Chưa bật đăng ký bên ngoài.
 

@@ -221,8 +221,9 @@ describe.skipIf(!run)("Identity V2 HTTP on PostgreSQL", () => {
             .set("Authorization", bearer).send({ accountId }).expect(200);
         expect(linked.body.DT.accountId).toBe(accountId);
         await sequelize.query(`INSERT INTO account_roles
-            (account_id, role_id, scope_type, scope_key, branch_id, assigned_at)
-            SELECT ?, id, 'branch', ?, ?, statement_timestamp() FROM roles WHERE code = 'BRANCH_MANAGER'`,
+            (account_id, role_id, scope_type, scope_key, branch_id, store_id, assigned_at)
+            SELECT ?, r.id, 'branch', ?, b.id, b.store_id, statement_timestamp()
+            FROM roles r JOIN branches b ON b.id = ? WHERE r.code = 'BRANCH_MANAGER'`,
         { replacements: [accountId, `BRANCH:${first.body.DT.id}`, first.body.DT.id] });
         await request(app).put(`/api/v1/employee/${employee.body.DT.id}/account`)
             .set("Authorization", bearer).send({ accountId }).expect(200);

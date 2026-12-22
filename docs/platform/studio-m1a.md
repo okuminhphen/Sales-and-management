@@ -30,12 +30,12 @@ Câu mô tả không được ghi vào URL, lưu trữ trình duyệt của ứn
 
 | Thành phần | Khi tắt (mặc định) | Khi bật |
 | --- | --- | --- |
-| `V2_STORE_STUDIO_ENABLED` | 49 bảng nghiệp vụ, 104 FK, 6 migration | 55 bảng nghiệp vụ, 117 FK, 7 migration. Mở API nháp theo chủ. |
+| `V2_STORE_STUDIO_ENABLED` | Không có API Studio | Mở API nháp theo chủ |
 | `VITE_STORE_STUDIO_ENABLED` | Không có liên kết hoặc route Studio trên Web | Thêm route đăng nhập `/studio`, `/studio/:storeId` và liên kết từ Tài khoản |
 
-Cờ API chọn **bộ schema chính xác**. Phải đặt giống nhau cho migration, API và worker trên cùng database. Migration `0007-store-studio` chỉ thêm `industry_profiles`, `template_versions`, `stores`, `storefront_revisions`, `storefronts` và `store_commands`. [Manifest riêng](../database-v2/studio-manifest.json) ghim checksum nguồn bổ sung trên nền revision 4. Giữ sáu checksum gốc. Không sửa bảng bán hàng V2, không nhập dữ liệu lịch sử và không cấp vai trò quản trị từ phía trình duyệt.
+Từ schema revision 5, sáu bảng của migration `0007-store-studio` luôn có trong database. Cờ không còn chọn schema nên bật hoặc tắt không cần chạy lại migration. Checksum của 0007 giữ nguyên, database đã bật Studio nâng cấp tiếp bằng migration 0008.
 
-Sau khi đã áp 0007, tắt cờ schema không hoàn tác được migration. Bộ kiểm tra khởi động sẽ từ chối schema sai tập bảng và lịch sử migration. Nếu cần ngừng UI, tắt riêng cờ Vite và build lại. Không xóa bảng hoặc sửa metadata để quay lui. Chưa có phê duyệt phát hành production. Vì không gian tên slug chung, giữ `happyshop` cho cửa hàng lịch sử.
+Slug `happyshop` thuộc cửa hàng lịch sử, được migration 0008 tạo và chưa có chủ. Studio chỉ tạo và sửa nháp. Shop mới chưa bán được hàng cho tới khi các module bán hàng lọc theo shop. Chưa có phê duyệt phát hành production.
 
 ## Chạy lại trên môi trường phát triển
 
@@ -91,7 +91,7 @@ npm run typecheck
 npm run build
 ```
 
-Các ca MySQL dùng dữ liệu fixture và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test hoặc cờ Studio, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` chỉ xác minh 49 bảng của baseline V2. Bộ test full schema tách riêng quan hệ ghép của M1a và đối chiếu các trường FK với DBML đích.
+Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 55 bảng của schema revision 5.
 
 ## Giới hạn trước khi mở cho người bán thật
 

@@ -5,8 +5,9 @@
 > làm lịch sử. Lệnh và biến môi trường hiện hành dùng `DATABASE_*`.
 
 Thư mục này là **nguồn sự thật được Git quản lý** cho hợp đồng schema Database V2 của
-HappyShop. Artifact hiện tại là revision 4, gồm đúng **49 bảng nghiệp vụ** và **104 quan hệ**.
-Bảng metadata do migration runner tạo ra không thuộc 49 bảng nghiệp vụ này.
+HappyShop. Artifact hiện tại là revision 5, gồm đúng **55 bảng nghiệp vụ** và **160 quan hệ**.
+Bảng metadata do migration runner tạo ra không thuộc 55 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
+vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)); các checkpoint bên dưới mô tả revision 4.
 
 Trạng thái backend sau gỡ POS và sửa năm finding (2026-10-16): xem
 [backend readiness validation](backend-readiness-validation.md) để biết kết quả
@@ -80,7 +81,7 @@ npm run test --workspace @sales/api -- tests/integration/databaseV2FullSchema.te
 
 Các override trên chỉ dùng trong terminal test; đóng terminal đó trước khi chạy
 app chính. Full schema/persistence kiểm tra baseline migration, bảng/cột, bảng/cột
-đích và delete/update policy của 104 FK, 65 CHECK được bật và quan hệ ORM tương ứng.
+đích và delete/update policy của 160 FK, các CHECK được bật và quan hệ ORM tương ứng.
 Kiểm tra metadata không thay thế rehearsal trên môi trường có dữ liệu.
 Audit schema thật và lịch sử phát hiện lỗi: [audit-2026-10-15.md](audit-2026-10-15.md).
 Các bản sửa sau audit và kết quả kiểm chứng: [runtime-hardening-validation.md](runtime-hardening-validation.md).

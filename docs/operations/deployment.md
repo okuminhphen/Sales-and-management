@@ -38,7 +38,7 @@ npm run rehearsal:up
 
 `infra/compose.infrastructure.yml` tạo network `sales-infrastructure`; `compose.yml` cho ba
 app tham gia network này. Web chạy cổng 3000, API 8080, AI chỉ expose nội bộ. API có runtime
-gate và sẽ không khởi động nếu Database V2 chưa đủ 49 bảng, migration checksum sai hoặc còn
+gate và sẽ không khởi động nếu Database V2 chưa đủ 55 bảng, migration checksum sai hoặc còn
 schema ngoài allowlist.
 
 ## Production trên một VPS

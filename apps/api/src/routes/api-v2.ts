@@ -19,7 +19,7 @@ import { createNotificationV2Router } from "./notification-v2.js";
 import { createOrderV2Router } from "./order-v2.js";
 import { createPaymentV2Router } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
-import { studioEnabled } from "../database/v2/studio-extension.js";
+import { env } from "../config/env.js";
 import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
 import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
 
@@ -36,7 +36,7 @@ export const createApiV2Router = (dependencies: {
 }): Router => {
     const { persistence, audit } = dependencies;
     const router = Router();
-    if (studioEnabled) {
+    if (env.V2_STORE_STUDIO_ENABLED) {
         router.use(createStudioRouter(
             createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) }),
             new StudioRepository(persistence),

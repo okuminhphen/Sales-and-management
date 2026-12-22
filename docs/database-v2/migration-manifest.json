@@ -1,5 +1,5 @@
 {
-  "schemaRevision": 4,
+  "schemaRevision": 5,
   "hashAlgorithm": "sha256-lf",
   "migrations": {
     "0001-identity-access": "40772abbf4156b1656f7ac6182f44ebc850c6d98ea96d6cd28a3b904a779dc61",
@@ -7,6 +7,8 @@
     "0003-commerce": "8d90011111a91b5a68af7748a60c59add746887412b06b5593a58fa636396a3a",
     "0004-fulfillment": "9dbceab1ed600c00910119c77dd438f4b4c7c50281e0f98280e1d964e63efb48",
     "0005-inventory": "2ece9e0f37f232601702cf7e210b56b9a047ff370349d359600637cf6ad0d144",
-    "0006-communication": "f798d322d3eb5ef8ddfc61afc740c4d96371535a2f99005b9c10b748533698fb"
+    "0006-communication": "f798d322d3eb5ef8ddfc61afc740c4d96371535a2f99005b9c10b748533698fb",
+    "0007-store-studio": "0767067eae0ee483050bde5e7cd736b4c109ba0ab4e7a773a0806742a8624aba",
+    "0008-store-scope": "76f43aa2f94a168d0941659289120e2e78b4944d7792589ba6416a3a4f799394"
   }
 }

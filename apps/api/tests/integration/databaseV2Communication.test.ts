@@ -72,17 +72,17 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 communication on PostgreSQL", 
         [conversationId, seq, accountId, senderType, dedup, "a".repeat(64), content], transaction,
     );
 
-    it("creates nine tables and all 23 typed foreign keys", async () => {
+    it("creates nine tables and all 32 typed foreign keys", async () => {
         const tables = await sequelize.query<{ tableName: string }>(
             "SELECT table_name AS \"tableName\" FROM information_schema.tables WHERE table_schema = current_schema() AND table_name IN ('conversations', 'messages', 'conversation_events', 'conversation_read_states', 'assistant_runs', 'notifications', 'behavior_events', 'customer_product_stats', 'outbox_events')",
             { type: QueryTypes.SELECT },
         );
         expect(tables).toHaveLength(9);
         const foreignKeys = await sequelize.query<{ constraintName: string }>(
-            "SELECT kcu.constraint_name AS \"constraintName\" FROM information_schema.key_column_usage kcu JOIN information_schema.table_constraints tc ON tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'FOREIGN KEY' WHERE kcu.table_schema = current_schema() AND kcu.table_name IN ('conversations', 'messages', 'conversation_events', 'conversation_read_states', 'assistant_runs', 'notifications', 'behavior_events', 'customer_product_stats', 'outbox_events')",
+            "SELECT DISTINCT kcu.table_name, kcu.constraint_name AS \"constraintName\" FROM information_schema.key_column_usage kcu JOIN information_schema.table_constraints tc ON tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'FOREIGN KEY' WHERE kcu.table_schema = current_schema() AND kcu.table_name IN ('conversations', 'messages', 'conversation_events', 'conversation_read_states', 'assistant_runs', 'notifications', 'behavior_events', 'customer_product_stats', 'outbox_events')",
             { type: QueryTypes.SELECT },
         );
-        expect(foreignKeys).toHaveLength(23);
+        expect(foreignKeys).toHaveLength(32);
     });
 
     it("enforces chat ownership, message sender identity and deduplication", async () => {
