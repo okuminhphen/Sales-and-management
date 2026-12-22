@@ -41,6 +41,7 @@ const setup = (context = manager) => {
     app.use(express.json());
     app.use("/api/v1", createBannerV2Router({ auth,
         command: new CatalogBannerCommandV2Service({ repository, mediaProvider: media, cleanupLog: { recordFailedCleanup: () => {} } }),
+        store: async () => ({ storeId: "1" }),
         query: new CatalogBannerQueryV2Service({ repository: { listActive: active } }),
         adminQuery: new CatalogBannerAdminQueryV2Service({ repository: { listAll: all } }),
     }));
@@ -80,7 +81,7 @@ describe("Banner V2 HTTP compatibility", () => {
             .field("name", " Sale ").field("url", "/products").field("status", "active")
             .attach("banner", jpeg, "test.jpg").expect(200);
         expect(response.body).toMatchObject({ EC: 0, DT: { id: "9007199254740993" } });
-        expect(repository.create).toHaveBeenCalledWith({ name: "Sale", targetUrl: "/products", status: "active" },
+        expect(repository.create).toHaveBeenCalledWith(manager, { name: "Sale", targetUrl: "/products", status: "active" },
             expect.objectContaining({ publicId: expect.stringMatching(/^banners\//) }));
         expect(repository.setImage).not.toHaveBeenCalled();
         expect(media.upload).toHaveBeenCalledOnce();
@@ -90,7 +91,7 @@ describe("Banner V2 HTTP compatibility", () => {
         const { app, repository, media } = setup();
         await request(app).put("/api/v1/banner/update/7").set("Authorization", "Bearer signed")
             .attach("banner", jpeg, "test.jpg").expect(200);
-        expect(repository.update).toHaveBeenCalledWith("7", {}, expect.objectContaining({ publicId: expect.any(String) }));
+        expect(repository.update).toHaveBeenCalledWith(manager, "7", {}, expect.objectContaining({ publicId: expect.any(String) }));
         expect(media.delete).toHaveBeenCalledWith("banners/old");
     });
 
@@ -98,7 +99,7 @@ describe("Banner V2 HTTP compatibility", () => {
         const { app, repository, media } = setup();
         await request(app).post("/api/v1/banner/create").set("Authorization", "Bearer signed")
             .send({ name: "Sale", url: "", status: "inactive" }).expect(200);
-        expect(repository.create).toHaveBeenCalledWith({ name: "Sale", targetUrl: null, status: "inactive" });
+        expect(repository.create).toHaveBeenCalledWith(manager, { name: "Sale", targetUrl: null, status: "inactive" });
         await request(app).delete("/api/v1/banner/delete/7").set("Authorization", "Bearer signed").expect(200);
         expect(media.upload).not.toHaveBeenCalled();
     });

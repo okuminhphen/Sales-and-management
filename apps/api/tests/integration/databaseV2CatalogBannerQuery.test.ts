@@ -8,6 +8,7 @@ import { CatalogBannerQueryV2Service } from "../../src/modules/catalog/applicati
 import { CatalogBannerAdminQueryV2Service } from "../../src/modules/catalog/application/catalog-banner-admin-query-v2.service.js";
 import { SequelizeCatalogBannerV2Repository } from "../../src/modules/catalog/persistence/catalog-banner-query-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -52,10 +53,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on Pos
         );
 
         const persistence = createSalesV2Persistence(sequelize);
+        const happyshop = { storeId: await legacyStoreId(persistence) };
         const service = new CatalogBannerQueryV2Service({
             repository: new SequelizeCatalogBannerV2Repository(persistence),
         });
-        const listed = await service.list({ page: 1, limit: 100 });
+        const listed = await service.list(happyshop, { page: 1, limit: 100 });
 
         expect(listed).toMatchObject({
             kind: "banners",
@@ -74,7 +76,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on Pos
         expect(listed.page.banners.some((banner) => banner.name === inactiveName)).toBe(false);
 
         const manager: V2AccessContext = {
-            accountId: "1", storeId: "1", customerId: null, employeeId: null,
+            accountId: "1", ...happyshop, customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
         };
         const adminService = new CatalogBannerAdminQueryV2Service({

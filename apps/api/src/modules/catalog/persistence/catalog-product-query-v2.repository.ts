@@ -12,6 +12,7 @@ import type {
 } from "../application/catalog-product-query-v2.service.js";
 import type { ProductAttributes } from "./catalog.models.js";
 import { getCatalogModel, type CatalogModel } from "./catalog.model-types.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 const toCatalogProduct = (product: ProductAttributes): CatalogProduct => ({
     id: serializeDatabaseEntityId(product.id),
@@ -31,14 +32,15 @@ export class SequelizeCatalogProductV2Repository implements CatalogProductV2Repo
         this.product = getCatalogModel<ProductAttributes>(persistence, "Product");
     }
 
-    async findActiveById(productId: string): Promise<CatalogProduct | null> {
-        const product = await this.product.findOne({ where: { id: productId, status: "active" } });
+    async findActiveById(scope: StoreScope, productId: string): Promise<CatalogProduct | null> {
+        const product = await this.product.findOne({ where: { storeId: scope.storeId, id: productId, status: "active" } });
         return product ? toCatalogProduct(product.dataValues) : null;
     }
 
-    async listActive(query: CatalogProductListQuery): Promise<CatalogProductPage> {
+    async listActive(scope: StoreScope, query: CatalogProductListQuery): Promise<CatalogProductPage> {
         const { count, rows } = await this.product.findAndCountAll({
-            where: { status: "active", ...(query.categoryId === undefined ? {} : { categoryId: query.categoryId }) },
+            where: { storeId: scope.storeId, status: "active",
+                ...(query.categoryId === undefined ? {} : { categoryId: query.categoryId }) },
             offset: (query.page - 1) * query.limit,
             limit: query.limit,
             order: [["createdAt", "DESC"], ["id", "DESC"]],

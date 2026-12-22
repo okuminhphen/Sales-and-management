@@ -5,6 +5,7 @@ import type {
     CatalogProductVariant,
     CatalogProductVariantV2Repository,
 } from "../application/catalog-product-variant-query-v2.service.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type VariantRow = {
     id: unknown | null;
@@ -32,7 +33,7 @@ const toCatalogProductVariant = (variant: VariantRow): CatalogProductVariant => 
 export class SequelizeCatalogProductVariantV2Repository implements CatalogProductVariantV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async listActiveForProduct(productId: string): Promise<readonly CatalogProductVariant[] | null> {
+    async listActiveForProduct(scope: StoreScope, productId: string): Promise<readonly CatalogProductVariant[] | null> {
         const rows = await this.persistence.sequelize.query<VariantRow>(
             `SELECT
                 product_variants.id AS id,
@@ -41,13 +42,15 @@ export class SequelizeCatalogProductVariantV2Repository implements CatalogProduc
                 sizes.name AS "sizeName"
             FROM products
             LEFT JOIN product_variants
-              ON product_variants.product_id = products.id
+              ON product_variants.store_id = products.store_id
+             AND product_variants.product_id = products.id
              AND product_variants.status = 'active'
             LEFT JOIN sizes ON sizes.id = product_variants.size_id
-            WHERE products.id = ?
+            WHERE products.store_id = ?
+              AND products.id = ?
               AND products.status = 'active'
             ORDER BY sizes.name ASC, product_variants.id ASC`,
-            { replacements: [productId], type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, productId], type: QueryTypes.SELECT },
         );
         if (rows.length === 0) return null;
         return rows

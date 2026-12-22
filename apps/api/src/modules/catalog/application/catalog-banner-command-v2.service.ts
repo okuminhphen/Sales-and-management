@@ -7,6 +7,7 @@ import { toCatalogPublicTargetUrl } from "./catalog-public-media.js";
 import type { CatalogMediaProvider, MediaAsset, MediaUploadInput, MediaUploadResult } from "./catalog-media-provider.js";
 import type { CatalogMediaCleanupLog } from "./catalog-media-cleanup-log.js";
 import { MAX_BANNER_IMAGE_BYTES, BANNER_IMAGE_MIME_TYPES, hasCatalogImageSignature } from "./catalog-media-provider.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type BannerStatus = "draft" | "active" | "inactive";
 export type BannerMetadata = { name: string; targetUrl: string | null; status: BannerStatus };
@@ -26,18 +27,19 @@ export type BannerCommandResult = BannerCommandOutcome
 
 /** Persistence port for banner metadata and durable media intents. */
 export interface CatalogBannerCommandV2Repository {
-    reserveUpload: (publicId: string) => Promise<void>;
-    create: (metadata: BannerMetadata, asset?: MediaAsset) => Promise<{ kind: "created"; bannerId: EntityId }>;
-    update: (id: EntityId, patch: BannerMetadataPatch, asset?: MediaAsset) => Promise<
+    reserveUpload: (scope: StoreScope, publicId: string) => Promise<void>;
+    create: (scope: StoreScope, metadata: BannerMetadata, asset?: MediaAsset) =>
+        Promise<{ kind: "created"; bannerId: EntityId }>;
+    update: (scope: StoreScope, id: EntityId, patch: BannerMetadataPatch, asset?: MediaAsset) => Promise<
         { kind: "updated"; oldPublicId?: string | null } | { kind: "banner_not_found" }
     >;
-    deleteWithoutMedia: (id: EntityId) => Promise<
+    deleteWithoutMedia: (scope: StoreScope, id: EntityId) => Promise<
         { kind: "deleted" } | { kind: "banner_not_found" } | { kind: "media_cleanup_required" }
     >;
-    setImage: (id: EntityId, asset: MediaAsset) => Promise<
+    setImage: (scope: StoreScope, id: EntityId, asset: MediaAsset) => Promise<
         { kind: "image_set"; oldPublicId: string | null } | { kind: "banner_not_found" }
     >;
-    clearImageAndDelete: (id: EntityId) => Promise<
+    clearImageAndDelete: (scope: StoreScope, id: EntityId) => Promise<
         { kind: "deleted"; oldPublicId: string | null } | { kind: "banner_not_found" }
     >;
 }
@@ -114,12 +116,12 @@ export class CatalogBannerCommandV2Service {
         const metadata = normalizeCreate(input);
         if (!metadata) return { kind: "invalid_banner" };
         if (file === undefined) {
-            try { return await this.dependencies.repository.create(metadata); }
+            try { return await this.dependencies.repository.create(context, metadata); }
             catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error); return { kind: "catalog_unavailable" }; }
         }
-        const upload = await this.prepareUpload(file);
+        const upload = await this.prepareUpload(context, file);
         if (upload.kind !== "uploaded") return upload;
-        try { return await this.dependencies.repository.create(metadata, upload.asset); }
+        try { return await this.dependencies.repository.create(context, metadata, upload.asset); }
         catch (error) {
             reportDependencyFailure("catalog.catalog-banner-command", error);
             // A failed acknowledgement does not prove rollback. The durable worker
@@ -135,14 +137,14 @@ export class CatalogBannerCommandV2Service {
         if (!id || !patch) return { kind: "invalid_banner" };
         if (file === undefined) {
             try {
-                const result = await this.dependencies.repository.update(id, patch);
+                const result = await this.dependencies.repository.update(context, id, patch);
                 return result.kind === "updated" ? { kind: "updated" } : result;
             } catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error); return { kind: "catalog_unavailable" }; }
         }
-        const upload = await this.prepareUpload(file);
+        const upload = await this.prepareUpload(context, file);
         if (upload.kind !== "uploaded") return upload;
         let result: Awaited<ReturnType<CatalogBannerCommandV2Repository["update"]>>;
-        try { result = await this.dependencies.repository.update(id, patch, upload.asset); }
+        try { result = await this.dependencies.repository.update(context, id, patch, upload.asset); }
         catch (error) {
             reportDependencyFailure("catalog.catalog-banner-command", error);
             // Commit may have succeeded; do not delete an image still referenced by DB.
@@ -161,7 +163,7 @@ export class CatalogBannerCommandV2Service {
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_banner" };
         let result: Awaited<ReturnType<CatalogBannerCommandV2Repository["clearImageAndDelete"]>>;
-        try { result = await this.dependencies.repository.clearImageAndDelete(id); }
+        try { result = await this.dependencies.repository.clearImageAndDelete(context, id); }
         catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error); return { kind: "catalog_unavailable" }; }
         if (result.kind === "banner_not_found") return result;
         // Cleanup intent was committed with the banner deletion; this direct attempt is optional.
@@ -184,11 +186,11 @@ export class CatalogBannerCommandV2Service {
         if (!canManageBanners(context)) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_banner" };
-        const uploadResult = await this.prepareUpload(file);
+        const uploadResult = await this.prepareUpload(context, file);
         if (uploadResult.kind !== "uploaded") return uploadResult;
 
         let dbResult: Awaited<ReturnType<CatalogBannerCommandV2Repository["setImage"]>>;
-        try { dbResult = await this.dependencies.repository.setImage(id, uploadResult.asset); }
+        try { dbResult = await this.dependencies.repository.setImage(context, id, uploadResult.asset); }
         catch (error) {
             reportDependencyFailure("catalog.catalog-banner-command", error);
             // Commit may have succeeded; the worker safely reconciles pending intents.
@@ -202,7 +204,7 @@ export class CatalogBannerCommandV2Service {
         return { kind: "image_uploaded" };
     }
 
-    private async prepareUpload(file: MediaUploadInput): Promise<
+    private async prepareUpload(scope: StoreScope, file: MediaUploadInput): Promise<
         { kind: "uploaded"; asset: MediaAsset } | { kind: "upload_failed"; reason: string } | { kind: "catalog_unavailable" }
     > {
         if (!file || typeof file !== "object") {
@@ -221,7 +223,7 @@ export class CatalogBannerCommandV2Service {
         // A durable cleanup candidate exists before any external upload can succeed.
         const publicId = `banners/${randomUUID()}`;
         try {
-            await this.dependencies.repository.reserveUpload(publicId);
+            await this.dependencies.repository.reserveUpload(scope, publicId);
         } catch (error) { reportDependencyFailure("catalog.catalog-banner-command", error);
             return { kind: "catalog_unavailable" };
         }

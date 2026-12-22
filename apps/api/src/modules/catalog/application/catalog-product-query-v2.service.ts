@@ -5,6 +5,7 @@ import {
     type Money,
 } from "../../../shared/contracts/database-scalars.js";
 import type { CatalogPublicImage } from "./catalog-public-media.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CatalogProductImage = CatalogPublicImage;
 
@@ -39,8 +40,8 @@ export type CatalogProductPage = {
 
 /** Public query port reads only sellable products; stock remains in the inventory aggregate. */
 export interface CatalogProductV2Repository {
-    findActiveById: (productId: EntityId) => Promise<CatalogProduct | null>;
-    listActive: (query: CatalogProductListQuery) => Promise<CatalogProductPage>;
+    findActiveById: (scope: StoreScope, productId: EntityId) => Promise<CatalogProduct | null>;
+    listActive: (scope: StoreScope, query: CatalogProductListQuery) => Promise<CatalogProductPage>;
 }
 
 export type CatalogProductQueryResult =
@@ -83,32 +84,34 @@ const normalizeListQuery = (
 export class CatalogProductQueryV2Service {
     constructor(private readonly dependencies: { repository: CatalogProductV2Repository }) {}
 
-    async list(input?: CatalogProductListInput): Promise<CatalogProductQueryResult> {
+    async list(scope: StoreScope, input?: CatalogProductListInput): Promise<CatalogProductQueryResult> {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_product_query" };
         try {
-            return { kind: "products", page: await this.dependencies.repository.listActive(query) };
+            return { kind: "products", page: await this.dependencies.repository.listActive(scope, query) };
         } catch (error) { reportDependencyFailure("catalog.catalog-product-query", error);
             return { kind: "catalog_unavailable" };
         }
     }
 
-    async listByCategoryId(categoryIdInput: unknown, input?: CatalogProductListInput): Promise<CatalogProductQueryResult> {
+    async listByCategoryId(
+        scope: StoreScope, categoryIdInput: unknown, input?: CatalogProductListInput,
+    ): Promise<CatalogProductQueryResult> {
         const categoryId = parseProductId(categoryIdInput);
         const query = normalizeListQuery(input);
         if (!categoryId || !query) return { kind: "invalid_product_query" };
         try {
-            return { kind: "products", page: await this.dependencies.repository.listActive({ ...query, categoryId }) };
+            return { kind: "products", page: await this.dependencies.repository.listActive(scope, { ...query, categoryId }) };
         } catch (error) { reportDependencyFailure("catalog.catalog-product-query", error);
             return { kind: "catalog_unavailable" };
         }
     }
 
-    async getById(productIdInput: unknown): Promise<CatalogProductQueryResult> {
+    async getById(scope: StoreScope, productIdInput: unknown): Promise<CatalogProductQueryResult> {
         const productId = parseProductId(productIdInput);
         if (!productId) return { kind: "invalid_product_query" };
         try {
-            const product = await this.dependencies.repository.findActiveById(productId);
+            const product = await this.dependencies.repository.findActiveById(scope, productId);
             return product ? { kind: "product", product } : { kind: "product_not_found" };
         } catch (error) { reportDependencyFailure("catalog.catalog-product-query", error);
             return { kind: "catalog_unavailable" };

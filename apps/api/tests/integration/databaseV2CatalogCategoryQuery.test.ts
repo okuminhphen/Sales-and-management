@@ -6,6 +6,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogCategoryQueryV2Service } from "../../src/modules/catalog/application/catalog-category-query-v2.service.js";
 import { SequelizeCatalogCategoryV2Repository } from "../../src/modules/catalog/persistence/catalog-category-query-v2.repository.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -50,12 +51,13 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on P
         );
 
         const persistence = createSalesV2Persistence(sequelize);
+        const happyshop = { storeId: await legacyStoreId(persistence) };
         const service = new CatalogCategoryQueryV2Service({
             repository: new SequelizeCatalogCategoryV2Repository(persistence),
         });
         const allCategories = [];
         for (let page = 1; ; page += 1) {
-            const listed = await service.list({ page, limit: 100 });
+            const listed = await service.list(happyshop, { page, limit: 100 });
             expect(listed.kind).toBe("categories");
             if (listed.kind !== "categories") return;
             allCategories.push(...listed.page.categories);

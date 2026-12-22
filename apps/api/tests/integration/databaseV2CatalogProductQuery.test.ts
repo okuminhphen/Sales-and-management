@@ -6,6 +6,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogProductQueryV2Service } from "../../src/modules/catalog/application/catalog-product-query-v2.service.js";
 import { SequelizeCatalogProductV2Repository } from "../../src/modules/catalog/persistence/catalog-product-query-v2.repository.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -76,12 +77,13 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on Po
         const inactiveId = productIds.find((product) => product.slug === inactiveSlug)!.id;
 
         const persistence = createSalesV2Persistence(sequelize);
+        const happyshop = { storeId: await legacyStoreId(persistence) };
         const service = new CatalogProductQueryV2Service({
             repository: new SequelizeCatalogProductV2Repository(persistence),
         });
-        const active = await service.getById(activeId);
-        await expect(service.getById(inactiveId)).resolves.toEqual({ kind: "product_not_found" });
-        const listed = await service.list({ page: 1, limit: 100 });
+        const active = await service.getById(happyshop, activeId);
+        await expect(service.getById(happyshop, inactiveId)).resolves.toEqual({ kind: "product_not_found" });
+        const listed = await service.list(happyshop, { page: 1, limit: 100 });
 
         expect(active).toEqual({
             kind: "product",

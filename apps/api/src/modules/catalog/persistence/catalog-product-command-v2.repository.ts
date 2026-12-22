@@ -7,6 +7,7 @@ import type {
 } from "../application/catalog-product-command-v2.service.js";
 import type { CategoryAttributes, ProductAttributes } from "./catalog.models.js";
 import { getCatalogModel, type CatalogModel } from "./catalog.model-types.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 const slugFor = (name: string): string => {
     const prefix = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -27,11 +28,11 @@ export const appendCatalogProductEvent = async (
     };
     await persistence.sequelize.query(
         `INSERT INTO outbox_events
-         (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
+         (store_id, event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at,
           published_at, attempts, locked_at, last_error, created_at, updated_at)
-         VALUES (?, ?, 'product', ?, ?, statement_timestamp(), NULL, 0, NULL, NULL,
+         VALUES (?, ?, ?, 'product', ?, ?, statement_timestamp(), NULL, 0, NULL, NULL,
                  statement_timestamp(), statement_timestamp())`,
-        { replacements: [randomUUID(), eventType, id, JSON.stringify(payload)], transaction },
+        { replacements: [product.storeId, randomUUID(), eventType, id, JSON.stringify(payload)], transaction },
     );
 };
 
@@ -45,13 +46,14 @@ export class SequelizeCatalogProductCommandV2Repository implements CatalogProduc
         this.category = getCatalogModel<CategoryAttributes>(persistence, "Category");
     }
 
-    async create(input: ProductMetadataV2): Promise<ProductCommandOutcome> {
+    async create(scope: StoreScope, input: ProductMetadataV2): Promise<ProductCommandOutcome> {
         return this.persistence.inTransaction(async (transaction) => {
-            const category = await this.category.findByPk(input.categoryId, { transaction });
+            const category = await this.category.findOne({
+                where: { storeId: scope.storeId, id: input.categoryId }, transaction });
             if (!category) return { kind: "category_not_found" };
             const now = new Date();
             const product = await this.product.create({
-                ...input, slug: slugFor(input.name), images: null,
+                ...input, storeId: scope.storeId, slug: slugFor(input.name), images: null,
                 createdAt: now, updatedAt: now,
             }, { transaction });
             await appendCatalogProductEvent(this.persistence, transaction, product.dataValues, "catalog.product.upserted");
@@ -59,12 +61,14 @@ export class SequelizeCatalogProductCommandV2Repository implements CatalogProduc
         });
     }
 
-    async update(id: EntityId, patch: ProductMetadataPatchV2): Promise<ProductCommandOutcome> {
+    async update(scope: StoreScope, id: EntityId, patch: ProductMetadataPatchV2): Promise<ProductCommandOutcome> {
         return this.persistence.inTransaction(async (transaction) => {
-            const product = await this.product.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+            const product = await this.product.findOne({
+                where: { storeId: scope.storeId, id }, transaction, lock: transaction.LOCK.UPDATE });
             if (!product) return { kind: "product_not_found" };
             if (patch.categoryId !== undefined) {
-                const category = await this.category.findByPk(patch.categoryId, { transaction });
+                const category = await this.category.findOne({
+                    where: { storeId: scope.storeId, id: patch.categoryId }, transaction });
                 if (!category) return { kind: "category_not_found" };
             }
             await product.update({ ...patch, updatedAt: new Date() }, { transaction });
@@ -73,9 +77,10 @@ export class SequelizeCatalogProductCommandV2Repository implements CatalogProduc
         });
     }
 
-    async deactivate(id: EntityId): Promise<ProductCommandOutcome> {
+    async deactivate(scope: StoreScope, id: EntityId): Promise<ProductCommandOutcome> {
         return this.persistence.inTransaction(async (transaction) => {
-            const product = await this.product.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+            const product = await this.product.findOne({
+                where: { storeId: scope.storeId, id }, transaction, lock: transaction.LOCK.UPDATE });
             if (!product) return { kind: "product_not_found" };
             if (product.dataValues.status !== "inactive") {
                 await product.update({ status: "inactive", updatedAt: new Date() }, { transaction });

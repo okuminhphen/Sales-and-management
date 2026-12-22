@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type ProductMetadataV2 = {
     name: string;
@@ -25,9 +26,9 @@ export type ProductCommandOutcome =
     | { kind: "created" | "updated"; id: EntityId }
     | { kind: "deactivated" | "product_not_found" | "category_not_found" };
 export interface CatalogProductCommandV2Repository {
-    create: (input: ProductMetadataV2) => Promise<ProductCommandOutcome>;
-    update: (id: EntityId, patch: ProductMetadataPatchV2) => Promise<ProductCommandOutcome>;
-    deactivate: (id: EntityId) => Promise<ProductCommandOutcome>;
+    create: (scope: StoreScope, input: ProductMetadataV2) => Promise<ProductCommandOutcome>;
+    update: (scope: StoreScope, id: EntityId, patch: ProductMetadataPatchV2) => Promise<ProductCommandOutcome>;
+    deactivate: (scope: StoreScope, id: EntityId) => Promise<ProductCommandOutcome>;
 }
 export type ProductCommandResult = ProductCommandOutcome
     | { kind: "forbidden" | "invalid_product_input" | "catalog_unavailable" };
@@ -56,7 +57,7 @@ export class CatalogProductCommandV2Service {
             return { kind: "invalid_product_input" };
         }
         try {
-            return await this.dependencies.repository.create({
+            return await this.dependencies.repository.create(context, {
                 name: input.name.trim(), description: input.description ?? null,
                 basePrice, categoryId, status: input.status ?? "draft",
             });
@@ -78,7 +79,7 @@ export class CatalogProductCommandV2Service {
             ...(categoryId === undefined ? {} : { categoryId }),
             ...(input.status === undefined ? {} : { status: input.status }),
         };
-        try { return await this.dependencies.repository.update(id, patch); }
+        try { return await this.dependencies.repository.update(context, id, patch); }
         catch (error) { reportDependencyFailure("catalog.catalog-product-command", error); return { kind: "catalog_unavailable" }; }
     }
 
@@ -86,7 +87,7 @@ export class CatalogProductCommandV2Service {
         if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
-        try { return await this.dependencies.repository.deactivate(id); }
+        try { return await this.dependencies.repository.deactivate(context, id); }
         catch (error) { reportDependencyFailure("catalog.catalog-product-command", error); return { kind: "catalog_unavailable" }; }
     }
 }

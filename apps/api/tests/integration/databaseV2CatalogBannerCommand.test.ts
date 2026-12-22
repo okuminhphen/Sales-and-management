@@ -11,8 +11,10 @@ import { CatalogBannerQueryV2Service } from "../../src/modules/catalog/applicati
 import { SequelizeCatalogBannerV2Repository } from "../../src/modules/catalog/persistence/catalog-banner-query-v2.repository.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { CatalogMediaCleanupLog } from "../../src/modules/catalog/application/catalog-media-cleanup-log.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
+/** The real happyshop id is set once the database is ready. */
 const manager: V2AccessContext = {
     accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
@@ -39,6 +41,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on Po
         });
         await sequelize.authenticate();
         const persistence = createSalesV2Persistence(sequelize);
+        manager.storeId = await legacyStoreId(persistence);
         command = new CatalogBannerCommandV2Service({
             repository: new SequelizeCatalogBannerCommandV2Repository(persistence),
             mediaProvider: fakeMediaProvider,
@@ -63,7 +66,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on Po
         expect(initial[0]).toMatchObject({ status: "draft", image: null, targetUrl: "/products" });
         expect(await command.update(manager, created.bannerId, { status: "active", name: ` ${name} updated ` }))
             .toEqual({ kind: "updated" });
-        const listed = await query.list({ page: 1, limit: 100 });
+        const listed = await query.list(manager, { page: 1, limit: 100 });
         expect(listed).toMatchObject({ kind: "banners" });
         if (listed.kind === "banners") {
             expect(listed.page.banners).toContainEqual({

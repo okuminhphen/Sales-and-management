@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CatalogCategory = {
     id: EntityId;
@@ -30,7 +31,7 @@ export type CatalogCategoryPage = {
 
 /** Query port intentionally exposes no category mutation while hierarchy policy is still pending. */
 export interface CatalogCategoryV2Repository {
-    listCategories: (query: CatalogCategoryListQuery) => Promise<CatalogCategoryPage>;
+    listCategories: (scope: StoreScope, query: CatalogCategoryListQuery) => Promise<CatalogCategoryPage>;
 }
 
 export type CatalogCategoryQueryResult =
@@ -64,11 +65,11 @@ const normalizeListQuery = (
 export class CatalogCategoryQueryV2Service {
     constructor(private readonly dependencies: { repository: CatalogCategoryV2Repository }) {}
 
-    async list(input?: CatalogCategoryListInput): Promise<CatalogCategoryQueryResult> {
+    async list(scope: StoreScope, input?: CatalogCategoryListInput): Promise<CatalogCategoryQueryResult> {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_catalog_query" };
         try {
-            return { kind: "categories", page: await this.dependencies.repository.listCategories(query) };
+            return { kind: "categories", page: await this.dependencies.repository.listCategories(scope, query) };
         } catch (error) { reportDependencyFailure("catalog.catalog-category-query", error);
             return { kind: "catalog_unavailable" };
         }

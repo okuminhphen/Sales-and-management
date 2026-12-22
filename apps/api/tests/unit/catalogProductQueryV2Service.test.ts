@@ -6,6 +6,7 @@ import {
 } from "../../src/modules/catalog/application/catalog-product-query-v2.service.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 
+const shop = { storeId: "1" };
 const product = {
     id: serializeEntityId("9007199254740994"),
     categoryId: serializeEntityId("9007199254740995"),
@@ -34,27 +35,27 @@ describe("CatalogProductQueryV2Service", () => {
         const repository = createRepository();
         const service = new CatalogProductQueryV2Service({ repository });
 
-        await expect(service.list()).resolves.toEqual({ kind: "products", page: productPage });
-        await expect(service.list({ page: 2, limit: 50 })).resolves.toEqual({
+        await expect(service.list(shop)).resolves.toEqual({ kind: "products", page: productPage });
+        await expect(service.list(shop, { page: 2, limit: 50 })).resolves.toEqual({
             kind: "products",
             page: productPage,
         });
-        expect(repository.listActive).toHaveBeenLastCalledWith({ page: 2, limit: 50 });
+        expect(repository.listActive).toHaveBeenLastCalledWith(shop, { page: 2, limit: 50 });
     });
 
     it("validates public input and does not leak persistence errors", async () => {
         const repository = createRepository();
         const service = new CatalogProductQueryV2Service({ repository });
 
-        await expect(service.getById("not-an-id")).resolves.toEqual({ kind: "invalid_product_query" });
-        await expect(service.list({ page: 1, limit: 101 })).resolves.toEqual({
+        await expect(service.getById(shop, "not-an-id")).resolves.toEqual({ kind: "invalid_product_query" });
+        await expect(service.list(shop, { page: 1, limit: 101 })).resolves.toEqual({
             kind: "invalid_product_query",
         });
-        await expect(service.list({ page: Number.MAX_SAFE_INTEGER, limit: 100 })).resolves.toEqual({
+        await expect(service.list(shop, { page: Number.MAX_SAFE_INTEGER, limit: 100 })).resolves.toEqual({
             kind: "invalid_product_query",
         });
         vi.mocked(repository.findActiveById).mockRejectedValueOnce(new Error("database details"));
-        await expect(service.getById("9007199254740994")).resolves.toEqual({
+        await expect(service.getById(shop, "9007199254740994")).resolves.toEqual({
             kind: "catalog_unavailable",
         });
     });
@@ -64,7 +65,7 @@ describe("CatalogProductQueryV2Service", () => {
         vi.mocked(repository.findActiveById).mockResolvedValueOnce(null);
         const service = new CatalogProductQueryV2Service({ repository });
 
-        await expect(service.getById("9007199254740994")).resolves.toEqual({
+        await expect(service.getById(shop, "9007199254740994")).resolves.toEqual({
             kind: "product_not_found",
         });
     });

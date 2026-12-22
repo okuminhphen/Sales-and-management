@@ -64,7 +64,7 @@ describe("CatalogBannerCommandV2Service", () => {
         await expect(service.create(manager, {
             name: "  Khuyến mãi  ", status: "draft", targetUrl: " /products ",
         })).resolves.toEqual({ kind: "created", bannerId: "7" });
-        expect(data.create).toHaveBeenCalledWith({
+        expect(data.create).toHaveBeenCalledWith(manager, {
             name: "Khuyến mãi", status: "draft", targetUrl: "/products",
         });
         await expect(service.create(manager, {

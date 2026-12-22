@@ -3,6 +3,7 @@ import {
     serializeEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CatalogProductVariant = {
     id: EntityId;
@@ -13,7 +14,7 @@ export type CatalogProductVariant = {
 
 /** Product selection port deliberately omits SKU and inventory quantities from public catalog reads. */
 export interface CatalogProductVariantV2Repository {
-    listActiveForProduct: (productId: EntityId) => Promise<readonly CatalogProductVariant[] | null>;
+    listActiveForProduct: (scope: StoreScope, productId: EntityId) => Promise<readonly CatalogProductVariant[] | null>;
 }
 
 export type CatalogProductVariantQueryResult =
@@ -34,11 +35,11 @@ const parseProductId = (value: unknown): EntityId | null => {
 export class CatalogProductVariantQueryV2Service {
     constructor(private readonly dependencies: { repository: CatalogProductVariantV2Repository }) {}
 
-    async listByProductId(productIdInput: unknown): Promise<CatalogProductVariantQueryResult> {
+    async listByProductId(scope: StoreScope, productIdInput: unknown): Promise<CatalogProductVariantQueryResult> {
         const productId = parseProductId(productIdInput);
         if (!productId) return { kind: "invalid_product_query" };
         try {
-            const variants = await this.dependencies.repository.listActiveForProduct(productId);
+            const variants = await this.dependencies.repository.listActiveForProduct(scope, productId);
             return variants === null
                 ? { kind: "product_not_found" }
                 : { kind: "product_variants", variants };

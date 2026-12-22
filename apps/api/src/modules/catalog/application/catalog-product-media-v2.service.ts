@@ -6,12 +6,14 @@ import {
     BANNER_IMAGE_MIME_TYPES, hasCatalogImageSignature, MAX_BANNER_IMAGE_BYTES, MAX_PRODUCT_IMAGES,
     type CatalogMediaProvider, type MediaAsset, type MediaUploadInput,
 } from "./catalog-media-provider.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export interface CatalogProductMediaV2Repository {
-    exists: (id: EntityId) => Promise<boolean>;
-    reserveUpload: (publicId: string) => Promise<void>;
-    replaceImages: (id: EntityId, assets: readonly MediaAsset[]) => Promise<"updated" | "product_not_found">;
-    clearImages: (id: EntityId) => Promise<"updated" | "product_not_found">;
+    exists: (scope: StoreScope, id: EntityId) => Promise<boolean>;
+    reserveUpload: (scope: StoreScope, publicId: string) => Promise<void>;
+    replaceImages: (scope: StoreScope, id: EntityId, assets: readonly MediaAsset[]) =>
+         Promise<"updated" | "product_not_found">;
+    clearImages: (scope: StoreScope, id: EntityId) => Promise<"updated" | "product_not_found">;
 }
 
 export type ProductMediaResult =
@@ -46,12 +48,12 @@ export class CatalogProductMediaV2Service {
             if (file.buffer.length > MAX_BANNER_IMAGE_BYTES) return { kind: "invalid_media", reason: "file_too_large" };
         }
         try {
-            if (!await this.dependencies.repository.exists(id)) return { kind: "product_not_found" };
+            if (!await this.dependencies.repository.exists(context, id)) return { kind: "product_not_found" };
         } catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "catalog_unavailable" }; }
         const assets: MediaAsset[] = [];
         for (const file of files) {
             const publicId = `products/${randomUUID()}`;
-            try { await this.dependencies.repository.reserveUpload(publicId); }
+            try { await this.dependencies.repository.reserveUpload(context, publicId); }
             catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "catalog_unavailable" }; }
             let result;
             try { result = await this.dependencies.mediaProvider.upload(file, publicId); }
@@ -62,7 +64,7 @@ export class CatalogProductMediaV2Service {
             assets.push(result.asset);
         }
         try {
-            const result = await this.dependencies.repository.replaceImages(id, assets);
+            const result = await this.dependencies.repository.replaceImages(context, id, assets);
             return { kind: result };
         } catch (error) {
             reportDependencyFailure("catalog.catalog-product-media", error);
@@ -76,7 +78,7 @@ export class CatalogProductMediaV2Service {
         if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
-        try { return { kind: await this.dependencies.repository.clearImages(id) }; }
+        try { return { kind: await this.dependencies.repository.clearImages(context, id) }; }
         catch (error) { reportDependencyFailure("catalog.catalog-product-media", error); return { kind: "catalog_unavailable" }; }
     }
 }

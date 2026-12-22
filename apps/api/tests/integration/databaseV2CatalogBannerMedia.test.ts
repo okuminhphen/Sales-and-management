@@ -18,8 +18,10 @@ import type {
     CatalogMediaCleanupLog,
     MediaCleanupEntry,
 } from "../../src/modules/catalog/application/catalog-media-cleanup-log.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
+/** The real happyshop id is set once the database is ready. */
 const manager: V2AccessContext = {
     accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
@@ -76,6 +78,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on Post
         });
         await sequelize.authenticate();
         const persistence = createSalesV2Persistence(sequelize);
+        manager.storeId = await legacyStoreId(persistence);
         media = new FakeCatalogMediaProvider();
         cleanupLog = new FakeCleanupLog();
         command = new CatalogBannerCommandV2Service({

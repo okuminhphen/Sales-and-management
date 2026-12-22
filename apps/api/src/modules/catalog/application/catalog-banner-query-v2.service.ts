@@ -1,6 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { CatalogPublicImage } from "./catalog-public-media.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CatalogBanner = {
     id: EntityId;
@@ -29,7 +30,7 @@ export type CatalogBannerPage = {
 
 /** Query port intentionally omits banner administration and media lifecycle mutation. */
 export interface CatalogBannerV2Repository {
-    listActive: (query: CatalogBannerListQuery) => Promise<CatalogBannerPage>;
+    listActive: (scope: StoreScope, query: CatalogBannerListQuery) => Promise<CatalogBannerPage>;
 }
 
 export type CatalogBannerQueryResult =
@@ -59,11 +60,11 @@ export const normalizeListQuery = (
 export class CatalogBannerQueryV2Service {
     constructor(private readonly dependencies: { repository: CatalogBannerV2Repository }) {}
 
-    async list(input?: CatalogBannerListInput): Promise<CatalogBannerQueryResult> {
+    async list(scope: StoreScope, input?: CatalogBannerListInput): Promise<CatalogBannerQueryResult> {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_banner_query" };
         try {
-            return { kind: "banners", page: await this.dependencies.repository.listActive(query) };
+            return { kind: "banners", page: await this.dependencies.repository.listActive(scope, query) };
         } catch (error) { reportDependencyFailure("catalog.catalog-banner-query", error);
             return { kind: "catalog_unavailable" };
         }
