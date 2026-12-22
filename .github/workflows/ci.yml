@@ -20,6 +20,18 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm audit --omit=dev --workspace @sales/api --audit-level=high
+      # React Router 6 has a high advisory that needs version 7 (tasks/followups.md).
+      # Use --audit-level=high here too after that upgrade.
+      - run: npm audit --omit=dev --workspace @sales/web --audit-level=critical
+
   infrastructure-integration:
     runs-on: ubuntu-latest
     services:

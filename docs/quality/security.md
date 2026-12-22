@@ -31,7 +31,7 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 | API → AI không xác thực | Trung bình | Header token nội bộ |
 | AI dùng chung user PostgreSQL với API | Trung bình | User chỉ-đọc riêng |
 | Thiếu `Content-Security-Policy`, `Strict-Transport-Security` | Thấp | Đặt ở reverse proxy/Nginx |
-| Dependency: advisory `cloudinary`, `multer-storage-cloudinary` (high) theo `tasks/followups.md` | Cao trước production | Nâng cấp kèm regression test |
+| Dependency: React Router 6 (high, open redirect) theo `tasks/followups.md` | Cao trước production | Nâng lên bản 7 kèm test điều hướng |
 | `/voucher/read` công khai | Thấp | Xác nhận không trả voucher nội bộ/riêng tư |
 
 ## Checklist release

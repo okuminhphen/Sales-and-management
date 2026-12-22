@@ -24,3 +24,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 ### Fixed
 
 - Ba nhóm test Web chạy lúc được lúc không.
+
+### Security
+
+- Vá 16 thư viện runtime có advisory, gồm `multer`, `ws`, `body-parser`, `zod` và `proxy-addr`. CI kiểm bằng `npm audit`.
