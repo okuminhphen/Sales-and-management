@@ -4,7 +4,6 @@ import { env } from "../../config/env.js";
 import { createV2Sequelize } from "./connection.js";
 import { assertExecutedMigrationChecksums, parseApprovedMigrationChecksums } from "./migration-integrity.js";
 import { createSalesV2Persistence } from "./models.js";
-import { withStudioChecksums } from "./studio-extension.js";
 import type { V2Persistence } from "./persistence.js";
 
 export const createV2RuntimeSequelize = (): Sequelize => createV2Sequelize(env.DATABASE_NAME, env);
@@ -24,7 +23,7 @@ const loadApprovedChecksums = (): ReadonlyMap<string, string> => {
         throw new Error("Database V2 schema manifest is invalid.");
     }
     const manifest: unknown = JSON.parse(readFileSync(new URL("migration-manifest.json", root), "utf8"));
-    return withStudioChecksums(parseApprovedMigrationChecksums(manifest, schema.schemaRevision), schema.schemaRevision, false);
+    return parseApprovedMigrationChecksums(manifest, schema.schemaRevision);
 };
 
 /** Refuses to serve traffic when the configured database is not the complete V2 baseline. */

@@ -5,7 +5,9 @@ import {
     type Sequelize,
 } from "sequelize";
 import {
+    shopScope,
     v2ModelOptions,
+    type GeneratedKeys,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
 
@@ -15,50 +17,50 @@ type StockRequestStatus = "pending" | "approved" | "rejected" | "cancelled" | "f
 type TransferStatus = "pending" | "approved" | "in_transit" | "completed" | "rejected" | "cancelled";
 type ReservationStatus = "active" | "consumed" | "released" | "expired";
 
-export type InventoryAttributes = Timestamps & {
+export type InventoryAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; branchId: BigIntId; productVariantId: BigIntId; stock: number;
 };
-export type StockRequestAttributes = Timestamps & {
+export type StockRequestAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; code: string; fromBranchId: BigIntId; toBranchId: BigIntId;
     status: StockRequestStatus; createdByAccountId: BigIntId; approvedByAccountId: BigIntId | null;
     approvedAt: Date | null;
 };
-export type StockRequestItemAttributes = Timestamps & {
+export type StockRequestItemAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; stockRequestId: BigIntId; productVariantId: BigIntId; quantity: number;
     note: string | null;
 };
-export type StockRequestHistoryAttributes = {
+export type StockRequestHistoryAttributes = { storeId: BigIntId;
     id: BigIntId; stockRequestId: BigIntId; action: string; performedByAccountId: BigIntId;
     note: string | null; createdAt: Date;
 };
-export type TransferReceiptAttributes = Timestamps & {
+export type TransferReceiptAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; stockRequestId: BigIntId | null; code: string; fromBranchId: BigIntId;
     toBranchId: BigIntId; status: TransferStatus; createdByAccountId: BigIntId;
     approvedByAccountId: BigIntId | null; approvedAt: Date | null; dispatchedAt: Date | null;
     completedAt: Date | null;
 };
-export type TransferReceiptItemAttributes = Timestamps & {
+export type TransferReceiptItemAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; transferReceiptId: BigIntId; productVariantId: BigIntId; quantity: number;
     receivedQuantity: number; lostQuantity: number; nonSellableQuantity: number; note: string | null;
 };
-export type TransferHistoryAttributes = {
+export type TransferHistoryAttributes = { storeId: BigIntId;
     id: BigIntId; transferReceiptId: BigIntId; action: string; performedByAccountId: BigIntId;
     note: string | null; createdAt: Date;
 };
-export type InventoryReservationAttributes = Timestamps & {
+export type InventoryReservationAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; inventoryId: BigIntId; orderItemId: BigIntId | null;
     transferReceiptItemId: BigIntId | null; quantity: number; status: ReservationStatus;
     expiresAt: Date | null; confirmedAt: Date | null; consumedAt: Date | null; releasedAt: Date | null;
     idempotencyKey: string;
 };
-export type InventoryMovementAttributes = {
+export type InventoryMovementAttributes = { storeId: BigIntId;
     id: BigIntId; branchId: BigIntId; productVariantId: BigIntId; quantityDelta: number;
     balanceAfter: number; orderItemId: BigIntId | null; transferReceiptItemId: BigIntId | null;
     returnItemId: BigIntId | null; reason: string; referenceType: string; referenceId: string;
     idempotencyKey: string; createdByAccountId: BigIntId | null; occurredAt: Date; createdAt: Date;
 };
 
-type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
+type New<Attributes extends { id: unknown }> = Optional<Attributes, GeneratedKeys<Attributes>>;
 
 const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const timestamps = {
@@ -71,11 +73,13 @@ const reservationStatus = () => DataTypes.ENUM("active", "consumed", "released",
 
 export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): V2PersistenceModule => {
     const Inventory = sequelize.define<Model<InventoryAttributes, New<InventoryAttributes>>>("Inventory", {
+        ...shopScope(),
         id: bigintId(), branchId: { type: DataTypes.BIGINT, allowNull: false, field: "branch_id" },
         productVariantId: { type: DataTypes.BIGINT, allowNull: false, field: "product_variant_id" },
         stock: { type: DataTypes.INTEGER, allowNull: false }, ...timestamps,
     }, v2ModelOptions("inventories"));
     const StockRequest = sequelize.define<Model<StockRequestAttributes, New<StockRequestAttributes>>>("StockRequest", {
+        ...shopScope(),
         id: bigintId(), code: { type: DataTypes.STRING(50), allowNull: false },
         fromBranchId: { type: DataTypes.BIGINT, allowNull: false, field: "from_branch_id" },
         toBranchId: { type: DataTypes.BIGINT, allowNull: false, field: "to_branch_id" },
@@ -85,6 +89,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         approvedAt: { type: DataTypes.DATE, allowNull: true, field: "approved_at" }, ...timestamps,
     }, v2ModelOptions("stock_requests"));
     const StockRequestItem = sequelize.define<Model<StockRequestItemAttributes, New<StockRequestItemAttributes>>>("StockRequestItem", {
+        ...shopScope(),
         id: bigintId(),
         stockRequestId: { type: DataTypes.BIGINT, allowNull: false, field: "stock_request_id" },
         productVariantId: { type: DataTypes.BIGINT, allowNull: false, field: "product_variant_id" },
@@ -92,6 +97,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         ...timestamps,
     }, v2ModelOptions("stock_request_items"));
     const StockRequestHistory = sequelize.define<Model<StockRequestHistoryAttributes, New<StockRequestHistoryAttributes>>>("StockRequestHistory", {
+        ...shopScope(),
         id: bigintId(),
         stockRequestId: { type: DataTypes.BIGINT, allowNull: false, field: "stock_request_id" },
         action: { type: DataTypes.STRING(100), allowNull: false },
@@ -100,6 +106,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("stock_request_history"));
     const TransferReceipt = sequelize.define<Model<TransferReceiptAttributes, New<TransferReceiptAttributes>>>("TransferReceipt", {
+        ...shopScope(),
         id: bigintId(), stockRequestId: { type: DataTypes.BIGINT, allowNull: true, field: "stock_request_id" },
         code: { type: DataTypes.STRING(50), allowNull: false },
         fromBranchId: { type: DataTypes.BIGINT, allowNull: false, field: "from_branch_id" },
@@ -112,6 +119,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         completedAt: { type: DataTypes.DATE, allowNull: true, field: "completed_at" }, ...timestamps,
     }, v2ModelOptions("transfer_receipts"));
     const TransferReceiptItem = sequelize.define<Model<TransferReceiptItemAttributes, New<TransferReceiptItemAttributes>>>("TransferReceiptItem", {
+        ...shopScope(),
         id: bigintId(),
         transferReceiptId: { type: DataTypes.BIGINT, allowNull: false, field: "transfer_receipt_id" },
         productVariantId: { type: DataTypes.BIGINT, allowNull: false, field: "product_variant_id" },
@@ -122,6 +130,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         note: { type: DataTypes.STRING(500), allowNull: true }, ...timestamps,
     }, v2ModelOptions("transfer_receipt_items"));
     const TransferHistory = sequelize.define<Model<TransferHistoryAttributes, New<TransferHistoryAttributes>>>("TransferHistory", {
+        ...shopScope(),
         id: bigintId(),
         transferReceiptId: { type: DataTypes.BIGINT, allowNull: false, field: "transfer_receipt_id" },
         action: { type: DataTypes.STRING(100), allowNull: false },
@@ -130,6 +139,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("transfer_history"));
     const InventoryReservation = sequelize.define<Model<InventoryReservationAttributes, New<InventoryReservationAttributes>>>("InventoryReservation", {
+        ...shopScope(),
         id: bigintId(), inventoryId: { type: DataTypes.BIGINT, allowNull: false, field: "inventory_id" },
         orderItemId: { type: DataTypes.BIGINT, allowNull: true, field: "order_item_id" },
         transferReceiptItemId: { type: DataTypes.BIGINT, allowNull: true, field: "transfer_receipt_item_id" },
@@ -142,6 +152,7 @@ export const createInventoryTransferPersistenceModule = (sequelize: Sequelize): 
         idempotencyKey: { type: DataTypes.STRING(191), allowNull: false, field: "idempotency_key" }, ...timestamps,
     }, v2ModelOptions("inventory_reservations"));
     const InventoryMovement = sequelize.define<Model<InventoryMovementAttributes, New<InventoryMovementAttributes>>>("InventoryMovement", {
+        ...shopScope(),
         id: bigintId(), branchId: { type: DataTypes.BIGINT, allowNull: false, field: "branch_id" },
         productVariantId: { type: DataTypes.BIGINT, allowNull: false, field: "product_variant_id" },
         quantityDelta: { type: DataTypes.INTEGER, allowNull: false, field: "quantity_delta" },

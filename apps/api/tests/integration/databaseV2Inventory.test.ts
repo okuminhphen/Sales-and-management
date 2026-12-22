@@ -91,17 +91,17 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
         return { token, accountId, branchId, destinationBranchId, variantId, orderItemId, transferItemId, inventoryId };
     };
 
-    it("creates nine tables and 28 typed foreign keys", async () => {
+    it("creates nine tables and 37 typed foreign keys", async () => {
         const tables = await sequelize.query<{ tableName: string }>(
             "SELECT table_name AS \"tableName\" FROM information_schema.tables WHERE table_schema = current_schema() AND table_name IN ('inventories', 'inventory_reservations', 'inventory_movements', 'stock_requests', 'stock_request_items', 'stock_request_history', 'transfer_receipts', 'transfer_receipt_items', 'transfer_history')",
             { type: QueryTypes.SELECT },
         );
         expect(tables).toHaveLength(9);
         const foreignKeys = await sequelize.query<{ constraintName: string }>(
-            "SELECT kcu.constraint_name AS \"constraintName\" FROM information_schema.key_column_usage kcu JOIN information_schema.table_constraints tc ON tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'FOREIGN KEY' WHERE kcu.table_schema = current_schema() AND kcu.table_name IN ('inventories', 'inventory_reservations', 'inventory_movements', 'stock_requests', 'stock_request_items', 'stock_request_history', 'transfer_receipts', 'transfer_receipt_items', 'transfer_history')",
+            "SELECT DISTINCT kcu.table_name, kcu.constraint_name AS \"constraintName\" FROM information_schema.key_column_usage kcu JOIN information_schema.table_constraints tc ON tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'FOREIGN KEY' WHERE kcu.table_schema = current_schema() AND kcu.table_name IN ('inventories', 'inventory_reservations', 'inventory_movements', 'stock_requests', 'stock_request_items', 'stock_request_history', 'transfer_receipts', 'transfer_receipt_items', 'transfer_history')",
             { type: QueryTypes.SELECT },
         );
-        expect(foreignKeys).toHaveLength(28);
+        expect(foreignKeys).toHaveLength(37);
     });
 
     it("enforces stock, reservation owner XOR, positive quantity and idempotency", async () => {

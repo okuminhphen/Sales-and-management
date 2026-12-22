@@ -5,7 +5,9 @@ import {
     type Sequelize,
 } from "sequelize";
 import {
+    shopScope,
     v2ModelOptions,
+    type GeneratedKeys,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
 
@@ -21,29 +23,30 @@ export type RoleAttributes = Timestamps & { id: number; code: string; name: stri
 export type PermissionAttributes = Timestamps & { id: number; code: string; description: string | null };
 export type RolePermissionAttributes = { id: BigIntId; roleId: number; permissionId: number; createdAt: Date };
 export type AccountRoleAttributes = {
-    id: BigIntId; accountId: BigIntId; roleId: number; scopeType: "global" | "branch";
+    id: BigIntId; storeId: BigIntId | null; accountId: BigIntId; roleId: number;
+    scopeType: "global" | "store" | "branch";
     scopeKey: string; branchId: BigIntId | null; assignedByAccountId: BigIntId | null; assignedAt: Date;
 };
-export type CustomerAttributes = Timestamps & {
+export type CustomerAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; accountId: BigIntId | null; fullName: string | null; phone: string | null;
     status: "active" | "inactive" | "anonymized"; loyaltyPoints: number;
 };
-export type CustomerAddressAttributes = Timestamps & {
+export type CustomerAddressAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; customerId: BigIntId; recipientName: string; recipientPhone: string;
     addressLine: string; provinceId: number | null; districtId: number | null;
     wardCode: string | null; isDefault: boolean;
 };
-export type BranchAttributes = Timestamps & {
+export type BranchAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; code: string; name: string; address: string; phone: string | null;
     email: string | null; type: "central" | "branch"; managerEmployeeId: BigIntId | null;
 };
-export type EmployeeAttributes = Timestamps & {
+export type EmployeeAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; accountId: BigIntId | null; branchId: BigIntId; code: string;
     fullName: string; position: string | null; phone: string | null; email: string | null;
     salary: string | null; status: "active" | "inactive"; hiredAt: Date | null;
 };
 
-type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
+type New<Attributes extends { id: unknown }> = Optional<Attributes, GeneratedKeys<Attributes>>;
 
 const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const integerId = () => ({ type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true, allowNull: false });
@@ -81,13 +84,15 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
     const AccountRole = sequelize.define<Model<AccountRoleAttributes, New<AccountRoleAttributes>>>("AccountRole", {
         id: bigintId(), accountId: { type: DataTypes.BIGINT, allowNull: false, field: "account_id" },
         roleId: { type: DataTypes.INTEGER, allowNull: false, field: "role_id" },
-        scopeType: { type: DataTypes.ENUM("global", "branch"), allowNull: false, field: "scope_type" },
+        storeId: { type: DataTypes.BIGINT, allowNull: true, field: "store_id" },
+        scopeType: { type: DataTypes.ENUM("global", "store", "branch"), allowNull: false, field: "scope_type" },
         scopeKey: { type: DataTypes.STRING(100), allowNull: false, field: "scope_key" },
         branchId: { type: DataTypes.BIGINT, allowNull: true, field: "branch_id" },
         assignedByAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "assigned_by_account_id" },
         assignedAt: { type: DataTypes.DATE, allowNull: false, field: "assigned_at" },
     }, v2ModelOptions("account_roles"));
     const Customer = sequelize.define<Model<CustomerAttributes, New<CustomerAttributes>>>("Customer", {
+        ...shopScope(),
         id: bigintId(), accountId: { type: DataTypes.BIGINT, allowNull: true, field: "account_id" },
         fullName: { type: DataTypes.STRING(255), allowNull: true, field: "full_name" },
         phone: { type: DataTypes.STRING(30), allowNull: true },
@@ -95,6 +100,7 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
         loyaltyPoints: { type: DataTypes.INTEGER, allowNull: false, field: "loyalty_points" }, ...timestamps,
     }, v2ModelOptions("customers"));
     const CustomerAddress = sequelize.define<Model<CustomerAddressAttributes, New<CustomerAddressAttributes>>>("CustomerAddress", {
+        ...shopScope(),
         id: bigintId(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
         recipientName: { type: DataTypes.STRING(255), allowNull: false, field: "recipient_name" },
         recipientPhone: { type: DataTypes.STRING(30), allowNull: false, field: "recipient_phone" },
@@ -105,6 +111,7 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
         isDefault: { type: DataTypes.BOOLEAN, allowNull: false, field: "is_default" }, ...timestamps,
     }, v2ModelOptions("customer_addresses"));
     const Branch = sequelize.define<Model<BranchAttributes, New<BranchAttributes>>>("Branch", {
+        ...shopScope(),
         id: bigintId(), code: { type: DataTypes.STRING(50), allowNull: false },
         name: { type: DataTypes.STRING(255), allowNull: false }, address: { type: DataTypes.STRING(500), allowNull: false },
         phone: { type: DataTypes.STRING(30), allowNull: true }, email: { type: DataTypes.STRING(255), allowNull: true },
@@ -112,6 +119,7 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
         managerEmployeeId: { type: DataTypes.BIGINT, allowNull: true, field: "manager_employee_id" }, ...timestamps,
     }, v2ModelOptions("branches"));
     const Employee = sequelize.define<Model<EmployeeAttributes, New<EmployeeAttributes>>>("Employee", {
+        ...shopScope(),
         id: bigintId(), accountId: { type: DataTypes.BIGINT, allowNull: true, field: "account_id" },
         branchId: { type: DataTypes.BIGINT, allowNull: false, field: "branch_id" }, code: { type: DataTypes.STRING(50), allowNull: false },
         fullName: { type: DataTypes.STRING(255), allowNull: false, field: "full_name" },

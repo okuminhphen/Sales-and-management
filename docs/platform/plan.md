@@ -27,7 +27,7 @@ Một chủ shop không có kỹ năng thiết kế có thể đi từ mô tả 
 | Mốc | Việc và phụ thuộc | Demo để được chuyển tiếp |
 | --- | --- | --- |
 | P0.0 · Chốt nhu cầu | T01–03. Chọn shop cũ, chốt chính sách nhận tiền, ngưỡng chi phí AI và dữ liệu dùng thử. | Duyệt bốn hành trình, hợp đồng và rủi ro. Có bản sao phục hồi được. |
-| P0.1 · Tách shop | T04–09 sau P0.0. Làm trên DB thử, khóa đăng ký thật. Đưa HappyShop vào một shop, thêm một shop test. | Hai shop dùng cùng mã hàng và một account nhưng tách quyền, truy vấn, cache, event. Báo cáo đối chiếu sạch. |
+| P0.1 · Tách shop | T04–09 sau P0.0. Làm trên DB thử, khóa đăng ký thật. Đưa HappyShop vào một shop, thêm một shop test. Phần schema (T04–T05) xong ngày 2026-12-22, làm trước P0.0 vì chưa có dữ liệu thật. | Hai shop dùng cùng mã hàng và một account nhưng tách quyền, truy vấn, cache, event. Báo cáo đối chiếu sạch. |
 | P0.2 · Mở shop đầu tiên | T10–15 sau P0.1. Xuyên suốt tạo shop thời trang, đăng sản phẩm, lưu và xuất bản thủ công. | Link mở được từ trình duyệt khác. Nháp và bản khôi phục chỉ lên live khi owner xác nhận. |
 | P0.3 · Kiểm chứng đa ngành | T16–18 sau P0.2. Thêm nội thất, điện tử và shop tổng hợp theo hồ sơ danh mục. | Sofa không cần size. Điện thoại thay dung lượng đổi giá. Cả bốn mẫu dùng cùng lõi bán hàng, giỏ hỗn hợp trong một shop. |
 | P0.4 · Tạo với AI | T19–24 sau hợp đồng P0.0, cần P0.2 để áp dụng thật và P0.3 để nghiệm thu. | Xem ba hướng, chọn hộ, sửa một vùng, quay lại và lưu nháp. Tắt AI vẫn mở shop được. |

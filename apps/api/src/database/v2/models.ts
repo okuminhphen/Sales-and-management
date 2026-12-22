@@ -12,7 +12,6 @@ import {
 import { createIdentityAccessPersistenceModule } from "../../modules/identity-access/persistence/identity-access.models.js";
 import { createInventoryTransferPersistenceModule } from "../../modules/inventory-transfer/persistence/inventory-transfer.models.js";
 import { createStudioModels } from "../../modules/stores/persistence/studio.models.js";
-import { studioEnabled } from "./studio-extension.js";
 import {
     createV2Persistence,
     type V2ModelRegistry,
@@ -111,7 +110,7 @@ const createModules = (sequelize: Sequelize): readonly V2PersistenceModule[] => 
     createCommunicationAiPersistenceModule(sequelize),
     createPersonalizationPersistenceModule(sequelize),
     createOutboxPersistenceModule(sequelize),
-    ...(studioEnabled ? [createStudioModels(sequelize)] : []),
+    createStudioModels(sequelize),
 ];
 
 export const createSalesV2Persistence = (sequelize: Sequelize): V2Persistence => {

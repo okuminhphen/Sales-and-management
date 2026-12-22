@@ -1,4 +1,4 @@
-// Recompute sha256-lf checksums in the migration manifests after a migration source changes.
+// Recompute sha256-lf checksums in the migration manifest after a migration source changes.
 // Usage: node scripts/database-v2/update-migration-manifests.mjs
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -7,7 +7,6 @@ import path from "node:path";
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, "$1")), "../..");
 const manifests = [
     ["docs/database-v2/migration-manifest.json", "apps/api/src/database/v2/migrations"],
-    ["docs/database-v2/studio-manifest.json", "apps/api/src/database/v2/studio-migrations"],
 ];
 for (const [manifestPath, dir] of manifests) {
     const file = path.join(root, manifestPath);

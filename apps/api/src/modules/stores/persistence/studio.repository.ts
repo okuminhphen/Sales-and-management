@@ -128,9 +128,9 @@ export class StudioRepository {
             await this.insert(`INSERT INTO storefronts (store_id, draft_revision_id, updated_at)
                 VALUES (?, ?, statement_timestamp())`, [storeId, draftRevisionId], tx);
             await this.insert(`INSERT INTO outbox_events
-                (event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at, created_at, updated_at)
-                VALUES (?, 'store.created', 'store', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
-            [randomUUID(), storeId, JSON.stringify({ storeId, schemaVersion: 1 })], tx);
+                (event_id, event_type, aggregate_type, aggregate_id, store_id, payload, occurred_at, created_at, updated_at)
+                VALUES (?, 'store.created', 'store', ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            [randomUUID(), storeId, storeId, JSON.stringify({ storeId, schemaVersion: 1 })], tx);
             return this.record(actor, "create", key, hash, { storeId, draftRevisionId, version: "1" }, tx);
         });
     }

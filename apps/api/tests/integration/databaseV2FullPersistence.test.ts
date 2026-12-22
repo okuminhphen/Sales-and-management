@@ -3,7 +3,6 @@ import { QueryTypes, Sequelize, type Model, type ModelStatic } from "sequelize";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
-import { studioEnabled } from "../../src/database/v2/studio-extension.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -46,7 +45,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
 
     it("maps all enabled tables with matching columns, logical types and nullability", async () => {
         const persistence = createSalesV2Persistence(sequelize);
-        expect(persistence.models.names()).toHaveLength(studioEnabled ? 55 : 49);
+        expect(persistence.models.names()).toHaveLength(55);
 
         for (const name of persistence.models.names()) {
             const model = persistence.models.get(name);
@@ -68,16 +67,19 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
         }
     });
 
-    it("represents every single-column foreign key with a source-model belongsTo association", async () => {
+    it("represents every foreign key by id with a source-model belongsTo association", async () => {
         const persistence = createSalesV2Persistence(sequelize);
         const foreignKeys = await sequelize.query<ForeignKeyRow>(`
             SELECT c.conrelid::regclass::text AS "tableName", a.attname AS "columnName"
             FROM pg_constraint c
-            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-            WHERE c.contype = 'f' AND c.connamespace = current_schema()::regnamespace AND cardinality(c.conkey) = 1
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[cardinality(c.conkey)]
+            WHERE c.contype = 'f' AND c.connamespace = current_schema()::regnamespace
+              -- The shop half of (store_id, x_id) has no association. Studio joins its composite keys in SQL.
+              AND CASE WHEN c.conrelid::regclass::text IN ('storefront_revisions', 'storefronts', 'store_commands')
+                  THEN cardinality(c.conkey) = 1 ELSE a.attname <> 'store_id' END
             ORDER BY 1, 2
         `, { type: QueryTypes.SELECT });
-        expect(foreignKeys).toHaveLength(studioEnabled ? 111 : 104);
+        expect(foreignKeys).toHaveLength(111);
 
         const modelsByTable = new Map<string, ModelStatic<Model>>(
             persistence.models.names().map((name) => {

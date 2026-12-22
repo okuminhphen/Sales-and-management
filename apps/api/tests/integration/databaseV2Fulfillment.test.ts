@@ -73,10 +73,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
             { type: QueryTypes.SELECT },
         );
         expect(tables).toHaveLength(5);
-        const expectedForeignKeys = { shipments: 1, shipment_events: 1, returns: 5, return_items: 2, refunds: 5 };
+        const expectedForeignKeys = { shipments: 2, shipment_events: 2, returns: 6, return_items: 3, refunds: 6 };
         for (const [table, count] of Object.entries(expectedForeignKeys)) {
             const foreignKeys = await sequelize.query<{ constraintName: string }>(
-                "SELECT kcu.constraint_name AS \"constraintName\" FROM information_schema.key_column_usage kcu JOIN information_schema.table_constraints tc ON tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'FOREIGN KEY' WHERE kcu.table_schema = current_schema() AND kcu.table_name = ?",
+                "SELECT DISTINCT kcu.table_name, kcu.constraint_name AS \"constraintName\" FROM information_schema.key_column_usage kcu JOIN information_schema.table_constraints tc ON tc.constraint_schema = kcu.constraint_schema AND tc.constraint_name = kcu.constraint_name AND tc.constraint_type = 'FOREIGN KEY' WHERE kcu.table_schema = current_schema() AND kcu.table_name = ?",
                 { replacements: [table], type: QueryTypes.SELECT },
             );
             expect(foreignKeys).toHaveLength(count);

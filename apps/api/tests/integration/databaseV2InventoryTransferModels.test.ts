@@ -8,15 +8,15 @@ import { createInventoryTransferPersistenceModule } from "../../src/modules/inve
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 const expectedColumns = {
-    Inventory: ["id", "branch_id", "product_variant_id", "stock", "created_at", "updated_at"],
-    StockRequest: ["id", "code", "from_branch_id", "to_branch_id", "status", "created_by_account_id", "approved_by_account_id", "approved_at", "created_at", "updated_at"],
-    StockRequestItem: ["id", "stock_request_id", "product_variant_id", "quantity", "note", "created_at", "updated_at"],
-    StockRequestHistory: ["id", "stock_request_id", "action", "performed_by_account_id", "note", "created_at"],
-    TransferReceipt: ["id", "stock_request_id", "code", "from_branch_id", "to_branch_id", "status", "created_by_account_id", "approved_by_account_id", "approved_at", "dispatched_at", "completed_at", "created_at", "updated_at"],
-    TransferReceiptItem: ["id", "transfer_receipt_id", "product_variant_id", "quantity", "received_quantity", "lost_quantity", "non_sellable_quantity", "note", "created_at", "updated_at"],
-    TransferHistory: ["id", "transfer_receipt_id", "action", "performed_by_account_id", "note", "created_at"],
-    InventoryReservation: ["id", "inventory_id", "order_item_id", "transfer_receipt_item_id", "quantity", "status", "expires_at", "confirmed_at", "consumed_at", "released_at", "idempotency_key", "created_at", "updated_at"],
-    InventoryMovement: ["id", "branch_id", "product_variant_id", "quantity_delta", "balance_after", "order_item_id", "transfer_receipt_item_id", "return_item_id", "reason", "reference_type", "reference_id", "idempotency_key", "created_by_account_id", "occurred_at", "created_at"],
+    Inventory: ["store_id", "id", "branch_id", "product_variant_id", "stock", "created_at", "updated_at"],
+    StockRequest: ["store_id", "id", "code", "from_branch_id", "to_branch_id", "status", "created_by_account_id", "approved_by_account_id", "approved_at", "created_at", "updated_at"],
+    StockRequestItem: ["store_id", "id", "stock_request_id", "product_variant_id", "quantity", "note", "created_at", "updated_at"],
+    StockRequestHistory: ["store_id", "id", "stock_request_id", "action", "performed_by_account_id", "note", "created_at"],
+    TransferReceipt: ["store_id", "id", "stock_request_id", "code", "from_branch_id", "to_branch_id", "status", "created_by_account_id", "approved_by_account_id", "approved_at", "dispatched_at", "completed_at", "created_at", "updated_at"],
+    TransferReceiptItem: ["store_id", "id", "transfer_receipt_id", "product_variant_id", "quantity", "received_quantity", "lost_quantity", "non_sellable_quantity", "note", "created_at", "updated_at"],
+    TransferHistory: ["store_id", "id", "transfer_receipt_id", "action", "performed_by_account_id", "note", "created_at"],
+    InventoryReservation: ["store_id", "id", "inventory_id", "order_item_id", "transfer_receipt_item_id", "quantity", "status", "expires_at", "confirmed_at", "consumed_at", "released_at", "idempotency_key", "created_at", "updated_at"],
+    InventoryMovement: ["store_id", "id", "branch_id", "product_variant_id", "quantity_delta", "balance_after", "order_item_id", "transfer_receipt_item_id", "return_item_id", "reason", "reference_type", "reference_id", "idempotency_key", "created_by_account_id", "occurred_at", "created_at"],
 } as const;
 
 describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory-transfer typed models on PostgreSQL", () => {

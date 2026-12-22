@@ -127,8 +127,8 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     const branchId: string = branch.body.DT.id;
     const employee = await request(app).post("/api/v1/employee/create").set("Authorization", adminBearer)
       .send({ accountId, branchId, code: `EMP_${tag}_${suffix.toUpperCase()}`, fullName: `Security employee ${tag}` }).expect(200);
-    await db.query(`INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, assigned_at)
-      VALUES (?, ?, 'branch', ?, ?, statement_timestamp())`,
+    await db.query(`INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, branch_id, store_id, assigned_at)
+      SELECT ?, ?, 'branch', ?, id, store_id, statement_timestamp() FROM branches WHERE id = ?`,
     { replacements: [accountId, role.body.DT.id, `BRANCH:${branchId}`, branchId] });
     const login = await request(app).post("/api/v1/admin/login").send({ username: email, password }).expect(200);
     const token: string = login.body.DT.token;

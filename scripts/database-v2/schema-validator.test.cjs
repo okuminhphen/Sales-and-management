@@ -20,10 +20,10 @@ test('accepts the approved Database V2 artifact and exports PostgreSQL in memory
   const result = validateSchemaContent(source, manifest);
 
   assert.equal(result.status, 'PASS');
-  assert.equal(result.revision, 4);
+  assert.equal(result.revision, 5);
   assert.equal(result.checksum, manifest.sha256);
-  assert.equal(result.tables, 49);
-  assert.equal(result.references, 104);
+  assert.equal(result.tables, 55);
+  assert.equal(result.references, 160);
   assert.equal(result.postgresExport, 'PASS');
   assert.match(result.parser, /^@dbml\/core 10\.1\.1 \/ dbmlv2$/);
 });
@@ -50,7 +50,7 @@ test('fails closed when the manifest inventory differs from parsed tables', () =
 });
 
 test('fails closed when declared revision and DBML revision differ', () => {
-  const changedRevision = source.replace('DESIGN revision 4', 'DESIGN revision 5');
+  const changedRevision = source.replace('DESIGN revision 5', 'DESIGN revision 6');
   const changedManifest = { ...manifest, sha256: sha256(changedRevision) };
 
   assert.throws(
@@ -73,7 +73,7 @@ test('detects table inventory drift even when the new checksum is declared', () 
 
 test('detects reference drift even when the new checksum is declared', () => {
   const removedReference = source.replace(
-    /\nRef: customer_product_stats\.product_id > products\.id \[delete: restrict, update: restrict\]\n$/,
+    /\nRef: customer_product_stats\.\(store_id, product_id\) > products\.\(store_id, id\) \[[^\n]*\]\n/,
     '\n',
   );
   const changedManifest = { ...manifest, sha256: sha256(removedReference) };

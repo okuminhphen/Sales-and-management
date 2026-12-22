@@ -8,12 +8,12 @@ import { createCatalogPersistenceModule } from "../../src/modules/catalog/persis
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 const expectedColumns = {
-    Category: ["id", "parent_id", "code", "name", "slug", "description", "created_at", "updated_at"],
-    Product: ["id", "category_id", "name", "slug", "description", "base_price", "images", "status", "created_at", "updated_at"],
+    Category: ["store_id", "id", "parent_id", "code", "name", "slug", "description", "created_at", "updated_at"],
+    Product: ["store_id", "id", "category_id", "name", "slug", "description", "base_price", "images", "status", "created_at", "updated_at"],
     Size: ["id", "name", "created_at", "updated_at"],
-    ProductVariant: ["id", "product_id", "size_id", "sku", "status", "created_at", "updated_at"],
-    Review: ["id", "customer_id", "product_id", "order_item_id", "rating", "review_text", "created_at", "updated_at"],
-    Banner: ["id", "name", "image", "target_url", "status", "created_at", "updated_at"],
+    ProductVariant: ["store_id", "id", "product_id", "size_id", "sku", "status", "created_at", "updated_at"],
+    Review: ["store_id", "id", "customer_id", "product_id", "order_item_id", "rating", "review_text", "created_at", "updated_at"],
+    Banner: ["store_id", "id", "name", "image", "target_url", "status", "created_at", "updated_at"],
 } as const;
 
 describe.skipIf(!runDatabaseV2Tests)("Database V2 catalog typed models on PostgreSQL", () => {
