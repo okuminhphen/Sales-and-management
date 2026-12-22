@@ -13,9 +13,13 @@ import ChatRealTime from "../../src/components/ChatRealTime/ChatRealTime";
 
 const row = (seq: number) => ({ id: String(seq + 100), seq: String(seq), message: `Tin hỗ trợ ${seq}`, conversationId: "11", senderType: "staff", createdAt: "2026-10-22T00:00:00.000Z" });
 const page = (seqs: number[], nextBeforeSeq: string | null = null) => ({ data: { EC: 0, DT: seqs.map(row), pagination: { nextBeforeSeq } } });
-const reconnect = () => {
-  const listener = api.socket.on.mock.calls.filter(([event]) => event === "connect").at(-1)?.[1];
-  expect(listener).toBeTypeOf("function");
+// The component subscribes to "connect" in a passive effect, which can run after the history is already on screen.
+const reconnect = async () => {
+  const listener = await waitFor(() => {
+    const registered = api.socket.on.mock.calls.filter(([event]) => event === "connect").at(-1)?.[1];
+    expect(registered).toBeTypeOf("function");
+    return registered;
+  });
   act(() => { listener(); });
 };
 
@@ -34,7 +38,7 @@ describe("customer support history completion", () => {
     render(<ChatRealTime isOpen />);
     await screen.findByText("Tin hỗ trợ 1");
     fireEvent.change(screen.getByRole("textbox", { name: "Tin nhắn hỗ trợ" }), { target: { value: "Bản nháp còn giữ" } });
-    reconnect();
+    await reconnect();
     await screen.findByText("Tin hỗ trợ 2");
     expect(screen.getByText("Tin hỗ trợ 101")).toBeInTheDocument();
     expect(screen.getAllByText("Tin hỗ trợ 1")).toHaveLength(1);
@@ -78,7 +82,7 @@ describe("customer support history completion", () => {
     render(<ChatRealTime isOpen />);
     await screen.findByText("Tin hỗ trợ 1");
     fireEvent.change(screen.getByRole("textbox", { name: "Tin nhắn hỗ trợ" }), { target: { value: "Giữ tin nhắn chưa gửi" } });
-    reconnect();
+    await reconnect();
     fireEvent.click(await screen.findByRole("button", { name: "Thử đồng bộ hội thoại" }));
     await screen.findByText("Tin hỗ trợ 2");
     expect(screen.getByText("Tin hỗ trợ 1")).toBeInTheDocument();
@@ -94,7 +98,7 @@ describe("customer support history completion", () => {
       .mockResolvedValueOnce(page([51, 52], "51"))
       .mockResolvedValueOnce(page([1, 2]));
     render(<ChatRealTime isOpen />); await screen.findByText("Tin hỗ trợ 1");
-    reconnect();
+    await reconnect();
     fireEvent.click(await screen.findByRole("button", { name: "Thử đồng bộ hội thoại" }));
     await screen.findByText("Tin hỗ trợ 2");
     expect(screen.getByText("Tin hỗ trợ 52")).toBeInTheDocument();
@@ -106,7 +110,7 @@ describe("customer support history completion", () => {
       .mockResolvedValueOnce(page([51, 52], "51"))
       .mockResolvedValue(page([49, 50], "51"));
     render(<ChatRealTime isOpen />); await screen.findByText("Tin hỗ trợ 1");
-    reconnect();
+    await reconnect();
     await screen.findByRole("button", { name: "Thử đồng bộ hội thoại" });
     expect(api.read).toHaveBeenCalledTimes(3);
     expect(screen.getByText("Tin hỗ trợ 1")).toBeInTheDocument();
@@ -129,9 +133,9 @@ describe("customer support history completion", () => {
       .mockResolvedValueOnce(page(sequence(52, 101), "52"))
       .mockResolvedValueOnce(page(sequence(2, 51), "2"));
     render(<ChatRealTime isOpen />); await screen.findByText("Tin hỗ trợ 50");
-    reconnect();
+    await reconnect();
     await waitFor(() => expect(api.read).toHaveBeenCalledTimes(3));
-    reconnect();
+    await reconnect();
     const incoming = api.socket.on.mock.calls.find(([event]) => event === "newMessage")![1];
     act(() => { incoming(row(351)); });
     await act(async () => { finishFirstGap(page(sequence(51, 100), "51")); });
@@ -157,7 +161,7 @@ describe("customer support history completion", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Tin nhắn hỗ trợ" }), { target: { value: "Tin hỗ trợ 201" } });
     fireEvent.click(screen.getByRole("button", { name: "Gửi tin nhắn" }));
     await screen.findByText("Tin hỗ trợ 201");
-    reconnect();
+    await reconnect();
     await screen.findByText("Tin hỗ trợ 2");
     expect(screen.getAllByText("Tin hỗ trợ 201")).toHaveLength(1);
     expect(api.send).toHaveBeenCalledTimes(1);
