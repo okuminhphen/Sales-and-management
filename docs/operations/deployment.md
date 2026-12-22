@@ -1,5 +1,14 @@
 # Hướng dẫn triển khai
 
+Cập nhật: 2026-12-22. Đánh số và gắn tag: [quy trình release](../process/release.md). Biến môi trường: [cấu hình](configuration.md).
+
+| File | Dùng để |
+| --- | --- |
+| `infra/compose.infrastructure.yml` | PostgreSQL, Redis, Qdrant, RabbitMQ cho local/staging |
+| `compose.yml` | Dựng ba ứng dụng để rehearsal |
+| `compose.production.yml` | Chạy ba image đã phát hành, không gồm PostgreSQL và Redis |
+| `.github/workflows/release-images.yml` | Đẩy image API, Web và AI lên GHCR khi có tag `v*` |
+
 ## Monorepo không đồng nghĩa monolith
 
 Một repository và một lệnh local không biến hệ thống thành một ứng dụng duy nhất. Release

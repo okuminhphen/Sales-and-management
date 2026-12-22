@@ -44,7 +44,7 @@ Bản vừa nhận chỉ mình bạn thấy. Thêm điểm nhận, sản phẩm 
 
 **D6 · Quyền của AI.** Đề xuất đưa agent vào bản đầu. Agent thiết kế bằng các khối đã hỗ trợ, chỉ tạo phương án xem trước. Chủ shop quyết định lưu bản nháp và xuất bản ở hai bước riêng. [Đọc luồng AI và ví dụ hội thoại](specs/store-builder.md).
 
-**D7 · Landing page riêng.** Trang giới thiệu có thể triển khai độc lập với Studio thật, API, AI và MySQL. Khi có sự cố vẫn xem được giải pháp và demo tĩnh.
+**D7 · Landing page riêng.** Trang giới thiệu có thể triển khai độc lập với Studio thật, API, AI và PostgreSQL. Khi có sự cố vẫn xem được giải pháp và demo tĩnh.
 
 **Khuyến nghị thử trước** với một shop thời trang và một shop nội thất cùng dùng mã SKU `SP01`. Cho cùng một người mua mở hai tab rồi đặt hàng. Nếu giá, giỏ, kho, thao tác nhân viên hoặc giao diện bị lẫn, dừng mở rộng. Đưa điện tử vào ngay sau đó để kiểm chứng biến thể có chênh lệch giá.
 

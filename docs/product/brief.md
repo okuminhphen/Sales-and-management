@@ -28,7 +28,7 @@ chuyển hàng giữa các cửa hàng trên cùng một hệ thống.
 
 - **Tồn kho đúng theo chi nhánh**: giữ hàng (reservation) khi checkout, tự nhả khi hết hạn,
   điều chuyển giữa chi nhánh có duyệt và ghi nhận chênh lệch.
-- **Trợ lý AI có căn cứ**: chatbot RAG chỉ trả lời dựa trên catalog thật (Qdrant + MySQL),
+- **Trợ lý AI có căn cứ**: chatbot RAG chỉ trả lời dựa trên catalog thật (Qdrant + PostgreSQL),
   kèm gợi ý sản phẩm tương tự và cá nhân hóa theo hành vi.
 - **Phân quyền theo phạm vi**: cùng một vai trò có thể là toàn hệ thống hoặc chỉ một chi nhánh.
 - **An toàn thanh toán**: VNPay có kiểm chữ ký, đối soát số tiền, IPN idempotent.
@@ -50,7 +50,7 @@ marketplace nhiều người bán, nhân viên tiếp nhận chat từ bot (ch�
 
 ## Ràng buộc
 
-- Ba thành phần deploy độc lập: Web React, API Express, AI FastAPI; MySQL là nguồn dữ liệu chuẩn.
+- Ba thành phần deploy độc lập: Web React, API Express, AI FastAPI; PostgreSQL là nguồn dữ liệu chuẩn.
 - Tiền tệ VND, số tiền nguyên đồng; cổng thanh toán VNPay.
 - Dữ liệu cá nhân không được log; production bắt buộc OTP email và reCAPTCHA.
 

@@ -87,7 +87,7 @@ hành, P1 quan trọng, P2 có thì tốt.
 ## 5. Phụ thuộc bên ngoài
 
 VNPay (thanh toán), GHN (địa chỉ, vận chuyển), Resend (email OTP), Google reCAPTCHA v3,
-Cloudinary (ảnh), Gemini (LLM + embedding), Qdrant (vector), RabbitMQ, Redis, MySQL 8.4.
+Cloudinary (ảnh), Gemini (LLM + embedding), Qdrant (vector), RabbitMQ, Redis, PostgreSQL 17.
 
 ## 6. Câu hỏi mở / quyết định cần PO
 

@@ -1,0 +1,26 @@
+# Changelog
+
+Các thay đổi đáng chú ý của HappyShop. Định dạng theo [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+đánh số theo [Semantic Versioning](https://semver.org/). Cách phát hành nằm ở [quy trình release](docs/process/release.md).
+
+## [Unreleased]
+
+Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-19.
+
+### Added
+
+- Bản nháp Store Studio: tạo shop, chọn giải pháp ngành, xem thử và lưu nháp riêng tư. Tắt mặc định bằng cờ.
+- Schema revision 5: mọi dữ liệu bán hàng thuộc một shop, mã nghiệp vụ chỉ duy nhất trong shop.
+- Chủ shop riêng cho `happyshop` qua lệnh `db:claim-store`. Quyền được phân giải theo từng shop.
+- Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
+
+### Changed
+
+- **Breaking:** chuyển từ MySQL 8.4 sang PostgreSQL 17. Biến `MYSQL_*` đổi thành `DATABASE_*`.
+- Catalog, chi nhánh, nhân viên, tồn kho và chuyển kho chỉ đọc và ghi trong một shop.
+- Khách hàng, giỏ, voucher, đơn, giữ hàng và worker hết hạn chỉ đọc và ghi trong một shop.
+- PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
+
+### Fixed
+
+- Ba nhóm test Web chạy lúc được lúc không.

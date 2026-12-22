@@ -1,7 +1,8 @@
 # Spec tính năng
 
-Cập nhật: 2026-12-17. Mỗi spec mô tả hành vi **hiện tại** của một nhóm tính năng, đủ để
+Cập nhật: 2026-12-22. Mỗi spec mô tả hành vi **hiện tại** của một nhóm tính năng, đủ để
 dev code và QA viết test. Khi hành vi đổi, sửa spec trong cùng pull request.
+Spec của từng lần thay đổi nằm ở `specs/NNN-ten/`, xem [quy trình Spec Kit](../process/spec-kit.md).
 
 | Spec | Phạm vi | ID trong PRD |
 | --- | --- | --- |

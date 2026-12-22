@@ -1,0 +1,27 @@
+name: Đề xuất tính năng
+description: Nhu cầu mới của người mua, chủ shop hoặc nhân viên
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Ai gặp vấn đề gì
+      description: Mô tả tình huống trước, giải pháp sau.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Kết quả mong muốn
+      placeholder: Khi ..., người dùng có thể ...
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Không thuộc phạm vi
+  - type: input
+    id: prd
+    attributes:
+      label: Mã trong PRD
+      description: Ví dụ C-10, nếu đã có trong docs/product/prd.md

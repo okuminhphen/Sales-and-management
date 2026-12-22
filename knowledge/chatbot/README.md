@@ -27,7 +27,7 @@ Folder này hiện chỉ chứa dữ liệu và thiết kế ingestion. Chưa c�
 4. Với câu hỏi size, xác định sản phẩm và bảng áp dụng trước khi đối chiếu số liệu bằng code.
 5. Dùng bộ câu hỏi trong `eval/` để kiểm tra retrieval và hành vi trả lời riêng biệt.
 
-Giá, biến thể, sản phẩm và tồn khả dụng phải lấy từ API/MySQL hiện có. Không chép các giá trị biến động đó vào tài liệu chính sách.
+Giá, biến thể, sản phẩm và tồn khả dụng phải lấy từ API/PostgreSQL hiện có. Không chép các giá trị biến động đó vào tài liệu chính sách.
 
 ## Kết nối bảng size với catalog thật
 

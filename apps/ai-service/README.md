@@ -60,7 +60,7 @@ app/
 │       └── tool_inputs.py       # Tham số đầu vào của tools
 ├── domain/
 │   └── models.py                # Product, UserSignal
-├── infrastructure/              # Gemini, embedding, MySQL, Qdrant adapters
+├── infrastructure/              # Gemini, embedding, PostgreSQL, Qdrant adapters
 ├── core/                        # Cấu hình và định dạng log
 └── scripts/                     # Đồng bộ catalog, nhận sự kiện RabbitMQ
 
