@@ -104,7 +104,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
             { replacements: [ownerCartId, activeVariantId, ownerCartId, inactiveVariantId, otherCartId, activeVariantId], type: QueryTypes.INSERT },
         );
 
-        const context: V2AccessContext = { accountId: "1", customerId: ownerId, employeeId: null, grants: [] };
+        const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: ownerId, employeeId: null, grants: [] };
         const service = new CartQueryV2Service({
             repository: new SequelizeCartQueryV2Repository(createSalesV2Persistence(sequelize)),
         });

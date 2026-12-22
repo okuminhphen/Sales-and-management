@@ -175,8 +175,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Paid hold buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
-        buyer = { accountId, customerId, employeeId: null, grants: [] };
-        manager = { accountId, customerId: null, employeeId: null,
+        buyer = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
+        manager = { accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Paid hold branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
             { replacements: [`PH-${suffix.toUpperCase()}`] });

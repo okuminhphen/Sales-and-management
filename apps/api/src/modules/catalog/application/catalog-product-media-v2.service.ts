@@ -1,6 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { randomUUID } from "node:crypto";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import {
     BANNER_IMAGE_MIME_TYPES, hasCatalogImageSignature, MAX_BANNER_IMAGE_BYTES, MAX_PRODUCT_IMAGES,
@@ -31,7 +31,7 @@ export class CatalogProductMediaV2Service {
     }) {}
 
     async replace(context: V2AccessContext, idInput: unknown, files: readonly MediaUploadInput[]): Promise<ProductMediaResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
         if (!Array.isArray(files) || files.length < 1 || files.length > MAX_PRODUCT_IMAGES) {
@@ -73,7 +73,7 @@ export class CatalogProductMediaV2Service {
     }
 
     async clear(context: V2AccessContext, idInput: unknown): Promise<ProductMediaResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
         try { return { kind: await this.dependencies.repository.clearImages(id) }; }

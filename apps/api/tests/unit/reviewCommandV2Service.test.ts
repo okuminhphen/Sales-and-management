@@ -3,7 +3,7 @@ import { ReviewCommandV2Service } from "../../src/modules/review/application/rev
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 const customer: V2AccessContext = {
-    accountId: "1", customerId: "42", employeeId: null, grants: [],
+    accountId: "1", storeId: "1", customerId: "42", employeeId: null, grants: [],
 };
 
 describe("ReviewCommandV2Service", () => {

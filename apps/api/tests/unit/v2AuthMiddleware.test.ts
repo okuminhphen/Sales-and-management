@@ -7,6 +7,7 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 
 const context: V2AccessContext = {
     accountId: "9007199254740993",
+    storeId: "1",
     customerId: "9007199254740994",
     employeeId: null,
     grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: [] }],

@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 
 export type ProductMetadataV2 = {
@@ -48,7 +48,7 @@ export class CatalogProductCommandV2Service {
     constructor(private readonly dependencies: { repository: CatalogProductCommandV2Repository }) {}
 
     async create(context: V2AccessContext, input: ProductCreateInputV2): Promise<ProductCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const categoryId = parseId(input.categoryId);
         const basePrice = parsePrice(input.price);
         if (!validName(input.name) || !categoryId || !basePrice
@@ -64,7 +64,7 @@ export class CatalogProductCommandV2Service {
     }
 
     async update(context: V2AccessContext, idInput: unknown, input: ProductUpdateInputV2): Promise<ProductCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         const categoryId = input.categoryId === undefined ? undefined : parseId(input.categoryId);
         const basePrice = input.price === undefined ? undefined : parsePrice(input.price);
@@ -83,7 +83,7 @@ export class CatalogProductCommandV2Service {
     }
 
     async deactivate(context: V2AccessContext, idInput: unknown): Promise<ProductCommandResult> {
-        if (!hasGlobalPermission(context, "catalog.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "catalog.manage.global")) return { kind: "forbidden" };
         const id = parseId(idInput);
         if (!id) return { kind: "invalid_product_input" };
         try { return await this.dependencies.repository.deactivate(id); }

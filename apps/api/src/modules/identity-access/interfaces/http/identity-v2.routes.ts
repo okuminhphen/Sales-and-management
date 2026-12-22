@@ -3,7 +3,7 @@ import { validateRequest } from "../../../../middlewares/validateRequest.js";
 import { rateLimit } from "../../../../middlewares/rateLimit.js";
 import { createV2HttpAudit, type V2HttpAuditWriter } from "../../../../observability/v2-http-audit.js";
 import { signV2AccessToken } from "../../../../security/v2-access-token.js";
-import type { V2AccessContext, V2AccessContextReader } from "../../application/access-context.js";
+import { STORE_OWNER_ROLE, type V2AccessContext, type V2AccessContextReader } from "../../application/access-context.js";
 import type { CustomerAuthV2Service } from "../../application/customer-auth-v2.service.js";
 import type { BackofficeAuthV2Service } from "../../application/backoffice-auth-v2.service.js";
 import type { CustomerProfileV2Service } from "../../application/customer-profile-v2.service.js";
@@ -96,7 +96,8 @@ export const createIdentityV2Routes = (dependencies: {
                 response.status(503).json(envelope("Authentication unavailable", -1, null)); return;
             }
             const context = result.context;
-            const internal = context.grants.find((grant) => grant.roleCode !== "CUSTOMER");
+            const internal = context.grants.find((grant) => grant.roleCode === STORE_OWNER_ROLE)
+                ?? context.grants.find((grant) => grant.roleCode !== "CUSTOMER");
             if (!internal) { response.status(401).json(envelope("Invalid credentials", 1, null)); return; }
             try {
                 const token = tokenFor(context);

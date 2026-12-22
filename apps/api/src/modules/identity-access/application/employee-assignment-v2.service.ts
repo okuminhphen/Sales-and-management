@@ -1,6 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
-import { hasGlobalPermission, type V2AccessContext } from "./access-context.js";
+import { hasStorePermission, type V2AccessContext } from "./access-context.js";
 import type { EmployeeProfile } from "./employee-v2.service.js";
 
 export type EmployeeAssignmentResult =
@@ -23,7 +23,7 @@ export class EmployeeAssignmentV2Service {
     constructor(private readonly dependencies: { repository: EmployeeAssignmentV2Repository }) {}
 
     async linkAccount(context: V2AccessContext, rawEmployeeId: string, rawAccountId: string | null): Promise<EmployeeAssignmentResult> {
-        if (!hasGlobalPermission(context, "employee.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "employee.manage.global")) return { kind: "forbidden" };
         const employeeId = id(rawEmployeeId);
         const accountId = rawAccountId === null ? null : id(rawAccountId);
         if (!employeeId || (rawAccountId !== null && !accountId)) return { kind: "invalid_input" };
@@ -32,7 +32,7 @@ export class EmployeeAssignmentV2Service {
     }
 
     async transfer(context: V2AccessContext, rawEmployeeId: string, rawBranchId: string): Promise<EmployeeAssignmentResult> {
-        if (!hasGlobalPermission(context, "employee.manage.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "employee.manage.global")) return { kind: "forbidden" };
         const employeeId = id(rawEmployeeId);
         const branchId = id(rawBranchId);
         if (!employeeId || !branchId) return { kind: "invalid_input" };

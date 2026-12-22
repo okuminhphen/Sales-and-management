@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type TransferReceiptItemInput = {
@@ -46,7 +46,7 @@ export class TransferReceiptV2Service {
             const branchId = await this.dependencies.repository.findDestinationBranch(id);
             if (!branchId) return { kind: "transfer_not_found" };
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
-                && !hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
+                && !hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
             return await this.dependencies.repository.complete(id, actorAccountId, branchId, items);
         } catch (error) { reportDependencyFailure("inventory-transfer.transfer-receipt", error); return { kind: "transfer_unavailable" }; }
     }

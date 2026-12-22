@@ -20,14 +20,15 @@ const entityIdSchema = z.string().transform((value, context): EntityId => {
     }
 });
 
-const branchScopeSchema = z.discriminatedUnion("type", [
+const roleScopeSchema = z.discriminatedUnion("type", [
     z.object({ type: z.literal("global") }),
+    z.object({ type: z.literal("store"), storeId: entityIdSchema }),
     z.object({ type: z.literal("branch"), branchId: entityIdSchema }),
 ]);
 
 const roleGrantClaimSchema = z.object({
     roleCode: z.string().regex(/^[A-Z][A-Z0-9_]{1,99}$/),
-    scope: branchScopeSchema,
+    scope: roleScopeSchema,
 });
 
 export const v2AccessTokenClaimsSchema = z.object({
@@ -41,7 +42,7 @@ export const v2AccessTokenClaimsSchema = z.object({
     for (const grant of claims.roleGrants) {
         const scopeKey = grant.scope.type === "global"
             ? "GLOBAL"
-            : `BRANCH:${grant.scope.branchId}`;
+            : grant.scope.type === "store" ? `STORE:${grant.scope.storeId}` : `BRANCH:${grant.scope.branchId}`;
         const grantKey = `${grant.roleCode}:${scopeKey}`;
         if (grantKeys.has(grantKey)) {
             context.addIssue({

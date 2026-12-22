@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 type Outcome<K extends string> = K extends string ? { kind: K } : never;
@@ -28,7 +28,7 @@ export class StockRequestDecisionV2Service {
         const id = parseId(idInput);
         const actor = parseId(context.accountId);
         if (!id || !actor) return { kind: "invalid_stock_request" };
-        if (!hasGlobalPermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.approve(id, actor); }
         catch (error) { reportDependencyFailure("inventory-transfer.stock-request-decision", error); return { kind: "stock_request_unavailable" }; }
     }
@@ -38,7 +38,7 @@ export class StockRequestDecisionV2Service {
         const actor = parseId(context.accountId);
         const note = typeof noteInput === "string" ? noteInput.trim() : "";
         if (!id || !actor || note.length === 0 || note.length > 500) return { kind: "invalid_stock_request" };
-        if (!hasGlobalPermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "stock_request.manage.branch")) return { kind: "forbidden" };
         try { return await this.dependencies.repository.reject(id, actor, note); }
         catch (error) { reportDependencyFailure("inventory-transfer.stock-request-decision", error); return { kind: "stock_request_unavailable" }; }
     }

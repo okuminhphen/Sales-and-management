@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BehaviorV2Service, type BehaviorV2Repository } from "../../src/modules/communication-ai/application/behavior-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
-const context = { accountId: "1", customerId: "2", employeeId: null, grants: [] } as unknown as V2AccessContext;
+const context = { accountId: "1", storeId: "1", customerId: "2", employeeId: null, grants: [] } as unknown as V2AccessContext;
 const repository: BehaviorV2Repository = {
     recordView: vi.fn(async () => true),
     toggleLike: vi.fn(async () => true),

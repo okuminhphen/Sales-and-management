@@ -3,7 +3,7 @@ import { InventoryAdjustmentV2Service } from "../../src/modules/inventory-transf
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
-const manager: V2AccessContext = { accountId: "7", customerId: null, employeeId: "8", grants: [
+const manager: V2AccessContext = { accountId: "7", storeId: "1", customerId: null, employeeId: "8", grants: [
     { roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: "1" }, permissions: ["inventory.manage.branch"] },
 ] };
 

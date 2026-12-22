@@ -5,6 +5,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const context: V2AccessContext = {
     accountId: "10",
+    storeId: "1",
     customerId: "20",
     employeeId: null,
     grants: [],

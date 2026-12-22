@@ -1,6 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
-import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import type { CatalogPublicImage } from "../../catalog/application/catalog-public-media.js";
 
 export type BranchInventoryProduct = {
@@ -27,7 +27,7 @@ export class InventoryBranchQueryV2Service {
         try { branchId = serializeEntityId(branchIdInput); }
         catch { return { kind: "invalid_inventory_query" }; }
         if (!canAccessBranch(context, branchId, "inventory.read.branch")
-            && !hasGlobalPermission(context, "inventory.read.branch")) return { kind: "forbidden" };
+            && !hasStorePermission(context, "inventory.read.branch")) return { kind: "forbidden" };
         try {
             const products = await this.dependencies.repository.listByBranch(branchId);
             return products === null ? { kind: "branch_not_found" } : { kind: "inventory", products };

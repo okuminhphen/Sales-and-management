@@ -74,7 +74,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on Pos
         expect(listed.page.banners.some((banner) => banner.name === inactiveName)).toBe(false);
 
         const manager: V2AccessContext = {
-            accountId: "1", customerId: null, employeeId: null,
+            accountId: "1", storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
         };
         const adminService = new CatalogBannerAdminQueryV2Service({

@@ -50,7 +50,7 @@ export const fetchOrdersThunk = createAsyncThunk<
   OrderThunkConfig
 >("order/fetchOrders", async ({ role, branchId }, { rejectWithValue }) => {
   try {
-    if (role !== "SUPER_ADMIN" && role !== "BRANCH_MANAGER") {
+    if (role !== "SUPER_ADMIN" && role !== "STORE_OWNER" && role !== "BRANCH_MANAGER") {
       return rejectWithValue("Role không hợp lệ!");
     }
     if (role === "BRANCH_MANAGER" && !branchId) {
@@ -58,9 +58,9 @@ export const fetchOrdersThunk = createAsyncThunk<
     }
 
     const response =
-      role === "SUPER_ADMIN"
-        ? await fetchAllOrders()
-        : await fetchOrdersByBranch(branchId as string);
+      role === "BRANCH_MANAGER"
+        ? await fetchOrdersByBranch(branchId as string)
+        : await fetchAllOrders();
     if (Number(response.data.EC) !== 0) {
       return rejectWithValue(response.data.EM);
     }

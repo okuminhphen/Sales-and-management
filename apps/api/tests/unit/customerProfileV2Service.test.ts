@@ -7,6 +7,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const customerContext: V2AccessContext = {
     accountId: "9007199254740993",
+    storeId: "1",
     customerId: "9007199254740994",
     employeeId: null,
     grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: [] }],

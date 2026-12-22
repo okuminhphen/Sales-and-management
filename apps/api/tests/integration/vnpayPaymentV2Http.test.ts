@@ -11,7 +11,7 @@ import { createVnPayPaymentV2Router } from "../../src/modules/payment/interfaces
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 
-const context: V2AccessContext = { accountId: "1", customerId: "3", employeeId: null, grants: [] };
+const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "3", employeeId: null, grants: [] };
 const verifiedCallback = {
     kind: "verified" as const,
     paymentId: serializeEntityId("42"),

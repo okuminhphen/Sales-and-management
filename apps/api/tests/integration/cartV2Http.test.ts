@@ -8,7 +8,7 @@ import { createV2AuthMiddleware } from "../../src/modules/identity-access/interf
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 
-const context: V2AccessContext = { accountId: "1", customerId: "3", employeeId: null, grants: [] };
+const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "3", employeeId: null, grants: [] };
 
 const setup = () => {
     const calls: string[] = [];

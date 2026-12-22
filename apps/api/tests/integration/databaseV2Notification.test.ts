@@ -128,7 +128,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
     it("executes the isolated HTTP factory with V2 identity and strict input validation", async () => {
         const auth: RequestHandler = (req, _res, next) => {
             (req as V2AuthenticatedRequest).v2AccessContext = {
-                accountId: accountB, customerId: null, employeeId: null, grants: [],
+                accountId: accountB, storeId: "1", customerId: null, employeeId: null, grants: [],
             };
             next();
         };

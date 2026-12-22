@@ -1,5 +1,5 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
-import { canAccessBranch, hasGlobalPermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
+import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type TransferDispatchResult = { kind: "dispatched"; transferReceiptId: EntityId }
@@ -26,7 +26,7 @@ export class TransferDispatchV2Service {
             const branchId = await this.dependencies.repository.findSourceBranch(id);
             if (!branchId) return { kind: "transfer_not_found" };
             if (!canAccessBranch(context, branchId, "transfer.manage.branch")
-                && !hasGlobalPermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
+                && !hasStorePermission(context, "transfer.manage.branch")) return { kind: "forbidden" };
             return await this.dependencies.repository.dispatch(id, actorAccountId, branchId);
         } catch (error) { reportDependencyFailure("inventory-transfer.transfer-dispatch", error); return { kind: "transfer_unavailable" }; }
     }

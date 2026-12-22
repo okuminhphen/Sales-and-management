@@ -5,6 +5,7 @@ import {
     type Model,
 } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
+import { legacyStoreId } from "../../stores/persistence/legacy-store.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeEntityId } from "../../../shared/contracts/database-scalars.js";
 import type {
@@ -176,15 +177,18 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
     }
 
     private async findCustomer(identifier: string): Promise<Model<CustomerAttributes, NewEntity<CustomerAttributes>> | null> {
+        // One account may buy in several shops. These routes sign customers into happyshop.
+        const storeId = await legacyStoreId(this.persistence);
         if (identifier.includes("@")) {
             const account = await this.account.findOne({ where: { email: identifier } });
             if (!account) return null;
-            return this.customer.findOne({ where: { accountId: serializeEntityId(account.dataValues.id) } });
+            return this.customer.findOne({ where: { accountId: serializeEntityId(account.dataValues.id), storeId } });
         }
 
         const customers = await this.customer.findAll({
             where: {
                 phone: identifier,
+                storeId,
                 accountId: { [Op.not]: null },
             },
             limit: 2,

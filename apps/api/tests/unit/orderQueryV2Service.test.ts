@@ -3,11 +3,11 @@ import { OrderQueryV2Service, type OrderQueryV2Repository } from "../../src/modu
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 const customer: V2AccessContext = {
-    accountId: "1", customerId: "10", employeeId: null,
+    accountId: "1", storeId: "1", customerId: "10", employeeId: null,
     grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: ["order.read.own", "order.read.global"] }],
 };
 const staff: V2AccessContext = {
-    accountId: "2", customerId: null, employeeId: "5",
+    accountId: "2", storeId: "1", customerId: null, employeeId: "5",
     grants: [{ roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: "20" }, permissions: ["order.read.branch"] }],
 };
 
@@ -56,7 +56,7 @@ describe("V2 order query authorization", () => {
     it("allows only an internal global order grant to request the global scope", async () => {
         scopes.length = 0;
         const admin: V2AccessContext = {
-            accountId: "3", customerId: null, employeeId: null,
+            accountId: "3", storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.read.global"] }],
         };
         expect((await service.listAll(admin, 1, 10)).kind).toBe("orders");

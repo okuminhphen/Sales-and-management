@@ -3,7 +3,7 @@ import {
     serializeEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
-import { hasGlobalPermission, type V2AccessContext } from "./access-context.js";
+import { hasStorePermission, type V2AccessContext } from "./access-context.js";
 
 export type BranchProfile = {
     id: EntityId;
@@ -218,7 +218,7 @@ export class BranchV2Service {
     }
 
     async create(context: V2AccessContext, input: CreateBranchInput): Promise<BranchResult> {
-        if (!hasGlobalPermission(context, branchManagePermission)) return { kind: "forbidden" };
+        if (!hasStorePermission(context, branchManagePermission)) return { kind: "forbidden" };
         const branch = this.normalizeNewBranch(input);
         if (!branch) return { kind: "invalid_branch_input" };
         return this.mapMutation(() => this.dependencies.repository.createBranch(branch), "created");
@@ -229,7 +229,7 @@ export class BranchV2Service {
         rawBranchId: string,
         input: UpdateBranchInput,
     ): Promise<BranchResult> {
-        if (!hasGlobalPermission(context, branchManagePermission)) return { kind: "forbidden" };
+        if (!hasStorePermission(context, branchManagePermission)) return { kind: "forbidden" };
         const branchId = parseEntityId(rawBranchId);
         const patch = this.normalizePatch(input);
         if (!branchId || !patch) return { kind: "invalid_branch_input" };
@@ -237,7 +237,7 @@ export class BranchV2Service {
     }
 
     async assignManager(context: V2AccessContext, rawBranchId: string, rawEmployeeId: string | null): Promise<BranchResult> {
-        if (!hasGlobalPermission(context, branchManagePermission)) return { kind: "forbidden" };
+        if (!hasStorePermission(context, branchManagePermission)) return { kind: "forbidden" };
         const branchId = parseEntityId(rawBranchId);
         const employeeId = rawEmployeeId === null ? null : parseEntityId(rawEmployeeId);
         if (!branchId || (rawEmployeeId !== null && !employeeId)) return { kind: "invalid_branch_input" };

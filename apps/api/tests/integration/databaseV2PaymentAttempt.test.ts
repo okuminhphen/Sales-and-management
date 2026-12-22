@@ -68,7 +68,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'VNPay buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
             { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
-        buyer = { accountId, customerId, employeeId: null, grants: [] };
+        buyer = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
         await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'VNPay branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
             { replacements: [`VNP-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VNP-${suffix.toUpperCase()}`])).id;

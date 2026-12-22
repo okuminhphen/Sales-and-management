@@ -2,6 +2,7 @@ import { serializeEntityId } from "../../../shared/contracts/database-scalars.js
 
 export type V2RoleScope =
     | { type: "global" }
+    | { type: "store"; storeId: string }
     | { type: "branch"; branchId: string };
 
 /**
@@ -10,6 +11,8 @@ export type V2RoleScope =
  */
 export type V2AccessContext = {
     accountId: string;
+    /** The one shop this context was resolved for. Profiles and grants of other shops are not in it. */
+    storeId: string;
     customerId: string | null;
     employeeId: string | null;
     grants: readonly {
@@ -19,9 +22,28 @@ export type V2AccessContext = {
     }[];
 };
 
+/** Role of `stores.owner_account_id`. It is derived on every request and never stored as an assignment. */
+export const STORE_OWNER_ROLE = "STORE_OWNER";
+
+/** Everything needed to run one shop. Accounts, roles, sizes and audit belong to the platform. */
+export const STORE_OWNER_PERMISSIONS: readonly string[] = [
+    "branch.manage.global", "branch.read",
+    "catalog.manage.global", "catalog.read",
+    "conversation.manage.branch",
+    "employee.manage.branch", "employee.manage.global", "employee.read.branch",
+    "inventory.manage.branch", "inventory.read.branch",
+    "order.manage.branch", "order.manage.global", "order.read.branch", "order.read.global",
+    "payment.manage.global", "payment.read.branch", "payment.read.global",
+    "refund.approve.global", "return.manage.branch", "shipment.manage.branch",
+    "stock_request.manage.branch", "stock_request.read.branch",
+    "transfer.manage.branch", "transfer.read.branch",
+    "voucher.manage.global", "voucher.read",
+];
+
 /** Port used by HTTP adapters and use-cases that need current authorization state. */
 export interface V2AccessContextReader {
-    findActiveByAccountId: (accountId: string) => Promise<V2AccessContext | null>;
+    /** Resolves the account inside one shop. Without a shop it resolves happyshop, for routes that name none. */
+    findActiveByAccountId: (accountId: string, storeId?: string) => Promise<V2AccessContext | null>;
 }
 
 const matchesEntityId = (actual: string | null, expected: string): boolean => {
@@ -36,11 +58,18 @@ const matchesEntityId = (actual: string | null, expected: string): boolean => {
 export const hasPermission = (context: V2AccessContext, permission: string): boolean =>
     context.grants.some((grant) => grant.permissions.includes(permission));
 
-/** Global operations must never be authorized by a branch-scoped grant. */
+/** Platform operations must never be authorized by a shop or branch grant. */
 export const hasGlobalPermission = (context: V2AccessContext, permission: string): boolean =>
     context.grants.some(
         (grant) => grant.roleCode !== "CUSTOMER"
             && grant.scope.type === "global" && grant.permissions.includes(permission),
+    );
+
+/** Shop-wide operations: a platform grant, or a grant for the whole shop of this context. */
+export const hasStorePermission = (context: V2AccessContext, permission: string): boolean =>
+    hasGlobalPermission(context, permission) || context.grants.some(
+        (grant) => grant.scope.type === "store" && matchesEntityId(grant.scope.storeId, context.storeId)
+            && grant.permissions.includes(permission),
     );
 
 /** A customer role is ownership-scoped, even when its role assignment is GLOBAL. */
@@ -50,7 +79,7 @@ export const canAccessCustomer = (
 ): boolean => matchesEntityId(context.customerId, customerId);
 
 /**
- * Authorizes only explicit internal branch/global grants. A CUSTOMER GLOBAL
+ * Authorizes only explicit internal branch/shop/global grants. A CUSTOMER GLOBAL
  * assignment can never satisfy a branch authorization check.
  */
 export const canAccessBranch = (
@@ -65,5 +94,6 @@ export const canAccessBranch = (
             && matchesEntityId(grant.scope.branchId, branchId);
     }
 
+    if (grant.scope.type === "store" && !matchesEntityId(grant.scope.storeId, context.storeId)) return false;
     return grant.roleCode !== "CUSTOMER" && requiredPermission.endsWith(".global");
 });

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction, UniqueConstraintError } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
+import { LEGACY_STORE_SLUG } from "./legacy-store.js";
 import { draftConfig, industryCode, industryManifest, StudioError,
     type NewShop, type DraftEdit } from "../application/studio.contract.js";
 
@@ -10,7 +11,7 @@ type Existing = Created & { requestHash: string };
 type Summary = { storeId: string; name: string; slug: string; industryCode: string; status: string };
 type Draft = Summary & Created & { configText: string; templateId: string; manifestText: string };
 type Profile = { profileId: string; templateId: string; code: string; manifestText: string; configText: string };
-const hashOf = (data: NewShop | DraftEdit): string =>
+const hashOf = (data: NewShop | DraftEdit | { claim: string }): string =>
     createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
 const selection = `SELECT s.id AS "storeId", s.name, s.slug, s.status, p.code AS "industryCode",
@@ -95,6 +96,34 @@ export class StudioRepository {
         return result;
     }
 
+    private async startDraft(storeId: string, profile: Profile, actor: string, tx: Transaction): Promise<string> {
+        const config = draftConfig.parse(JSON.parse(profile.configText));
+        await this.insert(`INSERT INTO storefront_revisions
+            (store_id, industry_profile_id, template_version_id, source, config, created_by_account_id, created_at)
+            VALUES (?, ?, ?, 'initial', ?, ?, statement_timestamp())`,
+        [storeId, profile.profileId, profile.templateId, JSON.stringify(config), actor], tx);
+        const draftRevisionId = await this.lastId(tx);
+        await this.insert(`INSERT INTO storefronts (store_id, draft_revision_id, updated_at)
+            VALUES (?, ?, statement_timestamp())`, [storeId, draftRevisionId], tx);
+        return draftRevisionId;
+    }
+
+    /** Operator command, never exposed over HTTP: gives the unowned legacy shop its owner and first draft. */
+    claimLegacy(actor: string) {
+        return this.transaction(actor, async (tx) => {
+            const [shop] = await this.select<{ id: string; profileId: string }>(`UPDATE stores
+                SET owner_account_id = ?, updated_at = statement_timestamp()
+                WHERE slug = ? AND owner_account_id IS NULL
+                RETURNING id, industry_profile_id AS "profileId"`, [actor, LEGACY_STORE_SLUG], tx);
+            if (!shop) throw new StudioError(409, "STORE_ALREADY_OWNED");
+            const [profile] = await this.select<Profile>(profiles + " AND p.id = ?", [shop.profileId], tx);
+            if (!profile) throw new StudioError(409, "SOLUTION_UNAVAILABLE");
+            const draftRevisionId = await this.startDraft(shop.id, profile, actor, tx);
+            return this.record(actor, "claim", "claim", hashOf({ claim: shop.id }),
+                { storeId: shop.id, draftRevisionId, version: "1" }, tx);
+        });
+    }
+
     async create(actor: string, key: string, input: NewShop) {
         const hash = hashOf(input);
         return this.transaction(actor, async (tx) => {
@@ -109,7 +138,6 @@ export class StudioRepository {
             }
             const [profile] = await this.select<Profile>(profiles + " AND p.code = ? FOR SHARE", [input.industryCode], tx);
             if (!profile) throw new StudioError(409, "SOLUTION_UNAVAILABLE");
-            const config = draftConfig.parse(JSON.parse(profile.configText));
             try {
                 await this.insert(`INSERT INTO stores
                     (owner_account_id, industry_profile_id, slug, name, creation_key, creation_hash, created_at, updated_at)
@@ -120,13 +148,7 @@ export class StudioRepository {
                 throw error;
             }
             const storeId = await this.lastId(tx);
-            await this.insert(`INSERT INTO storefront_revisions
-                (store_id, industry_profile_id, template_version_id, source, config, created_by_account_id, created_at)
-                VALUES (?, ?, ?, 'initial', ?, ?, statement_timestamp())`,
-            [storeId, profile.profileId, profile.templateId, JSON.stringify(config), actor], tx);
-            const draftRevisionId = await this.lastId(tx);
-            await this.insert(`INSERT INTO storefronts (store_id, draft_revision_id, updated_at)
-                VALUES (?, ?, statement_timestamp())`, [storeId, draftRevisionId], tx);
+            const draftRevisionId = await this.startDraft(storeId, profile, actor, tx);
             await this.insert(`INSERT INTO outbox_events
                 (event_id, event_type, aggregate_type, aggregate_id, store_id, payload, occurred_at, created_at, updated_at)
                 VALUES (?, 'store.created', 'store', ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,

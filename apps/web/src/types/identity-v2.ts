@@ -4,6 +4,7 @@ export type { V2EntityId } from "./database-v2";
 
 export type V2RoleScope =
   | Readonly<{ type: "global" }>
+  | Readonly<{ type: "store"; storeId: V2EntityId }>
   | Readonly<{ type: "branch"; branchId: V2EntityId }>;
 
 export interface V2RoleGrant {
@@ -29,7 +30,7 @@ export interface V2BackofficeSession {
   employeeId: V2EntityId | null;
   role: string;
   roleGrants: V2RoleGrant[];
-  /** Branch scope derived from the active role grant; null for global roles. */
+  /** Branch scope derived from the active role grant; null for global and shop roles. */
   branchId: V2EntityId | null;
 }
 

@@ -1,6 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
-    canAccessBranch, hasGlobalPermission, hasPermission, type V2AccessContext,
+    canAccessBranch, hasStorePermission, hasPermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
 import {
     serializeEntityId, type EntityId, type Money,
@@ -58,14 +58,14 @@ export class OrderQueryV2Service {
         if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
         let branchId: EntityId;
         try { branchId = serializeEntityId(branchIdInput); } catch { return { kind: "invalid_order" }; }
-        if (!hasGlobalPermission(context, "order.read.global")
+        if (!hasStorePermission(context, "order.read.global")
             && !canAccessBranch(context, branchId, "order.read.branch")) return { kind: "forbidden" };
         return this.list({ customerId: null, branchIds: [branchId] }, page, limit);
     }
 
     async listAll(context: V2AccessContext, page: number, limit: number): Promise<OrderListV2Result> {
         if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
-        if (!hasGlobalPermission(context, "order.read.global")) return { kind: "forbidden" };
+        if (!hasStorePermission(context, "order.read.global")) return { kind: "forbidden" };
         return this.list({ customerId: null, branchIds: null }, page, limit);
     }
 
@@ -81,7 +81,7 @@ export class OrderQueryV2Service {
     }
 
     private visibleScope(context: V2AccessContext): OrderReadScope {
-        if (hasGlobalPermission(context, "order.read.global")) return { customerId: null, branchIds: null };
+        if (hasStorePermission(context, "order.read.global")) return { customerId: null, branchIds: null };
         const customerId = canReadOwn(context)
             ? serializeEntityId(context.customerId) : null;
         const branchIds = new Set<EntityId>();

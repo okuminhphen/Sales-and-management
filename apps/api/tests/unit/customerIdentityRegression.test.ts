@@ -27,7 +27,7 @@ describe("Customer identity regression", () => {
     const currentHash = await bcryptPasswordHasher.hash(currentPassword);
     let savedHash = currentHash;
     const service = new AccountPasswordV2Service({ passwordHasher: bcryptPasswordHasher, repository: { getActivePasswordHash: async () => currentHash, replacePasswordHash: async input => { savedHash = input.nextHash; return true; } } });
-    await expect(service.changeOwnPassword({ accountId: "9", customerId: "7", employeeId: null, grants: [] } as V2AccessContext, currentPassword, newPassword)).resolves.toEqual({ kind: "password_changed" });
+    await expect(service.changeOwnPassword({ accountId: "9", storeId: "1", customerId: "7", employeeId: null, grants: [] } as V2AccessContext, currentPassword, newPassword)).resolves.toEqual({ kind: "password_changed" });
     await expect(bcryptPasswordHasher.compare(currentPassword, savedHash)).resolves.toBe(false);
     await expect(bcryptPasswordHasher.compare(newPassword, savedHash)).resolves.toBe(true);
   });
@@ -56,7 +56,7 @@ describe("Customer identity regression", () => {
     const currentHash = await bcrypt.hash(currentPassword, 4);
     let savedHash = currentHash;
     const service = new AccountPasswordV2Service({ passwordHasher: bcryptPasswordHasher, repository: { getActivePasswordHash: async () => currentHash, replacePasswordHash: async input => { savedHash = input.nextHash; return true; } } });
-    await expect(service.changeOwnPassword({ accountId: "9", customerId: "7", employeeId: null, grants: [] } as V2AccessContext, currentPassword, newPassword)).resolves.toEqual({ kind: "password_changed" });
+    await expect(service.changeOwnPassword({ accountId: "9", storeId: "1", customerId: "7", employeeId: null, grants: [] } as V2AccessContext, currentPassword, newPassword)).resolves.toEqual({ kind: "password_changed" });
     await expect(bcryptPasswordHasher.compare(currentPassword, savedHash)).resolves.toBe(false);
     await expect(bcryptPasswordHasher.compare(newPassword, savedHash)).resolves.toBe(true);
     await expect(bcryptPasswordHasher.compare("á".repeat(63) + "x", savedHash)).resolves.toBe(false);

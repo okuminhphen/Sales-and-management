@@ -5,6 +5,7 @@ import AdminLeftNavbar from "../../components/AdminLeftNavbar/AdminLeftNavbar";
 import {
   getAdminNavigation,
   isAdminTabAllowed,
+  isAdminRole,
   type AdminRole,
   type AdminTab,
 } from "../../components/AdminShell/adminNavigation";
@@ -32,7 +33,6 @@ const StockRequestAdminPage = lazy(() => import("../StockRequestAdminPage/StockR
 const TransferReceiptPage = lazy(() => import("../TransferReceiptPage/TransferReceiptPage"));
 const RolePage = lazy(() => import("../RolePage/Role"));
 
-const isAdminRole = (value: string): value is AdminRole => value === "SUPER_ADMIN" || value === "BRANCH_MANAGER";
 const isAdminTab = (value: string | null): value is AdminTab => [
   "dashboard", "products", "inventory", "stock-request", "stock-request-create",
   "stock-request-admin", "transfer-receipt", "orders", "banners", "vouchers",

@@ -59,8 +59,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL",
         );
         const ownerId = (await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Review owner ${suffix}`])).id;
         const otherId = (await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Review other ${suffix}`])).id;
-        owner = { accountId: "1", customerId: ownerId, employeeId: null, grants: [] };
-        other = { accountId: "2", customerId: otherId, employeeId: null, grants: [] };
+        owner = { accountId: "1", storeId: "1", customerId: ownerId, employeeId: null, grants: [] };
+        other = { accountId: "2", storeId: "1", customerId: otherId, employeeId: null, grants: [] };
         await sequelize.query(
             "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Review category', ?, NULL, statement_timestamp(), statement_timestamp())",
             { replacements: [`REV_${suffix.toUpperCase()}`, `review-${suffix}`] },

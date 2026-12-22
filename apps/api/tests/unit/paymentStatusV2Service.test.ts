@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PaymentStatusV2Service } from "../../src/modules/payment/application/payment-status-v2.service.js";
 
-const context = { accountId: "1", customerId: "10", employeeId: null, grants: [] };
+const context = { accountId: "1", storeId: "1", customerId: "10", employeeId: null, grants: [] };
 const order = { id: "9", totalAmount: "150000.0000" };
 
 describe("authoritative order payment status", () => {

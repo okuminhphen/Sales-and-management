@@ -35,7 +35,7 @@ Câu mô tả không được ghi vào URL, lưu trữ trình duyệt của ứn
 
 Từ schema revision 5, sáu bảng của migration `0007-store-studio` luôn có trong database. Cờ không còn chọn schema nên bật hoặc tắt không cần chạy lại migration. Checksum của 0007 giữ nguyên, database đã bật Studio nâng cấp tiếp bằng migration 0008.
 
-Slug `happyshop` thuộc cửa hàng lịch sử, được migration 0008 tạo và chưa có chủ. Studio chỉ tạo và sửa nháp. Shop mới chưa bán được hàng cho tới khi các module bán hàng lọc theo shop. Chưa có phê duyệt phát hành production.
+Slug `happyshop` thuộc cửa hàng lịch sử, được migration 0008 tạo và chưa có chủ cho tới khi chạy [`db:claim-store`](../database.md#gán-chủ-cho-happyshop). Studio chỉ tạo và sửa nháp. Shop mới chưa bán được hàng cho tới khi các module bán hàng lọc theo shop. Chưa có phê duyệt phát hành production.
 
 ## Chạy lại trên môi trường phát triển
 

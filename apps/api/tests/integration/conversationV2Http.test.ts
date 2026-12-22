@@ -10,7 +10,7 @@ import type { V2HttpAuditEntry } from "../../src/observability/v2-http-audit.js"
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const context: V2AccessContext = {
-    accountId: "9007199254740993", customerId: "9007199254740994", employeeId: null,
+    accountId: "9007199254740993", storeId: "1", customerId: "9007199254740994", employeeId: null,
     grants: [{ roleCode: "CUSTOMER", scope: { type: "global" }, permissions: [] }],
 };
 const conversation = {

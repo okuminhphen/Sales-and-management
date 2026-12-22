@@ -3,6 +3,7 @@ import { FaTimes } from "react-icons/fa";
 
 import {
   getAdminNavigation,
+  isShopWideRole,
   type AdminRole,
   type AdminTab,
 } from "../AdminShell/adminNavigation";
@@ -75,7 +76,7 @@ const AdminLeftNavbar = ({
             {role === "BRANCH_MANAGER" && activeTab === "stock-request-create" && (
               <li><button aria-current="page" onClick={() => selectTab("stock-request-create")} type="button"><span>Tạo yêu cầu mới</span></button></li>
             )}
-            {role === "SUPER_ADMIN" && selectedBranchId && activeTab === "branch-detail" && (
+            {isShopWideRole(role) && selectedBranchId && activeTab === "branch-detail" && (
               <li><button aria-current="page" onClick={() => selectTab("branch-detail")} type="button"><span>Chi tiết chi nhánh</span></button></li>
             )}
           </ul>

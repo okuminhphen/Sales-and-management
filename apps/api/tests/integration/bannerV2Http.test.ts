@@ -10,7 +10,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { MediaUploadInput } from "../../src/modules/catalog/application/catalog-media-provider.js";
 
-const manager: V2AccessContext = { accountId: "1", customerId: null, employeeId: null,
+const manager: V2AccessContext = { accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }] };
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
 const setup = (context = manager) => {

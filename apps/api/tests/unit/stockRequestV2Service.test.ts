@@ -4,7 +4,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const context = (branchId: string, permission = "stock_request.manage.branch"): V2AccessContext => ({
-    accountId: "10", customerId: null, employeeId: "20", grants: [{ roleCode: "BRANCH_MANAGER",
+    accountId: "10", storeId: "1", customerId: null, employeeId: "20", grants: [{ roleCode: "BRANCH_MANAGER",
         scope: { type: "branch", branchId }, permissions: [permission] }],
 });
 
@@ -44,7 +44,7 @@ describe("StockRequestV2Service.list", () => {
             .toEqual({ kind: "forbidden" });
         expect(await service.listPending(context("1", "stock_request.read.branch"), 1, 20))
             .toEqual({ kind: "forbidden" });
-        const admin: V2AccessContext = { accountId: "10", customerId: null, employeeId: null, grants: [{
+        const admin: V2AccessContext = { accountId: "10", storeId: "1", customerId: null, employeeId: null, grants: [{
             roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["stock_request.read.branch"],
         }] };
         expect((await service.listPending(admin, 1, 20)).kind).toBe("requests");

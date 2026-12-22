@@ -10,11 +10,11 @@ import type { CatalogMediaProvider } from "../../src/modules/catalog/application
 import type { CatalogMediaCleanupLog } from "../../src/modules/catalog/application/catalog-media-cleanup-log.js";
 
 const manager: V2AccessContext = {
-    accountId: "1", customerId: null, employeeId: null,
+    accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }],
 };
 const customer: V2AccessContext = {
-    accountId: "3", customerId: "4", employeeId: null, grants: [],
+    accountId: "3", storeId: "1", customerId: "4", employeeId: null, grants: [],
 };
 
 const noopMedia: CatalogMediaProvider = {

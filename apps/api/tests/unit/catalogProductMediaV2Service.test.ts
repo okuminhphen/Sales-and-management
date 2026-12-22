@@ -3,7 +3,7 @@ import { CatalogProductMediaV2Service, type CatalogProductMediaV2Repository } fr
 import type { CatalogMediaProvider, MediaUploadInput } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
-const manager: V2AccessContext = { accountId: "1", customerId: null, employeeId: null,
+const manager: V2AccessContext = { accountId: "1", storeId: "1", customerId: null, employeeId: null,
     grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["catalog.manage.global"] }] };
 const jpeg: MediaUploadInput = { buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]),
     mimetype: "image/jpeg", originalname: "image.jpg" };
