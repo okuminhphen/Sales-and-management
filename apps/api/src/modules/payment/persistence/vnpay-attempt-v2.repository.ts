@@ -3,6 +3,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type Money } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { hasUnresolvedVnPayFailure } from "../application/vnpay-payment-outcome.js";
 import type {
     ReserveVnPayAttempt, VnPayAttemptV2Repository, VnPayAttemptV2Result,
@@ -27,18 +28,19 @@ const serializeCreatedAt = (value: Date | string): Date => {
 export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    reserve(input: ReserveVnPayAttempt): Promise<VnPayAttemptV2Result> {
+    reserve(scope: StoreScope, input: ReserveVnPayAttempt): Promise<VnPayAttemptV2Result> {
         return retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-            this.reserveLocked(input, transaction)));
+            this.reserveLocked(scope, input, transaction)));
     }
 
-    private async reserveLocked(input: ReserveVnPayAttempt, transaction: Transaction): Promise<VnPayAttemptV2Result> {
+    private async reserveLocked(scope: StoreScope, input: ReserveVnPayAttempt,
+        transaction: Transaction): Promise<VnPayAttemptV2Result> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
             `SELECT customer_id AS "customerId", fulfillment_branch_id AS "branchId", channel, status,
                     fulfillment_status AS "fulfillmentStatus", total_amount AS "totalAmount"
-             FROM orders WHERE id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
+             FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [input.orderId, scope.storeId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order || order.customerId === null
             || serializeDatabaseEntityId(order.customerId) !== input.customerId || order.channel !== "online") {
@@ -106,10 +108,10 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         }
         const amount = moneyFromScaled(remaining);
         const id = insertedId(await sql.query(
-            `INSERT INTO payments (order_id, payment_method_id, collected_by_account_id,
+            `INSERT INTO payments (store_id, order_id, payment_method_id, collected_by_account_id,
                 provider, merchant_reference, amount, status, created_at, updated_at)
-             VALUES (?, ?, NULL, 'vnpay', ?, ?, 'pending', statement_timestamp(), statement_timestamp()) RETURNING id`,
-            { replacements: [input.orderId, methodId, merchantReference, amount],
+             VALUES (?, ?, ?, NULL, 'vnpay', ?, ?, 'pending', statement_timestamp(), statement_timestamp()) RETURNING id`,
+            { replacements: [scope.storeId, input.orderId, methodId, merchantReference, amount],
                 transaction, type: QueryTypes.INSERT },
         ));
         const created = (await sql.query<{ createdAt: Date | string }>(

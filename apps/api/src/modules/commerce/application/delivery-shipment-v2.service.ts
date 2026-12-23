@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, serializeMoney, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type PendingDeliveryShipment = {
     orderId: EntityId; provider: string; providerRequestKey: string;
@@ -11,7 +12,7 @@ export type DeliveryShipmentV2Result =
     | { kind: "order_not_found" | "order_not_delivery" | "order_not_pending" | "cod_amount_invalid"
         | "idempotency_conflict" };
 export interface DeliveryShipmentV2Repository {
-    create: (input: PendingDeliveryShipment) => Promise<DeliveryShipmentV2Result>;
+    create: (scope: StoreScope, input: PendingDeliveryShipment) => Promise<DeliveryShipmentV2Result>;
 }
 export type DeliveryShipmentV2CommandResult = DeliveryShipmentV2Result
     | { kind: "invalid_shipment" | "shipment_unavailable" };
@@ -31,7 +32,7 @@ const optionalText = (value: unknown, maximum: number): string | null | undefine
 export class DeliveryShipmentV2Service {
     constructor(private readonly dependencies: { repository: DeliveryShipmentV2Repository }) {}
 
-    async create(input: {
+    async create(scope: StoreScope, input: {
         orderId: unknown; provider: unknown; providerRequestKey: unknown; recipientName: unknown;
         recipientPhone: unknown; shippingAddress: unknown; provinceId: unknown; districtId: unknown;
         wardCode: unknown; codAmount: unknown;
@@ -57,7 +58,7 @@ export class DeliveryShipmentV2Service {
             return { kind: "invalid_shipment" };
         }
         try {
-            return await this.dependencies.repository.create({ orderId, provider, providerRequestKey,
+            return await this.dependencies.repository.create(scope, { orderId, provider, providerRequestKey,
                 recipientName, recipientPhone, shippingAddress, provinceId, districtId, wardCode, codAmount });
         } catch (error) { reportDependencyFailure("commerce.delivery-shipment", error); return { kind: "shipment_unavailable" }; }
     }

@@ -1,6 +1,6 @@
 # Spec: Tồn kho và điều chuyển
 
-Cập nhật: 2026-12-17 · Trạng thái: Đã triển khai · PRD: A-08…A-10
+Cập nhật: 2026-12-22 · Trạng thái: Đã triển khai · PRD: A-08…A-10
 Code: `modules/inventory-transfer`, worker `workers/` (reservation expiry), web `InventoryPage`, `StockRequest*Page`, `TransferReceiptPage`
 
 ## 1. Mục tiêu
@@ -31,6 +31,8 @@ và có dấu vết.
 - **BR-6** Worker expiry chạy riêng (`V2_INVENTORY_RESERVATION_EXPIRY_ENABLED=true`), nhả
   reservation đơn hàng quá hạn.
 - **BR-7** Khóa hàng theo thứ tự cố định (inventory id tăng dần) để tránh deadlock.
+- **BR-8** Nhập lại hàng trả chỉ áp dụng cho phiếu trả đã kiểm của shop, cộng tồn tại điểm nhận. Khóa thao tác tính
+  trong từng shop. Repository đã có nhưng chưa có route gọi tới.
 
 ## 4. API
 

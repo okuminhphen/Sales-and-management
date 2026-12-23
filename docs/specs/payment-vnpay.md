@@ -1,6 +1,6 @@
 # Spec: Thanh toán VNPay
 
-Cập nhật: 2026-12-17 · Trạng thái: Đã triển khai · PRD: C-12, C-13
+Cập nhật: 2026-12-22 · Trạng thái: Đã triển khai · PRD: C-12, C-13
 Code: `modules/payment`, `infrastructure/payment/vnpay-gateway-v2.ts`, web `PaymentPage`, `PaymentStatusPage`
 
 ## 1. Mục tiêu
@@ -29,6 +29,10 @@ Web ◀─Socket.IO joinPayment/payment status── API
 - **BR-6** Phương thức: `VNPAY`, `COD`, `CASH` (tham chiếu lịch sử). `GET /payment-capabilities`
   cho web biết phương thức nào bật.
 - **BR-7** Production bắt buộc `VNP_TMN_CODE`, `VNP_HASH_SECRET`, URL thanh toán HTTPS.
+- **BR-8** Khoản thanh toán thuộc shop của đơn. Mở thanh toán và đọc trạng thái chỉ áp dụng cho đơn của shop trong
+  access context. IPN dùng chung một địa chỉ, shop lấy từ khoản có mã trong `vnp_TxnRef` đã ký. Trùng sự kiện và trùng
+  mã giao dịch tính trong từng shop. IPN vẫn ghi nhận tiền khi shop đang tạm ngưng.
+- **BR-9** Mọi shop còn dùng chung một tài khoản VNPay. Tài khoản riêng thuộc [T31](../platform/todo.md).
 
 ## 4. API
 
@@ -41,3 +45,5 @@ Web ◀─Socket.IO joinPayment/payment status── API
 - Given IPN thành công gửi 2 lần, then payment `completed` một lần, lần hai `replayed`.
 - Given người dùng đóng tab sau khi trả tiền, then IPN vẫn hoàn tất đơn.
 - Given URL quá 15 phút, then không tạo được giao dịch hợp lệ và giữ hàng được nhả.
+- Given cùng mã giao dịch ở hai shop, when IPN của cả hai tới, then mỗi shop ghi nhận đúng khoản của mình.
+- Given chủ shop A, when hỏi trạng thái thanh toán đơn của shop B, then nhận kết quả như đơn không tồn tại.

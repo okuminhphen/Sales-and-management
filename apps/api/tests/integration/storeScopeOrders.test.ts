@@ -9,13 +9,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
-import { CatalogCategoryCommandV2Service } from "../../src/modules/catalog/application/catalog-category-command-v2.service.js";
-import { CatalogProductCommandV2Service } from "../../src/modules/catalog/application/catalog-product-command-v2.service.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
-import { CatalogVariantCommandV2Service } from "../../src/modules/catalog/application/catalog-variant-command-v2.service.js";
-import { SequelizeCatalogCategoryCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-category-command-v2.repository.js";
-import { SequelizeCatalogProductCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-product-command-v2.repository.js";
-import { SequelizeCatalogVariantCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-variant-command-v2.repository.js";
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { CartQueryV2Service } from "../../src/modules/commerce/application/cart-query-v2.service.js";
 import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
@@ -37,22 +31,18 @@ import { SequelizeVoucherTransitionV2Repository } from "../../src/modules/commer
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { AccountPasswordV2Service } from "../../src/modules/identity-access/application/account-password-v2.service.js";
 import type { BackofficeAuthV2Service } from "../../src/modules/identity-access/application/backoffice-auth-v2.service.js";
-import { BranchV2Service } from "../../src/modules/identity-access/application/branch-v2.service.js";
 import { CustomerAuthV2Service } from "../../src/modules/identity-access/application/customer-auth-v2.service.js";
 import { CustomerProfileV2Service } from "../../src/modules/identity-access/application/customer-profile-v2.service.js";
 import { createIdentityV2Routes } from "../../src/modules/identity-access/interfaces/http/identity-v2.routes.js";
-import { SequelizeBranchV2Repository } from "../../src/modules/identity-access/persistence/branch-v2.repository.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 import { SequelizeCustomerProfileV2Repository } from "../../src/modules/identity-access/persistence/customer-profile-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
-import { InventoryAdjustmentV2Service } from "../../src/modules/inventory-transfer/application/inventory-adjustment-v2.service.js";
 import { InventoryBalanceV2Service } from "../../src/modules/inventory-transfer/application/inventory-balance-v2.service.js";
 import { InventoryReservationConfirmationV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-confirmation-v2.service.js";
 import { InventoryReservationConsumeV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-consume-v2.service.js";
 import { InventoryReservationExpiryV2Worker } from "../../src/modules/inventory-transfer/application/inventory-reservation-expiry-v2.worker.js";
 import { InventoryReservationReleaseV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-release-v2.service.js";
 import { InventoryReservationV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-v2.service.js";
-import { SequelizeInventoryAdjustmentV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-adjustment-v2.repository.js";
 import { SequelizeInventoryBalanceV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-balance-v2.repository.js";
 import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
@@ -61,9 +51,8 @@ import { createIdentityV2Router } from "../../src/routes/identity-v2.js";
 import { createOrderV2Router } from "../../src/routes/order-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
-import { openTestShop } from "./support/testShop.js";
+import { joinTestShop, need, openTestBuyer, openTestShop, stockTestShop, testPhone as phone, type StockedShop as Shop } from "./support/testShop.js";
 
-type Shop = { outlet: string; product: string; variant: string };
 type Order = { id: string; item: string; hold: string };
 const tables = ["customers", "carts", "cart_items", "vouchers", "voucher_redemptions", "orders", "order_items",
     "order_status_history", "payments", "inventories", "inventory_reservations", "inventory_movements", "outbox_events"];
@@ -86,9 +75,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
     let inA: Shop, inB: Shop;
 
     let contexts: SequelizeV2AccessContextRepository;
-    let branches: BranchV2Service, adjust: InventoryAdjustmentV2Service, balances: InventoryBalanceV2Service;
-    let editCategory: CatalogCategoryCommandV2Service;
-    let editProduct: CatalogProductCommandV2Service, editVariant: CatalogVariantCommandV2Service;
+    let balances: InventoryBalanceV2Service;
     let cart: CartMutationV2Service, carts: CartQueryV2Service, variants: SequelizeCartVariantV2Resolver;
     let vouchers: VoucherDirectoryV2Service, checkout: OrderCheckoutV2Service, orders: OrderQueryV2Service;
     let confirmation: OrderConfirmationV2Service, cancellation: OrderCancellationV2Service;
@@ -103,11 +90,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         `SELECT COUNT(*) AS n FROM ${table} WHERE store_id = ?`, [storeId]))[0]!.n);
     const snapshot = (storeId: string) => Promise.all(tables.map((table) =>
         rows(`SELECT * FROM ${table} WHERE store_id = ? ORDER BY id`, [storeId])));
-    const need = <T extends object, K extends string>(result: T, key: K): string => {
-        if (!(key in result)) throw new Error(`Fixture failed: ${JSON.stringify(result)}`);
-        return String(result[key as unknown as keyof T]);
-    };
-    const phone = () => `09${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
     /** The same voucher code, SKU and checkout key in every shop, at different prices and discounts. */
     const suffix = randomUUID().slice(0, 8).toUpperCase();
@@ -119,20 +101,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         [storeId, voucherCode, percent]);
     const fill = async (owner: V2AccessContext, price: string, percent: number): Promise<Shop> => {
-        const created = await branches.create(owner, { code: `QUAY-${suffix}`, name: "Quầy", address: "1 Lê Lợi", type: "branch" });
-        const outlet = need((created as { branch?: object }).branch ?? created, "id");
-        const categoryId = need(await editCategory.create(owner, { name: "Ghế" }), "id");
-        const product = need(await editProduct.create(owner, { name: "Ghế", price, categoryId, status: "active" }), "id");
-        const variant = need(await editVariant.create(owner, product, { sizeId: size, sku: `GHE-${suffix}` }), "id");
-        expect(await adjust.adjust(owner, { branchId: outlet, variantId: variant, quantityDelta: 100,
-            reason: "opening", idempotencyKey: `opening-${suffix}` })).toMatchObject(kind("adjusted"));
+        const shop = await stockTestShop(persistence, owner, { size, price, suffix });
         await addVoucher(owner.storeId, code, percent);
-        return { outlet, product, variant };
-    };
-    const joinAsCustomer = async (accountId: string, storeId: string, phoneNumber: string) => {
-        await run(`INSERT INTO customers (store_id, account_id, full_name, phone, status, loyalty_points, created_at, updated_at)
-            VALUES (?, ?, 'Lan', ?, 'active', 0, statement_timestamp(), statement_timestamp())`, [storeId, accountId, phoneNumber]);
-        return (await contexts.findActiveByAccountId(accountId, storeId))!;
+        return shop;
     };
     const buy = (buyer: V2AccessContext, shop: Shop, checkoutKey: string, over: Partial<OnlinePickupCheckoutInput> = {}) =>
         checkout.checkoutOnlinePickup(buyer, { checkoutKey, branchId: shop.outlet, items: [{ variantId: shop.variant, quantity: 1 }],
@@ -170,12 +141,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         paymentMethod = (await rows<{ id: string }>(`INSERT INTO payment_methods (code, name, created_at, updated_at)
             VALUES (?, 'Test', statement_timestamp(), statement_timestamp()) RETURNING id`, [`SCOPE-${suffix}`]))[0]!.id;
 
-        branches = new BranchV2Service({ repository: new SequelizeBranchV2Repository(persistence) });
-        adjust = new InventoryAdjustmentV2Service({ repository: new SequelizeInventoryAdjustmentV2Repository(persistence) });
         balances = new InventoryBalanceV2Service({ repository: new SequelizeInventoryBalanceV2Repository(persistence) });
-        editCategory = new CatalogCategoryCommandV2Service({ repository: new SequelizeCatalogCategoryCommandV2Repository(persistence) });
-        editProduct = new CatalogProductCommandV2Service({ repository: new SequelizeCatalogProductCommandV2Repository(persistence) });
-        editVariant = new CatalogVariantCommandV2Service({ repository: new SequelizeCatalogVariantCommandV2Repository(persistence) });
         cart = new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) });
         carts = new CartQueryV2Service({ repository: new SequelizeCartQueryV2Repository(persistence) });
         variants = new SequelizeCartVariantV2Resolver(persistence);
@@ -202,14 +168,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         b = await openTestShop(persistence);
         inA = await fill(a, "100.0000", 10);
         inB = await fill(b, "200.0000", 20);
-        lan = (await rows<{ id: string }>(`INSERT INTO accounts (email, password_hash, status, email_verified_at, created_at, updated_at)
-            VALUES (?, 'h:lan-password', 'active', statement_timestamp(), statement_timestamp(), statement_timestamp()) RETURNING id`,
-            [`${randomUUID()}@example.test`]))[0]!.id;
-        await run(`INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, assigned_at)
-            SELECT ?, id, 'global', 'GLOBAL', statement_timestamp() FROM roles WHERE code = 'CUSTOMER'`, [lan]);
+        lan = await openTestBuyer(persistence, "h:lan-password");
         lanPhones = { a: phone(), b: phone() };
-        lanInA = await joinAsCustomer(lan, a.storeId, lanPhones.a);
-        lanInB = await joinAsCustomer(lan, b.storeId, lanPhones.b);
+        lanInA = await joinTestShop(persistence, lan, a.storeId, lanPhones.a);
+        lanInB = await joinTestShop(persistence, lan, b.storeId, lanPhones.b);
     }, 30_000);
     afterAll(async () => db?.close());
 

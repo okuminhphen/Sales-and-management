@@ -81,11 +81,15 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
 8. Hàm repository trên dữ liệu của shop nhận `StoreScope` làm tham số đầu và lọc theo `storeId` ở mọi lệnh
    đọc, đếm, khóa, ghi và outbox. Service truyền thẳng access context. Route công khai không có shop trong đường
    dẫn dùng `createLegacyStoreScope`. Dữ liệu của shop khác trả như không tồn tại. Đã theo quy tắc này: `catalog`,
-   chi nhánh, nhân viên, tồn kho, yêu cầu hàng, chuyển kho, khách hàng, giỏ, voucher, đơn và giữ hàng cho đơn.
+   chi nhánh, nhân viên, tồn kho, yêu cầu hàng, chuyển kho, khách hàng, giỏ, voucher, đơn, giữ hàng cho đơn,
+   thanh toán, nhập lại hàng trả và phiếu giao.
    Phần còn lại theo [T07](../platform/todo.md).
 9. Chỉ câu đầu tiên tìm theo ID, mã nghiệp vụ hoặc khóa chống trùng do người gọi đưa vào mới cần lọc shop. Các câu
    sau đi theo khóa ngoại ghép `(store_id, id)` từ bản ghi đó. Lý do ở [research R2](../../specs/001-store-scope-orders/research.md).
 10. Worker quét mọi shop, nhưng mỗi lượt xử lý mang theo shop của bản ghi và chạy trong phạm vi shop đó.
+11. Callback của nhà cung cấp không nêu shop. Repository tìm bản ghi theo mã tham chiếu đã xác thực chữ ký rồi dùng
+    shop của bản ghi đó, không nhận shop từ URL hay nội dung. Mã gửi ra ngoài (mã khoản VNPay, mã yêu cầu gửi hãng
+    vận chuyển) duy nhất trên mọi shop. Lý do ở [research T07d](../../specs/002-store-scope-payments/research.md).
 
 ## Nợ kỹ thuật backend
 

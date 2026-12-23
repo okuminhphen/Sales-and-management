@@ -3,6 +3,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     DeliveryShipmentV2Repository, DeliveryShipmentV2Result, PendingDeliveryShipment,
 } from "../application/delivery-shipment-v2.service.js";
@@ -26,9 +27,9 @@ const isSameShipment = (row: ShipmentRow, input: PendingDeliveryShipment): boole
 export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2Repository {
     constructor(private readonly persistence: V2Persistence, private readonly transaction?: Transaction) {}
 
-    async create(input: PendingDeliveryShipment): Promise<DeliveryShipmentV2Result> {
+    async create(scope: StoreScope, input: PendingDeliveryShipment): Promise<DeliveryShipmentV2Result> {
         try {
-            const work = (transaction: Transaction) => this.createLocked(input, transaction);
+            const work = (transaction: Transaction) => this.createLocked(scope, input, transaction);
             return this.transaction ? await work(this.transaction)
                 : await retryV2Transaction(() => this.persistence.inTransaction(work));
         } catch (error) {
@@ -39,12 +40,13 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
         }
     }
 
-    private async createLocked(input: PendingDeliveryShipment, transaction: Transaction): Promise<DeliveryShipmentV2Result> {
+    private async createLocked(scope: StoreScope, input: PendingDeliveryShipment,
+        transaction: Transaction): Promise<DeliveryShipmentV2Result> {
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
             `SELECT id, fulfillment_type AS "fulfillmentType", status, fulfillment_status AS "fulfillmentStatus",
-                    total_amount AS "totalAmount" FROM orders WHERE id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
+                    total_amount AS "totalAmount" FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
+            { replacements: [input.orderId, scope.storeId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order) return { kind: "order_not_found" };
         if (order.fulfillmentType !== "delivery") return { kind: "order_not_delivery" };
@@ -66,17 +68,18 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
                     status: "pending", codAmount: input.codAmount }
                 : { kind: "idempotency_conflict" };
         }
+        // The carrier receives this key without a shop, so it is unique across all shops.
         const keyOwner = (await sql.query<{ orderId: unknown }>(
             "SELECT order_id AS \"orderId\" FROM shipments WHERE provider_request_key = ? FOR UPDATE",
             { replacements: [input.providerRequestKey], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (keyOwner) return { kind: "idempotency_conflict" };
         const id = insertedId(await sql.query(
-            `INSERT INTO shipments (order_id, provider, provider_request_key, provider_order_id, tracking_number,
+            `INSERT INTO shipments (store_id, order_id, provider, provider_request_key, provider_order_id, tracking_number,
                 recipient_name, recipient_phone, shipping_address, province_id, district_id, ward_code,
                 status, carrier_fee, cod_amount, created_at, updated_at)
-             VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, statement_timestamp(), statement_timestamp()) RETURNING id`,
-            { replacements: [input.orderId, input.provider, input.providerRequestKey, input.recipientName,
+             VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, statement_timestamp(), statement_timestamp()) RETURNING id`,
+            { replacements: [scope.storeId, input.orderId, input.provider, input.providerRequestKey, input.recipientName,
                 input.recipientPhone, input.shippingAddress, input.provinceId, input.districtId,
                 input.wardCode, input.codAmount], transaction, type: QueryTypes.INSERT },
         ));

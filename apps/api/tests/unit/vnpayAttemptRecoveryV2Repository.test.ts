@@ -3,6 +3,7 @@ import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
+const scope = { storeId: "1" };
 const createdAt = new Date("2026-10-23T00:00:00Z");
 const input = { orderId: serializeEntityId("9"), customerId: serializeEntityId("10"), requestKey: "old-key" };
 const payment = { id: "42", methodId: "1", provider: "vnpay", merchantReference: "vnpay:9:old-key",
@@ -34,13 +35,13 @@ const setup = (options: { payments?: typeof payment[]; refunds?: { status: strin
 describe("payment recovery under order/payment locks", () => {
     it("preserves existing pending identity, even when the method is disabled", async () => {
         const { repository, statements } = setup({ payments: [payment], activeMethod: false });
-        expect(await repository.reserve(input)).toMatchObject({ kind: "replayed", paymentId: "42", status: "pending" });
+        expect(await repository.reserve(scope, input)).toMatchObject({ kind: "replayed", paymentId: "42", status: "pending" });
         expect(statements.some(sql => sql.includes("INSERT"))).toBe(false);
     });
 
     it("retries a definitive failure with a new key only after validating current stock holds", async () => {
         const { repository, statements } = setup({ payments: [{ ...payment, status: "failed" }] });
-        expect(await repository.reserve({ ...input, requestKey: "new-key" }))
+        expect(await repository.reserve(scope, { ...input, requestKey: "new-key" }))
             .toMatchObject({ kind: "created", paymentId: "99", amount: "100000.0000" });
         const orderIndex = statements.findIndex(sql => sql.includes("FROM orders") && sql.includes("FOR UPDATE"));
         const paymentIndex = statements.findIndex(sql => sql.includes("FROM payments WHERE order_id") && sql.includes("FOR UPDATE"));
@@ -54,13 +55,13 @@ describe("payment recovery under order/payment locks", () => {
 
     it.each(["expired", "missing"] as const)("does not retry a failed attempt with %s stock holds", async hold => {
         const { repository, statements } = setup({ payments: [{ ...payment, status: "failed" }], hold });
-        expect(await repository.reserve({ ...input, requestKey: "new-key" })).toEqual({ kind: "order_not_payable" });
+        expect(await repository.reserve(scope, { ...input, requestKey: "new-key" })).toEqual({ kind: "order_not_payable" });
         expect(statements.some(sql => sql.includes("INSERT"))).toBe(false);
     });
 
     it("blocks another key while any partial pending allocation is unresolved", async () => {
         const { repository, statements } = setup({ payments: [{ ...payment, amount: "40000.0000" }] });
-        expect(await repository.reserve({ ...input, requestKey: "new-key" })).toEqual({ kind: "payment_in_progress" });
+        expect(await repository.reserve(scope, { ...input, requestKey: "new-key" })).toEqual({ kind: "payment_in_progress" });
         expect(statements.some(sql => sql.includes("INSERT"))).toBe(false);
     });
 
@@ -70,26 +71,26 @@ describe("payment recovery under order/payment locks", () => {
         [{ ...payment, amount: "80000.0000" }],
     ].map(payments => ({ payments })))("does not re-sign a pending attempt that no longer matches the payable balance", async ({ payments }) => {
         const { repository, statements } = setup({ payments });
-        expect(await repository.reserve(input)).toEqual({ kind: "payment_in_progress" });
+        expect(await repository.reserve(scope, input)).toEqual({ kind: "payment_in_progress" });
         expect(statements.some(sql => sql.includes("INSERT"))).toBe(false);
     });
 
     it.each(["pending", "processing", "completed"])("prevents recovery from collecting again during a %s refund", async status => {
         const { repository, statements } = setup({ payments: [{ ...payment, status: "completed", amount: "40000.0000" }], refunds: [{ status }] });
-        expect(await repository.reserve({ ...input, requestKey: "new-key" }))
+        expect(await repository.reserve(scope, { ...input, requestKey: "new-key" }))
             .toEqual({ kind: status === "completed" ? "order_not_payable" : "payment_in_progress" });
         expect(statements.some(sql => sql.includes("INSERT"))).toBe(false);
     });
 
     it("never creates a provider payment for an order covered by a full discount", async () => {
         const { repository, statements } = setup({ total: "0.0000" });
-        expect(await repository.reserve(input)).toEqual({ kind: "order_not_payable" });
+        expect(await repository.reserve(scope, input)).toEqual({ kind: "order_not_payable" });
         expect(statements.some(sql => sql.includes("INSERT"))).toBe(false);
     });
 
     it("checks ownership before returning an existing recovery attempt", async () => {
         const { repository, statements } = setup({ customerId: "999", payments: [payment] });
-        expect(await repository.reserve(input)).toEqual({ kind: "forbidden" });
+        expect(await repository.reserve(scope, input)).toEqual({ kind: "forbidden" });
         expect(statements).toHaveLength(1);
     });
 });
