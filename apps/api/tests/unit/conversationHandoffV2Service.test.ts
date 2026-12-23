@@ -35,7 +35,7 @@ describe("ConversationHandoffV2Service", () => {
         await expect(service.requestHumanOwn(customerContext, {
             conversationId: "9007199254740995", commandKey: "handoff-1", expectedVersion: "0001",
         })).resolves.toEqual({ kind: "handoff_requested", handoff, replayed: false });
-        expect(store.requestCustomerHandoff).toHaveBeenCalledWith({
+        expect(store.requestCustomerHandoff).toHaveBeenCalledWith(customerContext, {
             accountId: serializeEntityId(customerContext.accountId),
             customerId: serializeEntityId(customerContext.customerId!),
             conversationId: serializeEntityId("9007199254740995"),

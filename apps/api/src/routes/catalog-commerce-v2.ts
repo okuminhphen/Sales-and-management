@@ -37,16 +37,17 @@ export const createCatalogCommerceV2Router = (dependencies: {
     const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
     const bannerMedia = createCatalogBannerMediaV2(persistence, dependencies);
     const banners = new SequelizeCatalogBannerV2Repository(persistence);
+    const store = createLegacyStoreScope(persistence);
     const router = Router();
     router.use(createOwnReviewV2Router({ auth, audit, service: new OwnReviewV2Service(new SequelizeOwnReviewV2Repository(persistence)) }));
-    router.use(createBannerV2Router({ auth, audit, store: createLegacyStoreScope(persistence), command: bannerMedia.command,
+    router.use(createBannerV2Router({ auth, audit, store, command: bannerMedia.command,
         query: new CatalogBannerQueryV2Service({ repository: banners }),
         adminQuery: new CatalogBannerAdminQueryV2Service({ repository: banners }) }));
     router.use(createCartV2Router({ auth, audit,
         query: new CartQueryV2Service({ repository: new SequelizeCartQueryV2Repository(persistence) }),
         mutation: new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) }),
         variants: new SequelizeCartVariantV2Resolver(persistence) }));
-    router.use(createReviewV2Router({ auth, audit,
+    router.use(createReviewV2Router({ auth, audit, store,
         command: new ReviewCommandV2Service({ repository: new SequelizeReviewCommandV2Repository(persistence) }),
         query: new ReviewQueryV2Service({ repository: new SequelizeReviewQueryV2Repository(persistence) }) }));
     return router;

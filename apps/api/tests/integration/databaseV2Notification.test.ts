@@ -14,6 +14,9 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
@@ -78,14 +81,14 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
 
     it("returns only an active account's newest-first page with a stable cursor", async () => {
         const repository = new SequelizeNotificationV2Repository(createSalesV2Persistence(db));
-        const tieFirst = await repository.listOwn({
+        const tieFirst = await repository.listOwn(happyshop, {
             accountId: serializeEntityId(accountA), beforeCreatedAt: null, beforeId: null, limit: 1,
         });
         if (tieFirst.kind !== "notifications" || !tieFirst.page.nextCursor) {
             throw new Error("Expected a cursor for the timestamp tie.");
         }
         expect(tieFirst.page.notifications.map(({ id }) => id)).toEqual([notificationA3]);
-        const tieSecond = await repository.listOwn({
+        const tieSecond = await repository.listOwn(happyshop, {
             accountId: serializeEntityId(accountA),
             beforeCreatedAt: tieFirst.page.nextCursor.beforeCreatedAt,
             beforeId: tieFirst.page.nextCursor.beforeId,
@@ -93,7 +96,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
         });
         expect(tieSecond).toMatchObject({ kind: "notifications", page: { notifications: [{ id: notificationA2 }] } });
 
-        const first = await repository.listOwn({
+        const first = await repository.listOwn(happyshop, {
             accountId: serializeEntityId(accountA), beforeCreatedAt: null, beforeId: null, limit: 2,
         });
         expect(first.kind).toBe("notifications");
@@ -109,7 +112,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
             beforeId: notificationA2,
         });
 
-        const second = await repository.listOwn({
+        const second = await repository.listOwn(happyshop, {
             accountId: serializeEntityId(accountA),
             beforeCreatedAt: first.page.nextCursor?.beforeCreatedAt ?? null,
             beforeId: first.page.nextCursor?.beforeId ?? null,
@@ -119,7 +122,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
         if (second.kind !== "notifications") throw new Error("Expected the final notification page.");
         expect(second.page.notifications.map(({ id }) => id)).toEqual([notificationA1]);
 
-        const other = await repository.listOwn({
+        const other = await repository.listOwn(happyshop, {
             accountId: serializeEntityId(accountB), beforeCreatedAt: null, beforeId: null, limit: 10,
         });
         expect(other).toMatchObject({ kind: "notifications", page: { notifications: [{ id: notificationB }] } });
@@ -163,21 +166,21 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
         const repository = new SequelizeNotificationV2Repository(createSalesV2Persistence(db));
         const owner = { accountId: serializeEntityId(accountA) };
 
-        await expect(repository.countUnreadOwn(owner)).resolves.toEqual({ kind: "unread_count", count: 3 });
-        await expect(repository.markOwnRead({ ...owner, notificationId: serializeEntityId(notificationA3) }))
+        await expect(repository.countUnreadOwn(happyshop, owner)).resolves.toEqual({ kind: "unread_count", count: 3 });
+        await expect(repository.markOwnRead(happyshop, { ...owner, notificationId: serializeEntityId(notificationA3) }))
             .resolves.toEqual({ kind: "marked" });
-        await expect(repository.markOwnRead({ ...owner, notificationId: serializeEntityId(notificationA3) }))
+        await expect(repository.markOwnRead(happyshop, { ...owner, notificationId: serializeEntityId(notificationA3) }))
             .resolves.toEqual({ kind: "already_read" });
-        await expect(repository.countUnreadOwn(owner)).resolves.toEqual({ kind: "unread_count", count: 2 });
-        await expect(repository.markOwnRead({
+        await expect(repository.countUnreadOwn(happyshop, owner)).resolves.toEqual({ kind: "unread_count", count: 2 });
+        await expect(repository.markOwnRead(happyshop, {
             accountId: serializeEntityId(accountB), notificationId: serializeEntityId(notificationA2),
         })).resolves.toEqual({ kind: "notification_not_found" });
 
         await db.query("UPDATE accounts SET status = 'inactive' WHERE id = ?", { replacements: [accountA] });
-        await expect(repository.listOwn({ ...owner, beforeCreatedAt: null, beforeId: null, limit: 10 }))
+        await expect(repository.listOwn(happyshop, { ...owner, beforeCreatedAt: null, beforeId: null, limit: 10 }))
             .resolves.toEqual({ kind: "notifications", page: { notifications: [], nextCursor: null } });
-        await expect(repository.countUnreadOwn(owner)).resolves.toEqual({ kind: "unread_count", count: 0 });
-        await expect(repository.markOwnRead({ ...owner, notificationId: serializeEntityId(notificationA2) }))
+        await expect(repository.countUnreadOwn(happyshop, owner)).resolves.toEqual({ kind: "unread_count", count: 0 });
+        await expect(repository.markOwnRead(happyshop, { ...owner, notificationId: serializeEntityId(notificationA2) }))
             .resolves.toEqual({ kind: "notification_not_found" });
     });
 });

@@ -16,6 +16,9 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
@@ -64,7 +67,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
         ({ accountId: accountA, customerId: customerA } = await createCustomer("a"));
         ({ accountId: accountB, customerId: customerB } = await createCustomer("b"));
         const persistence = createSalesV2Persistence(db);
-        const opened = await new SequelizeConversationOpenV2Repository(persistence).openOrGetActive({
+        const opened = await new SequelizeConversationOpenV2Repository(persistence).openOrGetActive(happyshop, {
             accountId: serializeEntityId(accountA), customerId: serializeEntityId(customerA),
         });
         if (opened.kind !== "conversation") throw new Error("Conversation fixture was not created.");
@@ -79,7 +82,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
             accountId: serializeEntityId(accountA), customerId: serializeEntityId(customerA),
             conversationId: serializeEntityId(conversationId),
         };
-        const uniqueWrites = await Promise.all(Array.from({ length: 8 }, (_, index) => repository.sendCustomerMessage({
+        const uniqueWrites = await Promise.all(Array.from({ length: 8 }, (_, index) => repository.sendCustomerMessage(happyshop, {
             ...owner, dedupKey: `concurrent-${index}`, content: `Nội dung ${index}`,
         })));
         expect(uniqueWrites.every((outcome) => outcome.kind === "message" && !outcome.replayed)).toBe(true);
@@ -90,7 +93,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
         expect(uniqueMessages.map(({ message }) => Number(message.seq)).sort((left, right) => left - right))
             .toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
 
-        const retries = await Promise.all(Array.from({ length: 5 }, () => repository.sendCustomerMessage({
+        const retries = await Promise.all(Array.from({ length: 5 }, () => repository.sendCustomerMessage(happyshop, {
             ...owner, dedupKey: "retry-key", content: "Gửi lại an toàn",
         })));
         expect(retries.every((outcome) => outcome.kind === "message")).toBe(true);
@@ -100,7 +103,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
         expect(new Set(replayed.map(({ message }) => message.id))).toHaveLength(1);
         expect(replayed.filter(({ replayed: wasReplayed }) => !wasReplayed)).toHaveLength(1);
         expect(replayed.filter(({ replayed: wasReplayed }) => wasReplayed)).toHaveLength(4);
-        await expect(repository.sendCustomerMessage({
+        await expect(repository.sendCustomerMessage(happyshop, {
             ...owner, dedupKey: "retry-key", content: "Nội dung đã bị thay đổi",
         })).resolves.toEqual({ kind: "deduplication_conflict" });
 
@@ -121,11 +124,11 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
             accountId: serializeEntityId(accountA), customerId: serializeEntityId(customerA),
             conversationId: serializeEntityId(conversationId),
         };
-        const latest = await repository.listCustomerMessages({ ...owner, beforeSeq: null, limit: 3 });
+        const latest = await repository.listCustomerMessages(happyshop, { ...owner, beforeSeq: null, limit: 3 });
         expect(latest).toMatchObject({ kind: "messages", page: { nextBeforeSeq: "7" } });
         if (latest.kind !== "messages") throw new Error("Expected owned message page.");
         expect(latest.page.messages.map(({ seq }) => seq)).toEqual(["7", "8", "9"]);
-        const previous = await repository.listCustomerMessages({ ...owner, beforeSeq: serializeEntityId("7"), limit: 3 });
+        const previous = await repository.listCustomerMessages(happyshop, { ...owner, beforeSeq: serializeEntityId("7"), limit: 3 });
         expect(previous).toMatchObject({ kind: "messages", page: { nextBeforeSeq: "4" } });
         if (previous.kind !== "messages") throw new Error("Expected previous message page.");
         expect(previous.page.messages.map(({ seq }) => seq)).toEqual(["4", "5", "6"]);
@@ -134,8 +137,8 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
             accountId: serializeEntityId(accountB), customerId: serializeEntityId(customerB),
             conversationId: serializeEntityId(conversationId), beforeSeq: null, limit: 3,
         };
-        await expect(repository.listCustomerMessages(other)).resolves.toEqual({ kind: "conversation_not_found" });
-        await expect(repository.sendCustomerMessage({
+        await expect(repository.listCustomerMessages(happyshop, other)).resolves.toEqual({ kind: "conversation_not_found" });
+        await expect(repository.sendCustomerMessage(happyshop, {
             ...other, dedupKey: "customer-b-attempt", content: "Không được phép",
         })).resolves.toEqual({ kind: "conversation_not_found" });
     });

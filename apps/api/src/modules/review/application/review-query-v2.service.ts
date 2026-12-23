@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type ReviewView = {
     id: EntityId;
@@ -18,7 +19,7 @@ export type ReviewPage = {
     totalPages: number;
 };
 export interface ReviewQueryV2Repository {
-    listByProductId: (productId: EntityId, query: ReviewListQuery) => Promise<ReviewPage>;
+    listByProductId: (scope: StoreScope, productId: EntityId, query: ReviewListQuery) => Promise<ReviewPage>;
 }
 export type ReviewQueryResult =
     | { kind: "reviews"; page: ReviewPage }
@@ -29,7 +30,8 @@ export type ReviewQueryResult =
 export class ReviewQueryV2Service {
     constructor(private readonly dependencies: { repository: ReviewQueryV2Repository }) {}
 
-    async listByProductId(productIdInput: unknown, input?: ReviewListInput): Promise<ReviewQueryResult> {
+    async listByProductId(scope: StoreScope, productIdInput: unknown,
+        input?: ReviewListInput): Promise<ReviewQueryResult> {
         let productId: EntityId;
         try {
             productId = serializeEntityId(productIdInput);
@@ -47,7 +49,7 @@ export class ReviewQueryV2Service {
         try {
             return {
                 kind: "reviews",
-                page: await this.dependencies.repository.listByProductId(productId, { page, limit }),
+                page: await this.dependencies.repository.listByProductId(scope, productId, { page, limit }),
             };
         } catch (error) { reportDependencyFailure("review.review-query", error);
             return { kind: "reviews_unavailable" };

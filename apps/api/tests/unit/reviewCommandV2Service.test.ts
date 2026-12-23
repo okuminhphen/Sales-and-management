@@ -13,7 +13,7 @@ describe("ReviewCommandV2Service", () => {
         const forgedInput = { productId: "0007", rating: 5, comment: "  Hàng tốt  ", customerId: "999" };
         await expect(service.create(customer, forgedInput))
             .resolves.toEqual({ kind: "created", reviewId: "9" });
-        expect(create).toHaveBeenCalledWith("42", "7", 5, "Hàng tốt");
+        expect(create).toHaveBeenCalledWith(customer, "42", "7", 5, "Hàng tốt");
     });
 
     it("rejects missing customer, invalid ID, rating and comment before persistence", async () => {

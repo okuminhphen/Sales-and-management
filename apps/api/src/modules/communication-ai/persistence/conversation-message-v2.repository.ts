@@ -6,6 +6,7 @@ import {
     serializeDatabaseEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     ConversationMessageV2Repository,
     CustomerMessageHistoryOutcome,
@@ -84,20 +85,20 @@ const requestHash = (input: CustomerConversationInput & { content: string }): st
 export class SequelizeConversationMessageV2Repository implements ConversationMessageV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async sendCustomerMessage(input: CustomerConversationInput & {
+    async sendCustomerMessage(scope: StoreScope, input: CustomerConversationInput & {
         dedupKey: string;
         content: string;
     }): Promise<CustomerMessageWriteOutcome> {
         return retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-            this.sendCustomerMessageLocked(input, transaction),
+            this.sendCustomerMessageLocked(scope, input, transaction),
         ));
     }
 
-    async listCustomerMessages(input: CustomerConversationInput & {
+    async listCustomerMessages(scope: StoreScope, input: CustomerConversationInput & {
         beforeSeq: EntityId | null;
         limit: number;
     }): Promise<CustomerMessageHistoryOutcome> {
-        const conversation = await this.findOwnedConversation(input);
+        const conversation = await this.findOwnedConversation(scope, input);
         if (!conversation) return { kind: "conversation_not_found" };
         const rows = await this.persistence.sequelize.query<MessageRow>(
             `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
@@ -119,10 +120,11 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
     }
 
     private async sendCustomerMessageLocked(
+        scope: StoreScope,
         input: CustomerConversationInput & { dedupKey: string; content: string },
         transaction: Transaction,
     ): Promise<CustomerMessageWriteOutcome> {
-        const conversation = await this.findOwnedConversation(input, transaction, true);
+        const conversation = await this.findOwnedConversation(scope, input, transaction, true);
         if (!conversation) return { kind: "conversation_not_found" };
         if (conversation.status !== "open") return { kind: "conversation_not_sendable" };
 
@@ -144,10 +146,10 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         if (nextSeq > MAX_SIGNED_BIGINT) throw new RangeError("Conversation sequence is exhausted.");
         await this.persistence.sequelize.query(
             `INSERT INTO messages (
-                conversation_id, seq, sender_account_id, sender_type, message_type, dedup_key,
+                store_id, conversation_id, seq, sender_account_id, sender_type, message_type, dedup_key,
                 request_hash, reply_to_message_id, content, metadata, created_at
-             ) VALUES (?, ?, ?, 'customer', 'text', ?, ?, NULL, ?, NULL, statement_timestamp())`,
-            { replacements: [input.conversationId, nextSeq.toString(10), input.accountId, input.dedupKey, hash, input.content],
+             ) VALUES (?, ?, ?, ?, 'customer', 'text', ?, ?, NULL, ?, NULL, statement_timestamp())`,
+            { replacements: [scope.storeId, input.conversationId, nextSeq.toString(10), input.accountId, input.dedupKey, hash, input.content],
                 transaction, type: QueryTypes.INSERT },
         );
         await this.persistence.sequelize.query(
@@ -167,6 +169,7 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
     }
 
     private async findOwnedConversation(
+        scope: StoreScope,
         input: CustomerConversationInput,
         transaction?: Transaction,
         lock = false,
@@ -176,10 +179,10 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
              FROM conversations
              INNER JOIN customers ON customers.id = conversations.customer_id
              INNER JOIN accounts ON accounts.id = customers.account_id
-             WHERE conversations.id = ? AND conversations.customer_id = ? AND customers.account_id = ?
+             WHERE conversations.id = ? AND conversations.store_id = ? AND conversations.customer_id = ? AND customers.account_id = ?
                AND customers.status = 'active' AND accounts.status = 'active'
              ${lock ? "FOR UPDATE" : ""}`,
-            { replacements: [input.conversationId, input.customerId, input.accountId], transaction, type: QueryTypes.SELECT },
+            { replacements: [input.conversationId, scope.storeId, input.customerId, input.accountId], transaction, type: QueryTypes.SELECT },
         );
         return rows[0] ?? null;
     }

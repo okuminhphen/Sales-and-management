@@ -9,6 +9,9 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(!runDatabaseV2Tests)("Conversation V2 open persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
@@ -55,7 +58,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 open persistence on Postgr
         const repository = new SequelizeConversationOpenV2Repository(createSalesV2Persistence(db));
         const input = { accountId: serializeEntityId(accountId), customerId: serializeEntityId(customerId) };
 
-        const outcomes = await Promise.all(Array.from({ length: 5 }, () => repository.openOrGetActive(input)));
+        const outcomes = await Promise.all(Array.from({ length: 5 }, () => repository.openOrGetActive(happyshop, input)));
         expect(outcomes.every((outcome) => outcome.kind === "conversation")).toBe(true);
         const conversations = outcomes.filter((outcome): outcome is Extract<(typeof outcomes)[number], { kind: "conversation" }> =>
             outcome.kind === "conversation",
@@ -88,7 +91,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 open persistence on Postgr
         const repository = new SequelizeConversationOpenV2Repository(createSalesV2Persistence(db));
         await db.query("UPDATE accounts SET status = 'inactive' WHERE id = ?", { replacements: [accountId] });
 
-        await expect(repository.openOrGetActive({
+        await expect(repository.openOrGetActive(happyshop, {
             accountId: serializeEntityId(accountId), customerId: serializeEntityId(customerId),
         })).resolves.toEqual({ kind: "customer_unavailable" });
         await db.query("UPDATE accounts SET status = 'active' WHERE id = ?", { replacements: [accountId] });

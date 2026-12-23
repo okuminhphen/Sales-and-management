@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type ConversationViewV2 = {
@@ -17,7 +18,7 @@ export type ConversationOpenV2Outcome =
     | { kind: "active_conversation_integrity_error" };
 
 export interface ConversationOpenV2Repository {
-    openOrGetActive: (input: {
+    openOrGetActive: (scope: StoreScope, input: {
         accountId: EntityId;
         customerId: EntityId;
     }) => Promise<ConversationOpenV2Outcome>;
@@ -37,7 +38,7 @@ export class ConversationV2Service {
     async openOwn(context: V2AccessContext): Promise<ConversationOpenV2Result> {
         if (!context.customerId) return { kind: "customer_profile_required" };
         try {
-            const result = await this.dependencies.repository.openOrGetActive({
+            const result = await this.dependencies.repository.openOrGetActive(context, {
                 accountId: serializeEntityId(context.accountId),
                 customerId: serializeEntityId(context.customerId),
             });

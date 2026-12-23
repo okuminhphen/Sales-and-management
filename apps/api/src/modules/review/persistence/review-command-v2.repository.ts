@@ -4,6 +4,7 @@ import {
     serializeDatabaseEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     CreateReviewOutcome,
     ReviewCommandV2Repository,
@@ -16,20 +17,20 @@ export class SequelizeReviewCommandV2Repository implements ReviewCommandV2Reposi
     constructor(private readonly persistence: V2Persistence) {}
 
     async create(
-        customerId: EntityId, productId: EntityId, rating: number, comment: string,
+        scope: StoreScope, customerId: EntityId, productId: EntityId, rating: number, comment: string,
     ): Promise<CreateReviewOutcome> {
         const products = await this.persistence.sequelize.query<IdRow>(
-            "SELECT id FROM products WHERE id = ?",
-            { replacements: [productId], type: QueryTypes.SELECT },
+            "SELECT id FROM products WHERE id = ? AND store_id = ?",
+            { replacements: [productId, scope.storeId], type: QueryTypes.SELECT },
         );
         if (!products[0]) return { kind: "product_not_found" };
 
         try {
             await this.persistence.sequelize.query(
                 `INSERT INTO reviews
-                 (customer_id, product_id, order_item_id, rating, review_text, created_at, updated_at)
-                 VALUES (?, ?, NULL, ?, ?, statement_timestamp(), statement_timestamp())`,
-                { replacements: [customerId, productId, rating, comment] },
+                 (store_id, customer_id, product_id, order_item_id, rating, review_text, created_at, updated_at)
+                 VALUES (?, ?, ?, NULL, ?, ?, statement_timestamp(), statement_timestamp())`,
+                { replacements: [scope.storeId, customerId, productId, rating, comment] },
             );
         } catch (error) {
             if (error instanceof UniqueConstraintError) return { kind: "already_reviewed" };

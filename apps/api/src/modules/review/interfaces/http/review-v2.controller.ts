@@ -1,11 +1,14 @@
 import type { RequestHandler } from "express";
+import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
 import type { ReviewCommandV2Service } from "../../application/review-command-v2.service.js";
 import type { ReviewQueryV2Service } from "../../application/review-query-v2.service.js";
+import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
 import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces/http/v2-auth.middleware.js";
 
 export const createReviewV2Controller = (dependencies: {
     command: ReviewCommandV2Service;
     query: ReviewQueryV2Service;
+    store: StoreScopeResolver;
 }): { create: RequestHandler; list: RequestHandler } => ({
     create: async (request, response) => {
         const context = (request as V2AuthenticatedRequest).v2AccessContext;
@@ -37,7 +40,15 @@ export const createReviewV2Controller = (dependencies: {
         }
     },
     list: async (request, response) => {
+        let scope: StoreScope;
+        try { scope = await dependencies.store(); }
+        catch (error) {
+            reportDependencyFailure("review.store-scope", error);
+            response.status(503).json({ EM: "Review service unavailable", EC: -1, DT: [] });
+            return;
+        }
         const result = await dependencies.query.listByProductId(
+            scope,
             request.params.productId,
             request.query,
         );

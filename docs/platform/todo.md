@@ -31,12 +31,12 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 **Sau T06** · Chặn mọi đường thiếu shop trước khi bật fixture bán hàng thứ hai trên môi trường dùng chung.
 
-- [ ] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B. Từ chối chi nhánh hoặc sản phẩm của shop khác trong URL. Từ T07c, mỗi phần có spec, plan và tasks theo [Spec Kit](../process/spec-kit.md).
+- [x] **T07 ← 06** · API. Chuyển từng repository, route, thống kê và callback sang scope. Test đọc, ghi và count của A không tác động B. Từ chối chi nhánh hoặc sản phẩm của shop khác trong URL. Từ T07c, mỗi phần có spec, plan và tasks theo [Spec Kit](../process/spec-kit.md).
   - [x] **T07a** · Danh mục, sản phẩm, biến thể, ảnh, banner. [Test hai shop](../../apps/api/tests/integration/storeScopeCatalog.test.ts) kiểm đọc, đếm, ghi, ID của shop khác và outbox.
   - [x] **T07b** · Chi nhánh, nhân viên, tồn kho, yêu cầu hàng, chuyển kho. [Test hai shop](../../apps/api/tests/integration/storeScopeInventory.test.ts) chạy trọn phiếu chuyển kho ở cả hai shop, kiểm đọc, đếm, ghi, ID của shop khác và khóa thao tác trùng.
   - [x] **T07c** · Khách hàng, giỏ, voucher, đơn, giữ hàng cho đơn và worker hết hạn giữ hàng. [Spec](../../specs/001-store-scope-orders/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopeOrders.test.ts) đặt đơn cùng khóa và cùng voucher ở hai shop, kiểm gửi lại, xác nhận, hủy, hết hạn và hồ sơ khách.
   - [x] **T07d** · Thanh toán, callback VNPay, đọc hoàn tiền, nhập lại hàng trả, phiếu giao. [Spec](../../specs/002-store-scope-payments/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopePayments.test.ts) trả tiền cùng khóa và cùng mã giao dịch ở hai shop, kiểm gửi lại, shop tạm ngưng, nhập lại hàng và phiếu giao. Tạo phiếu trả và hoàn tiền chưa có, thuộc các phần sau.
-  - [ ] **T07e** · Đánh giá, yêu thích, hội thoại, thông báo, thống kê và hành vi.
+  - [x] **T07e** · Đánh giá, yêu thích, lượt xem, hội thoại, tin nhắn và thông báo. [Spec](../../specs/003-store-scope-engagement/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopeEngagement.test.ts) dùng một tài khoản ở hai shop, kiểm thông báo, chat cùng khóa, đánh giá công khai và danh sách yêu thích. Chưa có báo cáo doanh thu nên chưa có gì để tách ở phần thống kê.
 - [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được. Sự kiện `catalog.product.*` đã có `store_id` ở cột outbox nhưng payload gửi AI chưa có shop, nên chưa mở đường ghi sản phẩm cho shop thứ hai trước khi xong mục này.
 - [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop.
 

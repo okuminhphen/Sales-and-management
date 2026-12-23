@@ -1,6 +1,7 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     ReviewListQuery,
     ReviewPage,
@@ -46,10 +47,10 @@ const toReviewView = (row: ReviewRow): ReviewView => {
 export class SequelizeReviewQueryV2Repository implements ReviewQueryV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async listByProductId(productId: EntityId, query: ReviewListQuery): Promise<ReviewPage> {
+    async listByProductId(scope: StoreScope, productId: EntityId, query: ReviewListQuery): Promise<ReviewPage> {
         const counts = await this.persistence.sequelize.query<{ totalItems: number | string }>(
-            "SELECT COUNT(*) AS \"totalItems\" FROM reviews WHERE product_id = ?",
-            { replacements: [productId], type: QueryTypes.SELECT },
+            "SELECT COUNT(*) AS \"totalItems\" FROM reviews WHERE product_id = ? AND store_id = ?",
+            { replacements: [productId, scope.storeId], type: QueryTypes.SELECT },
         );
         const totalItems = Number(counts[0]?.totalItems ?? 0);
         if (!Number.isSafeInteger(totalItems) || totalItems < 0) {
@@ -62,11 +63,11 @@ export class SequelizeReviewQueryV2Repository implements ReviewQueryV2Repository
              FROM reviews
              INNER JOIN customers ON customers.id = reviews.customer_id
              LEFT JOIN accounts ON accounts.id = customers.account_id
-             WHERE reviews.product_id = ?
+             WHERE reviews.product_id = ? AND reviews.store_id = ?
              ORDER BY reviews.created_at DESC, reviews.id DESC
              LIMIT ? OFFSET ?`,
             {
-                replacements: [productId, query.limit, (query.page - 1) * query.limit],
+                replacements: [productId, scope.storeId, query.limit, (query.page - 1) * query.limit],
                 type: QueryTypes.SELECT,
             },
         );
