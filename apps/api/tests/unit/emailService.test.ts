@@ -80,6 +80,36 @@ describe("Email Infrastructure", () => {
                 })
             ).rejects.toThrow(/timed out/);
         });
+
+        describe("with the real SDK and a stubbed network", () => {
+            const respondWith = (status: number, body: object) => {
+                const fetchStub = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+                    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+                vi.stubGlobal("fetch", fetchStub);
+                return fetchStub;
+            };
+            const adapter = () => new ResendEmailAdapter({ apiKey: "re_mock_key", defaultFrom: "HappyShop <test@happyshop.vn>" });
+            const mail = { to: "recipient@example.com", subject: "Xin chào", html: "<p>Nội dung</p>", text: "Nội dung" };
+            afterEach(() => { vi.unstubAllGlobals(); });
+
+            it("posts the message to the Resend API once", async () => {
+                const fetchStub = respondWith(200, { id: "msg_real_sdk" });
+                expect(await adapter().send(mail)).toEqual({ id: "msg_real_sdk", success: true });
+                expect(fetchStub).toHaveBeenCalledTimes(1);
+                const [url, init] = fetchStub.mock.calls[0]!;
+                expect(String(url)).toBe("https://api.resend.com/emails");
+                expect(init?.method).toBe("POST");
+                expect(new Headers(init?.headers).get("authorization")).toBe("Bearer re_mock_key");
+                expect(JSON.parse(String(init?.body))).toMatchObject({ ...mail, from: "HappyShop <test@happyshop.vn>",
+                    to: ["recipient@example.com"] });
+            });
+
+            it("turns an API rejection into EmailSendError", async () => {
+                respondWith(403, { statusCode: 403, name: "validation_error", message: "Domain not verified" });
+                await expect(adapter().send(mail)).rejects.toMatchObject({
+                    name: "EmailSendError", message: "Resend API returned an error", cause: { name: "validation_error" } });
+            });
+        });
     });
 
     describe("sendEmailTemplate facade", () => {
