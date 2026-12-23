@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 const MAX_NOTIFICATION_PAGE_SIZE = 100;
@@ -40,13 +41,13 @@ export type NotificationUnreadCountOutcome = { kind: "unread_count"; count: numb
 export type NotificationMarkReadOutcome = { kind: "marked" | "already_read" | "notification_not_found" };
 
 export interface NotificationV2Repository {
-    listOwn: (input: OwnNotificationIdentity & {
+    listOwn: (scope: StoreScope, input: OwnNotificationIdentity & {
         beforeCreatedAt: string | null;
         beforeId: EntityId | null;
         limit: number;
     }) => Promise<NotificationListOutcome>;
-    countUnreadOwn: (input: OwnNotificationIdentity) => Promise<NotificationUnreadCountOutcome>;
-    markOwnRead: (input: OwnNotificationIdentity & { notificationId: EntityId }) => Promise<NotificationMarkReadOutcome>;
+    countUnreadOwn: (scope: StoreScope, input: OwnNotificationIdentity) => Promise<NotificationUnreadCountOutcome>;
+    markOwnRead: (scope: StoreScope, input: OwnNotificationIdentity & { notificationId: EntityId }) => Promise<NotificationMarkReadOutcome>;
 }
 
 export type NotificationListResult = NotificationListOutcome
@@ -109,7 +110,7 @@ export class NotificationV2Service {
             return { kind: "invalid_notification_query" };
         }
         try {
-            return await this.dependencies.repository.listOwn({ accountId, ...query });
+            return await this.dependencies.repository.listOwn(context, { accountId, ...query });
         } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
@@ -123,7 +124,7 @@ export class NotificationV2Service {
             return { kind: "notification_unavailable" };
         }
         try {
-            return await this.dependencies.repository.countUnreadOwn({ accountId });
+            return await this.dependencies.repository.countUnreadOwn(context, { accountId });
         } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
@@ -139,7 +140,7 @@ export class NotificationV2Service {
             return { kind: "invalid_notification_id" };
         }
         try {
-            return await this.dependencies.repository.markOwnRead({ accountId, notificationId });
+            return await this.dependencies.repository.markOwnRead(context, { accountId, notificationId });
         } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }

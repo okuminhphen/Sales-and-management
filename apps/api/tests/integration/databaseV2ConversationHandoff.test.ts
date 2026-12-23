@@ -10,6 +10,9 @@ import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/c
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persistence on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
@@ -47,7 +50,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
     };
 
     const open = async (accountId: string, customerId: string): Promise<string> => {
-        const outcome = await new SequelizeConversationOpenV2Repository(createSalesV2Persistence(db)).openOrGetActive({
+        const outcome = await new SequelizeConversationOpenV2Repository(createSalesV2Persistence(db)).openOrGetActive(happyshop, {
             accountId: serializeEntityId(accountId), customerId: serializeEntityId(customerId),
         });
         if (outcome.kind !== "conversation") throw new Error("Conversation fixture was not created.");
@@ -77,14 +80,14 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
             conversationId: serializeEntityId(conversationA), commandKey: "handoff-primary", expectedVersion: "0",
         };
 
-        await expect(repository.requestCustomerHandoff(owner)).resolves.toMatchObject({
+        await expect(repository.requestCustomerHandoff(happyshop, owner)).resolves.toMatchObject({
             kind: "handoff_requested", replayed: false,
             handoff: { id: conversationA, status: "waiting_staff", replyMode: "paused", version: "1" },
         });
-        const retries = await Promise.all(Array.from({ length: 5 }, () => repository.requestCustomerHandoff(owner)));
+        const retries = await Promise.all(Array.from({ length: 5 }, () => repository.requestCustomerHandoff(happyshop, owner)));
         expect(retries).toHaveLength(5);
         expect(retries.every((outcome) => outcome.kind === "handoff_requested" && outcome.replayed)).toBe(true);
-        await expect(repository.requestCustomerHandoff({ ...owner, expectedVersion: "1" }))
+        await expect(repository.requestCustomerHandoff(happyshop, { ...owner, expectedVersion: "1" }))
             .resolves.toEqual({ kind: "command_conflict" });
 
         const row = await one<{
@@ -116,7 +119,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
             conversationId: serializeEntityId(conversationId), expectedVersion: "0",
         };
 
-        const outcomes = await Promise.all(Array.from({ length: 5 }, (_, index) => repository.requestCustomerHandoff({
+        const outcomes = await Promise.all(Array.from({ length: 5 }, (_, index) => repository.requestCustomerHandoff(happyshop, {
             ...owner, commandKey: `handoff-race-${index}`,
         })));
         expect(outcomes.filter((outcome) => outcome.kind === "handoff_requested")).toHaveLength(1);
@@ -148,7 +151,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
         );
         const repository = new SequelizeConversationHandoffV2Repository(createSalesV2Persistence(db));
 
-        await expect(repository.requestCustomerHandoff({
+        await expect(repository.requestCustomerHandoff(happyshop, {
             accountId: serializeEntityId(accountId), customerId: serializeEntityId(customerId),
             conversationId: serializeEntityId(conversationId), commandKey: "handoff-release-assignee", expectedVersion: "0",
         })).resolves.toMatchObject({ kind: "handoff_requested", replayed: false });
@@ -167,7 +170,7 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 customer handoff persisten
     it("does not reveal or transition another customer's conversation", async () => {
         const repository = new SequelizeConversationHandoffV2Repository(createSalesV2Persistence(db));
 
-        await expect(repository.requestCustomerHandoff({
+        await expect(repository.requestCustomerHandoff(happyshop, {
             accountId: serializeEntityId(accountB), customerId: serializeEntityId(customerB),
             conversationId: serializeEntityId(conversationA), commandKey: "customer-b-forged", expectedVersion: "1",
         })).resolves.toEqual({ kind: "conversation_not_found" });

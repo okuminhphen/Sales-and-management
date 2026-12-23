@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type CreateReviewInput = { productId: unknown; rating: unknown; comment: unknown };
@@ -14,7 +15,7 @@ export type CreateReviewResult = CreateReviewOutcome
 
 export interface ReviewCommandV2Repository {
     create: (
-        customerId: EntityId, productId: EntityId, rating: number, comment: string,
+        scope: StoreScope, customerId: EntityId, productId: EntityId, rating: number, comment: string,
     ) => Promise<CreateReviewOutcome>;
 }
 
@@ -38,7 +39,7 @@ export class ReviewCommandV2Service {
         }
         try {
             return await this.dependencies.repository.create(
-                serializeEntityId(context.customerId), productId, input.rating, comment,
+                context, serializeEntityId(context.customerId), productId, input.rating, comment,
             );
         } catch (error) { reportDependencyFailure("review.review-command", error);
             return { kind: "review_unavailable" };

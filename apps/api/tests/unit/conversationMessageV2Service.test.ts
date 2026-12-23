@@ -44,7 +44,7 @@ describe("ConversationMessageV2Service", () => {
             conversationId: "9007199254740995", clientMessageId: "client-message-1",
             content: "  Tôi cần tư vấn sản phẩm  ",
         })).resolves.toEqual({ kind: "message", message, replayed: false });
-        expect(store.sendCustomerMessage).toHaveBeenCalledWith({
+        expect(store.sendCustomerMessage).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId),
             customerId: serializeEntityId(context.customerId!),
             conversationId: serializeEntityId("9007199254740995"),
@@ -76,7 +76,7 @@ describe("ConversationMessageV2Service", () => {
 
         await expect(service.listOwn(context, "9007199254740995", { beforeSeq: "42", limit: 20 }))
             .resolves.toEqual({ kind: "messages", page: history });
-        expect(store.listCustomerMessages).toHaveBeenCalledWith({
+        expect(store.listCustomerMessages).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId),
             customerId: serializeEntityId(context.customerId!),
             conversationId: serializeEntityId("9007199254740995"),

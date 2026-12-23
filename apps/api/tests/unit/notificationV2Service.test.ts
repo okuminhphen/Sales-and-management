@@ -41,7 +41,7 @@ describe("NotificationV2Service", () => {
         await expect(service.listOwn(context, {
             beforeCreatedAt: "2026-09-26T00:00:00.000Z", beforeId: "9007199254740996", limit: 20,
         })).resolves.toEqual({ kind: "notifications", page });
-        expect(store.listOwn).toHaveBeenCalledWith({
+        expect(store.listOwn).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId),
             beforeCreatedAt: "2026-09-26T00:00:00.000Z",
             beforeId: serializeEntityId("9007199254740996"),
@@ -67,8 +67,8 @@ describe("NotificationV2Service", () => {
 
         await expect(service.countUnreadOwn(context)).resolves.toEqual({ kind: "unread_count", count: 1 });
         await expect(service.markOwnRead(context, "9007199254740995")).resolves.toEqual({ kind: "marked" });
-        expect(store.countUnreadOwn).toHaveBeenCalledWith({ accountId: serializeEntityId(context.accountId) });
-        expect(store.markOwnRead).toHaveBeenCalledWith({
+        expect(store.countUnreadOwn).toHaveBeenCalledWith(context, { accountId: serializeEntityId(context.accountId) });
+        expect(store.markOwnRead).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId), notificationId: serializeEntityId("9007199254740995"),
         });
 

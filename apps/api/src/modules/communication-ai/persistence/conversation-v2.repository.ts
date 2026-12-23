@@ -6,6 +6,7 @@ import {
     serializeDatabaseEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     ConversationOpenV2Outcome,
     ConversationOpenV2Repository,
@@ -56,13 +57,15 @@ const creationRequestHash = (customerId: EntityId): string => createHash("sha256
 export class SequelizeConversationOpenV2Repository implements ConversationOpenV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async openOrGetActive(input: { accountId: EntityId; customerId: EntityId }): Promise<ConversationOpenV2Outcome> {
+    async openOrGetActive(scope: StoreScope,
+        input: { accountId: EntityId; customerId: EntityId }): Promise<ConversationOpenV2Outcome> {
         return retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-            this.openOrGetActiveLocked(input, transaction),
+            this.openOrGetActiveLocked(scope, input, transaction),
         ));
     }
 
     private async openOrGetActiveLocked(
+        scope: StoreScope,
         input: { accountId: EntityId; customerId: EntityId },
         transaction: Transaction,
     ): Promise<ConversationOpenV2Outcome> {
@@ -71,10 +74,10 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
             `SELECT customers.id AS id
              FROM customers
              INNER JOIN accounts ON accounts.id = customers.account_id
-             WHERE customers.id = ? AND customers.account_id = ?
+             WHERE customers.id = ? AND customers.store_id = ? AND customers.account_id = ?
                AND customers.status = 'active' AND accounts.status = 'active'
              FOR UPDATE`,
-            { replacements: [input.customerId, input.accountId], transaction, type: QueryTypes.SELECT },
+            { replacements: [input.customerId, scope.storeId, input.accountId], transaction, type: QueryTypes.SELECT },
         );
         if (!customers[0]) return { kind: "customer_unavailable" };
 
@@ -92,12 +95,12 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
 
         await sql.query(
             `INSERT INTO conversations (
-                customer_id, branch_id, assigned_account_id, subject, status, reply_mode,
+                store_id, customer_id, branch_id, assigned_account_id, subject, status, reply_mode,
                 version, last_message_seq, mode_changed_by_account_id, mode_changed_at,
                 handoff_requested_at, last_message_at, closed_at, created_at, updated_at
-             ) VALUES (?, NULL, NULL, NULL, 'open', 'bot', 0, 0, ?, statement_timestamp(),
+             ) VALUES (?, ?, NULL, NULL, NULL, 'open', 'bot', 0, 0, ?, statement_timestamp(),
                 NULL, NULL, NULL, statement_timestamp(), statement_timestamp())`,
-            { replacements: [input.customerId, input.accountId], transaction, type: QueryTypes.INSERT },
+            { replacements: [scope.storeId, input.customerId, input.accountId], transaction, type: QueryTypes.INSERT },
         );
         const created = await sql.query<ConversationRow>(
             `SELECT id, customer_id AS "customerId", status, reply_mode AS "replyMode",
@@ -110,13 +113,13 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
         const conversation = toConversation(created[0]);
         await sql.query(
             `INSERT INTO conversation_events (
-                conversation_id, event_type, actor_account_id, from_mode, to_mode,
+                store_id, conversation_id, event_type, actor_account_id, from_mode, to_mode,
                 from_assignee_id, to_assignee_id, from_branch_id, to_branch_id,
                 from_status, to_status, version_after, command_key, request_hash,
                 reason_code, created_at
-             ) VALUES (?, 'created', ?, NULL, 'bot', NULL, NULL, NULL, NULL,
+             ) VALUES (?, ?, 'created', ?, NULL, 'bot', NULL, NULL, NULL, NULL,
                 NULL, 'open', 0, 'conversation.open.v2', ?, NULL, statement_timestamp())`,
-            { replacements: [conversation.id, input.accountId, creationRequestHash(input.customerId)], transaction,
+            { replacements: [scope.storeId, conversation.id, input.accountId, creationRequestHash(input.customerId)], transaction,
                 type: QueryTypes.INSERT },
         );
         return { kind: "conversation", conversation, created: true };

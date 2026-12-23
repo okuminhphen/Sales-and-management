@@ -13,7 +13,7 @@ describe("BehaviorV2Service", () => {
     it("derives customer identity from access context", async () => {
         const service = new BehaviorV2Service(repository);
         await expect(service.recordView(context, "3")).resolves.toEqual({ kind: "view_recorded" });
-        expect(repository.recordView).toHaveBeenCalledWith("2", "3");
+        expect(repository.recordView).toHaveBeenCalledWith(context, "2", "3");
     });
 
     it("rejects invalid product IDs and non-customers before persistence", async () => {

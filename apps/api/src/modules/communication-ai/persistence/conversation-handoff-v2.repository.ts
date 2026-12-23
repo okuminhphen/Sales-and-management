@@ -6,6 +6,7 @@ import {
     serializeDatabaseEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     ConversationHandoffV2Repository,
     ConversationHandoffViewV2,
@@ -89,20 +90,21 @@ const requestHash = (input: CustomerConversationInput & { expectedVersion: strin
 export class SequelizeConversationHandoffV2Repository implements ConversationHandoffV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async requestCustomerHandoff(input: CustomerConversationInput & {
+    async requestCustomerHandoff(scope: StoreScope, input: CustomerConversationInput & {
         commandKey: string;
         expectedVersion: string;
     }): Promise<CustomerHandoffOutcome> {
         return retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-            this.requestCustomerHandoffLocked(input, transaction),
+            this.requestCustomerHandoffLocked(scope, input, transaction),
         ));
     }
 
     private async requestCustomerHandoffLocked(
+        scope: StoreScope,
         input: CustomerConversationInput & { commandKey: string; expectedVersion: string },
         transaction: Transaction,
     ): Promise<CustomerHandoffOutcome> {
-        const conversation = await this.findOwnedConversation(input, transaction, true);
+        const conversation = await this.findOwnedConversation(scope, input, transaction, true);
         if (!conversation) return { kind: "conversation_not_found" };
 
         const hash = requestHash(input);
@@ -145,22 +147,23 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
         );
         await this.persistence.sequelize.query(
             `INSERT INTO conversation_events (
-                conversation_id, event_type, actor_account_id, from_mode, to_mode,
+                store_id, conversation_id, event_type, actor_account_id, from_mode, to_mode,
                 from_assignee_id, to_assignee_id, from_branch_id, to_branch_id,
                 from_status, to_status, version_after, command_key, request_hash,
                 reason_code, created_at
-             ) VALUES (?, 'handoff_requested', ?, ?, 'paused', ?, NULL, ?, ?,
+             ) VALUES (?, ?, 'handoff_requested', ?, ?, 'paused', ?, NULL, ?, ?,
                 'open', 'waiting_staff', ?, ?, ?, NULL, statement_timestamp())`,
-            { replacements: [input.conversationId, input.accountId, current.replyMode, fromAssigneeId,
+            { replacements: [scope.storeId, input.conversationId, input.accountId, current.replyMode, fromAssigneeId,
                 branchId, branchId, nextVersion.toString(10), input.commandKey, hash],
                 transaction, type: QueryTypes.INSERT },
         );
-        const updated = await this.findOwnedConversation(input, transaction, true);
+        const updated = await this.findOwnedConversation(scope, input, transaction, true);
         if (!updated) throw new Error("Database V2 lost the customer conversation after a handoff request.");
         return { kind: "handoff_requested", handoff: toConversation(updated), replayed: false };
     }
 
     private async findOwnedConversation(
+        scope: StoreScope,
         input: CustomerConversationInput,
         transaction: Transaction,
         lock: boolean,
@@ -173,10 +176,10 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
              FROM conversations
              INNER JOIN customers ON customers.id = conversations.customer_id
              INNER JOIN accounts ON accounts.id = customers.account_id
-             WHERE conversations.id = ? AND conversations.customer_id = ? AND customers.account_id = ?
+             WHERE conversations.id = ? AND conversations.store_id = ? AND conversations.customer_id = ? AND customers.account_id = ?
                AND customers.status = 'active' AND accounts.status = 'active'
              ${lock ? "FOR UPDATE" : ""}`,
-            { replacements: [input.conversationId, input.customerId, input.accountId], transaction, type: QueryTypes.SELECT },
+            { replacements: [input.conversationId, scope.storeId, input.customerId, input.accountId], transaction, type: QueryTypes.SELECT },
         );
         return rows[0] ?? null;
     }

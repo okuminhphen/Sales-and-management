@@ -2,6 +2,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     NotificationCursorV2,
     NotificationListOutcome,
@@ -71,13 +72,14 @@ const toUnreadCount = (value: unknown): number => {
 };
 
 /**
- * PostgreSQL adapter for account-owned notification reads. It selects display fields
+ * PostgreSQL adapter for account-owned notification reads. One account may receive notifications in many shops,
+ * so every query also names the shop. It selects display fields
  * explicitly so raw JSON payloads cannot cross this port by accident.
  */
 export class SequelizeNotificationV2Repository implements NotificationV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
-    async listOwn(input: {
+    async listOwn(scope: StoreScope, input: {
         accountId: EntityId;
         beforeCreatedAt: string | null;
         beforeId: EntityId | null;
@@ -89,14 +91,14 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
                     notifications.created_at AS "createdAt"
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
-             WHERE notifications.recipient_account_id = ? AND accounts.status = 'active'
+             WHERE notifications.recipient_account_id = ? AND notifications.store_id = ? AND accounts.status = 'active'
                AND (? IS NULL OR notifications.created_at < ?
                     OR (notifications.created_at = ? AND notifications.id < ?))
              ORDER BY notifications.created_at DESC, notifications.id DESC
              LIMIT ?`,
             {
                 replacements: [
-                    input.accountId, input.beforeCreatedAt, input.beforeCreatedAt,
+                    input.accountId, scope.storeId, input.beforeCreatedAt, input.beforeCreatedAt,
                     input.beforeCreatedAt, input.beforeId, input.limit + 1,
                 ],
                 type: QueryTypes.SELECT,
@@ -112,28 +114,29 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
         return { kind: "notifications", page };
     }
 
-    async countUnreadOwn(input: { accountId: EntityId }): Promise<NotificationUnreadCountOutcome> {
+    async countUnreadOwn(scope: StoreScope, input: { accountId: EntityId }): Promise<NotificationUnreadCountOutcome> {
         const rows = await this.persistence.sequelize.query<CountRow>(
             `SELECT COUNT(*) AS count
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
-             WHERE notifications.recipient_account_id = ?
+             WHERE notifications.recipient_account_id = ? AND notifications.store_id = ?
                AND notifications.read_at IS NULL AND accounts.status = 'active'`,
-            { replacements: [input.accountId], type: QueryTypes.SELECT },
+            { replacements: [input.accountId, scope.storeId], type: QueryTypes.SELECT },
         );
         return { kind: "unread_count", count: toUnreadCount(rows[0]?.count) };
     }
 
-    async markOwnRead(input: {
+    async markOwnRead(scope: StoreScope, input: {
         accountId: EntityId;
         notificationId: EntityId;
     }): Promise<NotificationMarkReadOutcome> {
         return retryV2Transaction(() => this.persistence.inTransaction((transaction) =>
-            this.markOwnReadLocked(input, transaction),
+            this.markOwnReadLocked(scope, input, transaction),
         ));
     }
 
     private async markOwnReadLocked(
+        scope: StoreScope,
         input: { accountId: EntityId; notificationId: EntityId },
         transaction: Transaction,
     ): Promise<NotificationMarkReadOutcome> {
@@ -141,11 +144,11 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
             `SELECT notifications.id AS id, notifications.read_at AS "readAt"
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
-             WHERE notifications.id = ? AND notifications.recipient_account_id = ?
+             WHERE notifications.id = ? AND notifications.store_id = ? AND notifications.recipient_account_id = ?
                AND accounts.status = 'active'
              FOR UPDATE`,
             {
-                replacements: [input.notificationId, input.accountId],
+                replacements: [input.notificationId, scope.storeId, input.accountId],
                 transaction,
                 type: QueryTypes.SELECT,
             },

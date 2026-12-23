@@ -56,7 +56,7 @@ describe("Conversation V2 HTTP compatibility", () => {
         expect(response.body).toEqual({ EM: "Create conversation successfully", EC: 0,
             DT: { id: conversation.id, status: "open", replyMode: "bot", createdAt: conversation.createdAt,
                 lastMessageAt: null, created: true } });
-        expect(openRepository.openOrGetActive).toHaveBeenCalledWith({
+        expect(openRepository.openOrGetActive).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId), customerId: serializeEntityId(context.customerId!),
         });
         expect(audits).toEqual([{ action: "conversation.open", accountId: context.accountId,
@@ -76,7 +76,7 @@ describe("Conversation V2 HTTP compatibility", () => {
         expect(response.body).toEqual({ EM: "Send message successfully", EC: 0,
             DT: { id: message.id, conversationId: conversation.id, seq: "1", senderType: "customer",
                 message: "Xin chào", createdAt: message.createdAt, replayed: false } });
-        expect(messageRepository.sendCustomerMessage).toHaveBeenCalledWith({
+        expect(messageRepository.sendCustomerMessage).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId), customerId: serializeEntityId(context.customerId!),
             conversationId: conversation.id, dedupKey: "message-1", content: "Xin chào",
         });
@@ -92,7 +92,7 @@ describe("Conversation V2 HTTP compatibility", () => {
         expect(response.body).toEqual({ EM: "Get messages successfully", EC: 0,
             DT: [{ id: message.id, conversationId: conversation.id, seq: "1", senderType: "customer",
                 message: "Xin chào", createdAt: message.createdAt }], pagination: { nextBeforeSeq: null } });
-        expect(messageRepository.listCustomerMessages).toHaveBeenCalledWith({
+        expect(messageRepository.listCustomerMessages).toHaveBeenCalledWith(context, {
             accountId: serializeEntityId(context.accountId), customerId: serializeEntityId(context.customerId!),
             conversationId: conversation.id, beforeSeq: serializeEntityId("42"), limit: 20,
         });

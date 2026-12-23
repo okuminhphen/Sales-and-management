@@ -36,7 +36,7 @@ describe("ConversationV2Service", () => {
         await expect(service.openOwn(customerContext)).resolves.toEqual({
             kind: "conversation", conversation, created: true,
         });
-        expect(store.openOrGetActive).toHaveBeenCalledWith({
+        expect(store.openOrGetActive).toHaveBeenCalledWith(customerContext, {
             accountId: serializeEntityId(customerContext.accountId),
             customerId: serializeEntityId(customerContext.customerId!),
         });

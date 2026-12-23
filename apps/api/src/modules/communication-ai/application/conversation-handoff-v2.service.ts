@@ -1,5 +1,6 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 
 const MAX_SIGNED_BIGINT = 9_223_372_036_854_775_807n;
@@ -23,7 +24,7 @@ export type CustomerHandoffOutcome =
     | { kind: "conversation_not_found" | "conversation_not_requestable" | "version_conflict" | "command_conflict" };
 
 export interface ConversationHandoffV2Repository {
-    requestCustomerHandoff: (input: CustomerConversationIdentity & {
+    requestCustomerHandoff: (scope: StoreScope, input: CustomerConversationIdentity & {
         commandKey: string;
         expectedVersion: string;
     }) => Promise<CustomerHandoffOutcome>;
@@ -71,7 +72,7 @@ export class ConversationHandoffV2Service {
         if (!commandKey || expectedVersion === null) return { kind: "invalid_handoff_request" };
 
         try {
-            const outcome = await this.dependencies.repository.requestCustomerHandoff({
+            const outcome = await this.dependencies.repository.requestCustomerHandoff(context, {
                 ...identity, commandKey, expectedVersion,
             });
             if (outcome.kind === "command_conflict") return { kind: "handoff_command_conflict" };

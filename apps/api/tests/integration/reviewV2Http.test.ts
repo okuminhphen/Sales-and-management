@@ -17,7 +17,7 @@ const setup = () => {
     const submittedBy: string[] = [];
     const submittedProducts: string[] = [];
     const command = new ReviewCommandV2Service({ repository: {
-        create: async (customerId, productId) => {
+        create: async (_scope, customerId, productId) => {
             submittedBy.push(customerId);
             submittedProducts.push(productId);
             return { kind: "created", reviewId: serializeEntityId("9") };
@@ -38,7 +38,7 @@ const setup = () => {
     });
     const app = express();
     app.use(express.json());
-    app.use("/api/v1", createReviewV2Router({ auth, command, query }));
+    app.use("/api/v1", createReviewV2Router({ auth, command, query, store: async () => customer }));
     return { app, submittedBy, submittedProducts };
 };
 

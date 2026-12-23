@@ -16,6 +16,9 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
+/** Fixtures without a shop land in happyshop, the first shop of every database. */
+const happyshop = { storeId: "1" };
+
 describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL", () => {
     let sequelize: Sequelize;
     let service: ReviewCommandV2Service;
@@ -146,8 +149,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL",
         await sequelize.query("UPDATE reviews SET created_at = '2026-01-01 00:00:00' WHERE product_id = ?", {
             replacements: [productId],
         });
-        const first = await queryService.listByProductId(productId, { page: 1, limit: 1 });
-        const second = await queryService.listByProductId(productId, { page: 2, limit: 1 });
+        const first = await queryService.listByProductId(happyshop, productId, { page: 1, limit: 1 });
+        const second = await queryService.listByProductId(happyshop, productId, { page: 2, limit: 1 });
         expect(first).toMatchObject({ kind: "reviews", page: { totalItems: 2, totalPages: 2, limit: 1 } });
         expect(second).toMatchObject({ kind: "reviews", page: { totalItems: 2, totalPages: 2, limit: 1 } });
         if (first.kind !== "reviews" || second.kind !== "reviews") return;
@@ -156,7 +159,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL",
             .toEqual(expect.arrayContaining([`reviewer_${suffix}`, null]));
         expect(first.page.items[0]).not.toHaveProperty("customerId");
         expect(first.page.items[0]).not.toHaveProperty("accountId");
-        const empty = await queryService.listByProductId("9223372036854775807");
+        const empty = await queryService.listByProductId(happyshop, "9223372036854775807");
         expect(empty).toMatchObject({ kind: "reviews", page: { items: [], totalItems: 0 } });
     });
 });

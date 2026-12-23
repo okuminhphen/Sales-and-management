@@ -110,10 +110,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
         const customerEntityId = serializeDatabaseEntityId(customerId);
         const productEntityId = serializeDatabaseEntityId(productId);
         const repository = new SequelizeBehaviorV2Repository(createSalesV2Persistence(sequelize));
-        await expect(repository.recordView(customerEntityId, productEntityId)).resolves.toBe(true);
-        await expect(repository.recordView(customerEntityId, productEntityId)).resolves.toBe(true);
-        await expect(repository.toggleLike(customerEntityId, productEntityId)).resolves.toBe(true);
-        await expect(repository.getLikeStatus(customerEntityId, productEntityId)).resolves.toBe(true);
+        await expect(repository.recordView(happyshop, customerEntityId, productEntityId)).resolves.toBe(true);
+        await expect(repository.recordView(happyshop, customerEntityId, productEntityId)).resolves.toBe(true);
+        await expect(repository.toggleLike(happyshop, customerEntityId, productEntityId)).resolves.toBe(true);
+        await expect(repository.getLikeStatus(happyshop, customerEntityId, productEntityId)).resolves.toBe(true);
 
         const [projection] = await sequelize.query<{ viewCount: number; isLiked: number | boolean }>(
             `SELECT view_count AS "viewCount", is_liked AS "isLiked"
