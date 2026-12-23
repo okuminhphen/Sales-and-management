@@ -11,7 +11,8 @@ chặn Database V2 compatibility-first nhưng vẫn phải hoàn thành trước
 
 ## Dependency security debt
 
-Cập nhật 2026-12-22. `npm audit --omit=dev` giảm từ 20 gói (1 critical, 9 high) còn 4 gói. Hai advisory
+Cập nhật 2026-12-23. `npm audit --omit=dev` giảm từ 20 gói (1 critical, 9 high) còn 4 gói. Advisory mới của `axios` và
+`domutils` (qua `resend` 4) công bố ngày 2026-12-23 đã được vá. Hai advisory
 `cloudinary` và `multer-storage-cloudinary` ghi ngày 2026-09-23 không còn trong kết quả. CI chạy
 `npm audit` ở job `dependency-audit`.
 
