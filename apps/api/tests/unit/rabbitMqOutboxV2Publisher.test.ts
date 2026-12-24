@@ -3,8 +3,10 @@ import { EventEmitter } from "node:events";
 import type { ConfirmChannel } from "amqplib";
 import { RabbitMqOutboxV2Publisher } from "../../src/infrastructure/events/rabbitmq-outbox-v2.publisher.js";
 import type { OutboxV2Event } from "../../src/modules/outbox/application/outbox-publisher-v2.worker.js";
+import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const event: OutboxV2Event = {
+    schemaVersion: 1, storeId: serializeEntityId("2"),
     eventId: "a32345aa-4113-4d3e-a89b-366e62640002", eventType: "catalog.product.upserted",
     aggregateType: "product", aggregateId: "9007199254740993",
     payload: { product_id: "9007199254740993" }, occurredAt: "2026-09-25T00:00:00.000Z",

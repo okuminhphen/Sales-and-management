@@ -1,7 +1,10 @@
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
 
 export type OutboxV2Event = {
+    schemaVersion: 1;
     eventId: string;
+    /** The shop that owns the aggregate. Consumers must never guess it. */
+    storeId: EntityId;
     eventType: string;
     aggregateType: string;
     aggregateId: string;
