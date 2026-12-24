@@ -75,6 +75,21 @@ describe("createV2AuthMiddleware", () => {
         expect(response.status).not.toHaveBeenCalled();
     });
 
+    it("reads the rights of one request once, but never uses those of another shop", async () => {
+        const accessContexts = { findActiveByAccountId: vi.fn(async () => context) };
+        const middleware = createV2AuthMiddleware({ verifyToken: vi.fn(claimsForAccount), accessContexts });
+        for (const [resolvedFor, address, reads] of [["1", "1", 0], ["2", "1", 1], ["1", undefined, 1]] as const) {
+            accessContexts.findActiveByAccountId.mockClear();
+            const request = Object.assign(createRequest("Bearer signed-token"), {
+                v2AccessContext: { ...context, storeId: resolvedFor }, storeScope: address && { storeId: address } });
+            const next = vi.fn() as NextFunction;
+            await middleware(request, createResponse(), next);
+            expect(accessContexts.findActiveByAccountId).toHaveBeenCalledTimes(reads);
+            expect(request.v2AccessContext.storeId).toBe("1");
+            expect(next).toHaveBeenCalledOnce();
+        }
+    });
+
     it("rejects a malformed or expired JWT without exposing verifier details", async () => {
         const accessContexts = { findActiveByAccountId: vi.fn() };
         const middleware = createV2AuthMiddleware({

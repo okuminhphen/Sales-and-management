@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
+import { shopKey } from "../../config/shop";
 import { loginAdmin as loginAdminService } from "../../services/authService";
 import type { AdminSession } from "../../types/auth";
 import type { ApiEnvelope } from "../../types/http";
@@ -19,18 +20,18 @@ interface LoginCredentials {
 }
 
 const readPersistedAdmin = (): AdminSession | null => {
-  const value = sessionStorage.getItem("adminInfo");
+  const value = sessionStorage.getItem(shopKey("adminInfo"));
   if (!value) return null;
   try {
     return JSON.parse(value) as AdminSession;
   } catch {
-    sessionStorage.removeItem("adminInfo");
+    sessionStorage.removeItem(shopKey("adminInfo"));
     return null;
   }
 };
 
 const persistedAdmin = readPersistedAdmin();
-const persistedToken = sessionStorage.getItem("adminToken");
+const persistedToken = sessionStorage.getItem(shopKey("adminToken"));
 
 const initialState: AdminState = {
   adminInfo: persistedAdmin,
@@ -53,9 +54,9 @@ export const loginAdmin = createAsyncThunk<
         const adminData = response.data.DT;
 
         if (adminData) {
-          sessionStorage.setItem("adminInfo", JSON.stringify(adminData));
+          sessionStorage.setItem(shopKey("adminInfo"), JSON.stringify(adminData));
           if (adminData.token) {
-            sessionStorage.setItem("adminToken", adminData.token);
+            sessionStorage.setItem(shopKey("adminToken"), adminData.token);
           }
         }
 
@@ -86,8 +87,8 @@ const adminSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
       state.error = null;
-      sessionStorage.removeItem("adminInfo");
-      sessionStorage.removeItem("adminToken");
+      sessionStorage.removeItem(shopKey("adminInfo"));
+      sessionStorage.removeItem(shopKey("adminToken"));
     },
     clearAdminError: (state) => {
       state.error = null;

@@ -13,6 +13,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Schema revision 5: mọi dữ liệu bán hàng thuộc một shop, mã nghiệp vụ chỉ duy nhất trong shop.
 - Chủ shop riêng cho `happyshop` qua lệnh `db:claim-store`. Quyền được phân giải theo từng shop.
 - Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`. Chưa có nút xuất bản nên hiện chỉ HappyShop mở bán.
+- Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
 - Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
 - Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
 

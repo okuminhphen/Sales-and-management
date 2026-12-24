@@ -1,12 +1,13 @@
-import { act, configure, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, configure, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const socket = vi.hoisted(() => ({ io: vi.fn(() => ({ active: true, connect: vi.fn(), disconnect: vi.fn(), emit: vi.fn(), on: vi.fn(), off: vi.fn() })) }));
 vi.mock("socket.io-client", () => ({ io: socket.io }));
 import App from "../../../src/App";
 import sharedApi, { adminApi, customerApi } from "../../../src/middlewares/axiosConfig";
 import store from "../../../src/store/store";
+import { loginAdmin, logoutAdmin } from "../../../src/store/slices/adminSlice";
 import { setUser } from "../../../src/store/slices/userSlice";
 import type { UserSession } from "../../../src/types/auth";
 
@@ -14,7 +15,9 @@ import type { UserSession } from "../../../src/types/auth";
 configure({ asyncUtilTimeout: 10_000 });
 
 const urls: string[] = [];
+afterEach(cleanup);
 beforeEach(() => {
+  urls.length = 0;
   for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = async (config) => {
     urls.push(`${config.baseURL}${config.url}`);
     return { config, data: { EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } }, status: 200, statusText: "OK", headers: {} };
@@ -37,4 +40,26 @@ it("opens an old link at once, with the old calls, session keys and pages", asyn
   expect(document.title).toBe("HappyShop");
   await waitFor(() => expect(urls.length).toBeGreaterThan(0));
   expect(urls.filter((url) => url.includes("/shops"))).toEqual([]);
+});
+
+it("keeps the old back office, with its old calls and session keys", async () => {
+  sharedApi.defaults.adapter = async (config) => {
+    urls.push(`${config.baseURL}${config.url}`);
+    return { config, status: 200, statusText: "OK", headers: {}, data: { EC: 0, DT: { token: "admin-token", accountId: "9", adminId: "9",
+      employeeId: null, role: "SUPER_ADMIN", roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] } } };
+  };
+  window.history.replaceState({}, "", "/admin/login");
+  await act(async () => { await store.dispatch(loginAdmin({ username: "admin", password: "secret" })); });
+  expect(urls).toEqual(["/api/v1/admin/login"]);
+  expect(sessionStorage.getItem("adminToken")).toBe("admin-token");
+  sharedApi.defaults.adapter = adminApi.defaults.adapter;
+  render(<Provider store={store}><App /></Provider>);
+  expect(await screen.findByText("HappyShop Operations")).toBeVisible();
+  expect(window.location.pathname).toBe("/admin");
+  expect(screen.getByRole("button", { name: "Vai trò và quyền" })).toBeVisible();
+  await waitFor(() => expect(urls).toContain("/api/v1/order/read"));
+  expect(urls.filter((url) => url.includes("/stores") || url.includes("/shops"))).toEqual([]);
+  expect(document.title).toBe("HappyShop");
+  act(() => { store.dispatch(logoutAdmin()); });
+  expect(sessionStorage.getItem("adminToken")).toBeNull();
 });

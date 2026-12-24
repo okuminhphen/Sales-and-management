@@ -1,5 +1,5 @@
 import { logger } from "../../../observability/logger.js";
-import { STORE_OWNER_ROLE, type V2AccessContext, type V2AccessContextReader } from "./access-context.js";
+import { isBackofficeContext, type V2AccessContext, type V2AccessContextReader } from "./access-context.js";
 import { PASSWORD_TIMING_HASH, type PasswordHasher } from "./password-hasher.js";
 
 type BackofficeAccountStatus = "pending" | "active" | "locked" | "inactive";
@@ -25,18 +25,6 @@ export type BackofficeLoginResult =
     | { kind: "authenticated"; context: V2AccessContext }
     | { kind: "invalid_credentials" }
     | { kind: "authentication_unavailable" };
-
-const isBackofficeContext = (context: V2AccessContext): boolean => {
-    const internalGrants = context.grants.filter((grant) => grant.roleCode !== "CUSTOMER");
-    if (internalGrants.length === 0) return false;
-
-    // An active employee is mandatory for every scoped internal role. The exceptions
-    // are the shop owner and the global SUPER_ADMIN seeded before HR data exists.
-    return internalGrants.some((grant) => (
-        grant.roleCode === "SUPER_ADMIN" && grant.scope.type === "global"
-        || grant.roleCode === STORE_OWNER_ROLE && grant.scope.type === "store"
-    )) || context.employeeId !== null;
-};
 
 /**
  * Backoffice password authentication. It intentionally returns a generic

@@ -13,6 +13,7 @@ nhập backoffice với quyền theo chi nhánh.
 - Là khách, tôi đăng ký bằng email + mã OTP để tài khoản chắc chắn thuộc về tôi.
 - Là khách, tôi đăng nhập, xem/sửa hồ sơ và đổi mật khẩu.
 - Là nhân viên, tôi đăng nhập trang quản trị và chỉ thấy chức năng mình có quyền.
+- Là chủ shop, tôi đăng nhập khu quản trị của shop mình từ lúc shop còn là bản nháp.
 
 ## 3. Luật nghiệp vụ
 
@@ -37,7 +38,10 @@ nhập backoffice với quyền theo chi nhánh.
   trong địa chỉ, không nêu shop là `happyshop`. Không xác định được shop thì trả 503.
 - **BR-10** Tài khoản khách đăng nhập đúng bằng email ở shop chưa từng dùng thì được tạo hồ sơ khách trống ở đó. Sai mật khẩu không tạo gì. Hồ sơ
   đã bị shop ngừng thì không được mở lại. Số điện thoại chỉ đăng nhập được ở shop đã lưu số đó.
-- **BR-11** Phiên trên trình duyệt tách theo shop. Đăng xuất ở một shop không đăng xuất shop khác.
+- **BR-11** Phiên trên trình duyệt tách theo shop. Đăng xuất ở một shop không đăng xuất shop khác. Phiên quản trị cũng vậy.
+- **BR-12** Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`. Chỉ chủ và nhân viên của shop đăng nhập được. Sai mật khẩu, không làm ở
+  shop này và shop không tồn tại nhận cùng câu trả lời. `/admin` là của `happyshop`. Xem
+  [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 
 ## 4. API
 
@@ -56,6 +60,8 @@ nhập backoffice với quyền theo chi nhánh.
 - Given OTP sai 5 lần, when nhập lần 6, then challenge bị khóa.
 - Given khách A, when gọi `PUT /user/update/<id của B>`, then 403.
 - Given tài khoản đã mua ở shop A, when đăng nhập lần đầu ở shop B bằng email, then vào được với giỏ trống và không có số điện thoại từ shop A.
+- Given chủ shop A, when đăng nhập khu quản trị của shop B, then 401 như sai mật khẩu.
+- Given nhân viên bị thu hồi vai trò, when thao tác tiếp trong khu quản trị, then 401 và về trang đăng nhập.
 - Given token hết hạn 15 phút, when gọi API cần đăng nhập, then 401.
 
 ## 6. Câu hỏi mở

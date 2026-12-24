@@ -40,6 +40,18 @@ describe("Store Studio", () => {
     expect(submit.mock.calls[0][1]).toEqual(submit.mock.calls[1][1]);
   });
 
+  it("opens the back office of each shop at its own address", async () => {
+    vi.spyOn(storeStudio, "home").mockResolvedValue({ stores: [sample, { ...sample, storeId: "1", name: "HappyShop", slug: "happyshop" },
+      { ...sample, storeId: "8", name: "Nếp", status: "suspended" }], industries: [] });
+    render(<MemoryRouter initialEntries={["/studio"]}><PortfolioPage /></MemoryRouter>);
+    const links = await screen.findAllByRole("link", { name: /^Quản lý bán hàng/ });
+    expect(links.map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([
+      ["Quản lý bán hàng Góc Phố", "/stores/9007199254740993/admin"], ["Quản lý bán hàng HappyShop", "/admin"],
+      // Orders from before the suspension still need handling.
+      ["Quản lý bán hàng Nếp", "/stores/8/admin"],
+    ]);
+  });
+
   it("does not overwrite a newer version and preserves pending text until explicit reload", async () => {
     vi.spyOn(storeStudio, "read").mockResolvedValue(sample);
     const save = vi.spyOn(storeStudio, "save").mockRejectedValue({

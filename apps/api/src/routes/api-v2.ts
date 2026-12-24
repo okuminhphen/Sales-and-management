@@ -23,7 +23,8 @@ import { env } from "../config/env.js";
 import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-store.js";
 import { createShopRouter } from "../modules/stores/interfaces/http/shop.routes.js";
 import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
-import { createOpenShopFinder } from "../modules/stores/persistence/open-shop.repository.js";
+import { createStoreAdminRouter } from "../modules/stores/interfaces/http/store-admin.routes.js";
+import { createManagedShopFinder, createOpenShopFinder } from "../modules/stores/persistence/open-shop.repository.js";
 import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
 
 /**
@@ -39,13 +40,9 @@ export const createApiV2Router = (dependencies: {
 }): Router => {
     const { persistence, audit } = dependencies;
     const router = Router();
-    if (env.V2_STORE_STUDIO_ENABLED) {
-        router.use(createStudioRouter(
-            createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) }),
-            new StudioRepository(persistence),
-        ));
-    }
-    /** One set of routes, reached with a shop in the path or, for happyshop, without one. */
+    const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
+    if (env.V2_STORE_STUDIO_ENABLED) router.use(createStudioRouter(auth, new StudioRepository(persistence)));
+    /** One set of routes, reached by the public address of a shop, by its back-office address or, for happyshop, without a shop. */
     const api = Router();
     api.use(createIdentityV2Router({ persistence, audit }));
     api.use(createCatalogV2Router({ persistence, audit, mediaProvider: dependencies.mediaProvider }));
@@ -60,11 +57,10 @@ export const createApiV2Router = (dependencies: {
     api.use(createConversationV2Router({ persistence }));
     const store = createStoreScopeResolver(persistence);
     api.use(createChatbotRouter({ store }));
-    api.use(createRecommendationProxyRouter({ store, auth: createV2AuthMiddleware({
-        accessContexts: new SequelizeV2AccessContextRepository(persistence),
-    }) }));
+    api.use(createRecommendationProxyRouter({ store, auth }));
     api.use(createAddressRouter());
     router.use(createShopRouter(createOpenShopFinder(persistence), api));
+    router.use(createStoreAdminRouter({ auth, find: createManagedShopFinder(persistence), api }));
     router.use(api);
     return router;
 };
