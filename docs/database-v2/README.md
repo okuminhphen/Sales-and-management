@@ -739,9 +739,9 @@ cancel pickup chưa thanh toán đạt; handover vẫn bị chặn bởi policy 
 người nhận chưa chốt.
 
 Publisher outbox V2 là worker **opt-in**, tách khỏi `outbox:publish` legacy.
-Nó chỉ claim event `catalog.product.upserted/deleted` và
-`commerce.order.created/confirmed/cancelled`; các row `catalog.*.media_*`
-vẫn do worker cleanup riêng xử lý. Claim dưới `FOR UPDATE SKIP LOCKED`, lease
+Nó chỉ claim event `catalog.product.upserted/deleted`, là các loại đã có queue nhận.
+Event `commerce.order.*` nằm lại với `attempts=0` cho tới khi có consumer; các row
+`catalog.*.media_*` vẫn do worker cleanup riêng xử lý. Claim dưới `FOR UPDATE SKIP LOCKED`, lease
 60 giây và attempts là fencing token để worker cũ không đánh dấu nhầm event
 sau khi worker khác đã reclaim. Publish RabbitMQ yêu cầu broker confirm,
 `mandatory` routing và timeout 15 giây; ACK nhưng không queue nhận vẫn là

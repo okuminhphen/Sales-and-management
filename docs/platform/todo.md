@@ -1,6 +1,6 @@
 # Checklist dự kiến · HappyShop Platform
 
-Cập nhật 2026-12-22 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
+Cập nhật 2026-12-24 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
 
 ## M1a · Nháp riêng tư trên database thử
 
@@ -37,7 +37,10 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
   - [x] **T07c** · Khách hàng, giỏ, voucher, đơn, giữ hàng cho đơn và worker hết hạn giữ hàng. [Spec](../../specs/001-store-scope-orders/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopeOrders.test.ts) đặt đơn cùng khóa và cùng voucher ở hai shop, kiểm gửi lại, xác nhận, hủy, hết hạn và hồ sơ khách.
   - [x] **T07d** · Thanh toán, callback VNPay, đọc hoàn tiền, nhập lại hàng trả, phiếu giao. [Spec](../../specs/002-store-scope-payments/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopePayments.test.ts) trả tiền cùng khóa và cùng mã giao dịch ở hai shop, kiểm gửi lại, shop tạm ngưng, nhập lại hàng và phiếu giao. Tạo phiếu trả và hoàn tiền chưa có, thuộc các phần sau.
   - [x] **T07e** · Đánh giá, yêu thích, lượt xem, hội thoại, tin nhắn và thông báo. [Spec](../../specs/003-store-scope-engagement/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopeEngagement.test.ts) dùng một tài khoản ở hai shop, kiểm thông báo, chat cùng khóa, đánh giá công khai và danh sách yêu thích. Chưa có báo cáo doanh thu nên chưa có gì để tách ở phần thống kê.
-- [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được. Sự kiện `catalog.product.*` đã có `store_id` ở cột outbox nhưng payload gửi AI chưa có shop, nên chưa mở đường ghi sản phẩm cho shop thứ hai trước khi xong mục này.
+- [ ] **T08 ← 06** · Workers, Socket.IO, Redis, AI. Kiểm từng kênh với event trùng và thiếu scope. Đóng kết nối chưa tách được. Chưa mở đường ghi sản phẩm cho shop thứ hai trước khi xong T08b.
+  - [x] **T08a** · Sự kiện và worker. Sự kiện gửi đi có `storeId`, chỉ phát loại đã có nơi nhận. [Spec](../../specs/004-store-scope-events/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopeEvents.test.ts) kiểm phát lại, sự kiện đơn hàng chưa ai nhận và dọn ảnh. Redis chỉ giữ dữ liệu của nền tảng nên không đổi.
+  - [ ] **T08b ← 08a** · AI service. Chat, gợi ý và bộ lập chỉ mục bắt buộc có shop. Lọc theo shop trong Qdrant, TF-IDF, danh sách sản phẩm và tín hiệu của khách. API truyền shop khi gọi AI. Sự kiện hỏng hoặc thiếu shop vào hàng cách ly, vì hiện nó bị trả lại hàng đợi và lặp mãi. Sự kiện tới sai thứ tự không được làm mất sản phẩm đang bán khỏi chỉ mục.
+  - [ ] **T08c** · Socket.IO. Kết nối gắn với một shop, tên phòng có shop, kiểm quyền theo shop. Kết nối đang mở bị ngắt khi mất quyền, vì hiện chỉ kiểm lúc vào phòng (phần còn lại của S2).
 - [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop.
 
 - [ ] **T09b ← 07,08** · DB. Bỏ mặc định `store_id = happyshop` trong DB và trong `shopScope()` để mọi lệnh ghi thiếu shop đều lỗi.

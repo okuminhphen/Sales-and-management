@@ -76,12 +76,14 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
    để còn dấu vết khi điều tra sự cố.
 4. Tiền dùng `Money` (chuỗi `DECIMAL`), ID dùng `EntityId` (chuỗi BIGINT); không dùng `number`.
 5. Mutation nhiều bảng dùng transaction, khóa theo thứ tự cố định, có idempotency key.
-6. Sự kiện cho hệ thống khác ghi vào `outbox_events` trong cùng transaction.
+6. Sự kiện cho hệ thống khác ghi vào `outbox_events` trong cùng transaction. Bản gửi đi có `storeId` theo
+   [hợp đồng sự kiện](../../specs/004-store-scope-events/contracts/domain-event.md). Chỉ thêm loại vào
+   `PUBLISHABLE_V2_EVENT_TYPES` khi đã có hàng đợi nhận.
 7. Không import `persistence/` hoặc `interfaces/` từ `application/`.
 8. Hàm repository trên dữ liệu của shop nhận `StoreScope` làm tham số đầu và lọc theo `storeId` ở mọi lệnh
    đọc, đếm, khóa, ghi và outbox. Service truyền thẳng access context. Route công khai không có shop trong đường
    dẫn dùng `createLegacyStoreScope`. Dữ liệu của shop khác trả như không tồn tại. Mọi module bán hàng của API đã theo
-   quy tắc này. Socket.IO, worker, Redis và AI service theo [T08](../platform/todo.md).
+   quy tắc này. Socket.IO và AI service theo [T08](../platform/todo.md).
 9. Chỉ câu đầu tiên tìm theo ID, mã nghiệp vụ hoặc khóa chống trùng do người gọi đưa vào mới cần lọc shop. Các câu
    sau đi theo khóa ngoại ghép `(store_id, id)` từ bản ghi đó. Lý do ở [research R2](../../specs/001-store-scope-orders/research.md).
 10. Worker quét mọi shop, nhưng mỗi lượt xử lý mang theo shop của bản ghi và chạy trong phạm vi shop đó.

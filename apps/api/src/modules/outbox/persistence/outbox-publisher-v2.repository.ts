@@ -3,13 +3,13 @@ import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { OutboxPublisherV2Repository, OutboxV2Event, OutboxV2Job } from "../application/outbox-publisher-v2.worker.js";
 
-/** Internal cleanup/reservation rows are not RabbitMQ domain events. */
-export const PUBLISHABLE_V2_EVENT_TYPES = [
-    "catalog.product.upserted", "catalog.product.deleted",
-    "commerce.order.created", "commerce.order.confirmed", "commerce.order.cancelled",
-] as const;
+/**
+ * Only types with a bound queue. RabbitMQ returns any other type as unroutable, which burns its 20 attempts and
+ * drops the connection each time. Unlisted rows, such as `commerce.order.*`, wait in the table with 0 attempts.
+ */
+export const PUBLISHABLE_V2_EVENT_TYPES = ["catalog.product.upserted", "catalog.product.deleted"] as const;
 
-type OutboxRow = { id: unknown; eventId: string; eventType: string; aggregateType: string;
+type OutboxRow = { id: unknown; storeId: unknown; eventId: string; eventType: string; aggregateType: string;
     aggregateId: string; payload: unknown; occurredAt: Date | string; attempts: number };
 
 const toPayload = (value: unknown): Record<string, unknown> => {
@@ -33,7 +33,7 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
         return this.persistence.inTransaction(async (transaction) => {
             const placeholders = this.eventTypes.map(() => "?").join(", ");
             const rows = await this.persistence.sequelize.query<OutboxRow>(
-                `SELECT id, event_id AS "eventId", event_type AS "eventType",
+                `SELECT id, store_id AS "storeId", event_id AS "eventId", event_type AS "eventType",
                         aggregate_type AS "aggregateType", aggregate_id AS "aggregateId",
                         payload, occurred_at AS "occurredAt", attempts
                  FROM outbox_events
@@ -53,6 +53,7 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
             let event: OutboxV2Event;
             try {
                 event = {
+                    schemaVersion: 1, storeId: serializeDatabaseEntityId(row.storeId),
                     eventId: row.eventId, eventType: row.eventType, aggregateType: row.aggregateType,
                     aggregateId: row.aggregateId, payload: toPayload(row.payload),
                     occurredAt: new Date(row.occurredAt).toISOString(),

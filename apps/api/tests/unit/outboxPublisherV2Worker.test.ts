@@ -5,17 +5,15 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 
 const job: OutboxV2Job = {
     id: serializeEntityId("9007199254740993"), attempt: 1,
-    event: { eventId: "a32345aa-4113-4d3e-a89b-366e62640001", eventType: "catalog.product.upserted",
+    event: { schemaVersion: 1, storeId: serializeEntityId("2"), eventId: "a32345aa-4113-4d3e-a89b-366e62640001", eventType: "catalog.product.upserted",
         aggregateType: "product", aggregateId: "9007199254740994", payload: { product_id: "9007199254740994" },
         occurredAt: "2026-09-25T00:00:00.000Z" },
 };
 
 describe("V2 outbox publisher worker", () => {
-    it("never sends internal media-cleanup jobs to RabbitMQ", () => {
-        expect(PUBLISHABLE_V2_EVENT_TYPES).toContain("catalog.product.upserted");
-        expect(PUBLISHABLE_V2_EVENT_TYPES).toContain("commerce.order.created");
-        expect(PUBLISHABLE_V2_EVENT_TYPES).not.toContain("catalog.product.media_cleanup_requested");
-        expect(PUBLISHABLE_V2_EVENT_TYPES).not.toContain("catalog.banner.media_upload_reserved");
+    it("publishes only the events a queue is bound to", () => {
+        // The indexer binds catalog.product.*. Any other type would come back as unroutable on every attempt.
+        expect(PUBLISHABLE_V2_EVENT_TYPES).toEqual(["catalog.product.upserted", "catalog.product.deleted"]);
     });
     it("marks published only after the broker confirms the same event identity", async () => {
         const sequence: string[] = [];
