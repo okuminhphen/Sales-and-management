@@ -126,7 +126,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             expect(products.DT).toMatchObject([{ id: mine.shop.product, basePrice: price }]);
             expect((await get("/category/read")).DT).toHaveLength(1);
             expect((await get(`/product/${mine.shop.product}/variants`)).DT).toMatchObject([{ id: mine.shop.variant }]);
-            expect(JSON.stringify(await get(`/product/${mine.shop.product}/availability`))).toContain(`"${mine.shop.outlet}"`);
+            expect((await get(`/product/${mine.shop.product}/availability`)).DT).toEqual([{ variantId: mine.shop.variant, available: 100 }]);
             expect(ids(await get("/branch/pickup/read"))).toEqual([mine.shop.outlet]);
             expect((await get("/voucher/read")).DT).toMatchObject([{ code: `SALE-${mine.owner.storeId}` }]);
             expect((await get("/banner/read/active")).DT).toEqual([]);
