@@ -27,6 +27,7 @@ const createRepository = (): CustomerAuthV2Repository => ({
         customerId: "9007199254740994",
     })),
     findCredentialByEmailOrPhone: vi.fn(async () => null),
+    openProfile: vi.fn(async () => ({ customerId: "9007199254740995", customerStatus: "active" as const })),
     recordSuccessfulLogin: vi.fn(async () => undefined),
 });
 
@@ -108,20 +109,18 @@ describe("CustomerAuthV2Service", () => {
         vi.mocked(repository.findCredentialByEmailOrPhone)
             .mockResolvedValueOnce({
                 accountId: "9007199254740993",
-                customerId: "9007199254740994",
                 email: "customer@example.test",
                 passwordHash: "hash:wrong-password",
                 accountStatus: "active",
-                customerStatus: "active",
+                profile: { customerId: "9007199254740994", customerStatus: "active" },
                 role: { code: "CUSTOMER", name: "Khách hàng" },
             })
             .mockResolvedValueOnce({
                 accountId: "9007199254740993",
-                customerId: "9007199254740994",
                 email: "customer@example.test",
                 passwordHash: "hash:password123",
                 accountStatus: "locked",
-                customerStatus: "active",
+                profile: { customerId: "9007199254740994", customerStatus: "active" },
                 role: { code: "CUSTOMER", name: "Khách hàng" },
             });
         const service = new CustomerAuthV2Service({ repository, verificationGateway, passwordHasher });
@@ -131,5 +130,39 @@ describe("CustomerAuthV2Service", () => {
         await expect(service.login(happyshop, { emailOrPhone: "customer@example.test", password: "password123" }))
             .resolves.toEqual({ kind: "invalid_credentials" });
         expect(repository.recordSuccessfulLogin).not.toHaveBeenCalled();
+    });
+
+    it("refuses a customer whose profile in this shop is closed", async () => {
+        const repository = createRepository();
+        const service = new CustomerAuthV2Service({ repository, verificationGateway: createVerificationGateway(), passwordHasher });
+        for (const customerStatus of ["inactive", "anonymized"] as const) {
+            vi.mocked(repository.findCredentialByEmailOrPhone).mockResolvedValueOnce({
+                accountId: "9007199254740993", email: "customer@example.test", passwordHash: "hash:password123",
+                accountStatus: "active", profile: { customerId: "9007199254740994", customerStatus }, role: { code: "CUSTOMER", name: "Khách hàng" },
+            });
+            await expect(service.login({ storeId: "7" }, { emailOrPhone: "customer@example.test", password: "password123" }))
+                .resolves.toEqual({ kind: "invalid_credentials" });
+        }
+        expect(repository.openProfile).not.toHaveBeenCalled();
+        expect(repository.recordSuccessfulLogin).not.toHaveBeenCalled();
+    });
+
+    it("opens the profile of a new shop only after the right password", async () => {
+        const repository = createRepository();
+        vi.mocked(repository.findCredentialByEmailOrPhone).mockResolvedValue({
+            accountId: "9007199254740993", email: "customer@example.test", passwordHash: "hash:password123",
+            accountStatus: "active", profile: null, role: { code: "CUSTOMER", name: "Khách hàng" },
+        });
+        const service = new CustomerAuthV2Service({ repository, verificationGateway: createVerificationGateway(), passwordHasher });
+        const login = (password: string) => service.login({ storeId: "7" }, { emailOrPhone: "customer@example.test", password });
+
+        await expect(login("wrong-password")).resolves.toEqual({ kind: "invalid_credentials" });
+        expect(repository.openProfile).not.toHaveBeenCalled();
+        await expect(login("password123")).resolves.toMatchObject({ kind: "authenticated", customerId: "9007199254740995" });
+        expect(repository.openProfile).toHaveBeenCalledExactlyOnceWith({ storeId: "7" }, "9007199254740993");
+
+        vi.mocked(repository.openProfile).mockRejectedValueOnce(new Error("database details"));
+        await expect(login("password123")).resolves.toEqual({ kind: "authentication_unavailable" });
+        expect(repository.recordSuccessfulLogin).toHaveBeenCalledOnce();
     });
 });

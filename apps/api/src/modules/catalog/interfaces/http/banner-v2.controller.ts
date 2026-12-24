@@ -59,7 +59,7 @@ const sendPage = (response: Response, result: CatalogBannerQueryResult | Catalog
 export const createBannerV2Controller = (services: BannerV2HttpServices) => ({
     listActive: handle(async (request, response) => {
         let scope: StoreScope;
-        try { scope = await services.store(); }
+        try { scope = await services.store(request); }
         catch (error) {
             reportDependencyFailure("catalog.store-scope", error);
             sendPage(response, { kind: "catalog_unavailable" }); return;

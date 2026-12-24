@@ -52,7 +52,8 @@ export class BackofficeAuthV2Service {
         },
     ) {}
 
-    async login(input: BackofficeLoginInput): Promise<BackofficeLoginResult> {
+    /** Without a shop the account signs in to happyshop. */
+    async login(input: BackofficeLoginInput, storeId?: string): Promise<BackofficeLoginResult> {
         let credential: BackofficeCredential | null;
         try {
             credential = await this.dependencies.repository.findCredentialByUsername(input.username.trim());
@@ -78,7 +79,7 @@ export class BackofficeAuthV2Service {
 
         let context: V2AccessContext | null;
         try {
-            context = await this.dependencies.accessContexts.findActiveByAccountId(credential.accountId);
+            context = await this.dependencies.accessContexts.findActiveByAccountId(credential.accountId, storeId);
         } catch (error) {
             this.logUnavailable("access_context", error);
             return { kind: "authentication_unavailable" };

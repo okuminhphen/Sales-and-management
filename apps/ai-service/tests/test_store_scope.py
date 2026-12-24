@@ -50,6 +50,15 @@ def test_chat_gives_the_model_only_products_of_the_shop(
         )
         assert response.status_code == 200
         assert {item.id for item in model.seen} == {item.id for item in products}
+        assert model.store_name == f"Shop {store_id}"
+
+
+def test_chat_does_not_answer_for_a_shop_that_does_not_exist(
+    client: TestClient, model: FakeChatModel
+) -> None:
+    response = client.post("/chat", params={"storeId": 999}, json={"message": "Áo"})
+    assert response.status_code == 404
+    assert model.store_name == ""
 
 
 def test_similar_products_stay_in_the_shop(client: TestClient) -> None:

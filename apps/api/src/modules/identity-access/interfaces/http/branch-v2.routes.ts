@@ -54,7 +54,7 @@ export const createBranchV2Router = (dependencies: {
     router.get("/branch/pickup/read", validateRequest({ query: branchV2Query }),
         async (request, response) => {
             let scope: StoreScope;
-            try { scope = await dependencies.store(); }
+            try { scope = await dependencies.store(request); }
             catch (error) {
                 reportDependencyFailure("identity-access.store-scope", error);
                 sendPickupDirectory(response, { kind: "branch_unavailable" });

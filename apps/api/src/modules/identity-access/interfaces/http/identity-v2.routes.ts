@@ -9,7 +9,7 @@ import type { BackofficeAuthV2Service } from "../../application/backoffice-auth-
 import type { CustomerProfileV2Service } from "../../application/customer-profile-v2.service.js";
 import type { AccountPasswordV2Service } from "../../application/account-password-v2.service.js";
 import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
-import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
+import type { ShopRequest, StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
 import type { V2AuthenticatedRequest } from "./v2-auth.middleware.js";
 import { backofficeLoginV2Body, customerLoginV2Body, ownCustomerParamsV2,
     ownCustomerPatchV2, ownCustomerUpdateParamsV2, ownPasswordChangeV2,
@@ -45,15 +45,15 @@ export const createIdentityV2Routes = (dependencies: {
     const loginLimit = dependencies.loginRateLimit ?? rateLimit({ keyPrefix: "rate-limit:v2-auth:ip",
         maxRequests: 10, windowSeconds: 60, failClosed: true });
 
-    const shop = async (): Promise<StoreScope | null> => {
-        try { return await dependencies.store(); }
+    const shop = async (request: ShopRequest): Promise<StoreScope | null> => {
+        try { return await dependencies.store(request); }
         catch (error) { reportDependencyFailure("identity-access.store-scope", error); return null; }
     };
 
     router.post("/register", createV2HttpAudit("auth.register", dependencies.audit), loginLimit,
         validateRequest({ body: createRegisterV2Body(dependencies.emailVerificationRequired !== false) }),
         async (request, response) => {
-            const scope = await shop();
+            const scope = await shop(request);
             const result: CustomerRegistrationResult = scope
                 ? await dependencies.customerAuth.register(scope, request.body) : { kind: "registration_unavailable" };
             switch (result.kind) {
@@ -76,7 +76,7 @@ export const createIdentityV2Routes = (dependencies: {
     router.post("/login", loginLimit, ...(dependencies.loginRecaptcha ? [dependencies.loginRecaptcha] : []),
         validateRequest({ body: customerLoginV2Body }),
         async (request, response) => {
-            const scope = await shop();
+            const scope = await shop(request);
             if (!scope) { response.status(503).json(envelope("Authentication unavailable", -1, null)); return; }
             const result = await dependencies.customerAuth.login(scope, request.body);
             if (result.kind === "invalid_credentials") {
@@ -101,7 +101,7 @@ export const createIdentityV2Routes = (dependencies: {
         });
     router.post("/admin/login", loginLimit, validateRequest({ body: backofficeLoginV2Body }),
         async (request, response) => {
-            const result = await dependencies.backofficeAuth.login(request.body);
+            const result = await dependencies.backofficeAuth.login(request.body, request.storeScope?.storeId);
             if (result.kind === "invalid_credentials") {
                 response.status(401).json(envelope("Invalid credentials", 1, null)); return;
             }

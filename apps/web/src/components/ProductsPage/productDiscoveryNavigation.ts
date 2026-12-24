@@ -1,4 +1,6 @@
-const storageKey = "product-directory-anchors";
+import { shopKey } from "../../config/shop";
+
+const storageKey = shopKey("product-directory-anchors");
 type ProductAnchor = { entry: string; query: string; productId: string; offset: number };
 
 function readAnchors(): ProductAnchor[] {

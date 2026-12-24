@@ -1,0 +1,151 @@
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AxiosError, type AxiosAdapter } from "axios";
+import { Provider } from "react-redux";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const socket = vi.hoisted(() => {
+  window.history.replaceState({}, "", "/s/may-wear");
+  return { io: vi.fn(() => ({ active: true, connect: vi.fn(), disconnect: vi.fn(), emit: vi.fn(), on: vi.fn(), off: vi.fn() })) };
+});
+vi.mock("socket.io-client", () => ({ io: socket.io }));
+vi.mock("../../../src/services/storeStudio", async (original) => ({ ...await original<object>(), storeStudioEnabled: true }));
+import App from "../../../src/App";
+import sharedApi, { adminApi, customerApi } from "../../../src/middlewares/axiosConfig";
+import store from "../../../src/store/store";
+import { logout, setUser } from "../../../src/store/slices/userSlice";
+import type { UserSession } from "../../../src/types/auth";
+
+// The pages load on demand, and the first load of each one is slow while other test files run beside this one.
+configure({ asyncUtilTimeout: 10_000 });
+
+const chair = { id: "5", categoryId: "1", name: "Ghế mây", slug: "ghe-may", description: null, basePrice: "100000.0000", images: [] };
+const customer = { userId: "21", accountId: "9", email: "lan@example.test", username: "lan", fullname: "Lan", phone: null };
+const page = { pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 } };
+const urls: string[] = [];
+let shop: () => unknown;
+const refuse = (status: number, code: string) => () => { throw Object.assign(new Error(code), { status, code }); };
+
+const adapter: AxiosAdapter = async (config) => {
+  const url = `${config.baseURL}${config.url}`; urls.push(url);
+  const reply = (data: unknown, status = 200) => ({ config, data, status, statusText: "", headers: {} });
+  if (url === "/api/v1/shops/may-wear") {
+    try { return reply({ data: await shop() }); }
+    catch (error) {
+      const { status, code } = error as { status: number; code: string };
+      throw new AxiosError(code, "ERR_BAD_REQUEST", config, undefined, reply({ error: { code } }, status));
+    }
+  }
+  if (url.endsWith("/may-wear/product/5")) return reply({ EC: 0, DT: chair });
+  if (/\/user\/21$/.test(url)) return reply({ EC: 0, DT: customer });
+  if (/\/product\/read$/.test(url)) return reply({ EC: 0, DT: [chair], ...page });
+  if (url.endsWith("/bot/chat")) return reply({ reply: "Mời bạn xem", products: [{ ...chair, price: chair.basePrice }] });
+  if (/\/review\/product\/5$/.test(url)) {
+    return reply({ EC: 0, DT: [{ id: "1", rating: 5, reviewText: "Đẹp", createdAt: "2026-12-24T00:00:00.000Z", user: null }], ...page });
+  }
+  return reply({ EC: 0, DT: [], pagination: { ...page.pagination, totalItems: 0, totalPages: 0 } });
+};
+const visit = (path: string) => {
+  window.history.replaceState({}, "", `/s/may-wear${path}`);
+  return render(<Provider store={store}><App /></Provider>);
+};
+const signIn = () => act(() => { store.dispatch(setUser({ userId: "21", customerId: "21", accountId: "9", email: "lan@example.test",
+  token: "may-token", userRole: { name: "SUPER_ADMIN" } } as UserSession)); });
+const internal = () => [...document.querySelectorAll("a[href^='/']")].map((link) => link.getAttribute("href")!);
+
+describe("the storefront of another shop", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    socket.io.mockClear(); urls.length = 0; document.title = "HappyShop";
+    shop = () => ({ storeId: "7", slug: "may-wear", name: "Mây" });
+    for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = adapter;
+  });
+  afterEach(() => { cleanup(); act(() => { store.dispatch(logout()); }); vi.restoreAllMocks(); });
+
+  it("waits for the shop before it shows or loads anything", async () => {
+    let answer!: (value: unknown) => void;
+    shop = () => new Promise((resolve) => { answer = resolve; });
+    visit("");
+    expect(screen.getByRole("status")).toHaveTextContent("Đang mở cửa hàng");
+    await waitFor(() => expect(urls).toEqual(["/api/v1/shops/may-wear"]));
+    await act(async () => answer({ storeId: "7", slug: "may-wear", name: "Mây" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Mây" })).toBeVisible();
+    expect(document.title).toBe("Mây");
+  });
+
+  it("says so when the shop is not open, and never shows happyshop instead", async () => {
+    shop = refuse(404, "STORE_NOT_FOUND");
+    visit("/products");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tìm thấy cửa hàng");
+    expect(document.body).not.toHaveTextContent(/happyshop/i);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(new Set(urls)).toEqual(new Set(["/api/v1/shops/may-wear"]));
+  });
+
+  it.each([[503, "STORE_UNAVAILABLE"], [404, "NOT_FOUND"]])("offers a retry when the shop cannot be read (%i %s)", async (status, code) => {
+    shop = refuse(status, code);
+    visit("");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa mở được cửa hàng");
+    shop = () => ({ storeId: "7", slug: "may-wear", name: "Mây" });
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Mây" })).toBeVisible();
+  });
+
+  it.each([
+    ["", "Mây"], ["/products", "Tất cả sản phẩm"], ["/product/5", "Ghế mây"], ["/cart", "Giỏ hàng của bạn"],
+    ["/login", "Đăng nhập"], ["/register", "Đăng ký tài khoản"], ["/orders/user/21", /đơn hàng/i], ["/favorites", /yêu thích/i],
+    ["/user-account/21", "Thông tin của bạn"],
+  ])("shows page '%s' in the name of the shop and keeps every link and call inside it", async (path, title) => {
+    if (path !== "/login" && path !== "/register") signIn();
+    visit(path);
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeVisible();
+    await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
+    expect(document.body.outerHTML).not.toMatch(/happyshop/i);
+    expect(document.title).toBe("Mây");
+    expect(document.body).toHaveTextContent("Mây");
+    const links = internal();
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((href) => !/^\/s\/may-wear(\/|$)/.test(href))).toEqual([]);
+    expect(links.filter((href) => /\/(about|contact|admin|studio)/.test(href))).toEqual([]);
+    expect(urls.filter((url) => !url.startsWith("/api/v1/shops/may-wear"))).toEqual([]);
+  });
+
+  it.each(["/admin", "/admin/login", "/studio", "/about", "/contact"])("has no page %s", async (path) => {
+    signIn(); visit(path);
+    expect(await screen.findByRole("heading", { level: 1, name: "Không tìm thấy trang" })).toBeVisible();
+  });
+
+  it("names a reviewer without a name after the shop", async () => {
+    visit("/product/5");
+    expect(await screen.findByText("Khách hàng Mây")).toBeVisible();
+  });
+
+  it("opens the chat connection for the shop on screen", async () => {
+    signIn(); visit("/products");
+    await waitFor(() => expect(socket.io).toHaveBeenCalled());
+    expect(socket.io.mock.lastCall).toMatchObject([expect.any(String), { auth: { token: "may-token", storeId: "7" } }]);
+  });
+
+  it("returns to the product a customer had opened", async () => {
+    visit("/products");
+    fireEvent.click(await screen.findByRole("link", { name: "Xem Ghế mây" }));
+    await screen.findByRole("heading", { level: 1, name: "Ghế mây" });
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Xem Ghế mây" })).toHaveFocus());
+  });
+
+  it("links the products of the assistant to this shop", async () => {
+    signIn(); visit("/cart");
+    fireEvent.click(await screen.findByRole("button", { name: "Mở trợ lý sản phẩm" }));
+    const question = screen.getByPlaceholderText(/^Ví dụ/);
+    fireEvent.change(question, { target: { value: "ghế" } });
+    fireEvent.submit(question.closest("form")!);
+    await screen.findByRole("heading", { name: "Ghế mây" });
+    expect(internal()).toContain("/s/may-wear/product/5");
+    expect(urls).toContain("/api/v1/shops/may-wear/bot/chat");
+  });
+
+  it("tells a customer of another shop which password works here", async () => {
+    visit("/login");
+    expect(await screen.findByText(/tài khoản ở cửa hàng khác/)).toBeVisible();
+  });
+});

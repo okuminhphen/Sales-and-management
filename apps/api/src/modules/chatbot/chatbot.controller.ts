@@ -14,7 +14,7 @@ export const createChatbotController = (store: StoreScopeResolver) => async (
     next: NextFunction,
 ): Promise<void> => {
     let scope: StoreScope;
-    try { scope = await store(); }
+    try { scope = await store(req); }
     catch (error) {
         reportDependencyFailure("chatbot.store-scope", error);
         res.status(503).json(unavailable);

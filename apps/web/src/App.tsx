@@ -6,6 +6,8 @@ import ChatRealTime from "./components/ChatRealTime/ChatRealTime";
 import AppRoutes from "./routes/AppRoutes";
 import { loadLocalStorageCart, fetchCart } from "./store/slices/cartSlice";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
+import { shopBase } from "./config/shop";
+import { ShopProvider } from "./providers/ShopProvider";
 import { RouteScopedRecaptchaProvider } from "./providers/RouteScopedRecaptchaProvider";
 import "./index.css";
 import "./styles/index.scss";
@@ -99,9 +101,11 @@ const AppContent = () => {
 
 function App() {
   return (
-    <Router future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
-      <AppContent />
-    </Router>
+    <ShopProvider>
+      <Router basename={shopBase} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+        <AppContent />
+      </Router>
+    </ShopProvider>
   );
 }
 

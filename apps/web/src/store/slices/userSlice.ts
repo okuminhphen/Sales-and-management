@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
+import { shopKey } from "../../config/shop";
 import {
   loginUser,
   updateUserById,
@@ -45,12 +46,12 @@ const apiErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 const readPersistedUser = (): UserSession | null => {
-  const value = sessionStorage.getItem("user");
+  const value = sessionStorage.getItem(shopKey("user"));
   if (!value) return null;
   try {
     return JSON.parse(value) as UserSession;
   } catch {
-    sessionStorage.removeItem("user");
+    sessionStorage.removeItem(shopKey("user"));
     return null;
   }
 };
@@ -138,10 +139,10 @@ const initialState: UserState = {
 };
 
 const persistSession = (session: UserSession) => {
-  sessionStorage.setItem("token", session.token);
-  sessionStorage.setItem("role", session.userRole.name);
-  sessionStorage.setItem("userId", JSON.stringify(session.userId));
-  sessionStorage.setItem("user", JSON.stringify(session));
+  sessionStorage.setItem(shopKey("token"), session.token);
+  sessionStorage.setItem(shopKey("role"), session.userRole.name);
+  sessionStorage.setItem(shopKey("userId"), JSON.stringify(session.userId));
+  sessionStorage.setItem(shopKey("user"), JSON.stringify(session));
 };
 
 const userSlice = createSlice({
@@ -156,10 +157,10 @@ const userSlice = createSlice({
       state.loading = false;
       state.profileRequestId = null;
       state.loginRequestId = null;
-      sessionStorage.removeItem("user");
-      sessionStorage.removeItem("token");
-      sessionStorage.removeItem("role");
-      sessionStorage.removeItem("userId");
+      sessionStorage.removeItem(shopKey("user"));
+      sessionStorage.removeItem(shopKey("token"));
+      sessionStorage.removeItem(shopKey("role"));
+      sessionStorage.removeItem(shopKey("userId"));
     },
     clearError: (state) => {
       state.error = null;
@@ -211,7 +212,7 @@ const userSlice = createSlice({
         state.loading = false;
         if (state.currentUser) {
           state.currentUser = { ...state.currentUser, ...action.payload };
-          sessionStorage.setItem("user", JSON.stringify(state.currentUser));
+          sessionStorage.setItem(shopKey("user"), JSON.stringify(state.currentUser));
         }
       })
       .addCase(updateUserThunk.rejected, (state, action) => {

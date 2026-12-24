@@ -104,6 +104,7 @@ thường xuyên. Seed super-admin là bootstrap có kiểm soát, không phải
    còn AI bản cũ bỏ qua tham số này. Lần đầu lên bản có T08b, chạy `sales-ai-sync-catalog` sau khi deploy AI.
    Lần đầu lên bản có T08c, tên phòng Socket.IO đổi: khi hai bản API chạy cùng lúc, tin chat không chuyển trực tiếp giữa hai bản.
    Tin vẫn được lưu và hiện khi khung chat nối lại.
+   Lần đầu lên bản có T09a cũng deploy API trước web, vì trang `/s/{slug}` cần `GET /shops/{slug}`. Đường dẫn cũ không đổi.
 5. Smoke test login, catalog, cart, checkout, điều chuyển kho, chat, reconnect WebSocket và payment callback.
 6. Theo dõi error rate, latency, DB pool, Redis memory, socket connections và provider failures.
 

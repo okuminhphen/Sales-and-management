@@ -1,10 +1,12 @@
 # Quy ước API
 
-Cập nhật: 2026-12-17. Danh mục endpoint: [endpoints.md](endpoints.md).
+Cập nhật: 2026-12-24. Danh mục endpoint: [endpoints.md](endpoints.md).
 
 ## Cơ bản
 
 - Base path: `/api/v1`. Health: `GET /health/live` (ngoài base path).
+- Shop nằm trong đường dẫn: `/api/v1/shops/{slug}/…` nhận mọi route dưới `/api/v1/…` và chạy trong shop đó. Không nêu shop là
+  `happyshop`. Shop chưa mở bán trả 404 `STORE_NOT_FOUND`. Xem [hợp đồng địa chỉ](../../specs/007-store-scope-web/contracts/shop-address.md).
 - JSON UTF-8, body tối đa 1 MB; upload ảnh dùng `multipart/form-data`.
 - Xác thực HTTP: header `Authorization: Bearer <token>`. Web lưu token trong `sessionStorage`
   (khóa riêng cho khách và back-office). API có đặt cookie `token` (`httpOnly`) nhưng middleware
@@ -50,7 +52,7 @@ hỏng, 413, 500, rate limit) đã dùng định dạng chuẩn.
 | --- | --- |
 | 200/201 | Thành công |
 | 400 | DTO sai, dữ liệu nghiệp vụ không hợp lệ |
-| 401 | Chưa đăng nhập / token hết hạn |
+| 401 | Chưa đăng nhập / token hết hạn / tài khoản không có hồ sơ hay vai trò trong shop |
 | 403 | Không đủ quyền hoặc sai chi nhánh/chủ sở hữu |
 | 404 | Không tìm thấy (hoặc ẩn tồn tại khi không có quyền đọc) |
 | 409 | Xung đột: trùng email, idempotency conflict, trạng thái không cho phép |
@@ -83,7 +85,7 @@ gợi ý sản phẩm có giới hạn riêng.
 
 Redis adapter phát sự kiện giữa nhiều replica API.
 
-- Mỗi kết nối thuộc một shop, chọn bằng `auth.storeId` lúc bắt tay. Bỏ trống là `happyshop`. Không có quyền trong shop thì bị từ chối.
+- Mỗi kết nối thuộc một shop, chọn bằng `auth.storeId` lúc bắt tay. Trang `/s/{slug}` gửi `storeId` nhận từ `GET /shops/{slug}`. Bỏ trống là `happyshop`. Không có quyền trong shop thì bị từ chối.
 - Phòng nội bộ là `store:{storeId}:conversation:{id}` và `store:{storeId}:order:{id}`. Hội thoại và đơn của shop khác trả như không tồn tại.
 - Mỗi lệnh đọc lại quyền. Kết nối đang mở được kiểm lại mỗi 30 giây và bị ngắt khi token hết hạn hoặc quyền thay đổi.
 - `socket.io-client` không tự nối lại sau khi máy chủ ngắt. Lỗi bắt tay và việc client nên làm nằm ở [hợp đồng Socket.IO](../../specs/006-store-scope-realtime/contracts/socket.md).

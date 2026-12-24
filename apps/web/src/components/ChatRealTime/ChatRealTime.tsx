@@ -3,6 +3,8 @@ import { io, type Socket } from "socket.io-client";
 import { Card, Form, Button, InputGroup } from "react-bootstrap";
 import { FaPaperPlane, FaComments, FaTimes } from "react-icons/fa";
 import { useSelector } from "react-redux";
+import { shopKey } from "../../config/shop";
+import { useShop } from "../../providers/ShopProvider";
 import {
   createConversation,
   getMessages,
@@ -40,6 +42,7 @@ const highestSequence = (messages: ChatMessageDto[]): bigint => messages.reduce(
 }, 0n);
 
 const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProps) => {
+  const { storeId } = useShop();
   const { currentUser } = useSelector((state: RootState) => state.user);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [selectedConversation, setSelectedConversation] = useState<ConversationDto | null>(null);
@@ -148,7 +151,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
 
   // Kết nối socket khi component mount
   useEffect(() => {
-    const token = sessionStorage.getItem("token");
+    const token = sessionStorage.getItem(shopKey("token"));
     if (!currentUserId || !token) {
       setSocket(null);
       return;
@@ -156,7 +159,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
 
     const s = io(BACKEND_WEBHOOK, {
       transports: ["websocket"],
-      auth: { token },
+      auth: { token, ...(storeId && { storeId }) },
       withCredentials: true,
       autoConnect: false,
     });

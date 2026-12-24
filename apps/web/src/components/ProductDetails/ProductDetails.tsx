@@ -3,6 +3,7 @@ import { FaHeart, FaImage, FaRegHeart, FaShoppingBag, FaStar } from "react-icons
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
+import { useShop } from "../../providers/ShopProvider";
 import { addViewAPI, getLikeStatusAPI, setLikeAPI } from "../../services/behaviorService";
 import { formatV2Money } from "../../services/database-v2.contract";
 import { getProductAvailability, getProductById, getRecommendProducts, type VariantAvailability } from "../../services/productService";
@@ -17,7 +18,7 @@ import "./ProductDetails.scss";
 
 interface ReviewView {
   createdAt: string;
-  customerName: string;
+  customerName: string | null;
   id: string;
   rating: number;
   reviewText: string;
@@ -49,7 +50,7 @@ const normalizeReviews = (value: unknown): ReviewView[] => {
       typeof review.createdAt !== "string" || !Number.isFinite(Date.parse(review.createdAt)) || typeof review.reviewText !== "string") return [];
     return [{
       createdAt: review.createdAt,
-      customerName: typeof author === "string" && author.trim() ? author : "Khách hàng HappyShop",
+      customerName: typeof author === "string" && author.trim() ? author : null,
       id: String(review.id),
       rating: Number(review.rating),
       reviewText: typeof review.reviewText === "string" ? review.reviewText : "",
@@ -66,6 +67,7 @@ const recommendationToProduct = (product: RecommendationProductDto): ProductDto 
 });
 
 const ProductDetails = () => {
+  const shop = useShop();
   const { id } = useParams();
   const navigate = useNavigate();
   const { pathname, search, hash } = useLocation();
@@ -304,7 +306,7 @@ const ProductDetails = () => {
           {images.length > 1 && <div aria-label="Ảnh sản phẩm" className="hs-product-detail__thumbnails">{images.map((url, index) => <button aria-label={`Xem ảnh ${index + 1}`} aria-pressed={activeImage === index} key={`${url}-${index}`} onClick={() => setActiveImage(index)} type="button">{failedImages.includes(url) ? <FaImage aria-hidden="true" /> : <img alt="" src={url} onError={() => setFailedImages((current) => [...current, url])} />}</button>)}</div>}
         </div>
         <div className="hs-product-detail__information">
-          <p className="hs-product-detail__eyebrow">HappyShop collection</p>
+          <p className="hs-product-detail__eyebrow">{shop.name} collection</p>
           <h1>{product.name}</h1>
           <p className="hs-product-detail__price">
             {formatV2Money(product.price) ? `${formatV2Money(product.price)} ₫` : "Liên hệ"}
@@ -346,7 +348,7 @@ const ProductDetails = () => {
           {editingReview && <Button disabled={reviewing} onClick={() => { setEditingReview(false); setRating(0); setComment(""); }}>Hủy sửa đánh giá</Button>}
         </form>
         <div className="hs-product-detail__review-list" aria-busy={reviewsLoading}>
-          {reviews.map((review) => <article key={review.id}><header><strong>{review.customerName}</strong><span>{new Date(review.createdAt).toLocaleDateString("vi-VN")}</span></header><p aria-label={`${review.rating} trên 5 sao`} className="hs-product-detail__stars">{"★".repeat(review.rating)}{"☆".repeat(Math.max(0, 5 - review.rating))}</p><p>{review.reviewText}</p></article>)}
+          {reviews.map((review) => <article key={review.id}><header><strong>{review.customerName ?? `Khách hàng ${shop.name}`}</strong><span>{new Date(review.createdAt).toLocaleDateString("vi-VN")}</span></header><p aria-label={`${review.rating} trên 5 sao`} className="hs-product-detail__stars">{"★".repeat(review.rating)}{"☆".repeat(Math.max(0, 5 - review.rating))}</p><p>{review.reviewText}</p></article>)}
           {reviewsLoading && <p role="status">Đang tải đánh giá...</p>}
           {reviewsError && <FeedbackState state="error" title="Không thể tải đánh giá" message="Vui lòng thử lại. Các đánh giá đã tải vẫn được giữ." action={<Button onClick={() => void loadReviews(failedReviewPage.current)} disabled={reviewsLoading}>Thử tải lại đánh giá</Button>} />}
           {!reviewsLoading && !reviewsError && reviews.length === 0 && <p>Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ trải nghiệm.</p>}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FiAlertTriangle, FiCheckCircle, FiClock } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { shopKey } from "../../config/shop";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
 import { getOrderPaymentStatus, getPaymentCapabilities, type OrderPaymentStatus } from "../../services/paymentService";
 import { continueOrderPayment, newPaymentRequestKey, paymentFailureCode, paymentFailureMessage } from "../../services/orderPaymentFlow";
@@ -50,7 +51,7 @@ const PaymentStatus = () => {
       if (!active) return;
       setPayment(response.data.DT);
       let customerId: string | null = null;
-      try { customerId = JSON.parse(sessionStorage.getItem("userId") ?? "null"); } catch { /* No recovery identity */ }
+      try { customerId = JSON.parse(sessionStorage.getItem(shopKey("userId")) ?? "null"); } catch { /* No recovery identity */ }
       if (customerId && response.data.DT.paymentStatus === "paid" && readCheckoutRecovery(customerId)?.orderId === orderId) {
         clearCheckoutRecovery(customerId);
       }

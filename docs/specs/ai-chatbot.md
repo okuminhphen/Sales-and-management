@@ -32,8 +32,10 @@ Web ─POST /api/v1/bot/chat─> API (validate, rate limit Redis, X-Request-ID, 
   shop vào `ai.catalog-indexer.quarantine`. Qdrant là read-model, dựng lại được từ PostgreSQL bằng
   `sales-ai-sync-catalog`.
 - **BR-8** Chat public rate limit `CHAT_RATE_LIMIT_MAX`/`CHAT_RATE_LIMIT_WINDOW_SECONDS`.
-- **BR-9** Mọi lời gọi AI nêu shop, do API xác định. Sản phẩm, hành vi khách, TF-IDF và Qdrant chỉ trong shop đó. Chat công
-  khai là của `happyshop` cho tới T09. Xem [spec](../../specs/005-store-scope-ai/spec.md).
+- **BR-9** Mọi lời gọi AI nêu shop, do API xác định. Sản phẩm, hành vi khách, TF-IDF và Qdrant chỉ trong shop đó. Shop lấy
+  từ địa chỉ trang, không nêu shop là `happyshop`. Xem [spec](../../specs/005-store-scope-ai/spec.md).
+- **BR-10** Trợ lý tự giới thiệu bằng tên shop, đọc từ PostgreSQL ở mỗi lượt. Tên do chủ shop đặt nên được đặt trong ngoặc kép và thoát ký tự
+  trước khi vào lời dẫn. Shop không tồn tại trả 404.
 
 ## 4. Tiêu chí chấp nhận
 

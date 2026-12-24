@@ -29,7 +29,8 @@ const readBearerToken = (request: Request): string | null => {
 
 /**
  * Fail-closed V2 request boundary. Claims only identify the account; role,
- * customer and employee state are re-derived from active database records.
+ * customer and employee state are re-derived from active database records,
+ * in the shop named by the path or in happyshop.
  */
 export const createV2AuthMiddleware = (dependencies: {
     accessContexts: V2AccessContextReader;
@@ -53,7 +54,7 @@ export const createV2AuthMiddleware = (dependencies: {
         }
 
         try {
-            const context = await dependencies.accessContexts.findActiveByAccountId(claims.accountId);
+            const context = await dependencies.accessContexts.findActiveByAccountId(claims.accountId, request.storeScope?.storeId);
             if (!context || context.accountId !== claims.accountId) {
                 unauthenticated(response);
                 return;

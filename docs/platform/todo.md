@@ -42,6 +42,8 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
   - [x] **T08b ← 08a** · AI service. Chat, gợi ý và chỉ mục chỉ dùng dữ liệu của một shop, API gửi shop khi gọi AI. Sự kiện hỏng hoặc thiếu shop vào hàng cách ly. [Spec](../../specs/005-store-scope-ai/spec.md), test hai shop [trên HTTP](../../apps/ai-service/tests/test_store_scope.py), [trên PostgreSQL](../../apps/ai-service/tests/test_store_scope_integration.py) và [cho chỉ mục](../../apps/ai-service/tests/test_catalog_index.py).
   - [x] **T08c** · Socket.IO. Kết nối gắn với một shop, tên phòng có shop. Quyền kiểm lại mỗi 30 giây, mất quyền thì ngắt (phần còn lại của S2), và khung chat tự nối lại hoặc báo cho khách. [Spec](../../specs/006-store-scope-realtime/spec.md), [test hai shop](../../apps/api/tests/integration/storeScopeRealtime.test.ts) với kết nối thật.
 - [ ] **T09 ← 07,08** · Web routes, services, store. Thử hai tab, đổi account, trả phản hồi trễ và deep link cũ với hai shop. Chat công khai và kết nối Socket.IO gửi shop của trang đang xem, và lời dẫn của trợ lý dùng tên shop thay cho HappyShop.
+  - [x] **T09a** · Trang mua hàng. Mỗi shop có địa chỉ `/s/{slug}` và API `/shops/{slug}`. Phiên, giỏ, chat và tên trên trang theo shop. Khách có tài khoản đăng nhập được ở shop mới. [Spec](../../specs/007-store-scope-web/spec.md), test hai shop [trên API](../../apps/api/tests/integration/storeScopeWeb.test.ts) và [trên web](../../apps/web/tests/unit/shop/shopStorefront.test.tsx).
+  - [ ] **T09c ← 09a** · Khu quản trị theo `storeId`. Chủ shop vào đúng shop của mình, nhân viên không thấy shop khác. Trang `/admin` cũ vẫn là của HappyShop.
 
 - [ ] **T09b ← 07,08** · DB. Bỏ mặc định `store_id = happyshop` trong DB và trong `shopScope()` để mọi lệnh ghi thiếu shop đều lỗi.
 

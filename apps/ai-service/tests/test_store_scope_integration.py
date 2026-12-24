@@ -20,6 +20,7 @@ NOW = "statement_timestamp(), statement_timestamp()"
 class Shop:
     store_id: int
     product_id: int
+    name: str
 
 
 @dataclass(frozen=True)
@@ -41,10 +42,11 @@ async def open_shop(connection: AsyncConnection, account_id: int, size_id: int) 
         connection,
         f"""INSERT INTO stores (owner_account_id, industry_profile_id, slug, name, creation_key,
                 creation_hash, created_at, updated_at)
-            VALUES (:owner, (SELECT min(id) FROM industry_profiles), :slug, 'Shop', :slug,
+            VALUES (:owner, (SELECT min(id) FROM industry_profiles), :slug, :name, :slug,
                 repeat('0', 64), {NOW})""",
         owner=account_id,
         slug=f"ai-{token}",
+        name=f"Shop {token}",
     )
     branch = await insert(
         connection,
@@ -131,7 +133,7 @@ async def open_shop(connection: AsyncConnection, account_id: int, size_id: int) 
         product=product,
         variant=variant,
     )
-    return Shop(store, product)
+    return Shop(store, product, f"Shop {token}")
 
 
 @pytest_asyncio.fixture
@@ -169,6 +171,8 @@ async def test_a_shop_lists_and_finds_only_its_own_products(world: World) -> Non
         found = await world.repository.find_product_by_id(shop.store_id, shop.product_id)
         assert found is not None and found.id == shop.product_id
         assert await world.repository.find_product_by_id(shop.store_id, other.product_id) is None
+        assert await world.repository.find_store_name(shop.store_id) == shop.name
+    assert await world.repository.find_store_name(2**62) is None
 
 
 @pytest.mark.asyncio

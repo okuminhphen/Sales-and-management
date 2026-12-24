@@ -34,7 +34,7 @@ export const createRecommendationProxyRouter = (dependencies: {
     router.get("/product/recommend/:productId", recommendationRateLimit(),
         validateRequest({ params: productParams }), async (request, response) => {
         let scope: StoreScope;
-        try { scope = await dependencies.store(); }
+        try { scope = await dependencies.store(request); }
         catch (error) {
             reportDependencyFailure("recommendation.store-scope", error);
             response.status(503).json(unavailable);

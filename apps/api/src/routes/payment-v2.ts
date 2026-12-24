@@ -20,6 +20,7 @@ import { createVnPayPaymentV2Router } from "../modules/payment/interfaces/http/v
 import { SequelizePaymentMethodV2Repository } from "../modules/payment/persistence/payment-method-v2.repository.js";
 import { SequelizeVnPayAttemptV2Repository } from "../modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
+import { shopPage } from "../modules/stores/persistence/legacy-store.js";
 import type { V2HttpAuditWriter } from "../observability/v2-http-audit.js";
 
 const configuredGateway = (): VnPayGatewayPort | undefined => {
@@ -65,11 +66,12 @@ export const createPaymentV2Router = (dependencies: {
         }),
         returns: new VnPayPaymentReturnV2Service({ gateway }),
         browserRedirect: {
-            url: new URL("/payment-status", env.FRONTEND_URL.split(",")[0].trim()).href,
-            orderIdForReturn: async payload => {
+            url: env.FRONTEND_URL.split(",")[0].trim(),
+            orderForReturn: async payload => {
                 const verified = gateway.verifyCallback(payload);
                 if (verified.kind !== "verified") return null;
-                return new SequelizePaymentStatusV2Repository(persistence).orderForVnPayPayment(verified.paymentId);
+                const order = await new SequelizePaymentStatusV2Repository(persistence).orderForVnPayPayment(verified.paymentId);
+                return order && { orderId: order.orderId, page: shopPage(order.storeSlug, "/payment-status") };
             },
         },
         callbacks: new VnPayPaymentCallbackV2Service({

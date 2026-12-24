@@ -16,8 +16,8 @@ describe("Customer identity regression", () => {
     expect(createRegisterV2Body(false).safeParse({ email: "audit@example.test", phone: "0901234567", username: "audit", password: original }).success).toBe(true);
     const hash = await bcryptPasswordHasher.hash(original);
     const repository: CustomerAuthV2Repository = {
-      registerVerifiedCustomer: vi.fn(), recordSuccessfulLogin: vi.fn(async () => {}),
-      findCredentialByEmailOrPhone: vi.fn(async () => ({ accountId: "9", customerId: "7", email: "audit@example.test", passwordHash: hash, accountStatus: "active" as const, customerStatus: "active" as const, role: { code: "CUSTOMER" as const, name: "Customer" } })),
+      registerVerifiedCustomer: vi.fn(), openProfile: vi.fn(), recordSuccessfulLogin: vi.fn(async () => {}),
+      findCredentialByEmailOrPhone: vi.fn(async () => ({ accountId: "9", email: "audit@example.test", passwordHash: hash, accountStatus: "active" as const, profile: { customerId: "7", customerStatus: "active" as const }, role: { code: "CUSTOMER" as const, name: "Customer" } })),
     };
     const service = new CustomerAuthV2Service({ repository, passwordHasher: bcryptPasswordHasher, verificationGateway: { claim: vi.fn(), release: vi.fn(), finalize: vi.fn() } });
     await expect(service.login(happyshop, { emailOrPhone: "audit@example.test", password: changed })).resolves.toEqual({ kind: "invalid_credentials" });

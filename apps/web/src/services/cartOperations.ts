@@ -1,3 +1,4 @@
+import { shopKey } from "../config/shop";
 import { addItemToCart } from "./cartService";
 import { readCompleteCart } from "./cartRead";
 import type { NewCartItem } from "../utils/localStorageCart";
@@ -10,8 +11,8 @@ export function runCartOperation<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 export function cartSessionGuard() {
-  const token = sessionStorage.getItem("token");
-  return () => { if (sessionStorage.getItem("token") !== token) throw new Error("Phiên đăng nhập đã thay đổi. Hãy tải lại giỏ hàng."); };
+  const token = sessionStorage.getItem(shopKey("token"));
+  return () => { if (sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Phiên đăng nhập đã thay đổi. Hãy tải lại giỏ hàng."); };
 }
 export async function addCartWithReconciliation(customerId: string, item: NewCartItem, assertOwner: () => void) {
   const key = `cart-add:${customerId}:${item.productVariantId}`;

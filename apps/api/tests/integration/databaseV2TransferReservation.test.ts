@@ -11,7 +11,7 @@ import { SequelizeInventoryTransferReceiptV2Repository } from "../../src/modules
 import { SequelizeInventoryTransferReleaseV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-transfer-release-v2.repository.js";
 import { SequelizeInventoryTransferReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-transfer-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
-import { createLegacyStoreScope } from "../../src/modules/stores/persistence/legacy-store.js";
+import { createStoreScopeResolver } from "../../src/modules/stores/persistence/legacy-store.js";
 import type { StoreScope } from "../../src/modules/stores/application/store-scope.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer reservation on PostgreSQL", () => {
@@ -25,7 +25,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
             host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await sequelize.authenticate();
-        shop = await createLegacyStoreScope(createSalesV2Persistence(sequelize))();
+        shop = await createStoreScopeResolver(createSalesV2Persistence(sequelize))({});
         service = new InventoryTransferReservationV2Service({ repository:
             new SequelizeInventoryTransferReservationV2Repository(createSalesV2Persistence(sequelize)) });
     });

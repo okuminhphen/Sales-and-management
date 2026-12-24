@@ -41,7 +41,7 @@ export const createReviewV2Controller = (dependencies: {
     },
     list: async (request, response) => {
         let scope: StoreScope;
-        try { scope = await dependencies.store(); }
+        try { scope = await dependencies.store(request); }
         catch (error) {
             reportDependencyFailure("review.store-scope", error);
             response.status(503).json({ EM: "Review service unavailable", EC: -1, DT: [] });

@@ -16,8 +16,8 @@ ADR: [0001 conversation handoff schema](../adr/0001-conversation-handoff-schema.
   hoàn tất.
 - **BR-6** Hội thoại, tin nhắn và lịch sử thuộc một shop. Một tài khoản có hội thoại riêng ở từng shop. Hội thoại của
   shop khác trả như không tồn tại.
-- **BR-7** Mỗi kết nối Socket.IO thuộc một shop và chỉ nhận tin của shop đó. Web chưa có đường dẫn theo shop nên kết nối là của
-  `happyshop` cho tới [T09](../platform/todo.md).
+- **BR-7** Mỗi kết nối Socket.IO thuộc một shop và chỉ nhận tin của shop đó. Trang `/s/{slug}` mở kết nối và
+  hội thoại của shop trong địa chỉ. Trang không nêu shop là của `happyshop`. Xem [hợp đồng](../../specs/007-store-scope-web/contracts/shop-address.md).
 - **BR-8** Kết nối bị ngắt trong khoảng 30 giây sau khi phiên hết hạn hoặc quyền thay đổi. Lệnh gửi tin bị chặn ngay.
 - **BR-9** Bị máy chủ ngắt, khung chat tự nối lại và tải tin bị lỡ. Bị từ chối thì khách thấy thông báo và nút thử lại, bản nháp còn nguyên.
 

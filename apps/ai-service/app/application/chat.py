@@ -1,7 +1,7 @@
 """Điều phối tìm sản phẩm, gọi model và đối chiếu kết quả với catalog."""
 
 from app.application.contracts.chat_result import ChatReply
-from app.application.ports import ChatModel, ChatTurn
+from app.application.ports import ChatModel, ChatTurn, StoreDirectory
 from app.application.product_mapper import to_public_product
 from app.application.recommendations import RecommendationService
 from app.domain.models import Product
@@ -50,17 +50,27 @@ def canonicalize_chat_result(
 
 class ChatService:
     def __init__(
-        self, recommendations: RecommendationService, model: ChatModel, product_limit: int = 8
+        self,
+        recommendations: RecommendationService,
+        stores: StoreDirectory,
+        model: ChatModel,
+        product_limit: int = 8,
     ) -> None:
         self._recommendations = recommendations
+        self._stores = stores
         self._model = model
         self._product_limit = product_limit
 
     async def reply(
         self, store_id: int, message: str, history: list[ChatTurn] | None = None
     ) -> ChatReply:
+        store_name = await self._stores.find_store_name(store_id)
+        if store_name is None:
+            raise LookupError(f"Store {store_id} was not found")
         relevant_products = await self._recommendations.products_for_query(
             store_id, message, self._product_limit
         )
-        model_result = await self._model.reply(message, relevant_products, history or [])
+        model_result = await self._model.reply(
+            store_name, message, relevant_products, history or []
+        )
         return canonicalize_chat_result(model_result, relevant_products)

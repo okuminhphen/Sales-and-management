@@ -15,6 +15,7 @@ const setup = (options: {
     invalid?: boolean;
     resolvedOrderId?: string | null;
     resolverFailure?: boolean;
+    page?: string;
 } = {}) => {
     const gateway = { verifyCallback: () => ({ kind: "invalid" as const, reason: "invalid_signature" as const }) };
     const returns = new VnPayPaymentReturnV2Service({ gateway });
@@ -29,43 +30,50 @@ const setup = (options: {
         attempts: { reserve: async () => ({ kind: "forbidden" as const }) },
         gateway: { createPaymentUrl: () => { throw new Error("Unexpected payment creation"); } },
     });
-    const orderIdForReturn = vi.fn(async (_verifiedPayload: Readonly<Record<string, string>>) => {
+    const orderForReturn = vi.fn(async (_verifiedPayload: Readonly<Record<string, string>>) => {
         if (options.resolverFailure) throw new Error("Database connection secret must not leak");
-        return options.resolvedOrderId === undefined ? "9" : options.resolvedOrderId;
+        return options.resolvedOrderId === null ? null
+            : { orderId: options.resolvedOrderId ?? "9", page: options.page ?? "/payment-status" };
     });
     const auth: RequestHandler = (_incoming, response) => { response.sendStatus(401); };
     const dependencies = {
         auth, requests, returns, callbacks,
-        ...(options.enabled === false ? {} : { browserRedirect: { url: destination, orderIdForReturn } }),
+        ...(options.enabled === false ? {} : { browserRedirect: { url: "http://localhost:3000", orderForReturn } }),
     };
     const app = express();
     app.use("/api/v1", createVnPayPaymentV2Router(dependencies));
-    return { app, orderIdForReturn, returnHandle, callbackHandle };
+    return { app, orderForReturn, returnHandle, callbackHandle };
 };
 
 describe("VNPay browser return redirect", () => {
     it("redirects a verified browser return to frontend with only the resolved order ID", async () => {
-        const { app, orderIdForReturn, callbackHandle } = setup();
+        const { app, orderForReturn, callbackHandle } = setup();
         const response = await request(app).get("/api/v1/payment-return").query(payload).expect(303);
         expect(response.headers.location).toBe(`${destination}?orderId=9`);
-        expect(orderIdForReturn).toHaveBeenCalledWith(payload);
+        expect(orderForReturn).toHaveBeenCalledWith(payload);
         expect(callbackHandle).not.toHaveBeenCalled();
     });
 
+    it("redirects to the page of the shop that sold the order", async () => {
+        const { app } = setup({ page: "/s/may-wear/payment-status" });
+        const response = await request(app).get("/api/v1/payment-return").query(payload).expect(303);
+        expect(response.headers.location).toBe("http://localhost:3000/s/may-wear/payment-status?orderId=9");
+    });
+
     it("rejects an invalid callback without resolving its order or redirecting", async () => {
-        const { app, orderIdForReturn, callbackHandle } = setup({ invalid: true });
+        const { app, orderForReturn, callbackHandle } = setup({ invalid: true });
         const response = await request(app).get("/api/v1/payment-return").query(payload).expect(400);
         expect(response.headers.location).toBeUndefined();
         expect(response.body).toEqual({ error: { code: "INVALID_PAYMENT_RETURN", message: "Payment return could not be verified." } });
-        expect(orderIdForReturn).not.toHaveBeenCalled();
+        expect(orderForReturn).not.toHaveBeenCalled();
         expect(callbackHandle).not.toHaveBeenCalled();
     });
 
     it("redirects without order ID when no matching order exists and never treats the payment ID as an order", async () => {
-        const { app, orderIdForReturn, callbackHandle } = setup({ resolvedOrderId: null });
+        const { app, orderForReturn, callbackHandle } = setup({ resolvedOrderId: null });
         const response = await request(app).get("/api/v1/payment-return").query(payload).expect(303);
         expect(response.headers.location).toBe(destination);
-        expect(orderIdForReturn).toHaveBeenCalledWith(payload);
+        expect(orderForReturn).toHaveBeenCalledWith(payload);
         expect(callbackHandle).not.toHaveBeenCalled();
     });
 
@@ -80,11 +88,11 @@ describe("VNPay browser return redirect", () => {
     });
 
     it("preserves the legacy JSON response when browser redirect is not configured", async () => {
-        const { app, orderIdForReturn, callbackHandle } = setup({ enabled: false });
+        const { app, orderForReturn, callbackHandle } = setup({ enabled: false });
         const response = await request(app).get("/api/v1/payment-return").query(payload).expect(200);
         expect(response.body).toEqual({ status: "awaiting_confirmation" });
         expect(response.headers.location).toBeUndefined();
-        expect(orderIdForReturn).not.toHaveBeenCalled();
+        expect(orderForReturn).not.toHaveBeenCalled();
         expect(callbackHandle).not.toHaveBeenCalled();
     });
 });

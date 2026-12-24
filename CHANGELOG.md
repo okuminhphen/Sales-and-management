@@ -12,6 +12,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Bản nháp Store Studio: tạo shop, chọn giải pháp ngành, xem thử và lưu nháp riêng tư. Tắt mặc định bằng cờ.
 - Schema revision 5: mọi dữ liệu bán hàng thuộc một shop, mã nghiệp vụ chỉ duy nhất trong shop.
 - Chủ shop riêng cho `happyshop` qua lệnh `db:claim-store`. Quyền được phân giải theo từng shop.
+- Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`. Chưa có nút xuất bản nên hiện chỉ HappyShop mở bán.
+- Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
 - Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
 
 ### Changed
@@ -23,6 +25,9 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Đánh giá, yêu thích, lượt xem, hội thoại, tin nhắn và thông báo chỉ đọc và ghi trong một shop.
 - Chat, gợi ý và tìm kiếm của AI chỉ dùng sản phẩm và hành vi của một shop. Khi cập nhật: triển khai API trước AI, rồi chạy `sales-ai-sync-catalog`.
 - Mỗi kết nối Socket.IO thuộc một shop và chỉ nhận tin của shop đó.
+- Phiên đăng nhập và giỏ của khách chưa đăng nhập tách theo shop trên trình duyệt. Phiên và giỏ HappyShop đang có được giữ nguyên.
+- Trợ lý tự giới thiệu bằng tên shop của trang.
+- Khách trả tiền qua VNPay được đưa về trang của shop bán đơn đó.
 - Sự kiện gửi qua RabbitMQ có thêm `storeId` và `schemaVersion`.
 - PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
 
