@@ -22,6 +22,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Thanh toán, trạng thái hoàn tiền, nhập lại hàng trả và phiếu giao chỉ đọc và ghi trong một shop. IPN của VNPay ghi vào shop của khoản thanh toán.
 - Đánh giá, yêu thích, lượt xem, hội thoại, tin nhắn và thông báo chỉ đọc và ghi trong một shop.
 - Chat, gợi ý và tìm kiếm của AI chỉ dùng sản phẩm và hành vi của một shop. Khi cập nhật: triển khai API trước AI, rồi chạy `sales-ai-sync-catalog`.
+- Mỗi kết nối Socket.IO thuộc một shop và chỉ nhận tin của shop đó.
 - Sự kiện gửi qua RabbitMQ có thêm `storeId` và `schemaVersion`.
 - PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
 
@@ -30,8 +31,10 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Ba nhóm test Web chạy lúc được lúc không.
 - Worker phát sự kiện không còn thử gửi sự kiện đơn hàng khi chưa có nơi nhận. Trước đây mỗi sự kiện lỗi tới 20 lần và làm chậm sự kiện sản phẩm.
 - Bộ lập chỉ mục AI không còn lặp mãi với sự kiện hỏng. Sự kiện đó vào hàng cách ly. Sản phẩm bị ẩn cũng rời khỏi chỉ mục.
+- Khung chat không còn im lặng ngừng nhận tin khi máy chủ ngắt kết nối. Nó tự nối lại, hoặc báo cho khách kèm nút thử lại.
 
 ### Security
 
 - Vá 16 thư viện runtime có advisory, gồm `multer`, `ws`, `body-parser`, `zod` và `proxy-addr`. CI kiểm bằng `npm audit`.
+- Kết nối Socket.IO bị ngắt trong khoảng 30 giây khi phiên hết hạn hoặc quyền thay đổi. Trước đây kết nối đã mở nhận tin mãi.
 - Nâng `axios` lên 1.23 và `resend` lên 6. `resend` 6 không còn kéo theo `domutils` có advisory mức high.

@@ -6,6 +6,7 @@ import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { createConversationV2Router } from "../../src/routes/conversation-v2.js";
 import { SequelizeConversationMessageV2Repository } from "../../src/modules/communication-ai/persistence/conversation-message-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
+import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const socket = vi.hoisted(() => ({ emit: vi.fn(), room: vi.fn(), connection: null as ((client: unknown) => void) | null }));
@@ -25,6 +26,8 @@ import { closeV2Socket, initV2Socket } from "../../src/socket-v2.js";
 const context = { accountId: "9", storeId: "1", customerId: "7", employeeId: null, grants: [] };
 const message = { id: serializeEntityId("22"), conversationId: serializeEntityId("11"), seq: "2", senderType: "customer" as const,
   content: "Customer audit synthetic message", createdAt: "2026-10-23T00:00:00.000Z" };
+const handshake = { auth: { token: signV2AccessToken({ version: 2, accountId: "9", customerId: "7", employeeId: null,
+  roleGrants: [{ roleCode: "CUSTOMER", scope: { type: "global" } }] }) } };
 const persistence = { models: new Map() } as unknown as V2Persistence;
 const httpApp = () => {
   const app = express();
@@ -45,7 +48,7 @@ describe("customer HTTP chat audit", () => {
 
   it("control: a socket send reaches the room broadcaster after persistence", async () => {
     const handlers: Record<string, (payload: unknown) => Promise<void>> = {};
-    socket.connection?.({ data: { claims: { accountId: "9" } }, on: (event: string, callback: typeof handlers[string]) => { handlers[event] = callback; }, emit: vi.fn() });
+    socket.connection?.({ data: { context }, handshake, on: (event: string, callback: typeof handlers[string]) => { handlers[event] = callback; }, emit: vi.fn() });
     await handlers.sendMessage({ conversationId: "11", clientMessageId: "audit-socket-1", message: message.content });
     expect(socket.emit).toHaveBeenCalledWith("newMessage", expect.objectContaining({ id: "22", message: message.content }));
   });
@@ -57,7 +60,7 @@ describe("customer HTTP chat audit", () => {
     expect(SequelizeConversationMessageV2Repository.prototype.sendCustomerMessage).toHaveBeenCalledOnce();
     expect(socket.emit).toHaveBeenCalledWith("newMessage", expect.objectContaining({ id: "22", message: message.content }));
     expect(socket.emit).toHaveBeenCalledTimes(1);
-    expect(socket.room).toHaveBeenCalledWith("11");
+    expect(socket.room).toHaveBeenCalledWith("store:1:conversation:11");
   });
 
   it("does not broadcast an HTTP retry of an already persisted message", async () => {
@@ -84,7 +87,7 @@ describe("customer HTTP chat audit", () => {
       .mockResolvedValueOnce({ kind: "message", message, replayed: true });
     const handlers: Record<string, (payload: unknown) => Promise<void>> = {};
     const sender = vi.fn();
-    socket.connection?.({ data: { claims: { accountId: "9" } }, on: (event: string, callback: typeof handlers[string]) => { handlers[event] = callback; }, emit: sender });
+    socket.connection?.({ data: { context }, handshake, on: (event: string, callback: typeof handlers[string]) => { handlers[event] = callback; }, emit: sender });
     await handlers.sendMessage({ conversationId: "11", clientMessageId: "audit-socket-1", message: message.content });
     expect(sender).toHaveBeenCalledWith("newMessage", expect.objectContaining({ id: "22" }));
     expect(socket.emit).not.toHaveBeenCalled();

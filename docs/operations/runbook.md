@@ -32,6 +32,8 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 | Log `catalog.event.quarantined` | Queue `ai.catalog-indexer.quarantine`, header `x-quarantine-reason` | Sửa nơi phát nếu sai định dạng, chạy `sales-ai-sync-catalog` để bù, rồi xóa tin đã xem. Sự kiện phát trước T08a thiếu `storeId` nên vào đây là đúng |
 | Log `catalog.event.retry` lặp lại | Trường `error` trong log: PostgreSQL, Qdrant hoặc Gemini | Khôi phục dịch vụ đó. Sự kiện tự chạy lại sau mỗi 5 giây |
 | Mọi chat và gợi ý trả 502 sau khi cập nhật | Log AI có `422` thiếu `storeId` không | AI mới đang nhận lời gọi từ API cũ. Triển khai API |
+| Khách báo khung hỗ trợ bị ngắt | Log API `socket.ended`, trường `reason` | `session_expired`: đăng nhập lại. `access_changed`: vai trò, hồ sơ hoặc trạng thái tài khoản vừa đổi trong shop ở `storeId` |
+| Log `socket.recheck_failed` hoặc `socket.authorization_unavailable` | PostgreSQL. `connections` là số kết nối chưa kiểm được | Khôi phục PostgreSQL. Kết nối cũ được giữ, lượt sau tự kiểm lại. Kết nối mới bị từ chối cho tới lúc đó |
 | Chat chậm/timeout | `AI_SERVICE_TIMEOUT_MS`, quota Gemini | Giảm `RAG_PRODUCT_LIMIT`; bot vẫn chạy fallback |
 | Form địa chỉ lỗi 502 | Log `address.directory`; `GHN_TOKEN`, `GHN_BASE_URL` | Sửa cấu hình GHN; cache 12 giờ giúp giảm ảnh hưởng |
 
