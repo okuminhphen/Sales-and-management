@@ -83,6 +83,11 @@ gợi ý sản phẩm có giới hạn riêng.
 
 Redis adapter phát sự kiện giữa nhiều replica API.
 
+- Mỗi kết nối thuộc một shop, chọn bằng `auth.storeId` lúc bắt tay. Bỏ trống là `happyshop`. Không có quyền trong shop thì bị từ chối.
+- Phòng nội bộ là `store:{storeId}:conversation:{id}` và `store:{storeId}:order:{id}`. Hội thoại và đơn của shop khác trả như không tồn tại.
+- Mỗi lệnh đọc lại quyền. Kết nối đang mở được kiểm lại mỗi 30 giây và bị ngắt khi token hết hạn hoặc quyền thay đổi.
+- `socket.io-client` không tự nối lại sau khi máy chủ ngắt. Lỗi bắt tay và việc client nên làm nằm ở [hợp đồng Socket.IO](../../specs/006-store-scope-realtime/contracts/socket.md).
+
 ## Hướng tới
 
 1. Chuẩn hóa định dạng response cho route mới; route cũ đổi theo từng module, cập nhật parser web cùng PR.

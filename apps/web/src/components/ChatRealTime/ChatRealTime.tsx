@@ -90,9 +90,10 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
     return { messages: response.data.DT, next };
   };
 
-  const reconcileHistory = async (conversationId: string) => {
-    if (!active.current || conversationRef.current !== conversationId) return;
-    if (initialBusy.current || syncBusy.current) { syncRequested.current = true; return; }
+  /** Resolves to true once every missed message is on screen. */
+  const reconcileHistory = async (conversationId: string): Promise<boolean> => {
+    if (!active.current || conversationRef.current !== conversationId) return false;
+    if (initialBusy.current || syncBusy.current) { syncRequested.current = true; return false; }
     syncRequested.current = false; syncBusy.current = true;
     const requestGeneration = generation.current;
     const current = () => active.current && requestGeneration === generation.current && conversationRef.current === conversationId;
@@ -105,20 +106,26 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
       // This recovers an offline gap larger than 50 without loading all history.
       do {
         const page = await readHistory(conversationId, cursor);
-        if (!current()) return;
+        if (!current()) return false;
         mergeMessages(page.messages, conversationId);
         if (lastKnown === 0n) { setNextBeforeSeq(page.next); break; }
         if (!page.next || BigInt(page.next) <= lastKnown) break;
         cursor = page.next;
       } while (current());
       if (current() && !syncRequested.current) syncAnchor.current = null;
-    } catch { if (current()) setSyncError(true); }
+      return current();
+    } catch { if (current()) setSyncError(true); return false; }
     finally {
       if (current()) {
         syncBusy.current = false; setSyncLoading(false);
         if (syncRequested.current) void reconcileHistory(conversationId);
       }
     }
+  };
+
+  const retrySync = async () => {
+    // HTTP answers first: an expired session goes to the usual sign-in flow.
+    if (conversationRef.current && await reconcileHistory(conversationRef.current)) socket?.connect();
   };
 
   const loadOlder = async () => {
@@ -158,14 +165,29 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
       if (!active.current || !conversationRef.current || msg?.conversationId !== conversationRef.current) return;
       mergeMessages([msg], msg.conversationId);
     });
-    s.on("disconnect", () => {
+    // The library reconnects after a network failure, but not once the server
+    // ended or refused the connection.
+    let connectTimer = window.setTimeout(() => s.connect(), 0);
+    const connectIn = (delay: number) => {
+      window.clearTimeout(connectTimer);
+      connectTimer = window.setTimeout(() => s.connect(), delay);
+    };
+    s.on("disconnect", (reason) => {
+      if (reason === "io server disconnect") connectIn(1_000);
       // HTTP acknowledgements can arrive while the socket is offline. They
       // must not move the boundary past replies we still need to recover.
       if (active.current && syncAnchor.current === null) syncAnchor.current = highestSequence(messagesRef.current);
     });
 
+    s.on("connect_error", (error) => {
+      if (s.active) return;
+      if (error.message === "AUTHORIZATION_UNAVAILABLE") connectIn(5_000);
+      // Checking over HTTP right away would sign out a customer who may be
+      // filling in another form. They decide when to try again.
+      else setSyncError(true);
+    });
+
     setSocket(s);
-    const connectTimer = window.setTimeout(() => s.connect(), 0);
     return () => {
       window.clearTimeout(connectTimer);
       s.disconnect();
@@ -370,7 +392,6 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
               {nextBeforeSeq && !olderError && <Button disabled={olderLoading || loading} onClick={() => void loadOlder()} size="sm" variant="light">{olderLoading ? "Đang tải tin nhắn cũ..." : "Tải tin nhắn cũ hơn"}</Button>}
               {olderError && <p role="alert">Chưa tải được tin nhắn cũ. <Button disabled={olderLoading} onClick={() => void loadOlder()} size="sm" variant="light">Thử tải lại tin nhắn cũ</Button></p>}
               {syncLoading && <p role="status">Đang đồng bộ hội thoại...</p>}
-              {syncError && <p role="alert">Chưa đồng bộ được các tin nhắn mới. <Button disabled={syncLoading} onClick={() => { if (conversationRef.current) void reconcileHistory(conversationRef.current); }} size="sm" variant="light">Thử đồng bộ hội thoại</Button></p>}
               {messages.length > 0 ? (
                 messages.map((message) => {
                   const isMyMsg = isMyMessage(message);
@@ -425,6 +446,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
                   </Button>
                 </InputGroup>
               </Form>
+              {syncError && <p role="alert">Chưa đồng bộ được các tin nhắn mới. <Button disabled={syncLoading} onClick={() => void retrySync()} size="sm" variant="light">Thử đồng bộ hội thoại</Button></p>}
               {loadError && <p role="alert">Chưa tải được hội thoại. <Button disabled={loading} onClick={() => void loadConversation()}>Thử tải lại hội thoại</Button></p>}
             </div>
           </Card.Body>

@@ -79,7 +79,7 @@ const normalizeHistoryQuery = (input: { beforeSeq?: unknown; limit?: unknown } |
 export class ConversationMessageV2Service {
     constructor(private readonly dependencies: {
         repository: ConversationMessageV2Repository;
-        publishCommittedMessage?: (message: MessageViewV2) => void | Promise<void>;
+        publishCommittedMessage?: (scope: StoreScope, message: MessageViewV2) => void | Promise<void>;
     }) {}
 
     async sendOwn(context: V2AccessContext, input: {
@@ -107,7 +107,7 @@ export class ConversationMessageV2Service {
             if (outcome.kind === "message" && !outcome.replayed) {
                 // The repository resolves after commit. A replay must not create
                 // another room event; history remains the recovery source of truth.
-                try { await this.dependencies.publishCommittedMessage?.(outcome.message); }
+                try { await this.dependencies.publishCommittedMessage?.(context, outcome.message); }
                 catch { /* A delivery failure must not turn a committed write into a failed send. */ }
             }
             return outcome;

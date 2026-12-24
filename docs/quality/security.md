@@ -11,10 +11,10 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 
 | Rủi ro | Kiểm soát |
 | --- | --- |
-| Đánh cắp phiên | JWT hết hạn 15 phút; quyền đọc lại từ DB nên khóa tài khoản có hiệu lực ngay. **Hạn chế:** web giữ token trong `sessionStorage` và gửi qua `Authorization`, nên XSS đọc được token; cookie `httpOnly` chỉ Socket.IO dùng. Xem [business-review](business-review-2026-12-17.md#s1) |
+| Đánh cắp phiên | JWT hết hạn 15 phút; quyền đọc lại từ DB nên khóa tài khoản có hiệu lực ngay với HTTP và lệnh Socket.IO. Kết nối Socket.IO đang mở bị ngắt trong khoảng 30 giây. **Hạn chế:** web giữ token trong `sessionStorage` và gửi qua `Authorization`, nên XSS đọc được token; cookie `httpOnly` chỉ Socket.IO dùng. Xem [business-review](business-review-2026-12-17.md#s1) |
 | Giả mạo token | HS256 cố định thuật toán khi ký và verify; issuer/audience; claims kiểm bằng Zod; production yêu cầu `JWT_SECRET` ≥ 32 ký tự |
 | Leo thang quyền | Quyền đọc lại từ DB mỗi request; quyền theo chi nhánh; kiểm tra chính chủ |
-| Lẫn dữ liệu giữa hai shop | Khóa ngoại ghép theo `store_id`, repository nhận `StoreScope`, dữ liệu shop khác trả như không tồn tại. Sự kiện gửi đi nêu rõ shop. AI service từ chối lời gọi thiếu shop và lọc theo shop ở PostgreSQL và Qdrant. **Hạn chế:** Socket.IO chưa tách theo shop (T08c) |
+| Lẫn dữ liệu giữa hai shop | Khóa ngoại ghép theo `store_id`, repository nhận `StoreScope`, dữ liệu shop khác trả như không tồn tại. Sự kiện gửi đi nêu rõ shop. AI service từ chối lời gọi thiếu shop và lọc theo shop ở PostgreSQL và Qdrant. Mỗi kết nối Socket.IO thuộc một shop, tên phòng có shop |
 | Brute force / spam | Rate limit Redis cho auth (fail-closed), OTP tối đa 5 lần sai, reCAPTCHA v3 |
 | Mass assignment | Zod `.strict()`; client không gửi giá, customerId, trạng thái thanh toán |
 | Giả mạo thanh toán | Chữ ký HMAC-SHA512 so sánh constant-time, đối soát số tiền, IPN idempotent, không lùi trạng thái `completed` |

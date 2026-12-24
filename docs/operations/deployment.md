@@ -102,6 +102,8 @@ thường xuyên. Seed super-admin là bootstrap có kiểm soát, không phải
 3. Chạy backward-compatible migration V2 bằng job riêng; xác nhận checksum và zero pending.
 4. Deploy API, AI, rồi web; kiểm tra `/health/live` sau từng bước. API đi trước vì AI từ chối lời gọi thiếu `storeId`,
    còn AI bản cũ bỏ qua tham số này. Lần đầu lên bản có T08b, chạy `sales-ai-sync-catalog` sau khi deploy AI.
+   Lần đầu lên bản có T08c, tên phòng Socket.IO đổi: khi hai bản API chạy cùng lúc, tin chat không chuyển trực tiếp giữa hai bản.
+   Tin vẫn được lưu và hiện khi khung chat nối lại.
 5. Smoke test login, catalog, cart, checkout, điều chuyển kho, chat, reconnect WebSocket và payment callback.
 6. Theo dõi error rate, latency, DB pool, Redis memory, socket connections và provider failures.
 

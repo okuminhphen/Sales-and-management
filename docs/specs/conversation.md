@@ -1,6 +1,6 @@
 # Spec: Hội thoại và tin nhắn realtime
 
-Cập nhật: 2026-12-23 · Trạng thái: Một phần (khách ↔ bot; nhân viên tiếp nhận đang tắt) · PRD: C-21
+Cập nhật: 2026-12-24 · Trạng thái: Một phần (khách ↔ bot; nhân viên tiếp nhận đang tắt) · PRD: C-21
 Code: `modules/communication-ai` (conversation, message, handoff), `socket-v2.ts`, web `ChatRealTime`, `ConversationPage`
 ADR: [0001 conversation handoff schema](../adr/0001-conversation-handoff-schema.md)
 
@@ -15,7 +15,11 @@ ADR: [0001 conversation handoff schema](../adr/0001-conversation-handoff-schema.
 - **BR-5** Handoff sang nhân viên (`conversation.manage.branch`) chỉ bật khi policy phân quyền
   hoàn tất.
 - **BR-6** Hội thoại, tin nhắn và lịch sử thuộc một shop. Một tài khoản có hội thoại riêng ở từng shop. Hội thoại của
-  shop khác trả như không tồn tại. Kết nối Socket.IO còn dùng phạm vi `happyshop` cho tới [T08](../platform/todo.md).
+  shop khác trả như không tồn tại.
+- **BR-7** Mỗi kết nối Socket.IO thuộc một shop và chỉ nhận tin của shop đó. Web chưa có đường dẫn theo shop nên kết nối là của
+  `happyshop` cho tới [T09](../platform/todo.md).
+- **BR-8** Kết nối bị ngắt trong khoảng 30 giây sau khi phiên hết hạn hoặc quyền thay đổi. Lệnh gửi tin bị chặn ngay.
+- **BR-9** Bị máy chủ ngắt, khung chat tự nối lại và tải tin bị lỡ. Bị từ chối thì khách thấy thông báo và nút thử lại, bản nháp còn nguyên.
 
 ## 2. API / sự kiện
 
@@ -25,3 +29,5 @@ Socket: `join`, `leave`, `sendMessage`, `joinPayment`, `leavePayment` (xem [api/
 ## 3. Tiêu chí chấp nhận
 
 - Given khách A, when `join` hội thoại của khách B, then bị từ chối và không nhận tin.
+- Given một tài khoản mở kết nối ở hai shop, when gửi tin ở shop A, then kết nối ở shop B không nhận.
+- Given kết nối đang mở, when tài khoản bị khóa, then kết nối bị ngắt trong khoảng 30 giây.
