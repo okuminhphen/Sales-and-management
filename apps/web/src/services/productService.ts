@@ -1,3 +1,4 @@
+import { shopKey } from "../config/shop";
 import axios from "../middlewares/axiosConfig";
 import type { ProductDto, RecommendationProductDto } from "../types/catalog";
 import type { ApiEnvelope, EntityId } from "../types/http";
@@ -6,11 +7,11 @@ import { parseV2EntityId } from "./database-v2.contract";
 import { loadCatalogDirectory } from "./catalogDirectory";
 import { CatalogMutationError } from "./catalogMutationError";
 
-const catalogRecoveryKey = "catalog-create-recovery";
+const catalogRecoveryKey = shopKey("catalog-create-recovery");
 const issuingCatalogSession = () => {
-  const token = sessionStorage.getItem("adminToken");
+  const token = sessionStorage.getItem(shopKey("adminToken"));
   return () => {
-    if (sessionStorage.getItem("adminToken") !== token) throw new CatalogMutationError("Phiên quản trị đã thay đổi. Kiểm tra lại sản phẩm trước khi tiếp tục.");
+    if (sessionStorage.getItem(shopKey("adminToken")) !== token) throw new CatalogMutationError("Phiên quản trị đã thay đổi. Kiểm tra lại sản phẩm trước khi tiếp tục.");
   };
 };
 const clearRecoveredProduct = (productId: string) => {

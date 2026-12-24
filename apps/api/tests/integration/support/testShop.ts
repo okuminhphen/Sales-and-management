@@ -83,6 +83,20 @@ export const joinTestShop = async (persistence: V2Persistence, accountId: string
     return buyer;
 };
 
+/** Hires an account into one branch. No route grants a role yet, so this stands in for it. */
+export const hireTestStaff = async (persistence: V2Persistence, accountId: string,
+    input: { storeId: string; branchId: string; roleCode: string }): Promise<void> => {
+    const { storeId, branchId, roleCode } = input;
+    await persistence.sequelize.query(
+        `INSERT INTO employees (store_id, account_id, branch_id, code, full_name, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'An', statement_timestamp(), statement_timestamp())`,
+        { replacements: [storeId, accountId, branchId, randomUUID().slice(0, 13).toUpperCase()] });
+    await persistence.sequelize.query(
+        `INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, store_id, branch_id, assigned_at)
+         SELECT ?, id, 'branch', ?, ?, ?, statement_timestamp() FROM roles WHERE code = ?`,
+        { replacements: [accountId, `BRANCH:${branchId}`, storeId, branchId, roleCode] });
+};
+
 /** Opens the public address of a shop and returns its slug. Nothing publishes a shop yet, so this stands in for it. */
 export const publishTestShop = async (persistence: V2Persistence, storeId: string): Promise<string> => {
     await persistence.sequelize.query("UPDATE storefronts SET live_revision_id = draft_revision_id WHERE store_id = ?",

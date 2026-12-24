@@ -1,6 +1,6 @@
 # Kiến trúc Backend (apps/api)
 
-Cập nhật: 2026-12-22. Đọc cùng [tổng quan](overview.md).
+Cập nhật: 2026-12-24. Đọc cùng [tổng quan](overview.md).
 
 ## Kết luận ngắn: có phải Clean Architecture không?
 
@@ -82,7 +82,8 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
 7. Không import `persistence/` hoặc `interfaces/` từ `application/`.
 8. Hàm repository trên dữ liệu của shop nhận `StoreScope` làm tham số đầu và lọc theo `storeId` ở mọi lệnh
    đọc, đếm, khóa, ghi và outbox. Service truyền thẳng access context. `createShopRouter` tìm shop của `/shops/:slug` và ghi
-   `request.storeScope`. Lớp xác thực phân giải quyền trong shop đó, route công khai lấy shop bằng `createStoreScopeResolver`.
+   `request.storeScope`. `createStoreAdminRouter` làm việc này cho `/stores/:storeId` và chặn mọi người không điều hành shop trước khi vào route,
+   nên route công khai thêm sau này cũng không làm lộ shop nháp. Lớp xác thực phân giải quyền trong shop đó, route công khai lấy shop bằng `createStoreScopeResolver`.
    Không có shop trong đường dẫn thì cả hai dùng `happyshop`. Dữ liệu của shop khác trả như không tồn tại. Mọi module bán hàng của API đã theo
    quy tắc này. Khi gọi AI service, API gửi `storeId` theo [hợp đồng nội bộ](../../specs/005-store-scope-ai/contracts/ai-internal-http.md).
    Mỗi kết nối Socket.IO thuộc một shop. Nơi phát tin truyền `StoreScope` để ra đúng phòng, theo [hợp đồng](../../specs/006-store-scope-realtime/contracts/socket.md).

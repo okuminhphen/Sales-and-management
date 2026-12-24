@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 
 import FormField from "../../components/storefront/FormField";
 import { Button, IconButton } from "../../components/ui";
+import { useShop } from "../../providers/ShopProvider";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { clearAdminError, loginAdmin } from "../../store/slices/adminSlice";
 import "./AdminLoginPage.scss";
@@ -11,6 +12,7 @@ import "./AdminLoginPage.scss";
 const AdminLoginPage = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { name, isHappyshop } = useShop();
   const { loading, error, isAuthenticated } = useAppSelector((state) => state.admin);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -41,7 +43,7 @@ const AdminLoginPage = () => {
   return (
     <main className="hs-admin-login">
       <section className="hs-admin-login__story">
-        <div className="hs-admin-login__brand"><span>H</span><strong>HappyShop</strong></div>
+        <div className="hs-admin-login__brand">{isHappyshop && <span>H</span>}<strong>{name}</strong></div>
         <div>
           <p className="hs-admin-login__eyebrow">Operations workspace</p>
           <h1>Điều hành cửa hàng, rõ ràng trong từng quyết định.</h1>
@@ -55,14 +57,14 @@ const AdminLoginPage = () => {
           <div className="hs-admin-login__mark"><FaShieldAlt aria-hidden="true" /></div>
           <p className="hs-admin-login__eyebrow">Khu vực dành cho nhân viên</p>
           <h2>Đăng nhập quản trị</h2>
-          <p className="hs-admin-login__intro">Sử dụng tài khoản được cấp để tiếp tục.</p>
+          <p className="hs-admin-login__intro">{isHappyshop ? "Sử dụng tài khoản được cấp để tiếp tục." : "Dùng tài khoản của chủ cửa hàng hoặc tài khoản nhân viên được cấp."}</p>
 
           <form noValidate onSubmit={handleSubmit}>
             {error && !usernameError && !passwordError && <p className="hs-admin-login__error" role="alert">{error}</p>}
             <FormField
               autoComplete="username"
               error={usernameError}
-              label="Tên đăng nhập"
+              label={isHappyshop ? "Tên đăng nhập" : "Tên đăng nhập hoặc email"}
               onChange={(event) => { setUsername(event.target.value); clearError(); }}
               placeholder="Nhập tên đăng nhập"
               value={username}
@@ -83,7 +85,7 @@ const AdminLoginPage = () => {
             </div>
             <Button loading={loading} type="submit"><FaLock aria-hidden="true" /> Đăng nhập</Button>
           </form>
-          <p className="hs-admin-login__help">Liên hệ quản trị hệ thống nếu bạn cần cấp lại quyền truy cập.</p>
+          <p className="hs-admin-login__help">Liên hệ {isHappyshop ? "quản trị hệ thống" : "chủ cửa hàng"} nếu bạn cần cấp lại quyền truy cập.</p>
         </div>
       </section>
     </main>

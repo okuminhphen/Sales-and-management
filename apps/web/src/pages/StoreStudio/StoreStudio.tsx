@@ -118,6 +118,8 @@ export function PortfolioPage({ onSuggest }: { onSuggest?: (id: string, choice: 
       {portfolio.stores.map((store) => <article key={store.storeId}>
         <div><strong>{store.name}</strong><p>/s/{store.slug}</p></div>
         {store.status === "active" ? <Link to={"/studio/" + store.storeId}>Mở bản nháp</Link> : <span>Tạm ngưng</span>}
+        {/* The back office signs in on its own and is another page load. */}
+        <a aria-label={"Quản lý bán hàng " + store.name} href={store.slug === "happyshop" ? "/admin" : `/stores/${store.storeId}/admin`}>Quản lý bán hàng</a>
       </article>)}
     </section>}
     <div className="hs-studio__grid">

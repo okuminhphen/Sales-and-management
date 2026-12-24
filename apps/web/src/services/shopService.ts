@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
-import { customerApi } from "../middlewares/axiosConfig";
+import { managedStoreId } from "../config/shop";
+import { adminApi, customerApi } from "../middlewares/axiosConfig";
 import { parseV2EntityId } from "./database-v2.contract";
 
 export interface ShopProfile { storeId: string; name: string }
@@ -16,4 +17,15 @@ export const getShop = async (signal: AbortSignal): Promise<ShopProfile | null> 
     if (isAxiosError<{ error?: { code?: string } }>(error) && error.response?.data?.error?.code === "STORE_NOT_FOUND") return null;
     throw error;
   }
+};
+
+export interface ManagedShopProfile extends ShopProfile { slug: string; open: boolean }
+
+/** Reads the shop of this back office for the people who run it. */
+export const getManagedShop = async (signal: AbortSignal): Promise<ManagedShopProfile> => {
+  const { data } = await adminApi.get<{ data?: Partial<Record<keyof ManagedShopProfile, unknown>> }>("", { signal });
+  const { storeId, slug, name, open } = data.data ?? {};
+  if (!managedStoreId || storeId !== managedStoreId || typeof slug !== "string" || typeof open !== "boolean"
+    || typeof name !== "string" || !name.trim()) throw new TypeError("Invalid managed shop");
+  return { storeId: managedStoreId, slug, name: name.trim(), open };
 };

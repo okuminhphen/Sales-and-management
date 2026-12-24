@@ -7,6 +7,7 @@ import {
   type AdminRole,
   type AdminTab,
 } from "../AdminShell/adminNavigation";
+import { useShop } from "../../providers/ShopProvider";
 import "./AdminLeftNavbar.scss";
 
 type AdminLeftNavbarProps = {
@@ -28,6 +29,7 @@ const AdminLeftNavbar = ({
   role,
   selectedBranchId,
 }: AdminLeftNavbarProps) => {
+  const { name } = useShop();
   useEffect(() => {
     if (!isMobileOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -52,8 +54,8 @@ const AdminLeftNavbar = ({
         id="admin-sidebar"
       >
         <div className="hs-admin-sidebar__brand">
-          <span aria-hidden="true">H</span>
-          {!isSidebarCollapsed && <div><strong>HappyShop</strong><small>Operations</small></div>}
+          <span aria-hidden="true">{[...name][0]?.toUpperCase()}</span>
+          {!isSidebarCollapsed && <div><strong title={name}>{name}</strong><small>Operations</small></div>}
           <button aria-label="Đóng menu" className="hs-admin-sidebar__close" onClick={onCloseMobile} type="button"><FaTimes /></button>
         </div>
         <nav>

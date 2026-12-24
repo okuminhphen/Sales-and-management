@@ -8,6 +8,8 @@ rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [convent
   và [vai trò](../product/roles-and-permissions.md).
 - **Theo shop**: mọi route bên dưới, trừ Store Studio, cũng có ở `/shops/:slug/…`. `GET /shops/:slug` là công khai, trả tên và ID của shop
   đang mở bán. Xem [hợp đồng](../../specs/007-store-scope-web/contracts/shop-address.md).
+- **Khu quản trị theo shop**: các route đó cũng có ở `/stores/:storeId/…`, chỉ dành cho chủ và nhân viên của shop, kể cả route ghi là công khai.
+  `GET /stores/:storeId` trả tên, slug và shop đã mở bán hay chưa. Xem [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 
 AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`, `GET /recommend/{product_id}?storeId=`,
 `GET /recommend-product-for-user?storeId=&userId=&num=`. Thiếu `storeId` trả 422, xem

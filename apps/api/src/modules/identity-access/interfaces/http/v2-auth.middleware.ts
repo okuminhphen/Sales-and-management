@@ -13,7 +13,7 @@ export type V2AuthenticatedRequest = Request & { v2AccessContext?: V2AccessConte
 
 type V2TokenVerifier = (token: string) => V2AccessTokenClaims;
 
-const unauthenticated = (response: Response): void => {
+export const unauthenticated = (response: Response): void => {
     response.status(401).json({
         error: { code: "UNAUTHENTICATED", message: "Authentication required" },
     });
@@ -39,6 +39,13 @@ export const createV2AuthMiddleware = (dependencies: {
     const verifyToken = dependencies.verifyToken ?? verifyV2AccessToken;
 
     return async (request: Request, response: Response, next: NextFunction): Promise<void> => {
+        // The back-office gate has already resolved this request, in this very shop.
+        const resolved = (request as V2AuthenticatedRequest).v2AccessContext;
+        if (resolved && resolved.storeId === request.storeScope?.storeId) {
+            next();
+            return;
+        }
+
         const token = readBearerToken(request);
         if (!token) {
             unauthenticated(response);

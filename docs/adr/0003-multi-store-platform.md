@@ -24,12 +24,12 @@ Dự án chỉ chạy local và chưa có dữ liệu thật, nên gộp phần 
 - **Bảng shop luôn có.** Migration 0007 vào chuỗi chính. Cờ `V2_STORE_STUDIO_ENABLED` chỉ còn mở API nháp.
 - **Shop cũ là `happyshop`.** Dữ liệu và quyền theo chi nhánh hiện có thuộc shop này. Chưa xác nhận chủ nên `owner_account_id` để trống, không suy từ vai trò admin. Check `ck_stores_owner` buộc mọi shop khác phải có chủ. Chưa tạo nháp hoặc storefront cho tới khi có chủ.
 - **Mặc định tạm thời.** `store_id` mặc định là `happyshop` để module chưa chuyển vẫn chạy. Ghi thiếu shop vào dữ liệu của shop khác bị FK ghép từ chối. Bản ghi gốc không có cha, ví dụ danh mục hoặc banner, vẫn rơi vào `happyshop` mà không báo lỗi. Vì vậy chỉ mở bán shop thứ hai sau khi chuyển hết module và bỏ mặc định này.
-- **Đọc tách theo từng module.** FK chỉ bảo vệ lúc ghi. Module `catalog` (T07a), chi nhánh, nhân viên, tồn kho và chuyển kho (T07b), khách hàng, giỏ, voucher, đơn và giữ hàng cho đơn (T07c), thanh toán, nhập lại hàng trả và phiếu giao (T07d), đánh giá, yêu thích, hội thoại và thông báo (T07e) đã lọc theo shop. Sự kiện gửi đi mang `storeId` (T08a). AI service đã tách (T08b). Socket.IO đã tách (T08c). Trang mua hàng và API đã có đường dẫn theo shop (T09a). Khu quản trị theo shop thuộc T09c.
+- **Đọc tách theo từng module.** FK chỉ bảo vệ lúc ghi. Module `catalog` (T07a), chi nhánh, nhân viên, tồn kho và chuyển kho (T07b), khách hàng, giỏ, voucher, đơn và giữ hàng cho đơn (T07c), thanh toán, nhập lại hàng trả và phiếu giao (T07d), đánh giá, yêu thích, hội thoại và thông báo (T07e) đã lọc theo shop. Sự kiện gửi đi mang `storeId` (T08a). AI service đã tách (T08b). Socket.IO đã tách (T08c). Trang mua hàng và API đã có đường dẫn theo shop (T09a). Khu quản trị đã theo shop (T09c).
 
 ## Phân quyền theo shop (2026-12-22)
 
 - **Chủ shop tách khỏi quản trị nền tảng.** `STORE_OWNER` được suy từ `stores.owner_account_id` ở mỗi yêu cầu, không lưu trong `account_roles` và không cần hồ sơ nhân viên. Bộ quyền nằm trong [access-context.ts](../../apps/api/src/modules/identity-access/application/access-context.ts). Chủ shop không có quyền với tài khoản, vai trò, bảng cỡ dùng chung và audit.
-- **Một context, một shop.** `findActiveByAccountId(accountId, storeId?)` chỉ lấy hồ sơ và quyền của shop được hỏi. Shop lấy từ `/shops/:slug`. Không nêu shop thì là `happyshop`, vì đường dẫn cũ và khu quản trị phục vụ shop này.
+- **Một context, một shop.** `findActiveByAccountId(accountId, storeId?)` chỉ lấy hồ sơ và quyền của shop được hỏi. Shop lấy từ `/shops/:slug` hoặc `/stores/:storeId`. Không nêu shop thì là `happyshop`, vì đường dẫn cũ và `/admin` phục vụ shop này.
 - **Quyền global chỉ chạy ở `happyshop`.** `SUPER_ADMIN` không có quyền gì trong shop khác. Trong `happyshop` vai trò này vẫn vận hành như cũ, rộng hơn bảng vai trò của [store-access](../platform/specs/store-access.md). Siết lại khi có trang quản trị nền tảng.
 - **Ghi chú cho T07.** Hàm kiểm quyền toàn shop không biết chi nhánh hay sản phẩm trong URL có thuộc shop đó không. Hiện chưa shop nào khác có dữ liệu bán hàng. Phải lọc theo shop trong repository trước khi mở shop thứ hai.
 
@@ -39,7 +39,9 @@ Dự án chỉ chạy local và chưa có dữ liệu thật, nên gộp phần 
 - **Đổi shop là tải lại trang.** Không phải viết và giữ đúng phần dọn trạng thái, yêu cầu và kết nối của shop cũ. Đổi lại, chuyển shop chậm hơn một lần tải trang.
 - **Tài khoản chung, hồ sơ riêng.** Đăng nhập đúng bằng email ở shop mới sẽ tạo hồ sơ khách trống ở đó. Số điện thoại, địa chỉ và điểm không chép sang, vì shop mới chưa được khách đưa các thông tin này.
 
-Các lựa chọn khác nằm ở [research T09a](../../specs/007-store-scope-web/research.md).
+- **Khu quản trị dùng số của shop.** Web dùng `/stores/{storeId}/admin`, API dùng `/api/v1/stores/{storeId}`. Slug chỉ tìm được shop đang mở bán, còn chủ shop phải nhập hàng từ lúc còn là bản nháp. Một cổng đứng trước mọi route và chỉ cho chủ và nhân viên của shop đi qua. Shop không tồn tại trả lời giống shop của người khác.
+
+Các lựa chọn khác nằm ở research [T09a](../../specs/007-store-scope-web/research.md) và [T09c](../../specs/008-store-scope-admin/research.md).
 
 ## Phương án đã cân nhắc
 

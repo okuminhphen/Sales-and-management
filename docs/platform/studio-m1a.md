@@ -4,7 +4,7 @@ Cập nhật 2026-12-19 · Đã kiểm thử cục bộ · [Review](review-2026-
 
 ## Có thể làm gì
 
-Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn một trong bốn giải pháp, nhập tên và địa chỉ. Khi lưu, API tạo shop và phiên bản đầu tiên. Mở lại từng shop để chỉnh tiêu đề, màu và bố cục. Gợi ý danh mục lấy từ hồ sơ giải pháp. Chỉ người sở hữu được đọc và ghi bản nháp.
+Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn một trong bốn giải pháp, nhập tên và địa chỉ. Khi lưu, API tạo shop và phiên bản đầu tiên. Mở lại từng shop để chỉnh tiêu đề, màu và bố cục. **Quản lý bán hàng** mở khu quản trị của shop để nhập danh mục, sản phẩm và chi nhánh. Gợi ý danh mục lấy từ hồ sơ giải pháp. Chỉ người sở hữu được đọc và ghi bản nháp.
 
 ## Thử trợ lý chọn mẫu
 

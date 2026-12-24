@@ -16,7 +16,8 @@
   [role="status"] { color: var(--hs-color-success); }
   &__portfolio {
     margin-top: 24px;
-    article { padding: 14px 0; border-bottom: 1px solid var(--hs-color-border); }
+    article { padding: 14px 0; border-bottom: 1px solid var(--hs-color-border); column-gap: 24px; }
+    article > :first-child { margin-inline-end: auto; }
   }
   &__grid {
     margin-top: 24px;

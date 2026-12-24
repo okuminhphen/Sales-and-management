@@ -11,7 +11,7 @@
   top: 0;
   z-index: calc(var(--hs-z-sticky) - 2);
 }
-.hs-admin-topbar__context { align-items: center; display: flex; gap: var(--hs-space-4); }
+.hs-admin-topbar__context { align-items: center; display: flex; gap: var(--hs-space-4); min-inline-size: 0; }
 .hs-admin-topbar__context > button,
 .hs-admin-topbar__actions > button {
   align-items: center;
@@ -20,13 +20,17 @@
   border-radius: 50%;
   color: var(--hs-color-ink);
   display: flex;
+  flex: 0 0 auto;
   block-size: 2.75rem;
   inline-size: 2.75rem;
   justify-content: center;
 }
 .hs-admin-topbar__context p { color: var(--hs-color-ink-muted); font-size: .65rem; letter-spacing: .12em; margin: 0; text-transform: uppercase; }
+.hs-admin-topbar__context > div { min-inline-size: 0; }
+/* The name an owner chose keeps its own capitals and may be long. */
+.hs-admin-topbar__context p.is-shop { font-size: var(--hs-font-size-sm); letter-spacing: 0; max-inline-size: 28rem; overflow: hidden; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
 .hs-admin-topbar__context h1 { font-size: var(--hs-font-size-lg); margin: .15rem 0 0; }
-.hs-admin-topbar__actions { align-items: center; display: flex; gap: var(--hs-space-3); }
+.hs-admin-topbar__actions { align-items: center; display: flex; flex: 0 0 auto; gap: var(--hs-space-3); }
 .hs-admin-user-menu { position: relative; }
 .hs-admin-user-menu summary {
   align-items: center;
@@ -53,12 +57,12 @@
   inset-inline-end: 0;
   padding: var(--hs-space-2);
   position: absolute;
-  button { align-items: center; background: transparent; border: 0; border-radius: var(--hs-radius-sm); color: var(--hs-color-ink); display: flex; font: inherit; gap: var(--hs-space-2); padding: var(--hs-space-3); text-align: start; }
-  button:hover { background: var(--hs-color-surface-muted); }
+  a, button { align-items: center; background: transparent; border: 0; border-radius: var(--hs-radius-sm); color: var(--hs-color-ink); display: flex; font: inherit; gap: var(--hs-space-2); padding: var(--hs-space-3); text-align: start; text-decoration: none; }
+  a:hover, button:hover { background: var(--hs-color-surface-muted); }
   button.is-danger { color: var(--hs-color-danger); }
 }
 @media (max-width: 600px) {
-  .hs-admin-topbar__context p { display: none; }
+  .hs-admin-topbar__context p:not(.is-shop) { display: none; }
   .hs-admin-user-menu summary > div { display: none; }
   .hs-admin-topbar { min-block-size: 4.5rem; }
 }

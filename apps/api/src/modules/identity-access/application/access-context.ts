@@ -72,6 +72,19 @@ export const hasStorePermission = (context: V2AccessContext, permission: string)
             && grant.permissions.includes(permission),
     );
 
+/** True for the people who run the shop of this context. A customer never is one, whatever else the account may do elsewhere. */
+export const isBackofficeContext = (context: V2AccessContext): boolean => {
+    const internalGrants = context.grants.filter((grant) => grant.roleCode !== "CUSTOMER");
+    if (internalGrants.length === 0) return false;
+
+    // An active employee is mandatory for every scoped internal role. The exceptions
+    // are the shop owner and the global SUPER_ADMIN seeded before HR data exists.
+    return internalGrants.some((grant) => (
+        grant.roleCode === "SUPER_ADMIN" && grant.scope.type === "global"
+        || grant.roleCode === STORE_OWNER_ROLE && grant.scope.type === "store"
+    )) || context.employeeId !== null;
+};
+
 /** A customer role is ownership-scoped, even when its role assignment is GLOBAL. */
 export const canAccessCustomer = (
     context: V2AccessContext,

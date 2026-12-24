@@ -105,6 +105,7 @@ thường xuyên. Seed super-admin là bootstrap có kiểm soát, không phải
    Lần đầu lên bản có T08c, tên phòng Socket.IO đổi: khi hai bản API chạy cùng lúc, tin chat không chuyển trực tiếp giữa hai bản.
    Tin vẫn được lưu và hiện khi khung chat nối lại.
    Lần đầu lên bản có T09a cũng deploy API trước web, vì trang `/s/{slug}` cần `GET /shops/{slug}`. Đường dẫn cũ không đổi.
+   Bản có T09c cũng vậy, vì khu quản trị theo shop cần `GET /stores/{storeId}`. `/admin` không đổi.
 5. Smoke test login, catalog, cart, checkout, điều chuyển kho, chat, reconnect WebSocket và payment callback.
 6. Theo dõi error rate, latency, DB pool, Redis memory, socket connections và provider failures.
 

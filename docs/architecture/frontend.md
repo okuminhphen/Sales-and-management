@@ -28,15 +28,18 @@ vào UI; design system có primitive riêng; lazy-load route khách hàng.
 
 ## Shop của trang
 
-- `/s/{slug}/…` là trang của một shop, còn lại là HappyShop. [`config/shop.ts`](../../apps/web/src/config/shop.ts) đọc địa chỉ một lần khi tải trang.
+- `/s/{slug}/…` là trang mua hàng của một shop, `/stores/{storeId}/admin…` là khu quản trị của một shop, còn lại là HappyShop. [`config/shop.ts`](../../apps/web/src/config/shop.ts) đọc địa chỉ một lần khi tải trang.
 - Đổi shop là tải lại trang. Trình duyệt tự bỏ Redux, yêu cầu đang chờ và kết nối chat của shop cũ. Vì vậy đi sang shop khác bằng
   `<a href>`, không dùng `<Link>`.
 - Trong một shop, `<Link>` và `navigate` tự thêm địa chỉ shop. Liên kết `<a href>` thường phải qua `shopPath()`.
 - Khóa mới trong `sessionStorage` hoặc `localStorage` phải qua `shopKey()`, trừ khi tên khóa đã có ID khách.
-- `customerApi` và client mặc định gọi `/shops/{slug}`. `adminApi` không nêu shop, vì khu quản trị còn là của HappyShop tới T09c.
+- `customerApi` và client mặc định gọi `/shops/{slug}`. Trong khu quản trị theo shop, mọi client gọi `/stores/{storeId}`. Ở `/admin`, `adminApi` không
+  nêu shop.
+- Trang đăng nhập quản trị không hiện tên shop, vì tên của bản nháp là thông tin riêng. `ManagedShopProvider` đọc tên sau khi đăng nhập.
 - `useShop()` trả tên shop. Không viết chữ HappyShop vào màn hình dùng chung cho mọi shop.
 
-Địa chỉ, khóa và lỗi nằm ở [hợp đồng](../../specs/007-store-scope-web/contracts/shop-address.md).
+Địa chỉ, khóa và lỗi nằm ở hợp đồng [trang mua hàng](../../specs/007-store-scope-web/contracts/shop-address.md) và
+[khu quản trị](../../specs/008-store-scope-admin/contracts/admin-address.md).
 
 ## Điểm chưa hợp lý
 
