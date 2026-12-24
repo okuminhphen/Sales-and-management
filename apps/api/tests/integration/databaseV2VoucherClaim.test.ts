@@ -7,6 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { SequelizeVoucherClaimV2Repository } from "../../src/modules/commerce/persistence/voucher-claim-v2.repository.js";
 import { SequelizeVoucherTransitionV2Repository } from "../../src/modules/commerce/persistence/voucher-transition-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -35,10 +36,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
         const channel = options.channel ?? "online";
         const discount = options.discount ?? "10.0000";
         await sequelize.query(
-            `INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id, created_by_account_id,
+            `INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id, created_by_account_id,
                 channel, fulfillment_type, fulfillment_status, status, currency, subtotal_amount,
                 discount_amount, shipping_fee, total_amount, placed_at, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'unfulfilled', 'pending', 'VND', '100.0000', ?, '0.0000',
+             VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, ?, ?, 'unfulfilled', 'pending', 'VND', '100.0000', ?, '0.0000',
                 100.0000 - ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             { replacements: [
                 `V-${key.slice(0, 20)}`, key, options.customerId === undefined ? customerId : options.customerId,
@@ -55,10 +56,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
     } = {}): Promise<string> => {
         const code = `V-${crypto.randomUUID().replace(/-/g, "").slice(0, 18).toUpperCase()}`;
         await sequelize.query(
-            `INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+            `INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
                 usage_limit, per_customer_limit, applies_to_channel, branch_scope, starts_at, ends_at,
                 status, created_at, updated_at)
-             VALUES (?, 'fixed', '10.0000', '0.0000', ?, ?, ?, ?,
+             VALUES (${HAPPYSHOP}, ?, 'fixed', '10.0000', '0.0000', ?, ?, ?, ?,
                 statement_timestamp() - INTERVAL '1 DAY', statement_timestamp() + INTERVAL '1 DAY',
                 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [code, options.usageLimit ?? null, options.perCustomerLimit ?? null,
@@ -90,7 +91,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
         suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
         for (const code of [`VBR-A-${suffix.toUpperCase()}`, `VBR-B-${suffix.toUpperCase()}`]) {
             await sequelize.query(
-                "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Voucher test', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+                `INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Voucher test', 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
                 { replacements: [code] },
             );
         }
@@ -98,7 +99,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
         otherBranchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VBR-B-${suffix.toUpperCase()}`])).id;
         for (const name of [`Voucher customer A ${suffix}`, `Voucher customer B ${suffix}`]) {
             await sequelize.query(
-                "INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, 'active', 0, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'active', 0, statement_timestamp(), statement_timestamp())`,
                 { replacements: [name] },
             );
         }
@@ -162,7 +163,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
         const orderId = await createOrder({ branchId: otherBranchId });
         expect(await claim(orderId, code)).toEqual({ kind: "voucher_not_eligible" });
         const voucher = await one<{ id: string }>("SELECT id FROM vouchers WHERE code = ?", [code]);
-        await sequelize.query("INSERT INTO voucher_branches (voucher_id, branch_id) VALUES (?, ?)", {
+        await sequelize.query(`INSERT INTO voucher_branches (store_id, voucher_id, branch_id) VALUES (${HAPPYSHOP}, ?, ?)`, {
             replacements: [voucher.id, branchId],
         });
         expect(await claim(orderId, code)).toEqual({ kind: "voucher_not_eligible" });

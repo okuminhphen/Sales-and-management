@@ -20,6 +20,7 @@ import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modul
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -59,7 +60,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const email = `checkout-${suffix}@example.test`;
         await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", { replacements: [email] });
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
-        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Checkout test', 'active', 0, statement_timestamp(), statement_timestamp())", { replacements: [accountId] });
+        await db.query(`INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout test', 'active', 0, statement_timestamp(), statement_timestamp())`, { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
         actor = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
         manager = { accountId, storeId: "1", customerId: null, employeeId: null,
@@ -83,21 +84,21 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             confirmation,
             cancellation,
         }));
-        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Checkout branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())", { replacements: [`OC-${suffix.toUpperCase()}`] });
+        await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`OC-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Checkout category', ?, statement_timestamp(), statement_timestamp())", { replacements: [`OC-${suffix.toUpperCase()}`, `checkout-category-${suffix}`] });
+        await db.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout category', ?, statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`, `checkout-category-${suffix}`] });
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`OC-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Checkout product', ?, '99.5000', 'active', statement_timestamp(), statement_timestamp())", { replacements: [categoryId, `checkout-product-${suffix}`] });
+        await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout product', ?, '99.5000', 'active', statement_timestamp(), statement_timestamp())`, { replacements: [categoryId, `checkout-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`checkout-product-${suffix}`])).id;
         await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [`OC-${suffix.toUpperCase()}`] });
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`OC-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())", { replacements: [productId, sizeId, `OC-${suffix.toUpperCase()}`] });
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, { replacements: [productId, sizeId, `OC-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`OC-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 2, statement_timestamp(), statement_timestamp())", { replacements: [branchId, variantId] });
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`, { replacements: [branchId, variantId] });
         voucherCode = `OC-${suffix.toUpperCase()}`;
-        await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+        await db.query(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (?, 'fixed', '10.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
+            VALUES (${HAPPYSHOP}, ?, 'fixed', '10.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`, { replacements: [voucherCode] });
     });
     afterAll(async () => { await db?.close(); });
@@ -129,8 +130,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Test prepaid', TRUE, statement_timestamp(), statement_timestamp())",
             { replacements: [`OC-PAY-${suffix.toUpperCase()}`] });
         const methodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = ?", [`OC-PAY-${suffix.toUpperCase()}`])).id;
-        await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount,
-            status, paid_at, created_at, updated_at) VALUES (?, ?, 'test', ?, '90.0000', 'completed',
+        await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount,
+            status, paid_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '90.0000', 'completed',
             statement_timestamp(), statement_timestamp(), statement_timestamp())`,
         { replacements: [first.orderId, methodId, `OC-PAY-${suffix.toUpperCase()}`] });
         await db.query(`UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 SECOND'
@@ -156,13 +157,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const source = await one<{ categoryId: string; sizeId: string }>(
             "SELECT p.category_id AS \"categoryId\", pv.size_id AS \"sizeId\" FROM product_variants pv JOIN products p ON p.id=pv.product_id WHERE pv.id=?", [variantId]);
         const slug = `image-${label}-${suffix}`;
-        await db.query("INSERT INTO products (category_id,name,slug,base_price,images,status,created_at,updated_at) VALUES (?,'Image test',?,'100.0000',?,'active',statement_timestamp(),statement_timestamp())",
+        await db.query(`INSERT INTO products (store_id, category_id,name,slug,base_price,images,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,'Image test',?,'100.0000',?,'active',statement_timestamp(),statement_timestamp())`,
             { replacements: [source.categoryId, slug, JSON.stringify(images)] });
         const product = await one<{ id: string }>("SELECT id FROM products WHERE slug=?", [slug]);
-        await db.query("INSERT INTO product_variants (product_id,size_id,sku,status,created_at,updated_at) VALUES (?,?,?,'active',statement_timestamp(),statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id,size_id,sku,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,?,'active',statement_timestamp(),statement_timestamp())`,
             { replacements: [product.id, source.sizeId, slug] });
         const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku=?", [slug]);
-        await db.query("INSERT INTO inventories (branch_id,product_variant_id,stock,created_at,updated_at) VALUES (?,?,2,statement_timestamp(),statement_timestamp())", { replacements: [branchId, variant.id] });
+        await db.query(`INSERT INTO inventories (store_id, branch_id,product_variant_id,stock,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,2,statement_timestamp(),statement_timestamp())`, { replacements: [branchId, variant.id] });
         const result = await service.checkoutOnlinePickup(actor, { checkoutKey: slug, branchId,
             items: [{ variantId: variant.id, quantity: 1 }], recipientName: "Image test", recipientPhone: "0900000000", voucherCode: null });
         expect(result.kind).toBe("created");
@@ -191,16 +192,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const firstSku = `OC-PARTIAL-A-${suffix.toUpperCase()}`;
         const secondSku = `OC-PARTIAL-B-${suffix.toUpperCase()}`;
-        await db.query(`INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at)
-            VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()),
-                   (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, {
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at)
+            VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()),
+                   (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, {
             replacements: [productId, firstSizeId, firstSku, productId, secondSizeId, secondSku],
         });
         const firstVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [firstSku])).id;
         const secondVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [secondSku])).id;
-        await db.query(`INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at)
-            VALUES (?, ?, 1, statement_timestamp(), statement_timestamp()),
-                   (?, ?, 0, statement_timestamp(), statement_timestamp())`, {
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at)
+            VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp()),
+                   (${HAPPYSHOP}, ?, ?, 0, statement_timestamp(), statement_timestamp())`, {
             replacements: [branchId, firstVariantId, branchId, secondVariantId],
         });
         const key = `checkout-partial-stock-${suffix}`;
@@ -222,15 +223,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-CART-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, sku] });
         const cartVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 4, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 4, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, cartVariantId] });
-        await db.query("INSERT INTO carts (customer_id, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [actor.customerId] });
+        await db.query(`INSERT INTO carts (store_id, customer_id, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`, { replacements: [actor.customerId] });
         const cartId = (await one<{ id: string }>("SELECT id FROM carts WHERE customer_id = ?", [actor.customerId])).id;
-        await db.query(`INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at)
-            VALUES (?, ?, 3, statement_timestamp(), statement_timestamp()), (?, ?, 7, statement_timestamp(), statement_timestamp())`,
+        await db.query(`INSERT INTO cart_items (store_id, cart_id, product_variant_id, quantity, created_at, updated_at)
+            VALUES (${HAPPYSHOP}, ?, ?, 3, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, 7, statement_timestamp(), statement_timestamp())`,
         { replacements: [cartId, cartVariantId, cartId, variantId] });
         const input = { checkoutKey: `checkout-cart-${suffix}`, branchId,
             items: [{ variantId: cartVariantId, quantity: 2 }], recipientName: "Nguyen A",
@@ -272,9 +273,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
 
     it("rolls back an already-inserted order when the voucher is ineligible at its locked claim", async () => {
         const code = `OC-MIN-${suffix.toUpperCase()}`;
-        await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+        await db.query(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (?, 'fixed', '10.0000', '101.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
+            VALUES (${HAPPYSHOP}, ?, 'fixed', '10.0000', '101.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`, { replacements: [code] });
         const key = `checkout-ineligible-${suffix}`;
         expect(await service.checkoutOnlinePickup(actor, { checkoutKey: key, branchId,
@@ -301,16 +302,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-RETRY-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, sku] });
         const retryVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, retryVariantId] });
-        await db.query(`INSERT INTO carts (customer_id, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) ON CONFLICT DO NOTHING`,
+        await db.query(`INSERT INTO carts (store_id, customer_id, created_at, updated_at)
+            VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp()) ON CONFLICT DO NOTHING`,
         { replacements: [actor.customerId] });
         const cartId = (await one<{ id: string }>("SELECT id FROM carts WHERE customer_id = ?", [actor.customerId])).id;
-        await db.query("INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO cart_items (store_id, cart_id, product_variant_id, quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [cartId, retryVariantId] });
         const input = { checkoutKey: `checkout-retry-${suffix}`, branchId,
             items: [{ variantId: retryVariantId, quantity: 1 }], recipientName: "Nguyen A",
@@ -334,10 +335,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-CANCEL-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, sku] });
         const cancelVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, cancelVariantId] });
         const checkout = await service.checkoutOnlinePickup(actor, {
             checkoutKey: `checkout-cancel-${suffix}`, branchId, items: [{ variantId: cancelVariantId, quantity: 1 }],
@@ -351,8 +352,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Cancel test prepaid', TRUE, statement_timestamp(), statement_timestamp())",
             { replacements: [methodCode] });
         const methodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = ?", [methodCode])).id;
-        await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount,
-            status, created_at, updated_at) VALUES (?, ?, 'test', ?, '90.0000', 'processing',
+        await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount,
+            status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '90.0000', 'processing',
             statement_timestamp(), statement_timestamp())`, { replacements: [checkout.orderId, methodId, `OC-CANCEL-${suffix.toUpperCase()}`] });
         expect(await cancellation.cancel(manager, checkout.orderId, "Khách yêu cầu"))
             .toEqual({ kind: "payment_unresolved" });
@@ -380,10 +381,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-EXPIRE-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, sku] });
         const expiringVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, expiringVariantId] });
         const checkout = await service.checkoutOnlinePickup(actor, { checkoutKey: `checkout-expire-${suffix}`, branchId,
             items: [{ variantId: expiringVariantId, quantity: 1 }], recipientName: "Nguyen A",
@@ -414,10 +415,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         for (const status of ["cancelled", "confirmed"] as const) {
             const code = `OC-DEL-${status}-${suffix}`;
-            await db.query(`INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id,
+            await db.query(`INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id,
                 created_by_account_id, channel, fulfillment_type, fulfillment_status, status,
                 subtotal_amount, discount_amount, shipping_fee, total_amount, placed_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'online', 'delivery', ?, ?, 0, 0, 0, 0,
+                VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, 'online', 'delivery', ?, ?, 0, 0, 0, 0,
                 statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             { replacements: [code, code, actor.customerId, branchId, actor.accountId,
                 status === "cancelled" ? "cancelled" : "unfulfilled", status] });
@@ -437,10 +438,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-HTTP-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, sku] });
         const httpVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, httpVariantId] });
         const response = await request(httpApp).post("/api/v1/order/create").send({
             checkoutKey: `checkout-http-${suffix}`, branchId, recipientName: "Nguyen HTTP",
@@ -462,10 +463,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-LIFE-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, sku] });
         const lifecycleVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 2, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, lifecycleVariantId] });
         const paid = await service.checkoutOnlinePickup(actor, { checkoutKey: `checkout-lifecycle-paid-${suffix}`,
             branchId, recipientName: "Nguyen Lifecycle", recipientPhone: "0901234567", voucherCode: null,
@@ -476,8 +477,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Lifecycle payment', TRUE, statement_timestamp(), statement_timestamp())",
             { replacements: [paymentCode] });
         const paymentMethodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = ?", [paymentCode])).id;
-        await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount,
-            status, paid_at, created_at, updated_at) VALUES (?, ?, 'test', ?, '100.0000', 'completed',
+        await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount,
+            status, paid_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'completed',
             statement_timestamp(), statement_timestamp(), statement_timestamp())`,
         { replacements: [paid.orderId, paymentMethodId, `OC-LIFE-PAY-${suffix.toUpperCase()}`] });
         await request(lifecycleHttpApp).post(`/api/v1/order/${paid.orderId}/confirm`).expect(200)

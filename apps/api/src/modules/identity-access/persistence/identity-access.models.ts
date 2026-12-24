@@ -7,7 +7,6 @@ import {
 import {
     shopScope,
     v2ModelOptions,
-    type GeneratedKeys,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
 
@@ -46,7 +45,7 @@ export type EmployeeAttributes = Timestamps & { storeId: BigIntId;
     salary: string | null; status: "active" | "inactive"; hiredAt: Date | null;
 };
 
-type New<Attributes extends { id: unknown }> = Optional<Attributes, GeneratedKeys<Attributes>>;
+type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
 
 const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const integerId = () => ({ type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true, allowNull: false });

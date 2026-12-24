@@ -10,6 +10,7 @@ import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modul
 import { SequelizeInventoryReturnRestockV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-return-restock-v2.repository.js";
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -38,15 +39,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
     const fixture = async (stock: number) => {
         const token = randomUUID().replace(/-/g, "").slice(0, 12);
         const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`reserve-${token}@example.invalid`]);
-        const branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Reserve', 'Test', statement_timestamp(), statement_timestamp())", [`RES-${token.toUpperCase()}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Reserve', ?, statement_timestamp(), statement_timestamp())", [`RESCAT-${token.toUpperCase()}`, `rescat-${token}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Reserve', ?, '100.0000', statement_timestamp(), statement_timestamp())", [categoryId, `resproduct-${token}`]);
+        const branchId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Reserve', 'Test', statement_timestamp(), statement_timestamp())`, [`RES-${token.toUpperCase()}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Reserve', ?, statement_timestamp(), statement_timestamp())`, [`RESCAT-${token.toUpperCase()}`, `rescat-${token}`]);
+        const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Reserve', ?, '100.0000', statement_timestamp(), statement_timestamp())`, [categoryId, `resproduct-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`RESSIZE-${token.toUpperCase()}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `RESSKU-${token.toUpperCase()}`]);
-        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [branchId, variantId, stock]);
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `RESSKU-${token.toUpperCase()}`]);
+        const inventoryId = await insert(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [branchId, variantId, stock]);
         const createItem = async (number: number): Promise<{ orderId: string; itemId: string }> => {
-            const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())", [`RESORD-${number}-${token}`, `rescheckout-${number}-${token}`, branchId, accountId]);
-            const itemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())", [orderId, variantId]);
+            const orderId = await insert(`INSERT INTO orders (store_id, code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`, [`RESORD-${number}-${token}`, `rescheckout-${number}-${token}`, branchId, accountId]);
+            const itemId = await insert(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (${HAPPYSHOP}, ?, ?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())`, [orderId, variantId]);
             return { orderId, itemId };
         };
         const first = await createItem(1);
@@ -218,7 +219,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
         const methodId = await insert("INSERT INTO payment_methods (code, name, created_at, updated_at) VALUES (?, 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))", [`WORKER-${data.token.toUpperCase()}`]);
-        const paymentId = await insert("INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (?, ?, 'test', ?, '100.0000', 'pending', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const paymentId = await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'pending', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [data.firstOrderId, methodId, `worker-${data.token}`]);
         const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
         const candidateId = serializeEntityId(reserved.reservationId);
@@ -237,7 +238,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
         const methodId = await insert("INSERT INTO payment_methods (code, name, created_at, updated_at) VALUES (?, 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))", [`WORKER-FAILED-${data.token.toUpperCase()}`]);
-        await insert("INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (?, ?, 'test', ?, '100.0000', 'failed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'failed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [data.firstOrderId, methodId, `worker-failed-${data.token}`]);
         const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
         const candidateId = serializeEntityId(reserved.reservationId);
@@ -271,9 +272,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         expect((await orderRepository.confirmOrderReservation(happyshop, reserved.reservationId)).kind).toBe("confirmed");
         expect((await orderRepository.consumeOrderReservation(happyshop, reserved.reservationId, `return-handover-${data.token}`, data.accountId)).kind)
             .toBe("consumed");
-        const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnId = await insert(`INSERT INTO returns (store_id, code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [`RET-${data.token}`, `ret-${data.token}`, data.firstOrderId, data.branchId]);
-        const returnItemId = await insert("INSERT INTO return_items (return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnItemId = await insert(`INSERT INTO return_items (store_id, return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [returnId, data.firstItemId]);
         const restock = new SequelizeInventoryReturnRestockV2Repository(createSalesV2Persistence(sequelize));
         const key = `return-restock-${data.token}`;
@@ -291,18 +292,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
 
     it("does not restock a return before the original item has left inventory", async () => {
         const data = await fixture(1);
-        const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnId = await insert(`INSERT INTO returns (store_id, code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [`RET-NO-SOURCE-${data.token}`, `ret-no-source-${data.token}`, data.firstOrderId, data.branchId]);
-        const returnItemId = await insert("INSERT INTO return_items (return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnItemId = await insert(`INSERT INTO return_items (store_id, return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [returnId, data.firstItemId]);
         const restock = new SequelizeInventoryReturnRestockV2Repository(createSalesV2Persistence(sequelize));
         expect(await restock.restockReturnItem(happyshop, serializeEntityId(returnItemId), `return-no-source-${data.token}`,
             serializeEntityId(data.accountId))).toEqual({ kind: "source_not_handed_over" });
         await sequelize.query(
-            `INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after,
+            `INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after,
                 order_item_id, reason, reference_type, reference_id, idempotency_key,
                 created_by_account_id, occurred_at, created_at)
-             VALUES (?, ?, -1, 0, ?, 'order_handover', 'order', 'wrong-order', ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
+             VALUES (${HAPPYSHOP}, ?, ?, -1, 0, ?, 'order_handover', 'order', 'wrong-order', ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             { replacements: [data.branchId, data.variantId, data.firstItemId,
                 `fake-handover-${data.token}`, data.accountId] },
         );
@@ -325,9 +326,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         expect((await orderRepository.confirmOrderReservation(happyshop, reserved.reservationId)).kind).toBe("confirmed");
         expect((await orderRepository.consumeOrderReservation(happyshop, reserved.reservationId, `return-race-handover-${data.token}`, data.accountId)).kind)
             .toBe("consumed");
-        const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnId = await insert(`INSERT INTO returns (store_id, code, request_key, order_id, receiving_branch_id, status, reason, inspected_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'inspected', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [`RET-RACE-${data.token}`, `ret-race-${data.token}`, data.firstOrderId, data.branchId]);
-        const returnItemId = await insert("INSERT INTO return_items (return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnItemId = await insert(`INSERT INTO return_items (store_id, return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, restocked_quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [returnId, data.firstItemId]);
         const restock = new SequelizeInventoryReturnRestockV2Repository(createSalesV2Persistence(sequelize));
         const id = serializeEntityId(returnItemId);
@@ -353,9 +354,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         expect((await orderRepository.confirmOrderReservation(happyshop, reserved.reservationId)).kind).toBe("confirmed");
         expect((await orderRepository.consumeOrderReservation(happyshop, reserved.reservationId, `return-rollback-handover-${data.token}`, data.accountId)).kind)
             .toBe("consumed");
-        const returnId = await insert("INSERT INTO returns (code, request_key, order_id, receiving_branch_id, status, reason, created_at, updated_at) VALUES (?, ?, ?, ?, 'received', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnId = await insert(`INSERT INTO returns (store_id, code, request_key, order_id, receiving_branch_id, status, reason, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'received', 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [`RET-ROLLBACK-${data.token}`, `ret-rollback-${data.token}`, data.firstOrderId, data.branchId]);
-        const returnItemId = await insert("INSERT INTO return_items (return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, created_at, updated_at) VALUES (?, ?, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))",
+        const returnItemId = await insert(`INSERT INTO return_items (store_id, return_id, order_item_id, requested_quantity, approved_quantity, received_quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [returnId, data.firstItemId]);
         const key = `return-rollback-${data.token}`;
         const marker = Error("rollback inspection");
@@ -406,7 +407,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         await sequelize.query("UPDATE orders SET status = 'cancelled', fulfillment_status = 'cancelled', cancelled_at = statement_timestamp(), updated_at = statement_timestamp() WHERE id = ?",
             { replacements: [data.firstOrderId] });
         const methodId = await insert("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Test', TRUE, statement_timestamp(), statement_timestamp())", [`RELPAY-${data.token.toUpperCase()}`]);
-        const paymentId = await insert("INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (?, ?, 'test', ?, '100.0000', 'processing', statement_timestamp(), statement_timestamp())", [data.firstOrderId, methodId, `release-payment-${data.token}`]);
+        const paymentId = await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'processing', statement_timestamp(), statement_timestamp())`, [data.firstOrderId, methodId, `release-payment-${data.token}`]);
         const persistence = createSalesV2Persistence(sequelize);
         const repository = new SequelizeInventoryReservationV2Repository(persistence);
         expect(await repository.releaseCancelledOrderReservation(happyshop, reserved.reservationId)).toEqual({ kind: "payment_unresolved" });

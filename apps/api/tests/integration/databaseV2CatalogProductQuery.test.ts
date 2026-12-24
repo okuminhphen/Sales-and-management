@@ -7,6 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogProductQueryV2Service } from "../../src/modules/catalog/application/catalog-product-query-v2.service.js";
 import { SequelizeCatalogProductV2Repository } from "../../src/modules/catalog/persistence/catalog-product-query-v2.repository.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -38,7 +39,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on Po
         const activeSlug = `active-product-${suffix}`;
         const inactiveSlug = `inactive-product-${suffix}`;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryCode, "Product test category", categorySlug], type: QueryTypes.INSERT },
         );
         const categories = await sequelize.query<{ id: string }>(
@@ -47,7 +48,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on Po
         );
         const categoryId = categories[0]!.id;
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, JSON_ARRAY(json_build_object('url', ?), json_build_object('url', ?), json_build_object('url', ?)), 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO products (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, JSON_ARRAY(json_build_object('url', ?), json_build_object('url', ?), json_build_object('url', ?)), 'active', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [
                     categoryId,
@@ -63,7 +64,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product directory on Po
             },
         );
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'inactive', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO products (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, NULL, ?, NULL, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [categoryId, "Inactive test product", inactiveSlug, "1000.0000"],
                 type: QueryTypes.INSERT,

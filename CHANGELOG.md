@@ -11,6 +11,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 - Bản nháp Store Studio: tạo shop, chọn giải pháp ngành, xem thử và lưu nháp riêng tư. Tắt mặc định bằng cờ.
 - Schema revision 5: mọi dữ liệu bán hàng thuộc một shop, mã nghiệp vụ chỉ duy nhất trong shop.
+- Schema revision 6: lệnh ghi không nêu shop bị từ chối, thay vì rơi vào HappyShop. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi khởi động lại.
 - Chủ shop riêng cho `happyshop` qua lệnh `db:claim-store`. Quyền được phân giải theo từng shop.
 - Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`. Chưa có nút xuất bản nên hiện chỉ HappyShop mở bán.
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.

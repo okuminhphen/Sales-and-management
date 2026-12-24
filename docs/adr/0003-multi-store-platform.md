@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Accepted cho phần schema — 2026-12-22. Schema revision 5 đã gắn `store_id` cho dữ liệu bán hàng. Phần ứng dụng, agent và các mục còn lại vẫn là đề xuất.
+Accepted cho phần schema — 2026-12-22. Schema revision 5 đã gắn `store_id` cho dữ liệu bán hàng, revision 6 buộc mọi lệnh ghi nêu shop. Phần ứng dụng, agent và các mục còn lại vẫn là đề xuất.
 
 ## Bối cảnh
 
@@ -23,7 +23,7 @@ Dự án chỉ chạy local và chưa có dữ liệu thật, nên gộp phần 
 
 - **Bảng shop luôn có.** Migration 0007 vào chuỗi chính. Cờ `V2_STORE_STUDIO_ENABLED` chỉ còn mở API nháp.
 - **Shop cũ là `happyshop`.** Dữ liệu và quyền theo chi nhánh hiện có thuộc shop này. Chưa xác nhận chủ nên `owner_account_id` để trống, không suy từ vai trò admin. Check `ck_stores_owner` buộc mọi shop khác phải có chủ. Chưa tạo nháp hoặc storefront cho tới khi có chủ.
-- **Mặc định tạm thời.** `store_id` mặc định là `happyshop` để module chưa chuyển vẫn chạy. Ghi thiếu shop vào dữ liệu của shop khác bị FK ghép từ chối. Bản ghi gốc không có cha, ví dụ danh mục hoặc banner, vẫn rơi vào `happyshop` mà không báo lỗi. Vì vậy chỉ mở bán shop thứ hai sau khi chuyển hết module và bỏ mặc định này.
+- **Mặc định tạm thời.** `store_id` mặc định là `happyshop` để module chưa chuyển vẫn chạy. Ghi thiếu shop vào dữ liệu của shop khác bị FK ghép từ chối. Bản ghi gốc không có cha, ví dụ danh mục hoặc banner, vẫn rơi vào `happyshop` mà không báo lỗi. Vì vậy chỉ mở bán shop thứ hai sau khi chuyển hết module và bỏ mặc định này. Đã bỏ ngày 2026-12-24 bằng migration [0009](../../apps/api/src/database/v2/migrations/0009-store-scope-required.ts) (T09b): lệnh ghi thiếu shop bị từ chối ở mọi bảng bán hàng.
 - **Đọc tách theo từng module.** FK chỉ bảo vệ lúc ghi. Module `catalog` (T07a), chi nhánh, nhân viên, tồn kho và chuyển kho (T07b), khách hàng, giỏ, voucher, đơn và giữ hàng cho đơn (T07c), thanh toán, nhập lại hàng trả và phiếu giao (T07d), đánh giá, yêu thích, hội thoại và thông báo (T07e) đã lọc theo shop. Sự kiện gửi đi mang `storeId` (T08a). AI service đã tách (T08b). Socket.IO đã tách (T08c). Trang mua hàng và API đã có đường dẫn theo shop (T09a). Khu quản trị đã theo shop (T09c).
 
 ## Phân quyền theo shop (2026-12-22)

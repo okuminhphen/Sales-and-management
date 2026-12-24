@@ -35,8 +35,9 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
             await connection.execute(
                 text(
                     """
-                    INSERT INTO categories (code, name, slug, created_at, updated_at)
-                    VALUES (:code, 'AI catalog test', :slug,
+                    INSERT INTO categories (store_id, code, name, slug, created_at, updated_at)
+                    VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            :code, 'AI catalog test', :slug,
                             statement_timestamp(), statement_timestamp())
                     """
                 ),
@@ -72,9 +73,10 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                     text(
                         """
                         INSERT INTO products
-                        (category_id, name, slug, description, base_price, images,
+                        (store_id, category_id, name, slug, description, base_price, images,
                          status, created_at, updated_at)
-                        VALUES (:category_id, :name, :slug, 'V2 catalog', '199000.0000',
+                        VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                                :category_id, :name, :slug, 'V2 catalog', '199000.0000',
                                 jsonb_build_array(jsonb_build_object('url', 'https://cdn.example.com/product.jpg')),
                                 :status, statement_timestamp(), statement_timestamp())
                         """
@@ -107,8 +109,9 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                     text(
                         """
                         INSERT INTO product_variants
-                        (product_id, size_id, sku, status, created_at, updated_at)
-                        VALUES (:product_id, :size_id, :sku, :status,
+                        (store_id, product_id, size_id, sku, status, created_at, updated_at)
+                        VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                                :product_id, :size_id, :sku, :status,
                                 statement_timestamp(), statement_timestamp())
                         """
                     ),
@@ -194,8 +197,9 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
             await connection.execute(
                 text(
                     """
-                    INSERT INTO customers (account_id, status, created_at, updated_at)
-                    VALUES (:account_id, 'active', statement_timestamp(), statement_timestamp())
+                    INSERT INTO customers (store_id, account_id, status, created_at, updated_at)
+                    VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            :account_id, 'active', statement_timestamp(), statement_timestamp())
                     """
                 ),
                 {"account_id": account_id},
@@ -211,8 +215,9 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
             await connection.execute(
                 text(
                     """
-                    INSERT INTO categories (code, name, slug, created_at, updated_at)
-                    VALUES (:code, 'AI personalization', :slug,
+                    INSERT INTO categories (store_id, code, name, slug, created_at, updated_at)
+                    VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            :code, 'AI personalization', :slug,
                             statement_timestamp(), statement_timestamp())
                     """
                 ),
@@ -230,8 +235,9 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                 text(
                     """
                     INSERT INTO products
-                    (category_id, name, slug, base_price, status, created_at, updated_at)
-                    VALUES (:category_id, 'AI personalization product', :slug, '100.0000',
+                    (store_id, category_id, name, slug, base_price, status, created_at, updated_at)
+                    VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            :category_id, 'AI personalization product', :slug, '100.0000',
                             'active', statement_timestamp(), statement_timestamp())
                     """
                 ),
@@ -248,8 +254,9 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                 text(
                     """
                     INSERT INTO customer_product_stats
-                    (customer_id, product_id, view_count, is_liked, updated_at)
-                    VALUES (:customer_id, :product_id, 2, TRUE, statement_timestamp())
+                    (store_id, customer_id, product_id, view_count, is_liked, updated_at)
+                    VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            :customer_id, :product_id, 2, TRUE, statement_timestamp())
                     """
                 ),
                 {"customer_id": customer_id, "product_id": product_id},

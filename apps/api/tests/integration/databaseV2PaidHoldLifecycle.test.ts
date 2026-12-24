@@ -20,6 +20,7 @@ import type { ApplyVnPayCallback } from "../../src/modules/payment/application/v
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -133,9 +134,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     };
 
     const addPayment = async (orderId: string, status: string, amount: string) => {
-        await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference,
+        await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference,
             amount, status, paid_at, created_at, updated_at)
-            VALUES (?, ?, 'test', ?, ?, ?, CASE WHEN ? = 'completed' THEN statement_timestamp() ELSE NULL END,
+            VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, ?, ?, CASE WHEN ? = 'completed' THEN statement_timestamp() ELSE NULL END,
                 statement_timestamp(), statement_timestamp())`, {
             replacements: [orderId, methodId, `paid-hold:${randomUUID()}`, amount, status, status],
         });
@@ -175,35 +176,35 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [email] });
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
-        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Paid hold buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold buyer', 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
         buyer = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
         manager = { accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Paid hold branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
             { replacements: [`PH-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Paid hold category', ?, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold category', ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [`PH-${suffix.toUpperCase()}`, `paid-hold-${suffix}`] });
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Paid hold product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `paid-hold-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`paid-hold-product-${suffix}`])).id;
         await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`PH-${suffix.toUpperCase()}`] });
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`PH-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `PH-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`PH-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 100, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 100, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, variantId] });
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES ('VNPAY', 'VNPAY', TRUE, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO NOTHING");
         methodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = 'VNPAY'")).id;
         voucherCode = `PH-${suffix.toUpperCase()}`;
-        await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+        await db.query(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (?, 'fixed', '10.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
+            VALUES (${HAPPYSHOP}, ?, 'fixed', '10.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         { replacements: [voucherCode] });
     });
@@ -242,9 +243,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
 
     it("keeps a fully discounted pickup reserved beyond the payment deadline without a provider payment", async () => {
         const zeroVoucherCode = `${voucherCode}-ZERO`;
-        await db.query(`INSERT INTO vouchers (code, discount_type, discount_value, min_order_amount,
+        await db.query(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (?, 'fixed', '100.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
+            VALUES (${HAPPYSHOP}, ?, 'fixed', '100.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         { replacements: [zeroVoucherCode] });
         const result = await checkout.checkoutOnlinePickup(buyer, {

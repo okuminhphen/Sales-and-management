@@ -12,6 +12,7 @@ import { SequelizeCatalogBannerV2Repository } from "../../src/modules/catalog/pe
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { CatalogMediaCleanupLog } from "../../src/modules/catalog/application/catalog-media-cleanup-log.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 /** The real happyshop id is set once the database is ready. */
@@ -85,7 +86,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner metadata commands on Po
         const name = `Media banner ${crypto.randomUUID()}`;
         const publicId = `banners/${crypto.randomUUID()}`;
         await sequelize.query(
-            "INSERT INTO banners (name, image, target_url, status, created_at, updated_at) VALUES (?, json_build_object('url', ?, 'publicId', ?), NULL, 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO banners (store_id, name, image, target_url, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, json_build_object('url', ?, 'publicId', ?), NULL, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [name, "https://res.cloudinary.com/demo/image/upload/banner.jpg", publicId] },
         );
         const rows = await sequelize.query<{ id: string }>(

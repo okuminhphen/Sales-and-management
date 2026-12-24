@@ -13,6 +13,7 @@ import { SequelizeStockRequestDecisionV2Repository } from "../../src/modules/inv
 import { SequelizeStockRequestV2Repository } from "../../src/modules/inventory-transfer/persistence/stock-request-v2.repository.js";
 import { createStockRequestV2Router } from "../../src/modules/inventory-transfer/interfaces/http/stock-request-v2.routes.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock request on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -35,12 +36,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     const fixture = async () => {
         const token = randomUUID().replace(/-/g, "").slice(0, 12);
         const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`request-${token}@example.invalid`]);
-        const requesterId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Requester', 'Test', statement_timestamp(), statement_timestamp())", [`SR-R-${token.toUpperCase()}`]);
-        const supplierId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())", [`SR-S-${token.toUpperCase()}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Request', ?, statement_timestamp(), statement_timestamp())", [`SR-C-${token.toUpperCase()}`, `sr-c-${token}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'Request', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())", [categoryId, `sr-p-${token}`]);
+        const requesterId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Requester', 'Test', statement_timestamp(), statement_timestamp())`, [`SR-R-${token.toUpperCase()}`]);
+        const supplierId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())`, [`SR-S-${token.toUpperCase()}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Request', ?, statement_timestamp(), statement_timestamp())`, [`SR-C-${token.toUpperCase()}`, `sr-c-${token}`]);
+        const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Request', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`, [categoryId, `sr-p-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`SR-Z-${token.toUpperCase()}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `SR-V-${token.toUpperCase()}`]);
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `SR-V-${token.toUpperCase()}`]);
         const context: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null, grants: [{
             roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: requesterId },
             permissions: ["stock_request.manage.branch"],
@@ -128,7 +129,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
             toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 2 }] });
         if (created.kind !== "created") throw Error("Stock request fixture failed.");
         const anotherSupplier = await insert(
-            "INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Other supplier', 'Test', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Other supplier', 'Test', statement_timestamp(), statement_timestamp())`,
             [`SR-O-${data.token.toUpperCase()}`],
         );
         expect(await service.update(data.context, created.id, { toBranchId: anotherSupplier,

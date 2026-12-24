@@ -13,6 +13,7 @@ import { ConversationV2Service } from "../../src/modules/communication-ai/applic
 import { createConversationV2Router } from "../../src/modules/communication-ai/interfaces/http/conversation-v2.routes.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -45,8 +46,8 @@ describe.skipIf(!runDatabaseV2Tests)("Conversation V2 message persistence on Pos
             (await one<{ id: unknown }>("SELECT id FROM accounts WHERE email = ?", [email])).id,
         );
         await db.query(
-            `INSERT INTO customers (account_id, status, loyalty_points, created_at, updated_at)
-             VALUES (?, 'active', 0, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO customers (store_id, account_id, status, loyalty_points, created_at, updated_at)
+             VALUES (${HAPPYSHOP}, ?, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId] },
         );
         const customerId = serializeDatabaseEntityId(

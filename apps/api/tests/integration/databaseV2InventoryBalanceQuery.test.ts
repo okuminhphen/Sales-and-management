@@ -8,6 +8,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { InventoryBalanceV2Service } from "../../src/modules/inventory-transfer/application/inventory-balance-v2.service.js";
 import { SequelizeInventoryBalanceV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-balance-v2.repository.js";
 import { createStoreScopeResolver } from "../../src/modules/stores/persistence/legacy-store.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory balance query on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -30,16 +31,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
             return String(id);
         };
         const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`balance-${suffix}@example.invalid`]);
-        const branchId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Balance', 'Test', statement_timestamp(), statement_timestamp())", [`BAL-${suffix.toUpperCase()}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Balance', ?, statement_timestamp(), statement_timestamp())", [`BALCAT-${suffix.toUpperCase()}`, `balcat-${suffix}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Balance', ?, '100.0000', statement_timestamp(), statement_timestamp())", [categoryId, `balance-${suffix}`]);
+        const branchId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Balance', 'Test', statement_timestamp(), statement_timestamp())`, [`BAL-${suffix.toUpperCase()}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Balance', ?, statement_timestamp(), statement_timestamp())`, [`BALCAT-${suffix.toUpperCase()}`, `balcat-${suffix}`]);
+        const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Balance', ?, '100.0000', statement_timestamp(), statement_timestamp())`, [categoryId, `balance-${suffix}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`BALSIZE-${suffix.toUpperCase()}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `BALSKU-${suffix.toUpperCase()}`]);
-        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 5, statement_timestamp(), statement_timestamp())", [branchId, variantId]);
-        const orderId = await insert("INSERT INTO orders (code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())", [`BALORD-${suffix.toUpperCase()}`, `balcheckout-${suffix}`, branchId, accountId]);
-        const orderItemId = await insert("INSERT INTO order_items (order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (?, ?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())", [orderId, variantId]);
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `BALSKU-${suffix.toUpperCase()}`]);
+        const inventoryId = await insert(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 5, statement_timestamp(), statement_timestamp())`, [branchId, variantId]);
+        const orderId = await insert(`INSERT INTO orders (store_id, code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`, [`BALORD-${suffix.toUpperCase()}`, `balcheckout-${suffix}`, branchId, accountId]);
+        const orderItemId = await insert(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (${HAPPYSHOP}, ?, ?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())`, [orderId, variantId]);
         const hold = async (quantity: number, status: string, key: string, expiresAt: string | null) => insert(
-            "INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity, status, expires_at, released_at, idempotency_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'released' THEN statement_timestamp() END, ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO inventory_reservations (store_id, inventory_id, order_item_id, quantity, status, expires_at, released_at, idempotency_key, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, CASE WHEN ? = 'released' THEN statement_timestamp() END, ?, statement_timestamp(), statement_timestamp())`,
             [inventoryId, orderItemId, quantity, status, expiresAt, status, key],
         );
         await hold(2, "active", `active-${suffix}`, "2020-01-01 00:00:00");

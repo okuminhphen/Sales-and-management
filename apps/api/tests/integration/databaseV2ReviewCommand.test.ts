@@ -13,6 +13,7 @@ import { SequelizeReviewCommandV2Repository } from "../../src/modules/review/per
 import { ReviewQueryV2Service } from "../../src/modules/review/application/review-query-v2.service.js";
 import { SequelizeReviewQueryV2Repository } from "../../src/modules/review/persistence/review-query-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -57,7 +58,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL",
     beforeEach(async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
         await sequelize.query(
-            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO customers (store_id, account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [`Review owner ${suffix}`, `Review other ${suffix}`] },
         );
         const ownerId = (await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Review owner ${suffix}`])).id;
@@ -65,12 +66,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL",
         owner = { accountId: "1", storeId: "1", customerId: ownerId, employeeId: null, grants: [] };
         other = { accountId: "2", storeId: "1", customerId: otherId, employeeId: null, grants: [] };
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Review category', ?, NULL, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'Review category', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`REV_${suffix.toUpperCase()}`, `review-${suffix}`] },
         );
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`REV_${suffix.toUpperCase()}`])).id;
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Review product', ?, NULL, '100.0000', NULL, 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO products (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Review product', ?, NULL, '100.0000', NULL, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `review-product-${suffix}`] },
         );
         productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`review-product-${suffix}`])).id;

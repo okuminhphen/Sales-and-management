@@ -20,7 +20,7 @@ test('accepts the approved Database V2 artifact and exports PostgreSQL in memory
   const result = validateSchemaContent(source, manifest);
 
   assert.equal(result.status, 'PASS');
-  assert.equal(result.revision, 5);
+  assert.equal(result.revision, 6);
   assert.equal(result.checksum, manifest.sha256);
   assert.equal(result.tables, 55);
   assert.equal(result.references, 160);
@@ -50,7 +50,7 @@ test('fails closed when the manifest inventory differs from parsed tables', () =
 });
 
 test('fails closed when declared revision and DBML revision differ', () => {
-  const changedRevision = source.replace('DESIGN revision 5', 'DESIGN revision 6');
+  const changedRevision = source.replace('DESIGN revision 6', 'DESIGN revision 7');
   const changedManifest = { ...manifest, sha256: sha256(changedRevision) };
 
   assert.throws(

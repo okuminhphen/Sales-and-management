@@ -13,6 +13,7 @@ import { SequelizeInventoryTransferReservationV2Repository } from "../../src/mod
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import { createStoreScopeResolver } from "../../src/modules/stores/persistence/legacy-store.js";
 import type { StoreScope } from "../../src/modules/stores/application/store-scope.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer reservation on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -38,18 +39,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
     const fixture = async (stock: number) => {
         const token = randomUUID().replace(/-/g, "").slice(0, 12);
         const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`transfer-${token}@example.invalid`]);
-        const supplierId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())", [`TS-${token.toUpperCase()}`]);
-        const recipientId = await insert("INSERT INTO branches (code, name, address, created_at, updated_at) VALUES (?, 'Recipient', 'Test', statement_timestamp(), statement_timestamp())", [`TR-${token.toUpperCase()}`]);
-        const categoryId = await insert("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'Transfer', ?, statement_timestamp(), statement_timestamp())", [`TC-${token.toUpperCase()}`, `tc-${token}`]);
-        const productId = await insert("INSERT INTO products (category_id, name, slug, base_price, created_at, updated_at) VALUES (?, 'Transfer', ?, '100.0000', statement_timestamp(), statement_timestamp())", [categoryId, `tp-${token}`]);
+        const supplierId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())`, [`TS-${token.toUpperCase()}`]);
+        const recipientId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Recipient', 'Test', statement_timestamp(), statement_timestamp())`, [`TR-${token.toUpperCase()}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Transfer', ?, statement_timestamp(), statement_timestamp())`, [`TC-${token.toUpperCase()}`, `tc-${token}`]);
+        const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Transfer', ?, '100.0000', statement_timestamp(), statement_timestamp())`, [categoryId, `tp-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TZ-${token.toUpperCase()}`]);
-        const variantId = await insert("INSERT INTO product_variants (product_id, size_id, sku, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [productId, sizeId, `TV-${token.toUpperCase()}`]);
-        const inventoryId = await insert("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())", [supplierId, variantId, stock]);
-        const requestId = await insert("INSERT INTO stock_requests (code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (?, ?, ?, 'approved', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())", [`TREQ-${token.toUpperCase()}`, recipientId, supplierId, accountId, accountId]);
-        await insert("INSERT INTO stock_request_items (stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())", [requestId, variantId]);
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `TV-${token.toUpperCase()}`]);
+        const inventoryId = await insert(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [supplierId, variantId, stock]);
+        const requestId = await insert(`INSERT INTO stock_requests (store_id, code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'approved', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`, [`TREQ-${token.toUpperCase()}`, recipientId, supplierId, accountId, accountId]);
+        await insert(`INSERT INTO stock_request_items (store_id, stock_request_id, product_variant_id, quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 3, statement_timestamp(), statement_timestamp())`, [requestId, variantId]);
         const createTransferItem = async (number: number, status = "approved") => {
-            const receiptId = await insert("INSERT INTO transfer_receipts (stock_request_id, code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())", [requestId, `TREC-${number}-${token}`, supplierId, recipientId, status, accountId, accountId]);
-            return insert("INSERT INTO transfer_receipt_items (transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())", [receiptId, variantId]);
+            const receiptId = await insert(`INSERT INTO transfer_receipts (store_id, stock_request_id, code, from_branch_id, to_branch_id, status, created_by_account_id, approved_by_account_id, approved_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`, [requestId, `TREC-${number}-${token}`, supplierId, recipientId, status, accountId, accountId]);
+            return insert(`INSERT INTO transfer_receipt_items (store_id, transfer_receipt_id, product_variant_id, quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`, [receiptId, variantId]);
         };
         const firstItemId = await createTransferItem(1);
         const secondItemId = await createTransferItem(2);
@@ -239,10 +240,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect(await repository.receiveTransferItem(shop, id, `receive-guard-${data.token}`, actor))
             .toEqual({ kind: "source_not_dispatched" });
         await sequelize.query(
-            `INSERT INTO inventory_movements (branch_id, product_variant_id, quantity_delta, balance_after,
+            `INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after,
                 transfer_receipt_item_id, reason, reference_type, reference_id, idempotency_key,
                 created_by_account_id, occurred_at, created_at)
-             VALUES (?, ?, -1, 0, ?, 'manual_adjustment', 'transfer_receipt',
+             VALUES (${HAPPYSHOP}, ?, ?, -1, 0, ?, 'manual_adjustment', 'transfer_receipt',
                 (SELECT transfer_receipt_id FROM transfer_receipt_items WHERE id = ?), ?, ?, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             { replacements: [data.supplierId, data.variantId, data.firstItemId, data.firstItemId,
                 `fake-dispatch-${data.token}`, data.accountId] },

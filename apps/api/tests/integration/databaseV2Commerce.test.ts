@@ -5,6 +5,7 @@ import { QueryTypes, Sequelize, type Transaction } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -55,22 +56,22 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             transaction,
         );
         const customerId = await insert(
-            "INSERT INTO \"customers\" (\"account_id\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "customers" (store_id, "account_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`,
             [accountId],
             transaction,
         );
         const branchId = await insert(
-            "INSERT INTO \"branches\" (\"code\", \"name\", \"address\", \"created_at\", \"updated_at\") VALUES (?, 'V2 test', 'Test address', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "branches" (store_id, "code", "name", "address", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'V2 test', 'Test address', statement_timestamp(), statement_timestamp())`,
             [`V2-${token.toUpperCase()}`],
             transaction,
         );
         const categoryId = await insert(
-            "INSERT INTO \"categories\" (\"code\", \"name\", \"slug\", \"created_at\", \"updated_at\") VALUES (?, 'V2 test', ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "categories" (store_id, "code", "name", "slug", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'V2 test', ?, statement_timestamp(), statement_timestamp())`,
             [`CAT-${token.toUpperCase()}`, `category-${token}`],
             transaction,
         );
         const productId = await insert(
-            "INSERT INTO \"products\" (\"category_id\", \"name\", \"slug\", \"base_price\", \"created_at\", \"updated_at\") VALUES (?, 'V2 test', ?, '100.0000', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "products" (store_id, "category_id", "name", "slug", "base_price", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'V2 test', ?, '100.0000', statement_timestamp(), statement_timestamp())`,
             [categoryId, `product-${token}`],
             transaction,
         );
@@ -80,7 +81,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             transaction,
         );
         const variantId = await insert(
-            "INSERT INTO \"product_variants\" (\"product_id\", \"size_id\", \"sku\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "product_variants" (store_id, "product_id", "size_id", "sku", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
             [productId, sizeId, `SKU-${token.toUpperCase()}`],
             transaction,
         );
@@ -94,11 +95,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
         checkoutKey = `checkout-${randomUUID()}`,
     ): Promise<string> =>
         insert(
-            `INSERT INTO "orders" (
+            `INSERT INTO "orders" (store_id,
                 "code", "checkout_key", "customer_id", "fulfillment_branch_id",
                 "channel", "fulfillment_type", "subtotal_amount", "discount_amount",
                 "shipping_fee", "total_amount", "placed_at", "created_at", "updated_at"
-            ) VALUES (?, ?, ?, ?, 'online', 'delivery', '100.0000', '10.0000', '5.0000', ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            ) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'online', 'delivery', '100.0000', '10.0000', '5.0000', ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             [`ORDER-${randomUUID().slice(0, 8)}`, checkoutKey, references.customerId, references.branchId, amount],
             transaction,
         );
@@ -132,11 +133,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             const references = await seedReferences(transaction);
             const orderId = await insertOrder(transaction, references, "95.0000");
             const itemId = await insert(
-                `INSERT INTO "order_items" (
+                `INSERT INTO "order_items" (store_id,
                     "order_id", "product_id", "product_variant_id", "sku_snapshot",
                     "product_name_snapshot", "size_name_snapshot", "unit_price",
                     "discount_amount", "quantity", "line_total", "created_at"
-                ) VALUES (?, ?, ?, 'SKU-SNAPSHOT', 'Product snapshot', 'M', '100.0000', '10.0000', 1, '90.0000', statement_timestamp())`,
+                ) VALUES (${HAPPYSHOP}, ?, ?, ?, 'SKU-SNAPSHOT', 'Product snapshot', 'M', '100.0000', '10.0000', 1, '90.0000', statement_timestamp())`,
                 [orderId, references.productId, references.variantId],
                 transaction,
             );
@@ -169,22 +170,22 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
         try {
             const references = await seedReferences(transaction);
             const cartId = await insert(
-                "INSERT INTO \"carts\" (\"customer_id\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "carts" (store_id, "customer_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`,
                 [references.customerId],
                 transaction,
             );
             await insert(
-                "INSERT INTO \"cart_items\" (\"cart_id\", \"product_variant_id\", \"quantity\", \"created_at\", \"updated_at\") VALUES (?, ?, 2, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "cart_items" (store_id, "cart_id", "product_variant_id", "quantity", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`,
                 [cartId, references.variantId],
                 transaction,
             );
             await expectRejectsInSavepoint(transaction, () => insert(
-                "INSERT INTO \"cart_items\" (\"cart_id\", \"product_variant_id\", \"quantity\", \"created_at\", \"updated_at\") VALUES (?, ?, 0, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "cart_items" (store_id, "cart_id", "product_variant_id", "quantity", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 0, statement_timestamp(), statement_timestamp())`,
                 [cartId, references.variantId],
                 transaction,
             ));
             await expectRejectsInSavepoint(transaction, () => insert(
-                "INSERT INTO \"cart_items\" (\"cart_id\", \"product_variant_id\", \"quantity\", \"created_at\", \"updated_at\") VALUES (?, ?, 1, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "cart_items" (store_id, "cart_id", "product_variant_id", "quantity", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
                 [cartId, references.variantId],
                 transaction,
             ));
@@ -205,7 +206,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             );
             const insertPayment = (merchantReference: string, providerTransactionId: string, amount: string) =>
                 insert(
-                    "INSERT INTO \"payments\" (\"order_id\", \"payment_method_id\", \"provider\", \"merchant_reference\", \"provider_transaction_id\", \"amount\", \"created_at\", \"updated_at\") VALUES (?, ?, 'fake_provider', ?, ?, ?, statement_timestamp(), statement_timestamp())",
+                    `INSERT INTO "payments" (store_id, "order_id", "payment_method_id", "provider", "merchant_reference", "provider_transaction_id", "amount", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 'fake_provider', ?, ?, ?, statement_timestamp(), statement_timestamp())`,
                     [orderId, methodId, merchantReference, providerTransactionId, amount],
                     transaction,
                 );
@@ -215,7 +216,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             await expectRejectsInSavepoint(transaction, () => insertPayment("merchant-c", "transaction-a", "95.0000"));
 
             const insertEvent = (eventKey: string) => insert(
-                "INSERT INTO \"payment_events\" (\"payment_id\", \"provider\", \"event_key\", \"event_type\", \"verified_at\", \"created_at\") VALUES (?, 'fake_provider', ?, 'paid', statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "payment_events" (store_id, "payment_id", "provider", "event_key", "event_type", "verified_at", "created_at") VALUES (${HAPPYSHOP}, ?, 'fake_provider', ?, 'paid', statement_timestamp(), statement_timestamp())`,
                 [paymentId, eventKey],
                 transaction,
             );
@@ -232,7 +233,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             const references = await seedReferences(transaction);
             const orderId = await insertOrder(transaction, references, "95.0000");
             const insertVoucher = (code: string, value: string, endOffsetDays: number) => insert(
-                "INSERT INTO \"vouchers\" (\"code\", \"discount_type\", \"discount_value\", \"starts_at\", \"ends_at\", \"created_at\", \"updated_at\") VALUES (?, 'percent', ?, statement_timestamp(), statement_timestamp() + (? * INTERVAL '1 DAY'), statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "vouchers" (store_id, "code", "discount_type", "discount_value", "starts_at", "ends_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'percent', ?, statement_timestamp(), statement_timestamp() + (? * INTERVAL '1 DAY'), statement_timestamp(), statement_timestamp())`,
                 [code, value, endOffsetDays],
                 transaction,
             );
@@ -240,7 +241,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             await expectRejectsInSavepoint(transaction, () => insertVoucher(`VOUCHER-BAD-${references.token.toUpperCase()}`, "101.0000", 1));
             await expectRejectsInSavepoint(transaction, () => insertVoucher(`VOUCHER-DATE-${references.token.toUpperCase()}`, "10.0000", -1));
             const redeem = () => insert(
-                "INSERT INTO \"voucher_redemptions\" (\"voucher_id\", \"order_id\", \"customer_id\", \"voucher_code_snapshot\", \"discount_amount\", \"reserved_at\") VALUES (?, ?, ?, 'VOUCHER-SNAPSHOT', '10.0000', statement_timestamp())",
+                `INSERT INTO "voucher_redemptions" (store_id, "voucher_id", "order_id", "customer_id", "voucher_code_snapshot", "discount_amount", "reserved_at") VALUES (${HAPPYSHOP}, ?, ?, ?, 'VOUCHER-SNAPSHOT', '10.0000', statement_timestamp())`,
                 [voucherId, orderId, references.customerId],
                 transaction,
             );

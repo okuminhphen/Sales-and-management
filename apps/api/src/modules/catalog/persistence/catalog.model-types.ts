@@ -1,7 +1,7 @@
 import type { Model, ModelStatic, Optional } from "sequelize";
-import type { GeneratedKeys, V2Persistence } from "../../../database/v2/persistence.js";
+import type { V2Persistence } from "../../../database/v2/persistence.js";
 
-export type NewCatalogEntity<Attributes extends { id: unknown }> = Optional<Attributes, GeneratedKeys<Attributes>>;
+export type NewCatalogEntity<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
 export type CatalogModel<Attributes extends { id: unknown }> = ModelStatic<
     Model<Attributes, NewCatalogEntity<Attributes>>
 >;

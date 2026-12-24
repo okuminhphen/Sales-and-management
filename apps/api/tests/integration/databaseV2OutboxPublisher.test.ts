@@ -5,15 +5,16 @@ import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { SequelizeOutboxPublisherV2Repository } from "../../src/modules/outbox/persistence/outbox-publisher-v2.repository.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publisher lease on PostgreSQL", () => {
     let db: Sequelize;
     const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
     const insertEvent = async (eventType: string, transaction?: import("sequelize").Transaction) => {
         const eventId = randomUUID();
-        await db.query(`INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
+        await db.query(`INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
             payload, occurred_at, created_at, updated_at)
-            VALUES (?, ?, 'test', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
         { replacements: [eventId, eventType, suffix, JSON.stringify({ product_id: "9007199254740993" })], transaction });
         return eventId;
     };
@@ -78,9 +79,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
     it("quarantines an invalid JSON shape without blocking later events", async () => {
         const eventType = `test.outbox.${suffix}.poison`;
         const badEventId = randomUUID();
-        await db.query(`INSERT INTO outbox_events (event_id, event_type, aggregate_type, aggregate_id,
+        await db.query(`INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
             payload, occurred_at, created_at, updated_at)
-            VALUES (?, ?, 'test', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
         { replacements: [badEventId, eventType, suffix, JSON.stringify("not-an-object")] });
         const repository = new SequelizeOutboxPublisherV2Repository(createSalesV2Persistence(db), [eventType]);
         expect(await repository.claimNext()).toBeNull();

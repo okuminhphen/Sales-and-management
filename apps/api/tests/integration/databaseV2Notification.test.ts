@@ -11,6 +11,7 @@ import { createNotificationV2Router } from "../../src/modules/communication-ai/i
 import { SequelizeNotificationV2Repository } from "../../src/modules/communication-ai/persistence/notification-v2.repository.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import { serializeDatabaseEntityId, serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -51,8 +52,8 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
         createdAt: string,
     ): Promise<string> => {
         await db.query(
-            `INSERT INTO notifications (recipient_account_id, type, title, content, data, read_at, created_at)
-             VALUES (?, 'system', ?, 'Thông báo test an toàn', NULL, NULL, ?)`,
+            `INSERT INTO notifications (store_id, recipient_account_id, type, title, content, data, read_at, created_at)
+             VALUES (${HAPPYSHOP}, ?, 'system', ?, 'Thông báo test an toàn', NULL, NULL, ?)`,
             { replacements: [accountId, title, createdAt] },
         );
         return serializeDatabaseEntityId((await one<{ id: unknown }>(

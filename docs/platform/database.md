@@ -8,7 +8,8 @@ Cập nhật 2026-12-22 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | --- | --- | --- |
 | V2 revision 4 | 49 / 104 | Mốc cũ, sáu migration đầu. Checksum giữ nguyên. |
 | M1a | 55 / 117 | [Migration 0007](../../apps/api/src/database/v2/migrations/0007-store-studio.ts) thêm 6 bảng và 13 FK. Nay nằm trong chuỗi chính. |
-| **V2 revision 5 (đang chạy)** | 55 / 160 | [Migration 0008](../../apps/api/src/database/v2/migrations/0008-store-scope.ts) gắn `store_id` cho 43 bảng, 70 FK ghép, unique theo shop và shop `happyshop`. |
+| V2 revision 5 | 55 / 160 | [Migration 0008](../../apps/api/src/database/v2/migrations/0008-store-scope.ts) gắn `store_id` cho 43 bảng, 70 FK ghép, unique theo shop và shop `happyshop`. |
+| **V2 revision 6 (đang chạy)** | 55 / 160 | [Migration 0009](../../apps/api/src/database/v2/migrations/0009-store-scope-required.ts) bỏ mặc định của `store_id`. Lệnh ghi phải nêu shop. |
 | Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.

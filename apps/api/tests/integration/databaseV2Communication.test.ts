@@ -5,6 +5,7 @@ import { QueryTypes, Sequelize, type Transaction } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -41,19 +42,19 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 communication on PostgreSQL", 
             [`chat-${token}@example.invalid`], transaction,
         );
         const customerId = await insert(
-            "INSERT INTO \"customers\" (\"account_id\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "customers" (store_id, "account_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`,
             [accountId], transaction,
         );
         const categoryId = await insert(
-            "INSERT INTO \"categories\" (\"code\", \"name\", \"slug\", \"created_at\", \"updated_at\") VALUES (?, 'Chat', ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "categories" (store_id, "code", "name", "slug", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Chat', ?, statement_timestamp(), statement_timestamp())`,
             [`CAT-${token.toUpperCase()}`, `chat-${token}`], transaction,
         );
         const productId = await insert(
-            "INSERT INTO \"products\" (\"category_id\", \"name\", \"slug\", \"base_price\", \"created_at\", \"updated_at\") VALUES (?, 'Chat', ?, '100.0000', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "products" (store_id, "category_id", "name", "slug", "base_price", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Chat', ?, '100.0000', statement_timestamp(), statement_timestamp())`,
             [categoryId, `product-${token}`], transaction,
         );
         const conversationId = await insert(
-            "INSERT INTO \"conversations\" (\"customer_id\", \"mode_changed_at\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "conversations" (store_id, "customer_id", "mode_changed_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             [customerId], transaction,
         );
         return { token, accountId, customerId, productId, conversationId };
@@ -68,7 +69,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 communication on PostgreSQL", 
         senderType = "customer",
         content = "Test message",
     ) => insert(
-        "INSERT INTO \"messages\" (\"conversation_id\", \"seq\", \"sender_account_id\", \"sender_type\", \"dedup_key\", \"request_hash\", \"content\", \"created_at\") VALUES (?, ?, ?, ?, ?, ?, ?, statement_timestamp())",
+        `INSERT INTO "messages" (store_id, "conversation_id", "seq", "sender_account_id", "sender_type", "dedup_key", "request_hash", "content", "created_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, ?, ?, statement_timestamp())`,
         [conversationId, seq, accountId, senderType, dedup, "a".repeat(64), content], transaction,
     );
 
@@ -111,14 +112,14 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 communication on PostgreSQL", 
             const ref = await seedReferences(transaction);
             const messageId = await addMessage(transaction, ref.conversationId, ref.accountId, 1, "trigger-1");
             const addEvent = (command: string, version: number) => insert(
-                "INSERT INTO \"conversation_events\" (\"conversation_id\", \"event_type\", \"to_mode\", \"to_status\", \"version_after\", \"command_key\", \"request_hash\", \"created_at\") VALUES (?, 'created', 'paused', 'open', ?, ?, ?, statement_timestamp())",
+                `INSERT INTO "conversation_events" (store_id, "conversation_id", "event_type", "to_mode", "to_status", "version_after", "command_key", "request_hash", "created_at") VALUES (${HAPPYSHOP}, ?, 'created', 'paused', 'open', ?, ?, ?, statement_timestamp())`,
                 [ref.conversationId, version, command, "b".repeat(64)], transaction,
             );
             await addEvent("create", 0);
             await expectRejectsInSavepoint(transaction, () => addEvent("create", 0));
             await expectRejectsInSavepoint(transaction, () => addEvent("new-command", 0));
             const addRun = (nextAttemptAt: string | null, status = "queued") => insert(
-                "INSERT INTO \"assistant_runs\" (\"conversation_id\", \"trigger_message_id\", \"expected_version\", \"context_last_seq\", \"status\", \"next_attempt_at\", \"created_at\") VALUES (?, ?, 0, 1, ?, ?, statement_timestamp())",
+                `INSERT INTO "assistant_runs" (store_id, "conversation_id", "trigger_message_id", "expected_version", "context_last_seq", "status", "next_attempt_at", "created_at") VALUES (${HAPPYSHOP}, ?, ?, 0, 1, ?, ?, statement_timestamp())`,
                 [ref.conversationId, messageId, status, nextAttemptAt], transaction,
             );
             await expectRejectsInSavepoint(transaction, () => addRun(null));
@@ -135,14 +136,14 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 communication on PostgreSQL", 
         try {
             const ref = await seedReferences(transaction);
             const addStat = () => insert(
-                "INSERT INTO \"customer_product_stats\" (\"customer_id\", \"product_id\", \"updated_at\") VALUES (?, ?, statement_timestamp())",
+                `INSERT INTO "customer_product_stats" (store_id, "customer_id", "product_id", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, statement_timestamp())`,
                 [ref.customerId, ref.productId], transaction,
             );
             await addStat();
             await expectRejectsInSavepoint(transaction, () => addStat());
             const eventId = randomUUID();
             const addOutbox = () => insert(
-                "INSERT INTO \"outbox_events\" (\"event_id\", \"event_type\", \"aggregate_type\", \"aggregate_id\", \"payload\", \"occurred_at\", \"created_at\", \"updated_at\") VALUES (?, 'product.updated', 'product', ?, '{}', statement_timestamp(), statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "outbox_events" (store_id, "event_id", "event_type", "aggregate_type", "aggregate_id", "payload", "occurred_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'product.updated', 'product', ?, '{}', statement_timestamp(), statement_timestamp(), statement_timestamp())`,
                 [eventId, ref.productId], transaction,
             );
             await addOutbox();

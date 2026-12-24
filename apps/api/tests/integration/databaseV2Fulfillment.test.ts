@@ -5,6 +5,7 @@ import { QueryTypes, Sequelize, type Transaction } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -41,19 +42,19 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
             [`fulfillment-${token}@example.invalid`], transaction,
         );
         const customerId = await insert(
-            "INSERT INTO \"customers\" (\"account_id\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "customers" (store_id, "account_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`,
             [accountId], transaction,
         );
         const branchId = await insert(
-            "INSERT INTO \"branches\" (\"code\", \"name\", \"address\", \"created_at\", \"updated_at\") VALUES (?, 'Fulfillment test', 'Test address', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "branches" (store_id, "code", "name", "address", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Fulfillment test', 'Test address', statement_timestamp(), statement_timestamp())`,
             [`FUL-${token.toUpperCase()}`], transaction,
         );
         const orderId = await insert(
-            "INSERT INTO \"orders\" (\"code\", \"checkout_key\", \"customer_id\", \"fulfillment_branch_id\", \"channel\", \"fulfillment_type\", \"subtotal_amount\", \"total_amount\", \"placed_at\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, 'online', 'delivery', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "orders" (store_id, "code", "checkout_key", "customer_id", "fulfillment_branch_id", "channel", "fulfillment_type", "subtotal_amount", "total_amount", "placed_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'online', 'delivery', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             [`ORDER-${token.toUpperCase()}`, `checkout-${randomUUID()}`, customerId, branchId], transaction,
         );
         const orderItemId = await insert(
-            "INSERT INTO \"order_items\" (\"order_id\", \"sku_snapshot\", \"product_name_snapshot\", \"size_name_snapshot\", \"unit_price\", \"quantity\", \"line_total\", \"created_at\") VALUES (?, 'SKU-SNAPSHOT', 'Product snapshot', 'M', '100.0000', 1, '100.0000', statement_timestamp())",
+            `INSERT INTO "order_items" (store_id, "order_id", "sku_snapshot", "product_name_snapshot", "size_name_snapshot", "unit_price", "quantity", "line_total", "created_at") VALUES (${HAPPYSHOP}, ?, 'SKU-SNAPSHOT', 'Product snapshot', 'M', '100.0000', 1, '100.0000', statement_timestamp())`,
             [orderId], transaction,
         );
         const paymentMethodId = await insert(
@@ -61,7 +62,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
             [`method-${token}`.toUpperCase()], transaction,
         );
         const paymentId = await insert(
-            "INSERT INTO \"payments\" (\"order_id\", \"payment_method_id\", \"provider\", \"merchant_reference\", \"amount\", \"status\", \"paid_at\", \"created_at\", \"updated_at\") VALUES (?, ?, 'fake', ?, '100.0000', 'completed', statement_timestamp(), statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "payments" (store_id, "order_id", "payment_method_id", "provider", "merchant_reference", "amount", "status", "paid_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 'fake', ?, '100.0000', 'completed', statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             [orderId, paymentMethodId, `merchant-${token}`], transaction,
         );
         return { token, accountId, branchId, orderId, orderItemId, paymentId };
@@ -89,7 +90,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
             const references = await seedOrder(transaction);
             const ship = (orderId: string, requestKey: string, providerOrderId: string) =>
                 insert(
-                    "INSERT INTO \"shipments\" (\"order_id\", \"provider\", \"provider_request_key\", \"provider_order_id\", \"recipient_name\", \"recipient_phone\", \"shipping_address\", \"status\", \"cod_amount\", \"delivered_at\", \"created_at\", \"updated_at\") VALUES (?, 'fake', ?, ?, 'Test recipient', '0900000000', 'Test address', 'pending', '0.0000', NULL, statement_timestamp(), statement_timestamp())",
+                    `INSERT INTO "shipments" (store_id, "order_id", "provider", "provider_request_key", "provider_order_id", "recipient_name", "recipient_phone", "shipping_address", "status", "cod_amount", "delivered_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'fake', ?, ?, 'Test recipient', '0900000000', 'Test address', 'pending', '0.0000', NULL, statement_timestamp(), statement_timestamp())`,
                     [orderId, requestKey, providerOrderId], transaction,
                 );
             const shipmentId = await ship(references.orderId, `request-${references.token}`, `provider-${references.token}`);
@@ -110,7 +111,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
                 { replacements: [shipmentId], transaction },
             ));
             const addEvent = (eventKey: string) => insert(
-                "INSERT INTO \"shipment_events\" (\"shipment_id\", \"event_key\", \"status\", \"occurred_at\", \"received_at\") VALUES (?, ?, 'booked', statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "shipment_events" (store_id, "shipment_id", "event_key", "status", "occurred_at", "received_at") VALUES (${HAPPYSHOP}, ?, ?, 'booked', statement_timestamp(), statement_timestamp())`,
                 [shipmentId, eventKey], transaction,
             );
             await addEvent("event-1");
@@ -125,11 +126,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
         try {
             const references = await seedOrder(transaction);
             const returnId = await insert(
-                "INSERT INTO \"returns\" (\"code\", \"request_key\", \"order_id\", \"receiving_branch_id\", \"reason\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, 'Damaged', statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "returns" (store_id, "code", "request_key", "order_id", "receiving_branch_id", "reason", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'Damaged', statement_timestamp(), statement_timestamp())`,
                 [`RETURN-${references.token}`, `return-${references.token}`, references.orderId, references.branchId], transaction,
             );
             const addItem = (requested: number, approved: number, received: number, restocked: number, refund: string) => insert(
-                "INSERT INTO \"return_items\" (\"return_id\", \"order_item_id\", \"requested_quantity\", \"approved_quantity\", \"received_quantity\", \"restocked_quantity\", \"approved_refund_amount\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "return_items" (store_id, "return_id", "order_item_id", "requested_quantity", "approved_quantity", "received_quantity", "restocked_quantity", "approved_refund_amount", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
                 [returnId, references.orderItemId, requested, approved, received, restocked, refund], transaction,
             );
             await expectRejectsInSavepoint(transaction, () => addItem(1, 2, 0, 0, "0.0000"));
@@ -147,7 +148,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
         try {
             const references = await seedOrder(transaction);
             const addRefund = (key: string, amount: string, status = "pending", completedAt: string | null = null) => insert(
-                "INSERT INTO \"refunds\" (\"payment_id\", \"idempotency_key\", \"amount\", \"status\", \"reason\", \"completed_at\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, 'Customer return', ?, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "refunds" (store_id, "payment_id", "idempotency_key", "amount", "status", "reason", "completed_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'Customer return', ?, statement_timestamp(), statement_timestamp())`,
                 [references.paymentId, key, amount, status, completedAt], transaction,
             );
             await addRefund(`refund-${references.token}`, "20.0000");

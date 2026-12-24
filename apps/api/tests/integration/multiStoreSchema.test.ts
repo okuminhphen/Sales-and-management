@@ -85,13 +85,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
     };
 
     it("gives every business table a mandatory shop, except platform-wide grants", async () => {
-        const columns = await rows<{ table: string; nullable: string | null }>(`SELECT t.table_name AS "table", c.is_nullable AS nullable
+        const columns = await rows<{ table: string; nullable: string | null; fallback: string | null }>(`SELECT
+              t.table_name AS "table", c.is_nullable AS nullable, c.column_default AS fallback
             FROM information_schema.tables t LEFT JOIN information_schema.columns c
               ON c.table_schema = t.table_schema AND c.table_name = t.table_name AND c.column_name = 'store_id'
             WHERE t.table_schema = current_schema() AND t.table_type = 'BASE TABLE'`);
         const owned = columns.filter((row) => !platformTables.includes(row.table));
         expect(owned.length).toBeGreaterThan(40);
-        expect(owned.filter((row) => row.nullable !== "NO")).toEqual([{ table: "account_roles", nullable: "YES" }]);
+        expect(owned.filter((row) => row.nullable !== "NO").map((row) => row.table)).toEqual(["account_roles"]);
+        expect(owned.filter((row) => row.fallback !== null)).toEqual([]);
         expect(columns.filter((row) => platformTables.includes(row.table) && row.nullable !== null)).toEqual([]);
     });
 
@@ -163,19 +165,17 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
             { replacements: [b, inA.product], transaction: tx }), foreignKey);
     }));
 
-    it("keeps unscoped legacy writes inside happyshop and away from other shops", () => inRollback(async (tx) => {
+    it("rejects a write that names no shop instead of guessing one", () => inRollback(async (tx) => {
         const { inA } = await twoShops(tx);
-        const [legacy] = await rows<{ id: string; owner: string | null }>(
-            "SELECT id, owner_account_id AS owner FROM stores WHERE slug = 'happyshop'", [], tx);
-        expect(legacy).toEqual({ id: expect.any(String), owner: null });
-        const branch = await insert(tx, "branches", { code: uniqueCode(), name: "x", address: "x", ...stamps });
-        expect(await rows("SELECT store_id::text AS id FROM branches WHERE id = ?", [branch], tx)).toEqual([{ id: legacy.id }]);
-        // A writer that forgets the shop cannot attach anything to another shop's records.
+        const noShop = /null value in column "store_id"/;
+        await expectRejectsInSavepoint(tx, () => insert(tx, "branches", {
+            code: uniqueCode(), name: "x", address: "x", ...stamps }), noShop);
         await expectRejectsInSavepoint(tx, () => insert(tx, "cart_items", {
-            cart_id: inA.cart, product_variant_id: inA.variant, quantity: 1, ...stamps }), /foreign key/i);
+            cart_id: inA.cart, product_variant_id: inA.variant, quantity: 1, ...stamps }), noShop);
     }));
 
     it("only lets the unclaimed happyshop exist without an owner", () => inRollback(async (tx) => {
+        expect(await rows("SELECT owner_account_id AS owner FROM stores WHERE slug = 'happyshop'", [], tx)).toEqual([{ owner: null }]);
         const [profile] = await rows<{ id: string }>("SELECT id FROM industry_profiles WHERE code = 'general'", [], tx);
         await expectRejectsInSavepoint(tx, () => insert(tx, "stores", { industry_profile_id: profile.id, slug: "no-owner",
             name: "x", creation_key: randomUUID(), creation_hash: "a".repeat(64), ...stamps }), /ck_stores_owner/);

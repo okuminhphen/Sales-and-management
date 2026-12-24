@@ -11,6 +11,7 @@ import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/pers
 import { createOrderReadV2Router } from "../../src/modules/commerce/interfaces/http/order-read-v2.routes.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -44,13 +45,13 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on PostgreSQL
         for (const label of ["A", "B"]) {
             const code = `OQ-${label}-${suffix}`.toUpperCase();
             await sequelize.query(
-                "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, ?, 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+                `INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
                 { replacements: [code, `Order query ${label}`] },
             );
             branchIds.push((await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [code])).id);
             const name = `Order query customer ${label} ${suffix}`;
             await sequelize.query(
-                "INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, 'active', 0, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'active', 0, statement_timestamp(), statement_timestamp())`,
                 { replacements: [name] },
             );
             customerIds.push((await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [name])).id);
@@ -62,30 +63,30 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on PostgreSQL
             const branchId = branchIds[index === 1 ? 1 : 0];
             const fulfillmentType = index === 2 ? "delivery" : "store_pickup";
             await sequelize.query(
-                `INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id,
+                `INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id,
                     channel, fulfillment_type, fulfillment_status, status, currency,
                     subtotal_amount, discount_amount, shipping_fee, total_amount,
                     customer_name, placed_at, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, 'online', ?, 'unfulfilled', 'pending', 'VND',
+                 VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'online', ?, 'unfulfilled', 'pending', 'VND',
                     '25.0000', '0.0000', '0.0000', '25.0000', ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
                 { replacements: [key, key, customerId, branchId, fulfillmentType, `Buyer ${index}`] },
             );
             const orderId = (await one<{ id: string }>("SELECT id FROM orders WHERE checkout_key = ?", [key])).id;
             createdIds.push(orderId);
             await sequelize.query(
-                `INSERT INTO order_items (order_id, product_id, product_variant_id,
+                `INSERT INTO order_items (store_id, order_id, product_id, product_variant_id,
                     sku_snapshot, product_name_snapshot, size_name_snapshot, image_snapshot, unit_price,
                     discount_amount, quantity, line_total, created_at)
-                 VALUES (?, NULL, NULL, ?, 'Snapshot product', 'M', ?, '25.0000', '0.0000', 1,
+                 VALUES (${HAPPYSHOP}, ?, NULL, NULL, ?, 'Snapshot product', 'M', ?, '25.0000', '0.0000', 1,
                     '25.0000', statement_timestamp())`,
                 { replacements: [orderId, `SKU-${index}-${suffix}`, JSON.stringify([`/snapshot-${index}.jpg`])] },
             );
         }
         await sequelize.query(
-            `INSERT INTO shipments (order_id, provider, provider_request_key, tracking_number,
+            `INSERT INTO shipments (store_id, order_id, provider, provider_request_key, tracking_number,
                 recipient_name, recipient_phone, shipping_address, status, carrier_fee, cod_amount,
                 created_at, updated_at)
-             VALUES (?, 'test-carrier', ?, 'TRACK-ORDER-QUERY', 'Recipient', '0900000000',
+             VALUES (${HAPPYSHOP}, ?, 'test-carrier', ?, 'TRACK-ORDER-QUERY', 'Recipient', '0900000000',
                 'Private delivery address', 'shipping', '12.0000', '25.0000',
                 statement_timestamp(), statement_timestamp())`,
             { replacements: [createdIds[2], `shipment-order-query-${suffix}`] },

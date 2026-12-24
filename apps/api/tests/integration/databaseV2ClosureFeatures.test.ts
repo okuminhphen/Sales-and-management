@@ -7,6 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { serializeDatabaseEntityId } from "../../src/shared/contracts/database-scalars.js";
 import { SequelizeVoucherDirectoryV2Repository } from "../../src/modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { SequelizeBehaviorV2Repository } from "../../src/modules/communication-ai/persistence/behavior-v2.repository.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -40,14 +41,14 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
         const inStoreCode = `STORE_${suffix.toUpperCase()}`;
         await sequelize.query(
             `INSERT INTO vouchers
-                (code, description, discount_type, discount_value, min_order_amount,
+                (store_id, code, description, discount_type, discount_value, min_order_amount,
                  max_discount_amount, usage_limit, per_customer_limit, applies_to_channel,
                  branch_scope, starts_at, ends_at, status, created_at, updated_at)
              VALUES
-                (?, 'Online integration voucher', 'fixed', '25000.0000', '100000.0000',
+                (${HAPPYSHOP}, ?, 'Online integration voucher', 'fixed', '25000.0000', '100000.0000',
                  NULL, 3, 1, 'online', 'all', statement_timestamp() - INTERVAL '1 HOUR',
                  statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp()),
-                (?, 'Store-only integration voucher', 'percent', '10.0000', '0.0000',
+                (${HAPPYSHOP}, ?, 'Store-only integration voucher', 'percent', '10.0000', '0.0000',
                  '50000.0000', NULL, NULL, 'in_store', 'all', statement_timestamp() - INTERVAL '1 HOUR',
                  statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [activeCode, inStoreCode], type: QueryTypes.INSERT },
@@ -79,8 +80,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
             { replacements: [`behavior-${suffix}@example.test`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            `INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at)
-             VALUES (?, 'Behavior customer', NULL, 'active', 0, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO customers (store_id, account_id, full_name, phone, status, loyalty_points, created_at, updated_at)
+             VALUES (${HAPPYSHOP}, ?, 'Behavior customer', NULL, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId], type: QueryTypes.INSERT },
         );
         const [{ id: customerId }] = await sequelize.query<{ id: string }>(
@@ -88,8 +89,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
             { replacements: [accountId], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            `INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at)
-             VALUES (NULL, ?, 'Behavior category', ?, NULL, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at)
+             VALUES (${HAPPYSHOP}, NULL, ?, 'Behavior category', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`BEHAVIOR_${suffix.toUpperCase()}`, `behavior-${suffix}`], type: QueryTypes.INSERT },
         );
         const [{ id: categoryId }] = await sequelize.query<{ id: string }>(
@@ -98,8 +99,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
         );
         await sequelize.query(
             `INSERT INTO products
-                (category_id, name, slug, description, base_price, images, status, created_at, updated_at)
-             VALUES (?, 'Behavior product', ?, NULL, '99000.0000', NULL, 'active', statement_timestamp(), statement_timestamp())`,
+                (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at)
+             VALUES (${HAPPYSHOP}, ?, 'Behavior product', ?, NULL, '99000.0000', NULL, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `behavior-product-${suffix}`], type: QueryTypes.INSERT },
         );
         const [{ id: productId }] = await sequelize.query<{ id: string }>(
