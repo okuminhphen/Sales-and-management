@@ -51,6 +51,7 @@ const migrationNames = [
     "0006-communication",
     "0007-store-studio",
     "0008-store-scope",
+    "0009-store-scope-required",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 

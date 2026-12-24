@@ -7,6 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogCategoryQueryV2Service } from "../../src/modules/catalog/application/catalog-category-query-v2.service.js";
 import { SequelizeCatalogCategoryV2Repository } from "../../src/modules/catalog/persistence/catalog-category-query-v2.repository.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -38,7 +39,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on P
         const parentSlug = `cat-parent-${suffix.toLowerCase()}`;
         const childSlug = `cat-child-${suffix.toLowerCase()}`;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [parentCode, "Parent category", parentSlug], type: QueryTypes.INSERT },
         );
         const parentRows = await sequelize.query<{ id: string }>(
@@ -46,7 +47,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public category directory on P
             { replacements: [parentCode], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [parentRows[0]!.id, childCode, "Child category", childSlug, "Nested category"], type: QueryTypes.INSERT },
         );
 

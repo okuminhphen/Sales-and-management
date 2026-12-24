@@ -7,6 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -41,7 +42,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", 
     beforeEach(async () => {
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
         await sequelize.query(
-            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO customers (store_id, account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [`Mutation owner ${suffix}`, `Mutation other ${suffix}`] },
         );
         const ownerRow = await one<{ id: string }>("SELECT id FROM customers WHERE full_name = ?", [`Mutation owner ${suffix}`]);
@@ -49,12 +50,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", 
         owner = { accountId: "1", storeId: "1", customerId: ownerRow.id, employeeId: null, grants: [] };
         other = { accountId: "2", storeId: "1", customerId: otherRow.id, employeeId: null, grants: [] };
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Mutation test', ?, NULL, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'Mutation test', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`MUT_${suffix.toUpperCase()}`, `mutation-${suffix}`] },
         );
         const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`MUT_${suffix.toUpperCase()}`]);
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Mutation product', ?, NULL, '50.0000', NULL, 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO products (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Mutation product', ?, NULL, '50.0000', NULL, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [category.id, `mutation-product-${suffix}`] },
         );
         const product = await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`mutation-product-${suffix}`]);
@@ -65,7 +66,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", 
         const activeSize = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`Mutation active ${suffix}`]);
         const inactiveSize = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`Mutation inactive ${suffix}`]);
         await sequelize.query(
-            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             { replacements: [product.id, activeSize.id, `MUT-A-${suffix.toUpperCase()}`, product.id, inactiveSize.id, `MUT-I-${suffix.toUpperCase()}`] },
         );
         activeVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`MUT-A-${suffix.toUpperCase()}`])).id;

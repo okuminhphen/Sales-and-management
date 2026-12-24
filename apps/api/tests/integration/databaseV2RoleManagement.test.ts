@@ -8,6 +8,7 @@ import { seedV2Database } from "../../src/database/v2/seed.js";
 import { RoleManagementV2Service } from "../../src/modules/identity-access/application/role-management-v2.service.js";
 import { SequelizeRoleManagementV2Repository } from "../../src/modules/identity-access/persistence/role-management-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
@@ -105,14 +106,14 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 role management on PostgreSQL"
         // account with no active employee profile.
         await expect(contexts.findActiveByAccountId(accountRows[0]!.id)).resolves.toBeNull();
         await sequelize.query(
-            "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Role test branch', 'Test address', 'branch', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Role test branch', 'Test address', 'branch', statement_timestamp(), statement_timestamp())`,
             { replacements: [`ROLE_${suffix.toUpperCase()}`] },
         );
         const branchRows = await sequelize.query<{ id: string }>(
             "SELECT id FROM branches WHERE code = ?", { replacements: [`ROLE_${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO employees (account_id, branch_id, code, full_name, status, created_at, updated_at) VALUES (?, ?, ?, 'Role recipient', 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO employees (store_id, account_id, branch_id, code, full_name, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'Role recipient', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [accountRows[0]!.id, branchRows[0]!.id, `EMP_${suffix.toUpperCase()}`] },
         );
         await expect(contexts.findActiveByAccountId(accountRows[0]!.id)).resolves.toMatchObject({

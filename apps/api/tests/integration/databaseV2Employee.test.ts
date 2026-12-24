@@ -9,6 +9,7 @@ import { EmployeeV2Service } from "../../src/modules/identity-access/application
 import { SequelizeEmployeeV2Repository } from "../../src/modules/identity-access/persistence/employee-v2.repository.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
@@ -42,7 +43,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 employee aggregate on PostgreS
         const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
         const branchCode = `BRANCH_${suffix.toUpperCase()}`;
         await sequelize.query(
-            "INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, ?, ?, 'branch', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'branch', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [branchCode, "Employee integration branch", "1 Integration Street"],
                 type: QueryTypes.INSERT,

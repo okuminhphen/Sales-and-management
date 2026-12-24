@@ -45,7 +45,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
   - [x] **T09a** · Trang mua hàng. Mỗi shop có địa chỉ `/s/{slug}` và API `/shops/{slug}`. Phiên, giỏ, chat và tên trên trang theo shop. Khách có tài khoản đăng nhập được ở shop mới. [Spec](../../specs/007-store-scope-web/spec.md), test hai shop [trên API](../../apps/api/tests/integration/storeScopeWeb.test.ts) và [trên web](../../apps/web/tests/unit/shop/shopStorefront.test.tsx).
   - [x] **T09c ← 09a** · Khu quản trị theo `storeId`. Chủ shop vào đúng shop của mình, nhân viên không thấy shop khác. Trang `/admin` cũ vẫn là của HappyShop. [Spec](../../specs/008-store-scope-admin/spec.md), test hai shop [trên API](../../apps/api/tests/integration/storeScopeAdmin.test.ts) và [trên web](../../apps/web/tests/unit/shop/storeAdmin.test.tsx).
 
-- [ ] **T09b ← 07,08** · DB. Bỏ mặc định `store_id = happyshop` trong DB và trong `shopScope()` để mọi lệnh ghi thiếu shop đều lỗi.
+- [x] **T09b ← 07,08** · DB. Bỏ mặc định `store_id = happyshop` trong DB và trong `shopScope()` để mọi lệnh ghi thiếu shop đều lỗi. Schema lên revision 6. [Spec](../../specs/009-store-scope-required/spec.md), test trên [mọi bảng](../../apps/api/tests/integration/multiStoreSchema.test.ts) và [mọi model](../../apps/api/tests/unit/databaseV2ShopScope.test.ts).
 
 **Mốc 1b** · Đạt bài A ở các module đã mở. Chưa bật đăng ký bên ngoài.
 

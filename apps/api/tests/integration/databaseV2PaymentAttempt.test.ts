@@ -11,6 +11,7 @@ import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/per
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeMoney } from "../../src/shared/contracts/database-scalars.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt reservation on PostgreSQL", () => {
     let db: Sequelize;
@@ -29,24 +30,24 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         return rows[0];
     };
     const createOrder = async (code: string, totalAmount = "100.0000", withHold = true): Promise<string> => {
-        await db.query(`INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id,
+        await db.query(`INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id,
             created_by_account_id, channel, fulfillment_type, fulfillment_status, status,
             subtotal_amount, discount_amount, shipping_fee, total_amount, placed_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 'online', 'store_pickup', 'unfulfilled', 'pending',
+            VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, 'online', 'store_pickup', 'unfulfilled', 'pending',
                 ?, '0.0000', '0.0000', ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`, {
             replacements: [code, code, buyer.customerId, branchId, buyer.accountId, totalAmount, totalAmount],
         });
         const orderId = (await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [code])).id;
-        await db.query(`INSERT INTO order_items (order_id, product_variant_id, sku_snapshot,
+        await db.query(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot,
             product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at)
-            VALUES (?, ?, 'VNP-SKU', 'VNPay product', 'M', ?, 1, ?, statement_timestamp())`, {
+            VALUES (${HAPPYSHOP}, ?, ?, 'VNP-SKU', 'VNPay product', 'M', ?, 1, ?, statement_timestamp())`, {
             replacements: [orderId, variantId, totalAmount, totalAmount],
         });
         if (withHold) {
             const itemId = (await one<{ id: string }>("SELECT id FROM order_items WHERE order_id = ?", [orderId])).id;
-            await db.query(`INSERT INTO inventory_reservations (inventory_id, order_item_id, quantity,
+            await db.query(`INSERT INTO inventory_reservations (store_id, inventory_id, order_item_id, quantity,
                 status, expires_at, idempotency_key, created_at, updated_at)
-                VALUES (?, ?, 1, 'active', statement_timestamp() + INTERVAL '15 MINUTE',
+                VALUES (${HAPPYSHOP}, ?, ?, 1, 'active', statement_timestamp() + INTERVAL '15 MINUTE',
                     ?, statement_timestamp(), statement_timestamp())`, {
                 replacements: [inventoryId, itemId, `vnp-hold:${orderId}`],
             });
@@ -65,26 +66,26 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [email] });
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
-        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'VNPay buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'VNPay buyer', 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId] });
         const customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
         buyer = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
-        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'VNPay branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'VNPay branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
             { replacements: [`VNP-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`VNP-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'VNPay category', ?, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'VNPay category', ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [`VNP-${suffix.toUpperCase()}`, `vnp-${suffix}`] });
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`VNP-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'VNPay product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'VNPay product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `vnp-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`vnp-product-${suffix}`])).id;
         await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`VNP-${suffix.toUpperCase()}`] });
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`VNP-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `VNP-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`VNP-${suffix.toUpperCase()}`])).id;
-        await db.query("INSERT INTO inventories (branch_id, product_variant_id, stock, created_at, updated_at) VALUES (?, ?, 100, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 100, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, variantId] });
         inventoryId = (await one<{ id: string }>("SELECT id FROM inventories WHERE branch_id = ? AND product_variant_id = ?", [branchId, variantId])).id;
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES ('VNPAY', 'VNPAY', TRUE, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO UPDATE SET is_active = TRUE");
@@ -158,9 +159,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
 
     it("uses completed payment to calculate only the remaining VND and rejects foreign orders", async () => {
         const orderId = await createOrder(`VNP-PART-${suffix.toUpperCase()}`);
-        await db.query(`INSERT INTO payments (order_id, payment_method_id, provider, merchant_reference,
+        await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference,
             amount, status, paid_at, created_at, updated_at)
-            VALUES (?, ?, 'vnpay', ?, '40.0000', 'completed', statement_timestamp(), statement_timestamp(), statement_timestamp())`, {
+            VALUES (${HAPPYSHOP}, ?, ?, 'vnpay', ?, '40.0000', 'completed', statement_timestamp(), statement_timestamp(), statement_timestamp())`, {
             replacements: [orderId, methodId, `vnpay:prior:${suffix}`],
         });
         expect(await service.reserve({ ...buyer, customerId: "9223372036854775807" }, {

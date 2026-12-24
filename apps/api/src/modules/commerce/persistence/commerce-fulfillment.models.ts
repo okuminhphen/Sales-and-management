@@ -7,7 +7,6 @@ import {
 import {
     shopScope,
     v2ModelOptions,
-    type GeneratedKeys,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
 
@@ -96,7 +95,7 @@ export type RefundAttributes = Timestamps & { storeId: BigIntId;
     processedByAccountId: BigIntId | null; completedAt: Date | null;
 };
 
-type New<Attributes extends { id: unknown }> = Optional<Attributes, GeneratedKeys<Attributes>>;
+type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
 const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const timestamps = {
     createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },

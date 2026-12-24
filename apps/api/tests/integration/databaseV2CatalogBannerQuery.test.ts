@@ -9,6 +9,7 @@ import { CatalogBannerAdminQueryV2Service } from "../../src/modules/catalog/appl
 import { SequelizeCatalogBannerV2Repository } from "../../src/modules/catalog/persistence/catalog-banner-query-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -38,7 +39,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public banner directory on Pos
         const activeName = `Active banner ${suffix}`;
         const inactiveName = `Inactive banner ${suffix}`;
         await sequelize.query(
-            "INSERT INTO banners (name, image, target_url, status, created_at, updated_at) VALUES (?, json_build_object('url', ?), ?, 'active', statement_timestamp(), statement_timestamp()), (?, json_build_object('url', ?), ?, 'inactive', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO banners (store_id, name, image, target_url, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, json_build_object('url', ?), ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, json_build_object('url', ?), ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [
                     activeName,

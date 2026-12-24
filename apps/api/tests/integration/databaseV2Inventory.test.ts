@@ -5,6 +5,7 @@ import { QueryTypes, Sequelize, type Transaction } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -41,19 +42,19 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
             [`inventory-${token}@example.invalid`], transaction,
         );
         const branchId = await insert(
-            "INSERT INTO \"branches\" (\"code\", \"name\", \"address\", \"created_at\", \"updated_at\") VALUES (?, 'Source', 'Test address', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "branches" (store_id, "code", "name", "address", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Source', 'Test address', statement_timestamp(), statement_timestamp())`,
             [`SRC-${token.toUpperCase()}`], transaction,
         );
         const destinationBranchId = await insert(
-            "INSERT INTO \"branches\" (\"code\", \"name\", \"address\", \"created_at\", \"updated_at\") VALUES (?, 'Destination', 'Test address', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "branches" (store_id, "code", "name", "address", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Destination', 'Test address', statement_timestamp(), statement_timestamp())`,
             [`DST-${token.toUpperCase()}`], transaction,
         );
         const categoryId = await insert(
-            "INSERT INTO \"categories\" (\"code\", \"name\", \"slug\", \"created_at\", \"updated_at\") VALUES (?, 'Inventory', ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "categories" (store_id, "code", "name", "slug", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Inventory', ?, statement_timestamp(), statement_timestamp())`,
             [`CAT-${token.toUpperCase()}`, `inventory-${token}`], transaction,
         );
         const productId = await insert(
-            "INSERT INTO \"products\" (\"category_id\", \"name\", \"slug\", \"base_price\", \"created_at\", \"updated_at\") VALUES (?, 'Inventory', ?, '100.0000', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "products" (store_id, "category_id", "name", "slug", "base_price", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Inventory', ?, '100.0000', statement_timestamp(), statement_timestamp())`,
             [categoryId, `product-${token}`], transaction,
         );
         const sizeId = await insert(
@@ -61,31 +62,31 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
             [`SIZE-${token.toUpperCase()}`], transaction,
         );
         const variantId = await insert(
-            "INSERT INTO \"product_variants\" (\"product_id\", \"size_id\", \"sku\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "product_variants" (store_id, "product_id", "size_id", "sku", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
             [productId, sizeId, `SKU-${token.toUpperCase()}`], transaction,
         );
         const orderId = await insert(
-            "INSERT INTO \"orders\" (\"code\", \"checkout_key\", \"fulfillment_branch_id\", \"created_by_account_id\", \"channel\", \"fulfillment_type\", \"subtotal_amount\", \"total_amount\", \"placed_at\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "orders" (store_id, "code", "checkout_key", "fulfillment_branch_id", "created_by_account_id", "channel", "fulfillment_type", "subtotal_amount", "total_amount", "placed_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             [`ORDER-${token.toUpperCase()}`, `checkout-${randomUUID()}`, branchId, accountId], transaction,
         );
         const orderItemId = await insert(
-            "INSERT INTO \"order_items\" (\"order_id\", \"sku_snapshot\", \"product_name_snapshot\", \"size_name_snapshot\", \"unit_price\", \"quantity\", \"line_total\", \"created_at\") VALUES (?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())",
+            `INSERT INTO "order_items" (store_id, "order_id", "sku_snapshot", "product_name_snapshot", "size_name_snapshot", "unit_price", "quantity", "line_total", "created_at") VALUES (${HAPPYSHOP}, ?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())`,
             [orderId], transaction,
         );
         const requestId = await insert(
-            "INSERT INTO \"stock_requests\" (\"code\", \"from_branch_id\", \"to_branch_id\", \"created_by_account_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "stock_requests" (store_id, "code", "from_branch_id", "to_branch_id", "created_by_account_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
             [`REQUEST-${token.toUpperCase()}`, destinationBranchId, branchId, accountId], transaction,
         );
         const transferId = await insert(
-            "INSERT INTO \"transfer_receipts\" (\"stock_request_id\", \"code\", \"from_branch_id\", \"to_branch_id\", \"created_by_account_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "transfer_receipts" (store_id, "stock_request_id", "code", "from_branch_id", "to_branch_id", "created_by_account_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
             [requestId, `TRANSFER-${token.toUpperCase()}`, branchId, destinationBranchId, accountId], transaction,
         );
         const transferItemId = await insert(
-            "INSERT INTO \"transfer_receipt_items\" (\"transfer_receipt_id\", \"product_variant_id\", \"quantity\", \"created_at\", \"updated_at\") VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "transfer_receipt_items" (store_id, "transfer_receipt_id", "product_variant_id", "quantity", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 3, statement_timestamp(), statement_timestamp())`,
             [transferId, variantId], transaction,
         );
         const inventoryId = await insert(
-            "INSERT INTO \"inventories\" (\"branch_id\", \"product_variant_id\", \"stock\", \"created_at\", \"updated_at\") VALUES (?, ?, 3, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO "inventories" (store_id, "branch_id", "product_variant_id", "stock", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, 3, statement_timestamp(), statement_timestamp())`,
             [branchId, variantId], transaction,
         );
         return { token, accountId, branchId, destinationBranchId, variantId, orderItemId, transferItemId, inventoryId };
@@ -113,7 +114,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
                 { replacements: [ref.inventoryId], transaction },
             ));
             const reserve = (orderItemId: string | null, transferItemId: string | null, quantity: number, key: string) => insert(
-                "INSERT INTO \"inventory_reservations\" (\"inventory_id\", \"order_item_id\", \"transfer_receipt_item_id\", \"quantity\", \"idempotency_key\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "inventory_reservations" (store_id, "inventory_id", "order_item_id", "transfer_receipt_item_id", "quantity", "idempotency_key", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
                 [ref.inventoryId, orderItemId, transferItemId, quantity, key], transaction,
             );
             await expectRejectsInSavepoint(transaction, () => reserve(null, null, 1, `none-${ref.token}`));
@@ -136,11 +137,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
                 { replacements: [ref.transferItemId], transaction },
             ));
             await expectRejectsInSavepoint(transaction, () => insert(
-                "INSERT INTO \"stock_requests\" (\"code\", \"from_branch_id\", \"to_branch_id\", \"created_by_account_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "stock_requests" (store_id, "code", "from_branch_id", "to_branch_id", "created_by_account_id", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
                 [`BAD-${ref.token}`, ref.branchId, ref.branchId, ref.accountId], transaction,
             ));
             const movement = (delta: number, orderItemId: string | null, transferItemId: string | null, key: string) => insert(
-                "INSERT INTO \"inventory_movements\" (\"branch_id\", \"product_variant_id\", \"quantity_delta\", \"balance_after\", \"order_item_id\", \"transfer_receipt_item_id\", \"reason\", \"reference_type\", \"reference_id\", \"idempotency_key\", \"occurred_at\", \"created_at\") VALUES (?, ?, ?, 2, ?, ?, 'sale', 'order', 'test', ?, statement_timestamp(), statement_timestamp())",
+                `INSERT INTO "inventory_movements" (store_id, "branch_id", "product_variant_id", "quantity_delta", "balance_after", "order_item_id", "transfer_receipt_item_id", "reason", "reference_type", "reference_id", "idempotency_key", "occurred_at", "created_at") VALUES (${HAPPYSHOP}, ?, ?, ?, 2, ?, ?, 'sale', 'order', 'test', ?, statement_timestamp(), statement_timestamp())`,
                 [ref.branchId, ref.variantId, delta, orderItemId, transferItemId, key], transaction,
             );
             await expectRejectsInSavepoint(transaction, () => movement(0, ref.orderItemId, null, `zero-${ref.token}`));

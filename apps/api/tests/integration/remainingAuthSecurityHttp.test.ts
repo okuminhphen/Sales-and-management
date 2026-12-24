@@ -14,6 +14,7 @@ import { verifyV2AccessToken } from "../../src/security/v2-access-token.js";
 import { createInventoryV2Router } from "../../src/routes/inventory-v2.js";
 import { createOrderV2Router } from "../../src/routes/order-v2.js";
 import { createInventoryTransferV2Router } from "../../src/routes/inventory-transfer-v2.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const enabled = process.env.RUN_DATABASE_V2_TESTS === "true";
 const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -181,22 +182,22 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
       if (!rows[0]) throw new Error("Missing branch security fixture");
       return rows[0];
     };
-    await db.query("INSERT INTO categories (code,name,slug,created_at,updated_at) VALUES (?,'Scope category',?,statement_timestamp(),statement_timestamp())",
+    await db.query(`INSERT INTO categories (store_id, code,name,slug,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,'Scope category',?,statement_timestamp(),statement_timestamp())`,
       { replacements: [`SEC_${suffix.toUpperCase()}`, `sec-${suffix}`] });
     const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`SEC_${suffix.toUpperCase()}`]);
-    await db.query("INSERT INTO products (category_id,name,slug,base_price,status,created_at,updated_at) VALUES (?,'Scope product',?,'100.0000','active',statement_timestamp(),statement_timestamp())",
+    await db.query(`INSERT INTO products (store_id, category_id,name,slug,base_price,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,'Scope product',?,'100.0000','active',statement_timestamp(),statement_timestamp())`,
       { replacements: [category.id, `sec-product-${suffix}`] });
     const product = await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`sec-product-${suffix}`]);
     await db.query("INSERT INTO sizes (name,created_at,updated_at) VALUES (?,statement_timestamp(),statement_timestamp())", { replacements: [`SEC-${suffix.toUpperCase()}`] });
     const size = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`SEC-${suffix.toUpperCase()}`]);
-    await db.query("INSERT INTO product_variants (product_id,size_id,sku,status,created_at,updated_at) VALUES (?,?,?,'active',statement_timestamp(),statement_timestamp())",
+    await db.query(`INSERT INTO product_variants (store_id, product_id,size_id,sku,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,?,'active',statement_timestamp(),statement_timestamp())`,
       { replacements: [product.id, size.id, `SEC-${suffix.toUpperCase()}`] });
     const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`SEC-${suffix.toUpperCase()}`]);
-    await db.query("INSERT INTO inventories (branch_id,product_variant_id,stock,created_at,updated_at) VALUES (?,?,3,statement_timestamp(),statement_timestamp()),(?,?,7,statement_timestamp(),statement_timestamp())",
+    await db.query(`INSERT INTO inventories (store_id, branch_id,product_variant_id,stock,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,3,statement_timestamp(),statement_timestamp()),(${HAPPYSHOP}, ?,?,7,statement_timestamp(),statement_timestamp())`,
       { replacements: [a.branchId, variant.id, b.branchId, variant.id] });
-    await db.query(`INSERT INTO orders (code,checkout_key,fulfillment_branch_id,created_by_account_id,channel,
+    await db.query(`INSERT INTO orders (store_id, code,checkout_key,fulfillment_branch_id,created_by_account_id,channel,
       fulfillment_type,status,subtotal_amount,total_amount,placed_at,created_at,updated_at)
-      VALUES (?,?,?,?,'in_store','store_pickup','pending','100.0000','100.0000',statement_timestamp(),statement_timestamp(),statement_timestamp())`,
+      VALUES (${HAPPYSHOP}, ?,?,?,?,'in_store','store_pickup','pending','100.0000','100.0000',statement_timestamp(),statement_timestamp(),statement_timestamp())`,
     { replacements: [`SEC-ORDER-${suffix.toUpperCase()}`, `sec-order-${suffix}`, b.branchId, b.accountId] });
     const order = await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [`SEC-ORDER-${suffix.toUpperCase()}`]);
     const createStock = (session: typeof a) => request(app).post("/api/v1/stock-requests").set("Authorization", session.bearer)

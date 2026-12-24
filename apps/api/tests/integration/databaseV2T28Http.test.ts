@@ -14,6 +14,7 @@ import { requestContext } from "../../src/middlewares/requestContext.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { V2HttpAuditEntry } from "../../src/observability/v2-http-audit.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -81,16 +82,16 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         }
         ownerId = customers[0]!;
         adminToken = token(adminId); ownerToken = token(ownerId); otherToken = token(customers[1]!);
-        await sequelize.query("INSERT INTO categories (code, name, slug, created_at, updated_at) VALUES (?, 'T28 HTTP', ?, statement_timestamp(), statement_timestamp())",
+        await sequelize.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'T28 HTTP', ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [`T28_${suffix.toUpperCase()}`, `t28-${suffix}`] });
         const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`T28_${suffix.toUpperCase()}`]);
-        await sequelize.query("INSERT INTO products (category_id, name, slug, base_price, status, created_at, updated_at) VALUES (?, 'T28 product', ?, '125000.0000', 'active', statement_timestamp(), statement_timestamp())",
+        await sequelize.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'T28 product', ?, '125000.0000', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [category.id, `t28-product-${suffix}`] });
         productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`t28-product-${suffix}`])).id;
         await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`T28 ${suffix}`] });
         sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`T28 ${suffix}`])).id;
-        await sequelize.query("INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp())",
+        await sequelize.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `T28-${suffix.toUpperCase()}`] });
         app = express();
         app.use(requestContext, express.json());

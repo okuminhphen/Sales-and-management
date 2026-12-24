@@ -7,6 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogProductVariantQueryV2Service } from "../../src/modules/catalog/application/catalog-product-variant-query-v2.service.js";
 import { SequelizeCatalogProductVariantV2Repository } from "../../src/modules/catalog/persistence/catalog-product-variant-query-v2.repository.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -39,7 +40,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
         const firstSizeName = `AAA ${suffix}`;
         const inactiveSizeName = `ZZZ ${suffix}`;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryCode, "Variant test category", categorySlug], type: QueryTypes.INSERT },
         );
         const categories = await sequelize.query<{ id: string }>(
@@ -47,7 +48,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
             { replacements: [categoryCode], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, NULL, 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO products (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, NULL, ?, NULL, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categories[0]!.id, "Variant test product", productSlug, "1000.0000"], type: QueryTypes.INSERT },
         );
         const products = await sequelize.query<{ id: string }>(
@@ -66,7 +67,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
         const activeSizeId = sizes.find((size) => size.name === firstSizeName)!.id;
         const inactiveSizeId = sizes.find((size) => size.name === inactiveSizeName)!.id;
         await sequelize.query(
-            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [
                     productId, activeSizeId, `ACTIVE-${suffix.toUpperCase()}`,

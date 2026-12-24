@@ -4,9 +4,9 @@ Ngày cập nhật: 2026-12-22.
 
 ## Trạng thái hiện tại
 
-Database V2 revision 5 là schema và persistence runtime duy nhất, gồm đúng **55 bảng
+Database V2 revision 6 là schema và persistence runtime duy nhất, gồm đúng **55 bảng
 nghiệp vụ**, **160 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
-lý. Tám migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
+lý. Chín migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
 và 32 model legacy đã bị xóa khỏi source runtime sau cutover.
 
 Tên database development mặc định là `sale_and_managements_db`. Integration test chỉ được
@@ -15,7 +15,7 @@ từ chối chạy test destructive vào database chính.
 
 Source of truth:
 
-- [DBML revision 5](database-v2/target-schema.dbml)
+- [DBML revision 6](database-v2/target-schema.dbml)
 - [Schema manifest](database-v2/schema-manifest.json)
 - [Migration manifest](database-v2/migration-manifest.json)
 - [Hướng dẫn Database V2](database-v2/README.md)
@@ -28,7 +28,7 @@ Source of truth:
   lưu chữ thường, mã voucher, chi nhánh và nhân viên lưu chữ hoa ([ADR-0004](adr/0004-postgresql.md)).
 - Mỗi bảng nghiệp vụ có `store_id`. FK giữa hai bảng cùng shop là `(store_id, x_id) → (store_id, id)`.
   Mã nghiệp vụ như SKU, slug, mã đơn chỉ duy nhất trong một shop. Code mới phải truyền và lọc theo
-  `store_id`; mặc định `happyshop` chỉ phục vụ module chưa chuyển và sẽ bị bỏ.
+  `store_id`. Cột này không có mặc định, nên lệnh ghi thiếu shop bị từ chối.
 - Primary/foreign key dùng `BIGINT`; HTTP không ép ID lớn thành JavaScript `number`.
 - Tiền dùng `DECIMAL(19,4)` và serialize chính xác, không dùng `FLOAT`.
 - Foreign key, unique key, check constraint và index được đặt tại database cho invariant quan trọng.

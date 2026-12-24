@@ -9,6 +9,7 @@ import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persi
 import { SequelizeCartVariantV2Resolver } from "../../src/modules/commerce/persistence/cart-variant-v2.resolver.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -41,7 +42,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const ownerName = `Cart owner ${suffix}`;
         const otherName = `Other cart owner ${suffix}`;
         await sequelize.query(
-            "INSERT INTO customers (account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO customers (store_id, account_id, full_name, phone, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, NULL, ?, NULL, 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [ownerName, otherName], type: QueryTypes.INSERT },
         );
         const customers = await sequelize.query<{ id: string; fullName: string }>(
@@ -51,7 +52,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const ownerId = customers.find((customer) => customer.fullName === ownerName)!.id;
         const otherId = customers.find((customer) => customer.fullName === otherName)!.id;
         await sequelize.query(
-            "INSERT INTO categories (parent_id, code, name, slug, description, created_at, updated_at) VALUES (NULL, ?, 'Cart test', ?, NULL, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'Cart test', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`CART_${suffix.toUpperCase()}`, `cart-${suffix}`], type: QueryTypes.INSERT },
         );
         const category = await sequelize.query<{ id: string }>(
@@ -59,7 +60,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
             { replacements: [`CART_${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO products (category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (?, 'Cart test product', ?, NULL, '1299000.0000', ?, 'active', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO products (store_id, category_id, name, slug, description, base_price, images, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Cart test product', ?, NULL, '1299000.0000', ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [category[0]!.id, `cart-product-${suffix}`, JSON.stringify([
                 { url: "https://example.com/cart.jpg", secret: "hidden" },
                 { url: "javascript:alert(1)" },
@@ -80,7 +81,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const activeSizeId = sizes.find((size) => size.name === `Cart active ${suffix}`)!.id;
         const inactiveSizeId = sizes.find((size) => size.name === `Cart inactive ${suffix}`)!.id;
         await sequelize.query(
-            "INSERT INTO product_variants (product_id, size_id, sku, status, created_at, updated_at) VALUES (?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())",
+            `INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [product[0]!.id, activeSizeId, `CART-A-${suffix.toUpperCase()}`, product[0]!.id, inactiveSizeId, `CART-I-${suffix.toUpperCase()}`],
                 type: QueryTypes.INSERT,
@@ -93,7 +94,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const activeVariantId = variants.find((variant) => variant.sizeId === activeSizeId)!.id;
         const inactiveVariantId = variants.find((variant) => variant.sizeId === inactiveSizeId)!.id;
         await sequelize.query(
-            "INSERT INTO carts (customer_id, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO carts (store_id, customer_id, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [ownerId, otherId], type: QueryTypes.INSERT },
         );
         const carts = await sequelize.query<{ id: string; customerId: string }>(
@@ -103,7 +104,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const ownerCartId = carts.find((cart) => cart.customerId === ownerId)!.id;
         const otherCartId = carts.find((cart) => cart.customerId === otherId)!.id;
         await sequelize.query(
-            "INSERT INTO cart_items (cart_id, product_variant_id, quantity, created_at, updated_at) VALUES (?, ?, 2, statement_timestamp(), statement_timestamp()), (?, ?, 1, statement_timestamp(), statement_timestamp()), (?, ?, 9, statement_timestamp(), statement_timestamp())",
+            `INSERT INTO cart_items (store_id, cart_id, product_variant_id, quantity, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, 9, statement_timestamp(), statement_timestamp())`,
             { replacements: [ownerCartId, activeVariantId, ownerCartId, inactiveVariantId, otherCartId, activeVariantId], type: QueryTypes.INSERT },
         );
 

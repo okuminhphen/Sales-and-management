@@ -5,6 +5,7 @@ import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { assertV2RuntimeReady, createV2RuntimePersistence } from "../../src/database/v2/runtime.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
+import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -97,6 +98,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
         await rollbackOnly(async (transaction) => {
             const now = Math.floor(Date.now() / 1_000) * 1_000;
             const Voucher = persistence!.models.get("Voucher");
+            const storeId = await legacyStoreId(persistence!);
             const windows = [
                 { label: "active", starts: -60_000, ends: 60_000, eligible: 1 },
                 { label: "future", starts: 60_000, ends: 120_000, eligible: 0 },
@@ -105,7 +107,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 production runtime UTC on guar
             for (const window of windows) {
                 const code = `UTC-${crypto.randomUUID()}`.toUpperCase();
                 await Voucher.create({
-                    code, description: null, discountType: "fixed", discountValue: "10.0000",
+                    storeId, code, description: null, discountType: "fixed", discountValue: "10.0000",
                     minOrderAmount: "0.0000", maxDiscountAmount: null, usageLimit: null,
                     perCustomerLimit: null, appliesToChannel: "all", branchScope: "all", status: "active",
                     startsAt: new Date(now + window.starts), endsAt: new Date(now + window.ends),

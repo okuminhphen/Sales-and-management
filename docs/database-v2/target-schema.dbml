@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 5 - every business row belongs to one shop (ADR-0003). Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 6 - every business row belongs to one shop and every write names that shop (ADR-0003). Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One common product price across online/offline. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -296,7 +296,7 @@ Table account_roles {
 //////////////////////////////////////////////////////////
 
 Table customers {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   account_id bigint [note: 'Nullable for known customers without a login account']
   full_name varchar(255)
@@ -313,7 +313,7 @@ Table customers {
 }
 
 Table customer_addresses {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   customer_id bigint [not null]
   recipient_name varchar(255) [not null]
@@ -333,7 +333,7 @@ Table customer_addresses {
 }
 
 Table branches {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   code varchar(50) [not null]
   name varchar(255) [not null]
@@ -352,7 +352,7 @@ Table branches {
 }
 
 Table employees {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   account_id bigint [note: 'Nullable when employee has no login access']
   branch_id bigint [not null]
@@ -380,7 +380,7 @@ Table employees {
 //////////////////////////////////////////////////////////
 
 Table categories {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   parent_id bigint
   code varchar(50) [not null]
@@ -398,7 +398,7 @@ Table categories {
 }
 
 Table products {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   category_id bigint [not null]
   name varchar(255) [not null]
@@ -426,7 +426,7 @@ Table sizes {
 }
 
 Table product_variants {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   product_id bigint [not null]
   size_id bigint [not null]
@@ -443,7 +443,7 @@ Table product_variants {
 }
 
 Table reviews {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   customer_id bigint [not null]
   product_id bigint [not null]
@@ -461,7 +461,7 @@ Table reviews {
 }
 
 Table banners {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   name varchar(255) [not null]
   image json
@@ -480,7 +480,7 @@ Table banners {
 //////////////////////////////////////////////////////////
 
 Table carts {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   customer_id bigint [not null, unique]
   Note: 'One reusable cart per customer. Checkout removes purchased items; cart does not become a historical order.'
@@ -493,7 +493,7 @@ Table carts {
 }
 
 Table cart_items {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   cart_id bigint [not null]
   product_variant_id bigint [not null]
@@ -508,7 +508,7 @@ Table cart_items {
 }
 
 Table orders {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   code varchar(50) [not null]
   checkout_key varchar(191) [not null, note: 'Retry key bound to actor and immutable checkout payload']
@@ -556,7 +556,7 @@ Table orders {
 }
 
 Table order_items {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   order_id bigint [not null]
   product_id bigint [note: 'Nullable for imported legacy rows; catalog referenced by new orders is retained']
@@ -583,7 +583,7 @@ Table order_items {
 }
 
 Table order_status_history {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   order_id bigint [not null]
   from_status order_status
@@ -601,7 +601,7 @@ Table order_status_history {
 }
 
 Table vouchers {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   code varchar(50) [not null]
   description varchar(500)
@@ -634,7 +634,7 @@ Table vouchers {
 }
 
 Table voucher_branches {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   voucher_id bigint [not null]
   branch_id bigint [not null]
   indexes {
@@ -644,7 +644,7 @@ Table voucher_branches {
 }
 
 Table voucher_redemptions {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   voucher_id bigint [not null]
   order_id bigint [not null, unique, note: 'Draft minimum: at most one voucher per order; released rows are retained']
@@ -674,7 +674,7 @@ Table payment_methods {
 }
 
 Table payments {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   order_id bigint [not null]
   payment_method_id bigint [not null]
@@ -701,7 +701,7 @@ Table payments {
 }
 
 Table payment_events {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   payment_id bigint [not null]
   provider varchar(50) [not null]
@@ -723,7 +723,7 @@ Table payment_events {
 //////////////////////////////////////////////////////////
 
 Table shipments {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   order_id bigint [not null, unique]
   provider varchar(50) [not null]
@@ -757,7 +757,7 @@ Table shipments {
 }
 
 Table shipment_events {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   shipment_id bigint [not null]
   event_key varchar(191) [not null]
@@ -773,7 +773,7 @@ Table shipment_events {
 }
 
 Table returns {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   code varchar(50) [not null]
   request_key varchar(191) [not null]
@@ -799,7 +799,7 @@ Table returns {
 }
 
 Table return_items {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   return_id bigint [not null]
   order_item_id bigint [not null]
@@ -823,7 +823,7 @@ Table return_items {
 }
 
 Table refunds {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   payment_id bigint [not null]
   return_id bigint [note: 'Nullable for cancellation, failed delivery or excess/late payment refunds']
@@ -856,7 +856,7 @@ Table refunds {
 //////////////////////////////////////////////////////////
 
 Table inventories {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   branch_id bigint [not null]
   product_variant_id bigint [not null]
@@ -871,7 +871,7 @@ Table inventories {
 }
 
 Table inventory_reservations {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   inventory_id bigint [not null]
   order_item_id bigint
@@ -902,7 +902,7 @@ Table inventory_reservations {
 }
 
 Table inventory_movements {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   branch_id bigint [not null]
   product_variant_id bigint [not null]
@@ -931,7 +931,7 @@ Table inventory_movements {
 }
 
 Table stock_requests {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   code varchar(50) [not null]
   from_branch_id bigint [not null]
@@ -954,7 +954,7 @@ Table stock_requests {
 }
 
 Table stock_request_items {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   stock_request_id bigint [not null]
   product_variant_id bigint [not null]
@@ -970,7 +970,7 @@ Table stock_request_items {
 }
 
 Table stock_request_history {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   stock_request_id bigint [not null]
   action varchar(100) [not null]
@@ -985,7 +985,7 @@ Table stock_request_history {
 }
 
 Table transfer_receipts {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   stock_request_id bigint
   code varchar(50) [not null]
@@ -1012,7 +1012,7 @@ Table transfer_receipts {
 }
 
 Table transfer_receipt_items {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   transfer_receipt_id bigint [not null]
   product_variant_id bigint [not null]
@@ -1034,7 +1034,7 @@ Table transfer_receipt_items {
 }
 
 Table transfer_history {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   transfer_receipt_id bigint [not null]
   action varchar(100) [not null]
@@ -1053,7 +1053,7 @@ Table transfer_history {
 //////////////////////////////////////////////////////////
 
 Table conversations {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   customer_id bigint [not null]
   branch_id bigint [note: 'NULL = central support queue; not automatic access for every branch']
@@ -1088,7 +1088,7 @@ Table conversations {
 }
 
 Table messages {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   conversation_id bigint [not null]
   seq bigint [not null, check: `seq > 0`]
@@ -1117,7 +1117,7 @@ Table messages {
 }
 
 Table conversation_events {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   conversation_id bigint [not null]
   event_type conversation_event_type [not null]
@@ -1151,7 +1151,7 @@ Table conversation_events {
 }
 
 Table conversation_read_states {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   conversation_id bigint [not null]
   account_id bigint [not null]
   last_read_seq bigint [not null, default: 0, check: `last_read_seq >= 0`]
@@ -1165,7 +1165,7 @@ Table conversation_read_states {
 }
 
 Table assistant_runs {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   conversation_id bigint [not null]
   trigger_message_id bigint [not null]
@@ -1198,7 +1198,7 @@ Table assistant_runs {
 }
 
 Table notifications {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   recipient_account_id bigint [not null]
   type notification_type [not null]
@@ -1215,7 +1215,7 @@ Table notifications {
 }
 
 Table behavior_events {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   customer_id bigint [note: 'Nullable only if anonymous behavior is approved later']
   anonymous_session_id varchar(100)
@@ -1233,7 +1233,7 @@ Table behavior_events {
 }
 
 Table customer_product_stats {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   customer_id bigint [not null]
   product_id bigint [not null]
@@ -1254,7 +1254,7 @@ Table customer_product_stats {
 //////////////////////////////////////////////////////////
 
 Table outbox_events {
-  store_id bigint [not null, note: 'Defaults to happyshop until each module writes its own scope']
+  store_id bigint [not null]
   id bigint [pk, increment]
   event_id char(36) [not null, unique, note: 'UUID string; native uuid is not a MySQL type']
   event_type varchar(100) [not null]

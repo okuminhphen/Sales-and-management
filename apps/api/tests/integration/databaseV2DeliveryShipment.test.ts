@@ -7,6 +7,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 import { DeliveryShipmentV2Service } from "../../src/modules/commerce/application/delivery-shipment-v2.service.js";
 import { SequelizeDeliveryShipmentV2Repository } from "../../src/modules/commerce/persistence/delivery-shipment-v2.repository.js";
+import { HAPPYSHOP } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -24,10 +25,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
         return rows[0];
     };
     const createOrder = async (code: string, fulfillmentType: "delivery" | "store_pickup" = "delivery"): Promise<string> => {
-        await db.query(`INSERT INTO orders (code, checkout_key, customer_id, fulfillment_branch_id,
+        await db.query(`INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id,
             created_by_account_id, channel, fulfillment_type, fulfillment_status, status, currency,
             subtotal_amount, discount_amount, shipping_fee, total_amount, placed_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 'online', ?, 'unfulfilled', 'pending', 'VND',
+            VALUES (${HAPPYSHOP}, ?, ?, ?, ?, ?, 'online', ?, 'unfulfilled', 'pending', 'VND',
                 '100.0000', '0.0000', '0.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`, {
             replacements: [code, code, customerId, branchId, accountId, fulfillmentType],
         });
@@ -44,10 +45,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 pending delive
         await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
             { replacements: [`delivery-shipment-${suffix}@example.test`] });
         accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [`delivery-shipment-${suffix}@example.test`])).id;
-        await db.query("INSERT INTO customers (account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (?, 'Delivery buyer', 'active', 0, statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Delivery buyer', 'active', 0, statement_timestamp(), statement_timestamp())`,
             { replacements: [accountId] });
         customerId = (await one<{ id: string }>("SELECT id FROM customers WHERE account_id = ?", [accountId])).id;
-        await db.query("INSERT INTO branches (code, name, address, type, created_at, updated_at) VALUES (?, 'Delivery branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())",
+        await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Delivery branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
             { replacements: [`DS-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`DS-${suffix.toUpperCase()}`])).id;
         service = new DeliveryShipmentV2Service({ repository:
