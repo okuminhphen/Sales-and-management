@@ -9,6 +9,7 @@ import {
     ROLE_SEEDS,
     seedV2Database,
 } from "../../src/database/v2/seed.js";
+import { STAFF_ROLE_PERMISSIONS } from "../../src/modules/identity-access/application/access-context.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
@@ -58,7 +59,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
         await sequelize?.close();
     });
 
-    it("is idempotent and grants seeded permissions only to seeded SUPER_ADMIN", async () => {
+    it("is idempotent and gives SUPER_ADMIN every permission and each staff role exactly its own", async () => {
         await seedV2Database(sequelize, superAdmin);
         const firstPasswordHash = await sequelize.query<{ passwordHash: string }>(
             "SELECT password_hash AS \"passwordHash\" FROM accounts WHERE email = ?",
@@ -72,6 +73,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
             sequelize.query("UPDATE payment_methods SET updated_at = '2000-01-01 00:00:00' WHERE code IN (?)",
                 { replacements: [PAYMENT_METHOD_SEEDS.map((method) => method.code)] }),
         ]);
+        // A permission that a staff role should no longer hold.
+        await sequelize.query(`INSERT INTO role_permissions (role_id, permission_id, created_at) SELECT r.id, p.id, statement_timestamp()
+            FROM roles r, permissions p WHERE r.code = 'SALES_STAFF' AND p.code = 'employee.read.branch' ON CONFLICT DO NOTHING`);
         const firstSeedAuditState = await readSeedAuditState(sequelize);
         await seedV2Database(sequelize, superAdmin);
 
@@ -96,8 +100,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
                 "SELECT COUNT(*)::int AS total FROM role_permissions rp INNER JOIN roles r ON r.id = rp.role_id WHERE r.code = 'SUPER_ADMIN'",
                 { type: QueryTypes.SELECT },
             ),
-            sequelize.query<{ total: number }>(
-                "SELECT COUNT(*)::int AS total FROM role_permissions rp INNER JOIN roles r ON r.id = rp.role_id WHERE r.code IN (?)",
+            sequelize.query<{ role: string; permission: string }>(
+                "SELECT r.code AS role, p.code AS permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id WHERE r.code IN (?)",
                 { replacements: [ROLE_SEEDS.filter((role) => role.code !== "SUPER_ADMIN").map((role) => role.code)],
                     type: QueryTypes.SELECT },
             ),
@@ -112,7 +116,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
         await expect(bcrypt.compare(superAdmin.password, accounts[0]?.passwordHash ?? "")).resolves.toBe(true);
         expect(assignments[0]?.total).toBe(1);
         expect(grants[0]?.total).toBe(PERMISSION_SEEDS.length);
-        expect(nonSuperAdminGrants[0]?.total).toBe(0);
+        const baseline = Object.entries(STAFF_ROLE_PERMISSIONS).flatMap(([role, codes]) => codes.map((code) => `${role} ${code}`));
+        expect(nonSuperAdminGrants.map(({ role, permission }) => `${role} ${permission}`).sort()).toEqual(baseline.sort());
         await expect(readSeedAuditState(sequelize)).resolves.toEqual(firstSeedAuditState);
     });
 

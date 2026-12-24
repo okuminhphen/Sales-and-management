@@ -213,7 +213,7 @@ const BranchDetail = ({ branchId }: BranchDetailProps) => {
       </AdminDialog>
 
       <AdminDialog onClose={() => setSelectedEmployee(null)} open={Boolean(selectedEmployee)} title="Thông tin nhân viên">
-        {selectedEmployee && <EmployeeAssignments key={selectedEmployee.id} employee={selectedEmployee} onChanged={async () => { const id = selectedEmployee.id; await dispatch(fetchEmployeesByBranchThunk(branchId)).unwrap(); if (active.current) setSelectedEmployee(current => current?.id === id ? null : current); }} />}
+        {selectedEmployee && <EmployeeAssignments key={selectedEmployee.id} employee={selectedEmployee} onChanged={async () => { const id = selectedEmployee.id; const latest = await dispatch(fetchEmployeesByBranchThunk(branchId)).unwrap(); if (active.current) setSelectedEmployee(current => current?.id === id ? latest.find(employee => employee.id === id) ?? null : current); }} />}
         {selectedEmployee && <Surface className="hs-branch-detail__profile"><dl><div><dt>Mã nhân viên</dt><dd>{selectedEmployee.code}</dd></div><div><dt>Họ tên</dt><dd>{selectedEmployee.fullName}</dd></div><div><dt>Chức vụ</dt><dd>{selectedEmployee.position || "Chưa phân công"}</dd></div><div><dt>Điện thoại</dt><dd>{selectedEmployee.phone || "Chưa có"}</dd></div><div><dt>Email</dt><dd>{selectedEmployee.email || "Chưa có"}</dd></div></dl></Surface>}
       </AdminDialog>
 

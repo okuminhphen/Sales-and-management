@@ -250,7 +250,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         expect(await employees.create(a, { branchId: inB.outlet, code: "NV-X", fullName: "x" })).toEqual(kind("branch_not_found"));
         expect(await employees.update(a, inB.employee, { fullName: "x" })).toEqual(kind("employee_not_found"));
         expect(await employees.deactivate(a, inB.employee)).toEqual(kind("employee_not_found"));
-        expect(await assignments.linkAccount(a, inB.employee, spareAccount)).toEqual(kind("employee_not_found"));
+        expect(await assignments.linkAccount(a, inB.employee, { accountId: spareAccount })).toEqual(kind("employee_not_found"));
         expect(await assignments.transfer(a, inB.employee, inA.outlet)).toEqual(kind("employee_not_found"));
         expect(await assignments.transfer(a, inA.employee, inB.outlet)).toEqual(kind("branch_not_found"));
         const move = { variantId: inB.variant, reason: "x", idempotencyKey: randomUUID() };

@@ -15,6 +15,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Chủ shop riêng cho `happyshop` qua lệnh `db:claim-store`. Quyền được phân giải theo từng shop.
 - Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`. Chưa có nút xuất bản nên hiện chỉ HappyShop mở bán.
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
+- Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
 - Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
 - Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
 
@@ -35,6 +36,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Gỡ hoặc đổi tài khoản của nhân viên thu hồi luôn quyền của tài khoản cũ. Trước đây quyền nằm lại và chặn việc liên kết lại.
 - Ba nhóm test Web chạy lúc được lúc không.
 - Worker phát sự kiện không còn thử gửi sự kiện đơn hàng khi chưa có nơi nhận. Trước đây mỗi sự kiện lỗi tới 20 lần và làm chậm sự kiện sản phẩm.
 - Bộ lập chỉ mục AI không còn lặp mãi với sự kiện hỏng. Sự kiện đó vào hàng cách ly. Sản phẩm bị ẩn cũng rời khỏi chỉ mục.

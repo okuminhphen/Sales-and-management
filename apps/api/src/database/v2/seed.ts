@@ -6,6 +6,7 @@ import { env } from "../../config/env.js";
 import { createV2Sequelize } from "./connection.js";
 import { runConfiguredV2Migrations } from "./migrate.js";
 import { retryV2Transaction } from "./transaction-retry.js";
+import { STAFF_ROLE_PERMISSIONS } from "../../modules/identity-access/application/access-context.js";
 
 type SeedRecord = {
     code: string;
@@ -20,10 +21,10 @@ export type V2SuperAdminCredentials = {
 
 export const ROLE_SEEDS: readonly SeedRecord[] = [
     { code: "CUSTOMER", name: "Khách hàng", description: "Tài khoản khách hàng." },
-    { code: "SALES_STAFF", name: "Nhân viên bán hàng", description: "Nhân viên bán hàng tại chi nhánh." },
-    { code: "INVENTORY_STAFF", name: "Nhân viên kho", description: "Nhân viên vận hành kho tại chi nhánh." },
+    { code: "SALES_STAFF", name: "Nhân viên bán hàng", description: "Xem và xử lý đơn, xem tồn kho của chi nhánh." },
+    { code: "INVENTORY_STAFF", name: "Nhân viên kho", description: "Xem và điều chỉnh tồn kho, yêu cầu và chuyển hàng của chi nhánh." },
     { code: "CUSTOMER_SUPPORT", name: "Chăm sóc khách hàng", description: "Nhân viên hỗ trợ khách hàng." },
-    { code: "BRANCH_MANAGER", name: "Quản lý chi nhánh", description: "Quản lý vận hành theo phạm vi chi nhánh." },
+    { code: "BRANCH_MANAGER", name: "Quản lý chi nhánh", description: "Đơn hàng, tồn kho, yêu cầu và chuyển hàng của chi nhánh." },
     { code: "SUPER_ADMIN", name: "Quản trị hệ thống", description: "Quản trị viên toàn hệ thống." },
 ];
 
@@ -104,6 +105,21 @@ const seedPermissions = async (sequelize: Sequelize, transaction: Transaction): 
     }
 };
 
+/** Nothing else can change the permissions of a system role, so a database holds exactly this list after the seed. */
+const seedStaffPermissions = async (sequelize: Sequelize, transaction: Transaction): Promise<void> => {
+    for (const [role, permissions] of Object.entries(STAFF_ROLE_PERMISSIONS)) {
+        const replacements = { role, permissions: [...permissions] };
+        await sequelize.query(
+            "INSERT INTO role_permissions (role_id, permission_id, created_at) SELECT r.id, p.id, statement_timestamp() FROM roles r CROSS JOIN permissions p WHERE r.code = :role AND p.code IN (:permissions) ON CONFLICT DO NOTHING",
+            { replacements, transaction },
+        );
+        await sequelize.query(
+            "DELETE FROM role_permissions rp USING roles r, permissions p WHERE r.id = rp.role_id AND p.id = rp.permission_id AND r.code = :role AND p.code NOT IN (:permissions)",
+            { replacements, transaction },
+        );
+    }
+};
+
 const seedPaymentMethods = async (sequelize: Sequelize, transaction: Transaction): Promise<void> => {
     for (const paymentMethod of PAYMENT_METHOD_SEEDS) {
         await sequelize.query(
@@ -143,6 +159,7 @@ export const seedV2Database = async (
     await retryV2Transaction(async () => sequelize.transaction(async (transaction) => {
         await seedRoles(sequelize, transaction);
         await seedPermissions(sequelize, transaction);
+        await seedStaffPermissions(sequelize, transaction);
         await seedPaymentMethods(sequelize, transaction);
         await seedSuperAdmin(sequelize, transaction, credentials.email, passwordHash);
     }));

@@ -83,7 +83,7 @@ export const joinTestShop = async (persistence: V2Persistence, accountId: string
     return buyer;
 };
 
-/** Hires an account into one branch. No route grants a role yet, so this stands in for it. */
+/** Hires an account into one branch with a seeded role, without the calls an owner makes. */
 export const hireTestStaff = async (persistence: V2Persistence, accountId: string,
     input: { storeId: string; branchId: string; roleCode: string }): Promise<void> => {
     const { storeId, branchId, roleCode } = input;

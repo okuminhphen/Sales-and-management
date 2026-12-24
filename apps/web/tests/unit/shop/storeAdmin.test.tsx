@@ -157,8 +157,31 @@ describe("the back office of another shop", () => {
     expect(document.body).not.toHaveTextContent("Nếp");
   });
 
+  it.each([
+    ["SALES_STAFF", "Nhân viên bán hàng", "Tổng quan", ["Tồn kho", "Đơn hàng"]],
+    ["INVENTORY_STAFF", "Nhân viên kho", "Tồn kho", ["Yêu cầu tồn kho", "Phiếu chuyển kho"]],
+  ])("opens the work of %s, at the branch of the role only", async (code, label, home, others) => {
+    role = code; scope = { type: "branch", branchId: "5" };
+    visit("/admin/login"); await signIn();
+    expect((await screen.findAllByRole("heading", { level: 1, name: home }))[0]).toBeVisible();
+    expect(address()).toBe("/stores/7/admin");
+    expect(screen.getByText(label)).toBeInTheDocument();
+    const menu = within(within(screen.getByRole("complementary")).getByRole("navigation")).getAllByRole("button");
+    expect(menu.map((item) => item.textContent)).toEqual([home, ...others]);
+    for (const name of [...others, home]) {
+      fireEvent.click(within(screen.getByRole("complementary")).getByRole("button", { name }));
+      expect((await screen.findAllByRole("heading", { level: 1, name }))[0]).toBeVisible();
+      await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
+    }
+    expect(address()).toBe("/stores/7/admin");
+    const paths = sent.map(({ url }) => url.slice(base.length));
+    expect(paths).toContain("/inventory/5");
+    expect(paths).not.toContain("/order/read");
+    expect(paths.includes("/order/branch/5")).toBe(code === "SALES_STAFF");
+  }, 60_000);
+
   it("tells an employee without a screen so, and lets them sign out", async () => {
-    role = "SALES_STAFF"; scope = { type: "branch", branchId: "5" };
+    role = "CUSTOMER_SUPPORT"; scope = { type: "branch", branchId: "5" };
     visit("/admin/login"); await signIn();
     expect(await screen.findByRole("alert", { name: "Vai trò của bạn chưa có màn hình quản trị" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));

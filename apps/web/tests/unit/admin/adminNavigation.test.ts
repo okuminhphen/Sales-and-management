@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getAdminNavigation, isAdminTabAllowed } from "../../../src/components/AdminShell/adminNavigation";
+import { getAdminNavigation, isAdminRole, isAdminTabAllowed, isShopWideRole } from "../../../src/components/AdminShell/adminNavigation";
 
 describe("admin navigation", () => {
   it("keeps global-only operations out of the branch manager menu", () => {
@@ -26,5 +26,17 @@ describe("admin navigation", () => {
     expect(owner).toEqual(admin.filter((id) => id !== "roles" && id !== "sizes"));
     expect(isAdminTabAllowed("branch-detail", "STORE_OWNER")).toBe(true);
     expect(isAdminTabAllowed("roles", "STORE_OWNER")).toBe(false);
+  });
+
+  it.each([
+    ["SALES_STAFF", ["dashboard", "inventory", "orders"], false],
+    ["INVENTORY_STAFF", ["inventory", "stock-request", "transfer-receipt"], true],
+    ["BRANCH_MANAGER", ["dashboard", "inventory", "stock-request", "transfer-receipt", "orders"], true],
+  ] as const)("shows %s only what the role can open", (role, tabs, requestsStock) => {
+    expect(getAdminNavigation(role).map((item) => item.id)).toEqual(tabs);
+    expect(isAdminTabAllowed("stock-request-create", role)).toBe(requestsStock);
+    expect(isAdminTabAllowed("branch-detail", role)).toBe(false);
+    expect(isAdminRole(role)).toBe(true);
+    expect(isShopWideRole(role)).toBe(false);
   });
 });

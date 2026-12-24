@@ -7,6 +7,7 @@ import AuthLayout from "../layouts/AuthLayout";
 import MainLayout from "../layouts/MainLayout";
 import PrivateRoutes from "./PrivateRoutes";
 import RouteErrorBoundary from "./RouteErrorBoundary";
+import { ADMIN_ROLES } from "../config/adminRoles";
 import { managedStoreId } from "../config/shop";
 import { useShop } from "../providers/ShopProvider";
 import { storeStudioEnabled } from "../services/storeStudio";
@@ -40,7 +41,7 @@ const AppRoutes = () => {
       <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
         <Routes>
           {(isHappyshop || managedStoreId !== null) && <>
-            <Route path="/admin" element={<AdminLayout allowedRoles={["SUPER_ADMIN", "STORE_OWNER", "BRANCH_MANAGER"]}><AdminPage /></AdminLayout>} />
+            <Route path="/admin" element={<AdminLayout allowedRoles={ADMIN_ROLES}><AdminPage /></AdminLayout>} />
             <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
             <Route path="/admin/products" element={<AdminLayout><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
             <Route path="/admin/stock-request" element={<AdminLayout><AdminPage /></AdminLayout>} />

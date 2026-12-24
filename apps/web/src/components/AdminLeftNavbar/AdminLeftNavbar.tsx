@@ -75,7 +75,7 @@ const AdminLeftNavbar = ({
                 </button>
               </li>
             ))}
-            {role === "BRANCH_MANAGER" && activeTab === "stock-request-create" && (
+            {activeTab === "stock-request-create" && (
               <li><button aria-current="page" onClick={() => selectTab("stock-request-create")} type="button"><span>Tạo yêu cầu mới</span></button></li>
             )}
             {isShopWideRole(role) && selectedBranchId && activeTab === "branch-detail" && (

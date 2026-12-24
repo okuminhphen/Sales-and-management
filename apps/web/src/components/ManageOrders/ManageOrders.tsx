@@ -10,7 +10,7 @@ import {
   DataTableShell,
 } from "../admin/AdminOperations";
 import { Button, StatusBadge, Surface, type UiStatus } from "../ui";
-import { isAdminRole } from "../AdminShell/adminNavigation";
+import { isAdminRole, isShopWideRole } from "../AdminShell/adminNavigation";
 import { formatV2Money } from "../../services/database-v2.contract";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { deleteAdminOrderThunk, fetchOrdersThunk, updateAdminOrderStatusThunk } from "../../store/slices/orderSlice";
@@ -68,7 +68,7 @@ const ManageOrders = () => {
 
   const refresh = useCallback(() => {
     if (!adminInfo || !isAdminRole(adminInfo.role)) return;
-    void dispatch(fetchOrdersThunk({ role: adminInfo.role, branchId: adminInfo.role === "BRANCH_MANAGER" ? adminInfo.branchId : null }));
+    void dispatch(fetchOrdersThunk({ role: adminInfo.role, branchId: isShopWideRole(adminInfo.role) ? null : adminInfo.branchId }));
   }, [adminInfo, dispatch]);
 
   useEffect(() => { refresh(); }, [refresh]);

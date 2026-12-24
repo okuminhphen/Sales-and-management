@@ -40,6 +40,20 @@ export const STORE_OWNER_PERMISSIONS: readonly string[] = [
     "voucher.manage.global", "voucher.read",
 ];
 
+/**
+ * Roles an owner may give to the staff of one branch, and all that each one holds. The seed copies this list to the database.
+ * It names only permissions that some operation checks today, so a new feature opens to staff when it is added here.
+ */
+export const STAFF_ROLE_PERMISSIONS = {
+    BRANCH_MANAGER: ["branch.read", "inventory.manage.branch", "inventory.read.branch", "order.manage.branch", "order.read.branch",
+        "stock_request.manage.branch", "stock_request.read.branch", "transfer.manage.branch", "transfer.read.branch"],
+    SALES_STAFF: ["branch.read", "inventory.read.branch", "order.manage.branch", "order.read.branch"],
+    INVENTORY_STAFF: ["branch.read", "inventory.manage.branch", "inventory.read.branch",
+        "stock_request.manage.branch", "stock_request.read.branch", "transfer.manage.branch", "transfer.read.branch"],
+} as const satisfies Record<string, readonly string[]>;
+export type StaffRole = keyof typeof STAFF_ROLE_PERMISSIONS;
+export const STAFF_ROLES = Object.keys(STAFF_ROLE_PERMISSIONS) as [StaffRole, ...StaffRole[]];
+
 /** Port used by HTTP adapters and use-cases that need current authorization state. */
 export interface V2AccessContextReader {
     /** Resolves the account inside one shop. Without a shop it resolves happyshop, for routes that name none. */
