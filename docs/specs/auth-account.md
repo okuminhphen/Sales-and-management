@@ -1,6 +1,6 @@
 # Spec: Xác thực và tài khoản
 
-Cập nhật: 2026-12-22 · Trạng thái: Đã triển khai · PRD: C-01…C-04, A-01
+Cập nhật: 2026-12-24 · Trạng thái: Đã triển khai · PRD: C-01…C-04, A-01
 Code: `modules/identity-access`, `modules/auth/otp`, `security/v2-access-token.ts`
 
 ## 1. Mục tiêu
@@ -34,7 +34,10 @@ nhập backoffice với quyền theo chi nhánh.
   `customerId` trong access context, nếu không trả 403.
 - **BR-8** Google/Facebook login đóng fail-closed cho tới khi có schema liên kết provider subject.
 - **BR-9** Tài khoản dùng chung, hồ sơ khách thuộc từng shop. Đăng ký, đăng nhập và sửa hồ sơ chỉ đụng hồ sơ của shop
-  đang phục vụ, hiện là `happyshop`. Không xác định được shop thì trả 503.
+  trong địa chỉ, không nêu shop là `happyshop`. Không xác định được shop thì trả 503.
+- **BR-10** Tài khoản khách đăng nhập đúng bằng email ở shop chưa từng dùng thì được tạo hồ sơ khách trống ở đó. Sai mật khẩu không tạo gì. Hồ sơ
+  đã bị shop ngừng thì không được mở lại. Số điện thoại chỉ đăng nhập được ở shop đã lưu số đó.
+- **BR-11** Phiên trên trình duyệt tách theo shop. Đăng xuất ở một shop không đăng xuất shop khác.
 
 ## 4. API
 
@@ -52,6 +55,7 @@ nhập backoffice với quyền theo chi nhánh.
 - Given email đã tồn tại, when đăng ký, then 409 và không tạo account.
 - Given OTP sai 5 lần, when nhập lần 6, then challenge bị khóa.
 - Given khách A, when gọi `PUT /user/update/<id của B>`, then 403.
+- Given tài khoản đã mua ở shop A, when đăng nhập lần đầu ở shop B bằng email, then vào được với giỏ trống và không có số điện thoại từ shop A.
 - Given token hết hạn 15 phút, when gọi API cần đăng nhập, then 401.
 
 ## 6. Câu hỏi mở

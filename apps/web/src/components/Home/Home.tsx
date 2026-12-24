@@ -9,6 +9,7 @@ import {
 import { Link } from "react-router-dom";
 
 import defaultHero from "../../assets/banner.jpg";
+import { useShop } from "../../providers/ShopProvider";
 import { getActiveBannerService } from "../../services/bannerService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchProducts } from "../../store/slices/productSlice";
@@ -44,7 +45,7 @@ const normalizeInternalPath = (value: unknown): string => {
   catch { return "/products"; }
 };
 
-const normalizeHero = (value: unknown): HeroContent | null => {
+const normalizeHero = (value: unknown, shopName = "HappyShop"): HeroContent | null => {
   if (!isRecord(value)) return null;
   const imageUrl = firstImageUrl(value.image);
   if (!imageUrl) return null;
@@ -53,7 +54,7 @@ const normalizeHero = (value: unknown): HeroContent | null => {
     name:
       typeof value.name === "string" && value.name.trim()
         ? value.name.trim()
-        : "Sản phẩm HappyShop",
+        : `Sản phẩm ${shopName}`,
     url: normalizeInternalPath(value.url),
   };
 };
@@ -64,7 +65,26 @@ const fallbackHero: HeroContent = {
   url: "/products",
 };
 
+const FeaturedProducts = ({ products }: { products: ProductDto[] }) => products.length > 0 ? (
+  <div className="hs-home__product-grid">
+    {products.slice(0, 8).map((product, index) => (
+      <ProductCard
+        key={product.id}
+        priority={index < 2}
+        product={product}
+      />
+    ))}
+  </div>
+) : (
+  <FeedbackState
+    message="Các sản phẩm mới sẽ sớm xuất hiện tại đây."
+    state="empty"
+    title="Chưa có sản phẩm nổi bật"
+  />
+);
+
 export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewProps) => {
+  const { isHappyshop, name } = useShop();
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const activeHero = hero ?? fallbackHero;
   const heroImage = !failedImages.includes(activeHero.imageUrl) ? activeHero.imageUrl : !failedImages.includes(defaultHero) ? defaultHero : null;
@@ -90,6 +110,27 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
           state="error"
           title="Không thể tải sản phẩm"
         />
+      </div>
+    );
+  }
+
+  // The words and pictures below are about happyshop. Another shop shows only what it owns until it can design its page.
+  if (!isHappyshop) {
+    return (
+      <div className="hs-home">
+        <section className="hs-home__section hs-home__section--products" aria-labelledby="home-shop-title">
+          <div className="hs-home__section-heading">
+            <h1 id="home-shop-title">{name}</h1>
+            <Link className="hs-home__text-link" to="/products">Xem toàn bộ sản phẩm</Link>
+          </div>
+          {hero && !failedImages.includes(hero.imageUrl) && (
+            <Link className="hs-home__hero-media hs-home__banner" to={hero.url}>
+              <img alt={hero.name} fetchPriority="high" onError={() => setFailedImages(current => [...current, hero.imageUrl])} src={hero.imageUrl} />
+              <span>{hero.name}</span>
+            </Link>
+          )}
+          <FeaturedProducts products={products} />
+        </section>
       </div>
     );
   }
@@ -156,23 +197,7 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
           </div>
           <Link className="hs-home__text-link" to="/products">Xem toàn bộ sản phẩm</Link>
         </div>
-        {products.length > 0 ? (
-          <div className="hs-home__product-grid">
-            {products.slice(0, 8).map((product, index) => (
-              <ProductCard
-                key={product.id}
-                priority={index < 2}
-                product={product}
-              />
-            ))}
-          </div>
-        ) : (
-          <FeedbackState
-            message="Các sản phẩm mới sẽ sớm xuất hiện tại đây."
-            state="empty"
-            title="Chưa có sản phẩm nổi bật"
-          />
-        )}
+        <FeaturedProducts products={products} />
       </section>
 
       <section className="hs-home__story">
@@ -212,6 +237,7 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
 const Home = () => {
   const dispatch = useAppDispatch();
   const { products, status, error } = useAppSelector((state) => state.product);
+  const { name } = useShop();
   const [hero, setHero] = useState<HeroContent | null>(null);
   const retryBusy = useRef(false);
   const retry = async () => {
@@ -231,7 +257,7 @@ const Home = () => {
       .then((response) => {
         const items: unknown = response.data?.DT;
         if (!active || !Array.isArray(items)) return;
-        const normalized = items.map(normalizeHero).find(Boolean) ?? null;
+        const normalized = items.map((item) => normalizeHero(item, name)).find(Boolean) ?? null;
         setHero(normalized);
       })
       .catch(() => {
@@ -240,7 +266,7 @@ const Home = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [name]);
 
   return <HomeView error={error} hero={hero} products={products} status={status} onRetry={() => void retry()} />;
 };

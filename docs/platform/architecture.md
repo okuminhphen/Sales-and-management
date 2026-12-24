@@ -43,10 +43,10 @@ flowchart LR
 
 | Điểm nối hiện tại | Thay đổi đích |
 | --- | --- |
-| [AppRoutes](../../apps/web/src/routes/AppRoutes.tsx), layouts và Redux | Host giới thiệu tách riêng. Trên host ứng dụng, `/start` khởi tạo, `/studio/:storeId` quản trị, `/s/:slug/*` storefront, `/platform` vận hành. StoreProvider tạo ngữ cảnh theo URL, xóa trạng thái cũ và hủy request khi đổi shop. |
+| [AppRoutes](../../apps/web/src/routes/AppRoutes.tsx), layouts và Redux | Host giới thiệu tách riêng. Trên host ứng dụng, `/start` khởi tạo, `/studio/:storeId` quản trị, `/s/:slug/*` storefront, `/platform` vận hành. `/s/:slug/*` đã có (T09a): [ShopProvider](../../apps/web/src/providers/ShopProvider.tsx) tạo ngữ cảnh theo URL, đổi shop là tải lại trang nên trạng thái và request cũ bị bỏ. |
 | [API composition](../../apps/api/src/routes/api-v2.ts), [access context](../../apps/api/src/modules/identity-access/application/access-context.ts) | Thêm modules `stores`, `storefront`, `store-builder`. Mở rộng identity-access cho scope store và branch, tải customer/employee theo shop. Kiểm quyền ở use case và repository. |
 | [Catalog](../../apps/api/src/modules/catalog/persistence/catalog-product-query-v2.repository.ts), [checkout](../../apps/api/src/modules/commerce/persistence/order-checkout-v2.repository.ts) | Thay JOIN sizes, đọc giá hiệu lực và lựa chọn, kiểm mọi khóa theo shop. Cùng port định giá cho listing, quote, checkout và báo cáo. |
-| [Gộp giỏ khách](../../apps/web/src/services/guestCartMerge.ts) và [Socket.IO](../../apps/api/src/socket-v2.ts) | Chuyển từ product + size sang variantId. Namespace giỏ và khóa replay theo shop. Phòng realtime đã theo shop (T08c). |
+| [Gộp giỏ khách](../../apps/web/src/services/guestCartMerge.ts) và [Socket.IO](../../apps/api/src/socket-v2.ts) | Chuyển từ product + size sang variantId. Giỏ khách, phiên (T09a) và phòng realtime (T08c) đã theo shop. |
 | [AI tư vấn](../../apps/ai-service/app/infrastructure/postgres_repository.py) và [contract AG01](../ai/ag01-contracts.md) | Tách phạm vi mọi truy vấn và chỉ mục. Tạo contract thiết kế riêng. Không đưa agent dựng shop vào `/bot/chat`. |
 | [Runtime DB](../../apps/api/src/database/v2/runtime.ts), [seed](../../apps/api/src/database/v2/seed.ts) | Cập nhật theo từng revision. Bỏ cơ chế cấp mọi permission mới cho SUPER_ADMIN khi chuyển sang quyền nền tảng. Mọi mapping cũ được duyệt tường minh. |
 

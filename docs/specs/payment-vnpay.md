@@ -1,6 +1,6 @@
 # Spec: Thanh toán VNPay
 
-Cập nhật: 2026-12-22 · Trạng thái: Đã triển khai · PRD: C-12, C-13
+Cập nhật: 2026-12-24 · Trạng thái: Đã triển khai · PRD: C-12, C-13
 Code: `modules/payment`, `infrastructure/payment/vnpay-gateway-v2.ts`, web `PaymentPage`, `PaymentStatusPage`
 
 ## 1. Mục tiêu
@@ -32,7 +32,8 @@ Web ◀─Socket.IO joinPayment/payment status── API
 - **BR-8** Khoản thanh toán thuộc shop của đơn. Mở thanh toán và đọc trạng thái chỉ áp dụng cho đơn của shop trong
   access context. IPN dùng chung một địa chỉ, shop lấy từ khoản có mã trong `vnp_TxnRef` đã ký. Trùng sự kiện và trùng
   mã giao dịch tính trong từng shop. IPN vẫn ghi nhận tiền khi shop đang tạm ngưng.
-- **BR-9** Mọi shop còn dùng chung một tài khoản VNPay. Tài khoản riêng thuộc [T31](../platform/todo.md).
+- **BR-9** VNPay đưa mọi khách về một địa chỉ. API tìm shop của khoản đã ký rồi đưa khách về trang của shop đó.
+- **BR-10** Mọi shop còn dùng chung một tài khoản VNPay. Tài khoản riêng thuộc [T31](../platform/todo.md).
 
 ## 4. API
 

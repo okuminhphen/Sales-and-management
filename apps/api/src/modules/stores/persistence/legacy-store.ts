@@ -1,9 +1,12 @@
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
-import type { StoreScopeResolver } from "../application/store-scope.js";
+import type { StoreScope, StoreScopeResolver } from "../application/store-scope.js";
 
-/** The shop that owns all data from before multi-store. Routes without a shop in their path act on it. */
+/** The shop that owns all data from before multi-store. Addresses that name no shop belong to it. */
 export const LEGACY_STORE_SLUG = "happyshop";
+
+/** Address of a page of one shop on the web. Happyshop keeps the addresses it had before multi-store. */
+export const shopPage = (slug: string, path: string): string => slug === LEGACY_STORE_SLUG ? path : `/s/${slug}${path}`;
 
 export const legacyStoreId = async (persistence: V2Persistence, transaction?: Transaction): Promise<string> => {
     const [store] = await persistence.sequelize.query<{ id: string }>("SELECT id FROM stores WHERE slug = ?", {
@@ -13,8 +16,8 @@ export const legacyStoreId = async (persistence: V2Persistence, transaction?: Tr
     return store.id;
 };
 
-/** Scope of the public routes that name no shop. The id never changes, so only a successful lookup is kept. */
-export const createLegacyStoreScope = (persistence: V2Persistence): StoreScopeResolver => {
-    let scope: { storeId: string } | undefined;
-    return async () => scope ??= { storeId: await legacyStoreId(persistence) };
+/** The shop in the path, or happyshop. That id never changes, so only a successful lookup is kept. */
+export const createStoreScopeResolver = (persistence: V2Persistence): StoreScopeResolver => {
+    let happyshop: StoreScope | undefined;
+    return async (request) => request.storeScope ?? (happyshop ??= { storeId: await legacyStoreId(persistence) });
 };

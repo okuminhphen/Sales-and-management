@@ -1,3 +1,4 @@
+import { shopKey } from "../config/shop";
 import { creatPayment, getOrderPaymentStatus } from "./paymentService";
 
 export const newPaymentRequestKey = () => `payment-vnpay:${crypto.randomUUID()}`;
@@ -18,9 +19,9 @@ export const paymentFailureMessage = (failure: unknown): string => {
 /** Re-read authoritative state before every attempt, including retries from another tab. */
 export async function continueOrderPayment(orderId: string, requestKey: string,
   rememberKey: (key: string) => void, isCurrent: () => boolean) {
-  const token = sessionStorage.getItem("token");
+  const token = sessionStorage.getItem(shopKey("token"));
   const assertCurrent = () => {
-    if (!isCurrent() || sessionStorage.getItem("token") !== token) throw new Error("Payment session changed");
+    if (!isCurrent() || sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Payment session changed");
   };
   const payment = (await getOrderPaymentStatus(orderId)).data.DT;
   assertCurrent();

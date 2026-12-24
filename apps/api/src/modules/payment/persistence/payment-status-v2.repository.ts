@@ -7,12 +7,13 @@ import type { PaymentStateRows, PaymentStatusRepository } from "../application/p
 export class SequelizePaymentStatusV2Repository implements PaymentStatusRepository {
     constructor(private readonly persistence: V2Persistence) {}
     /** For the browser return, which names no shop. Call it only with a payment id from a verified signature. */
-    async orderForVnPayPayment(paymentId: EntityId): Promise<string | null> {
-        const rows = await this.persistence.sequelize.query<{ orderId: string }>(
-            "SELECT CAST(order_id AS TEXT) AS \"orderId\" FROM payments WHERE id = ? AND provider = 'vnpay'",
+    async orderForVnPayPayment(paymentId: EntityId): Promise<{ orderId: string; storeSlug: string } | null> {
+        const rows = await this.persistence.sequelize.query<{ orderId: string; storeSlug: string }>(
+            `SELECT CAST(p.order_id AS TEXT) AS "orderId", s.slug AS "storeSlug" FROM payments p JOIN stores s ON s.id = p.store_id
+             WHERE p.id = ? AND p.provider = 'vnpay'`,
             { replacements: [paymentId], type: QueryTypes.SELECT },
         );
-        return rows[0]?.orderId ?? null;
+        return rows[0] ?? null;
     }
     async read(scope: StoreScope, orderId: EntityId): Promise<PaymentStateRows> {
         // One statement: payment and refund facts must come from the same DB snapshot.

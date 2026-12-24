@@ -29,7 +29,7 @@ import { createReviewV2Router } from "../../src/modules/review/interfaces/http/r
 import { SequelizeOwnReviewV2Repository } from "../../src/modules/review/persistence/own-review-v2.repository.js";
 import { SequelizeReviewCommandV2Repository } from "../../src/modules/review/persistence/review-command-v2.repository.js";
 import { SequelizeReviewQueryV2Repository } from "../../src/modules/review/persistence/review-query-v2.repository.js";
-import { createLegacyStoreScope } from "../../src/modules/stores/persistence/legacy-store.js";
+import { createStoreScopeResolver } from "../../src/modules/stores/persistence/legacy-store.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import { joinTestShop, need, openTestBuyer, openTestShop, stockTestShop, type StockedShop } from "./support/testShop.js";
 
@@ -211,10 +211,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Reviews, favorite
 
     it("serves the public reviews of happyshop only and hides them when the shop is unknown", async () => {
         await review(b);
-        const app = (store: ReturnType<typeof createLegacyStoreScope>) => express().use(createReviewV2Router({
+        const app = (store: ReturnType<typeof createStoreScopeResolver>) => express().use(createReviewV2Router({
             auth: (_request, response) => { response.sendStatus(401); }, command: reviews, query: publicReviews, store }));
         const path = `/review/product/${b.shop.product}`;
-        const listed = await request(app(createLegacyStoreScope(persistence))).get(path).expect(200);
+        const listed = await request(app(createStoreScopeResolver(persistence))).get(path).expect(200);
         expect(listed.body).toMatchObject({ DT: [], pagination: { totalItems: 0 } });
         const inShop = await request(app(async () => b.owner)).get(path).expect(200);
         expect(inShop.body).toMatchObject({ DT: [{ rating: 5 }], pagination: { totalItems: 1 } });

@@ -33,13 +33,15 @@ export type RegisterVerifiedCustomerInput = {
     passwordHash: string;
 };
 
+export type CustomerProfile = { customerId: string; customerStatus: CustomerProfileStatus };
+
 export type CustomerCredential = {
     accountId: string;
-    customerId: string;
     email: string;
     passwordHash: string | null;
     accountStatus: AccountSecurityStatus;
-    customerStatus: CustomerProfileStatus;
+    /** Null when the account may buy but has never used this shop. */
+    profile: CustomerProfile | null;
     role: { code: "CUSTOMER"; name: string };
 };
 
@@ -50,6 +52,8 @@ export interface CustomerAuthV2Repository {
         | { kind: "username_already_exists" }
     >;
     findCredentialByEmailOrPhone: (scope: StoreScope, identifier: string) => Promise<CustomerCredential | null>;
+    /** Gives a customer account its profile in one shop, or returns the one it already has there. */
+    openProfile: (scope: StoreScope, accountId: string) => Promise<CustomerProfile>;
     recordSuccessfulLogin: (accountId: string) => Promise<void>;
 }
 
@@ -180,10 +184,18 @@ export class CustomerAuthV2Service {
         if (
             !credential
             || credential.accountStatus !== "active"
-            || credential.customerStatus !== "active"
             || !credential.passwordHash
             || !passwordMatches
         ) return { kind: "invalid_credentials" };
+
+        // The first sign-in to a shop is the first personal use of it. Nothing from other shops is copied.
+        let profile: CustomerProfile;
+        try {
+            profile = credential.profile ?? await this.dependencies.repository.openProfile(scope, credential.accountId);
+        } catch (error) { reportDependencyFailure("identity-access.customer-auth", error);
+            return { kind: "authentication_unavailable" };
+        }
+        if (profile.customerStatus !== "active") return { kind: "invalid_credentials" };
 
         try {
             await this.dependencies.repository.recordSuccessfulLogin(credential.accountId);
@@ -194,7 +206,7 @@ export class CustomerAuthV2Service {
         return {
             kind: "authenticated",
             accountId: credential.accountId,
-            customerId: credential.customerId,
+            customerId: profile.customerId,
             email: credential.email,
             role: credential.role,
         };

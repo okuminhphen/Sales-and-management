@@ -81,8 +81,9 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
    `PUBLISHABLE_V2_EVENT_TYPES` khi đã có hàng đợi nhận.
 7. Không import `persistence/` hoặc `interfaces/` từ `application/`.
 8. Hàm repository trên dữ liệu của shop nhận `StoreScope` làm tham số đầu và lọc theo `storeId` ở mọi lệnh
-   đọc, đếm, khóa, ghi và outbox. Service truyền thẳng access context. Route công khai không có shop trong đường
-   dẫn dùng `createLegacyStoreScope`. Dữ liệu của shop khác trả như không tồn tại. Mọi module bán hàng của API đã theo
+   đọc, đếm, khóa, ghi và outbox. Service truyền thẳng access context. `createShopRouter` tìm shop của `/shops/:slug` và ghi
+   `request.storeScope`. Lớp xác thực phân giải quyền trong shop đó, route công khai lấy shop bằng `createStoreScopeResolver`.
+   Không có shop trong đường dẫn thì cả hai dùng `happyshop`. Dữ liệu của shop khác trả như không tồn tại. Mọi module bán hàng của API đã theo
    quy tắc này. Khi gọi AI service, API gửi `storeId` theo [hợp đồng nội bộ](../../specs/005-store-scope-ai/contracts/ai-internal-http.md).
    Mỗi kết nối Socket.IO thuộc một shop. Nơi phát tin truyền `StoreScope` để ra đúng phòng, theo [hợp đồng](../../specs/006-store-scope-realtime/contracts/socket.md).
 9. Chỉ câu đầu tiên tìm theo ID, mã nghiệp vụ hoặc khóa chống trùng do người gọi đưa vào mới cần lọc shop. Các câu

@@ -376,7 +376,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         expect(await rows("SELECT store_id AS \"storeId\" FROM customers WHERE id = ?", [need(joined, "customerId")]))
             .toEqual([{ storeId: a.storeId }]);
         expect(await auth.login(a, { emailOrPhone: email, password })).toMatchObject(kind("authenticated"));
-        expect(await auth.login(b, { emailOrPhone: email, password })).toEqual(kind("invalid_credentials"));
+        // The account is shared, so her first sign-in to another shop opens a second profile.
+        const elsewhere = await auth.login(b, { emailOrPhone: email, password });
+        expect(need(elsewhere, "customerId")).not.toBe(need(joined, "customerId"));
     });
 
     it("serves only happyshop on the routes that name no shop", async () => {

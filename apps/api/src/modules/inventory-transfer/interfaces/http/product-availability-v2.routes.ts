@@ -11,7 +11,7 @@ export const createProductAvailabilityV2Router = (service: ProductAvailabilityV2
     router.get("/product/:productId/availability", validateRequest({ params: z.object({ productId: v2EntityId }).strict() }), async (request, response) => {
         response.set("Cache-Control", "no-store");
         let scope: StoreScope | null = null;
-        try { scope = await store(); }
+        try { scope = await store(request); }
         catch (error) { reportDependencyFailure("inventory-transfer.store-scope", error); }
         const result: ProductAvailabilityResult = scope ? await service.get(scope, request.params.productId)
             : { kind: "availability_unavailable" };

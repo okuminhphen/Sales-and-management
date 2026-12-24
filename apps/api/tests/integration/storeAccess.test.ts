@@ -206,7 +206,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
         await insert("customers", { store_id: elsewhere, account_id: buyer.accountId, full_name: "Chi", phone: buyer.phone, ...stamps });
         for (const identifier of [buyer.phone, buyer.email]) {
             expect(await new SequelizeCustomerAuthV2Repository(persistence).findCredentialByEmailOrPhone({ storeId: happyshop }, identifier))
-                .toMatchObject({ accountId: buyer.accountId, customerId: buyer.customerId });
+                .toMatchObject({ accountId: buyer.accountId, profile: { customerId: buyer.customerId } });
         }
     });
 

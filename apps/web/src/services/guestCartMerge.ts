@@ -1,12 +1,13 @@
+import { shopKey } from "../config/shop";
 import { addItemToCart, updateItemInCart } from "./cartService";
 import { readCompleteCart } from "./cartRead";
 import { getLocalStorageCart, mergeLocalStorageCartWithServer } from "../utils/localStorageCart";
 
 /** Never repeat an uncertain increment. Reconcile its recorded target through a fresh server read first. */
 export async function mergeGuestCart(customerId: string): Promise<void> {
-  const ownerToken = sessionStorage.getItem("token");
+  const ownerToken = sessionStorage.getItem(shopKey("token"));
   const assertOwner = () => {
-    if (sessionStorage.getItem("token") !== ownerToken) throw new Error("Phiên đăng nhập đã đổi. Giỏ khách được giữ lại để kiểm tra.");
+    if (sessionStorage.getItem(shopKey("token")) !== ownerToken) throw new Error("Phiên đăng nhập đã đổi. Giỏ khách được giữ lại để kiểm tra.");
   };
   const guest = getLocalStorageCart();
   await mergeLocalStorageCartWithServer(guest, async input => {

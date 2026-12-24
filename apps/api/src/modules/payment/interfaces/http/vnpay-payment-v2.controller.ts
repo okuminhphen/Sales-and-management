@@ -37,8 +37,10 @@ const callbackFailure = (response: Response): void => {
 };
 
 export interface PaymentBrowserRedirect {
+    /** Origin of the web app. */
     url: string;
-    orderIdForReturn: (payload: Readonly<Record<string, string>>) => Promise<string | null>;
+    /** The sold order and the page of its shop. The gateway knows one return address for all shops. */
+    orderForReturn: (payload: Readonly<Record<string, string>>) => Promise<{ orderId: string; page: string } | null>;
 }
 
 /** HTTP adapter preserving the legacy URL-creation response while isolating V2 protocol rules. */
@@ -85,11 +87,9 @@ export const createVnPayPaymentV2Controller = (dependencies: {
             const result = dependencies.returns.handle(payload);
             if (result.kind === "invalid_callback") return void callbackFailure(response);
             if (dependencies.browserRedirect) {
-                const destination = new URL(dependencies.browserRedirect.url);
-                const orderId = await dependencies.browserRedirect.orderIdForReturn(payload);
-                destination.search = "";
-                destination.hash = "";
-                if (orderId) destination.searchParams.set("orderId", orderId);
+                const order = await dependencies.browserRedirect.orderForReturn(payload);
+                const destination = new URL(order?.page ?? "/payment-status", dependencies.browserRedirect.url);
+                if (order) destination.searchParams.set("orderId", order.orderId);
                 response.redirect(303, destination.href);
                 return;
             }

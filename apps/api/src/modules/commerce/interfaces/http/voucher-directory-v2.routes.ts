@@ -5,9 +5,9 @@ import type { VoucherDirectoryResult, VoucherDirectoryV2Service } from "../../ap
 
 export const createVoucherDirectoryV2Router = (service: VoucherDirectoryV2Service, store: StoreScopeResolver): Router => {
     const router = Router();
-    router.get("/voucher/read", async (_request, response) => {
+    router.get("/voucher/read", async (request, response) => {
         let scope: StoreScope | null = null;
-        try { scope = await store(); }
+        try { scope = await store(request); }
         catch (error) { reportDependencyFailure("commerce.store-scope", error); }
         const result: VoucherDirectoryResult = scope ? await service.listActiveOnline(scope)
             : { kind: "voucher_directory_unavailable" };

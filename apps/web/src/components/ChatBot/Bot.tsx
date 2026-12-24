@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { FaRobot, FaTimes } from "react-icons/fa";
+import { shopPath } from "../../config/shop";
 import { sendMessage } from "../../services/chatBotService";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
 import type { ChatbotProductPayload } from "../../types/chatbot";
@@ -139,7 +140,7 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
                     <div className="products-grid">
                       {message.products.map((product) => (
                         <article key={product.id} className="product-card">
-                          <a href={`/product/${product.id}`}>
+                          <a href={shopPath(`/product/${product.id}`)}>
                             <img
                               src={product.imageUrl ?? "/no-image.png"}
                               alt={product.name}

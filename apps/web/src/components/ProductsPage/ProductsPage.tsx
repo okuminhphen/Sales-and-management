@@ -2,6 +2,8 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { FaSearch, FaSlidersH } from "react-icons/fa";
 import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 
+import { shopPath } from "../../config/shop";
+import { useShop } from "../../providers/ShopProvider";
 import { getProductCategories, type ProductCategoryOption } from "../../services/productService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchProducts } from "../../store/slices/productSlice";
@@ -17,6 +19,7 @@ const sortLabels: Record<SortOption, string> = {
 };
 
 const ProductsPage = () => {
+  const shop = useShop();
   const dispatch = useAppDispatch();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -159,7 +162,7 @@ const ProductsPage = () => {
     if (!anchor) return;
     restoredEntry.current = location.key;
     forgetProductAnchor(location.key);
-    const link = resultsGrid.current?.querySelector<HTMLAnchorElement>(`a[href="/product/${anchor.productId}"]`);
+    const link = resultsGrid.current?.querySelector<HTMLAnchorElement>(`a[href="${shopPath(`/product/${anchor.productId}`)}"]`);
     if (link) {
       link.focus({ preventScroll: true });
       window.scrollTo({ top: Math.max(0, window.scrollY + link.getBoundingClientRect().top - anchor.offset), behavior: "instant" });
@@ -198,9 +201,9 @@ const ProductsPage = () => {
     <div className="hs-products-page" onFocusCapture={cancelPendingRestore}
       onPointerDownCapture={cancelPendingRestore} onKeyDownCapture={cancelPendingRestore}>
       <header className="hs-products-page__header">
-        <p className="hs-products-page__eyebrow">HappyShop collection</p>
+        <p className="hs-products-page__eyebrow">{shop.name} collection</p>
         <h1>Tất cả sản phẩm</h1>
-        <p>Khám phá những thiết kế dễ phối cho từng ngày.</p>
+        {shop.isHappyshop && <p>Khám phá những thiết kế dễ phối cho từng ngày.</p>}
       </header>
 
       <div className="hs-products-page__layout">

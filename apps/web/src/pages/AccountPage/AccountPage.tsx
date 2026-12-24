@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 
 import FormField from "../../components/storefront/FormField";
 import { Button, FeedbackState, Surface } from "../../components/ui";
+import { useShop } from "../../providers/ShopProvider";
 import { getUserById } from "../../services/userService";
 import { useAppDispatch } from "../../store/hooks";
 import {
@@ -36,6 +37,7 @@ const EMPTY_FORM: AccountForm = {
 };
 
 const AccountFormPage = ({ userId }: { userId: string | undefined }) => {
+  const { isHappyshop } = useShop();
   const dispatch = useAppDispatch();
   const [userInfo, setUserInfo] = useState<AccountForm>(EMPTY_FORM);
   const [baseline, setBaseline] = useState<ProfileFields>({ fullname: "", phone: "" });
@@ -182,7 +184,7 @@ const AccountFormPage = ({ userId }: { userId: string | undefined }) => {
         <p className="hs-account-page__eyebrow">Tài khoản</p>
         <h1>Thông tin của bạn</h1>
         <p>Quản lý hồ sơ mua sắm và bảo mật tài khoản tại một nơi.</p>
-          {storeStudioEnabled && <Link to="/studio">Cửa hàng của tôi →</Link>}
+          {storeStudioEnabled && isHappyshop && <Link to="/studio">Cửa hàng của tôi →</Link>}
       </header>
 
       <div className="hs-account-page__grid">

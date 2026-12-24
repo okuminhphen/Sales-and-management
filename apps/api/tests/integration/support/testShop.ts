@@ -82,3 +82,12 @@ export const joinTestShop = async (persistence: V2Persistence, accountId: string
     if (!buyer) throw new Error("The test buyer cannot use the shop.");
     return buyer;
 };
+
+/** Opens the public address of a shop and returns its slug. Nothing publishes a shop yet, so this stands in for it. */
+export const publishTestShop = async (persistence: V2Persistence, storeId: string): Promise<string> => {
+    await persistence.sequelize.query("UPDATE storefronts SET live_revision_id = draft_revision_id WHERE store_id = ?",
+        { replacements: [storeId] });
+    const [shop] = await persistence.sequelize.query<{ slug: string }>("SELECT slug FROM stores WHERE id = ?",
+        { replacements: [storeId], type: QueryTypes.SELECT });
+    return shop!.slug;
+};

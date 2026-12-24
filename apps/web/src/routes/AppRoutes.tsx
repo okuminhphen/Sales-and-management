@@ -7,6 +7,7 @@ import AuthLayout from "../layouts/AuthLayout";
 import MainLayout from "../layouts/MainLayout";
 import PrivateRoutes from "./PrivateRoutes";
 import RouteErrorBoundary from "./RouteErrorBoundary";
+import { useShop } from "../providers/ShopProvider";
 import { storeStudioEnabled } from "../services/storeStudio";
 
 const Login = lazy(() => import("../components/Login/Login"));
@@ -30,38 +31,44 @@ const StoreStudio = lazy(() => import("../pages/StoreStudio/StoreStudio"));
 
 const StorePage = ({ children }: { children: ReactNode }) => <MainLayout>{children}</MainLayout>;
 
-const AppRoutes = () => (
-  <RouteErrorBoundary>
-    <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
-      <Routes>
-        <Route path="/admin" element={<AdminLayout allowedRoles={["SUPER_ADMIN", "STORE_OWNER", "BRANCH_MANAGER"]}><AdminPage /></AdminLayout>} />
-        <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
-        <Route path="/admin/products" element={<AdminLayout><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
-        <Route path="/admin/stock-request" element={<AdminLayout><AdminPage /></AdminLayout>} />
+const AppRoutes = () => {
+  // The back office, the studio and the story of happyshop have no address inside another shop.
+  const { isHappyshop } = useShop();
+  return (
+    <RouteErrorBoundary>
+      <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
+        <Routes>
+          {isHappyshop && <>
+            <Route path="/admin" element={<AdminLayout allowedRoles={["SUPER_ADMIN", "STORE_OWNER", "BRANCH_MANAGER"]}><AdminPage /></AdminLayout>} />
+            <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
+            <Route path="/admin/products" element={<AdminLayout><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
+            <Route path="/admin/stock-request" element={<AdminLayout><AdminPage /></AdminLayout>} />
+            <Route path="/about" element={<StorePage><AboutPage /></StorePage>} />
+            <Route path="/contact" element={<StorePage><ContactPage /></StorePage>} />
+          </>}
 
-        <Route path="/" element={<StorePage><Home /></StorePage>} />
-        <Route path="/products" element={<StorePage><ProductsPage /></StorePage>} />
-        <Route path="/product/:id" element={<StorePage><ProductDetails /></StorePage>} />
-        <Route path="/about" element={<StorePage><AboutPage /></StorePage>} />
-        <Route path="/contact" element={<StorePage><ContactPage /></StorePage>} />
-        <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
-        <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
+          <Route path="/" element={<StorePage><Home /></StorePage>} />
+          <Route path="/products" element={<StorePage><ProductsPage /></StorePage>} />
+          <Route path="/product/:id" element={<StorePage><ProductDetails /></StorePage>} />
+          <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+          <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
 
-        <Route element={<PrivateRoutes />}>
-          {storeStudioEnabled && <Route path="/studio/:storeId?" element={<StoreStudio />} />}
-          <Route path="/favorites" element={<StorePage><FavoritesPage /></StorePage>} />
-          <Route path="/cart" element={<StorePage><Cart /></StorePage>} />
-          <Route path="/payment" element={<StorePage><PaymentPage /></StorePage>} />
-          <Route path="/orders/user/:userId" element={<StorePage><OrdersPage /></StorePage>} />
-          <Route path="/orders/details/:orderId" element={<StorePage><OrderDetailsPage /></StorePage>} />
-          <Route path="/payment-status" element={<PaymentStatus />} />
-          <Route path="/user-account/:userId" element={<StorePage><AccountPage /></StorePage>} />
-        </Route>
+          <Route element={<PrivateRoutes />}>
+            {isHappyshop && storeStudioEnabled && <Route path="/studio/:storeId?" element={<StoreStudio />} />}
+            <Route path="/favorites" element={<StorePage><FavoritesPage /></StorePage>} />
+            <Route path="/cart" element={<StorePage><Cart /></StorePage>} />
+            <Route path="/payment" element={<StorePage><PaymentPage /></StorePage>} />
+            <Route path="/orders/user/:userId" element={<StorePage><OrdersPage /></StorePage>} />
+            <Route path="/orders/details/:orderId" element={<StorePage><OrderDetailsPage /></StorePage>} />
+            <Route path="/payment-status" element={<PaymentStatus />} />
+            <Route path="/user-account/:userId" element={<StorePage><AccountPage /></StorePage>} />
+          </Route>
 
-        <Route path="*" element={<StorePage><NotFoundPage /></StorePage>} />
-      </Routes>
-    </Suspense>
-  </RouteErrorBoundary>
-);
+          <Route path="*" element={<StorePage><NotFoundPage /></StorePage>} />
+        </Routes>
+      </Suspense>
+    </RouteErrorBoundary>
+  );
+};
 
 export default AppRoutes;

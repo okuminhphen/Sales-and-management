@@ -24,12 +24,14 @@ class GeminiChatModel:
         self._max_output_tokens = max_output_tokens
 
     async def reply(
-        self, message: str, products: list[Product], history: list[ChatTurn]
+        self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]:
-        return await anyio.to_thread.run_sync(self._reply_sync, message, products, history)
+        return await anyio.to_thread.run_sync(
+            self._reply_sync, store_name, message, products, history
+        )
 
     def _reply_sync(
-        self, message: str, products: list[Product], history: list[ChatTurn]
+        self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]:
         catalog = "\n".join(
             f"- id={product.id}; name={product.name}; category={product.category_name}; "
@@ -37,6 +39,8 @@ class GeminiChatModel:
             f"description={product.description[: self._description_limit]}"
             for product in products
         )
+        # The owner chose this name, so it stays one quoted string in the prompt.
+        quoted_name = json.dumps(store_name, ensure_ascii=False)
         response = self._client.models.generate_content(
             model=self._model,
             contents=[
@@ -51,7 +55,8 @@ class GeminiChatModel:
             ],
             config=types.GenerateContentConfig(
                 system_instruction=(
-                    "Bạn là tư vấn viên của HappyShop. Chỉ dùng catalog được cung cấp, "
+                    f"Bạn là tư vấn viên của cửa hàng {quoted_name}. "
+                    "Chỉ dùng catalog được cung cấp, "
                     "không bịa sản phẩm hoặc giá. Trả JSON với hai khóa reply và products; "
                     "products là mảng gồm id, name, description, price, image.\n\n"
                     f"Catalog liên quan:\n{catalog}"
@@ -75,9 +80,9 @@ class GeminiChatModel:
 
 class UnavailableChatModel:
     async def reply(
-        self, message: str, products: list[Product], history: list[ChatTurn]
+        self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]:
-        del message, products, history
+        del store_name, message, products, history
         return {
             "reply": "Tính năng tư vấn AI chưa được cấu hình. Vui lòng thử lại sau.",
             "products": [],

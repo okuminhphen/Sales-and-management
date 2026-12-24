@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { V2Persistence } from "../database/v2/persistence.js";
-import { createLegacyStoreScope } from "../modules/stores/persistence/legacy-store.js";
+import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-store.js";
 import { CatalogCategoryQueryV2Service } from "../modules/catalog/application/catalog-category-query-v2.service.js";
 import { CatalogSizeQueryV2Service } from "../modules/catalog/application/catalog-size-query-v2.service.js";
 import { CatalogProductQueryV2Service } from "../modules/catalog/application/catalog-product-query-v2.service.js";
@@ -46,7 +46,7 @@ export const createCatalogV2Router = (dependencies: {
     const router = Router();
     const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
     router.use(createCatalogReadV2Router({
-        store: createLegacyStoreScope(persistence),
+        store: createStoreScopeResolver(persistence),
         categories: new CatalogCategoryQueryV2Service({ repository: new SequelizeCatalogCategoryV2Repository(persistence) }),
         sizes: new CatalogSizeQueryV2Service({ repository: new SequelizeCatalogSizeV2Repository(persistence) }),
         products: new CatalogProductQueryV2Service({ repository: new SequelizeCatalogProductV2Repository(persistence) }),

@@ -6,12 +6,15 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import { GOOGLE_OAUTH_ENABLED, RECAPTCHA_ENABLED } from "../../config/auth";
+import { shopKey } from "../../config/shop";
+import { useShop } from "../../providers/ShopProvider";
 import { loginWithGoogle } from "../../services/authService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchCart } from "../../store/slices/cartSlice";
 import { loginByUser, logout, setUser } from "../../store/slices/userSlice";
 import { GoogleOAuthButton } from "../Auth/GoogleOAuthButton";
 import FormField from "../storefront/FormField/FormField";
+import ShopBrand from "../storefront/ShopBrand/ShopBrand";
 import { Button } from "../ui";
 import "./Login.scss";
 import { mergeGuestCart } from "../../services/guestCartMerge";
@@ -20,6 +23,7 @@ import { customerReturnPath, customerReturnState } from "../../utils/customerRet
 interface FieldErrors { emailOrPhone?: string; password?: string }
 
 const Login = () => {
+  const { isHappyshop, name } = useShop();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,7 +44,7 @@ const Login = () => {
   }, []);
 
   const completeLogin = async (userId: string, token: string) => {
-    const ownsSession = () => active.current && sessionStorage.getItem("token") === token;
+    const ownsSession = () => active.current && sessionStorage.getItem(shopKey("token")) === token;
     if (!ownsSession()) return;
     try { await mergeGuestCart(userId); }
     catch { if (ownsSession()) toast.warning("Đã đăng nhập. Một phần giỏ khách chưa gộp được và vẫn được giữ trên thiết bị; kiểm tra lại giỏ hàng."); }
@@ -106,15 +110,16 @@ const Login = () => {
   return (
     <div className="hs-auth-page">
       <aside className="hs-auth-page__story">
-        <Link aria-label="HappyShop — Trang chủ" className="hs-auth-page__brand" to="/"><span>Happy</span>Shop</Link>
-        <div><p className="hs-auth-page__eyebrow">Welcome back</p><h2>Phong cách của bạn đang chờ</h2><p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p></div>
+        <Link aria-label={`${name} — Trang chủ`} className="hs-auth-page__brand" to="/"><ShopBrand /></Link>
+        <div><p className="hs-auth-page__eyebrow">Welcome back</p><h2>{isHappyshop ? "Phong cách của bạn đang chờ" : `Mua sắm tại ${name}`}</h2><p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p></div>
         <ul><li><FaCheck aria-hidden="true" /> Theo dõi đơn hàng rõ ràng</li><li><FaCheck aria-hidden="true" /> Mua sắm nhanh hơn</li><li><FaCheck aria-hidden="true" /> Trải nghiệm cá nhân hóa</li></ul>
       </aside>
       <main className="hs-auth-page__panel">
         <div className="hs-auth-page__form-wrap">
-          <p className="hs-auth-page__eyebrow">Tài khoản HappyShop</p>
+          <p className="hs-auth-page__eyebrow">Tài khoản {name}</p>
           <h1>Đăng nhập</h1>
-          <p className="hs-auth-page__intro">Chào mừng bạn trở lại.</p>
+          <p className="hs-auth-page__intro">{isHappyshop ? "Chào mừng bạn trở lại."
+            : "Nếu đã có tài khoản ở cửa hàng khác, hãy đăng nhập bằng email và mật khẩu đó."}</p>
           {(submitError || storeError) && <div className="hs-auth-page__error" role="alert">{submitError || storeError}</div>}
           <form noValidate onSubmit={handleLogin}>
             <FormField autoComplete="username" error={fieldErrors.emailOrPhone} label="Email hoặc số điện thoại" name="emailOrPhone" onChange={(event) => { setEmailOrPhone(event.target.value); setFieldErrors((current) => ({ ...current, emailOrPhone: undefined })); }} placeholder="ban@example.com" value={emailOrPhone} />

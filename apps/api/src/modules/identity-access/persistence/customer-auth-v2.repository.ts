@@ -1,8 +1,8 @@
 import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
 import {
     Op,
+    QueryTypes,
     UniqueConstraintError,
-    type Model,
 } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
@@ -17,12 +17,12 @@ import type {
 import type {
     CustomerAuthV2Repository,
     CustomerCredential,
+    CustomerProfile,
     RegisterVerifiedCustomerInput,
 } from "../application/customer-auth-v2.service.js";
 import {
     getIdentityAccessModel,
     type IdentityAccessModel,
-    type NewEntity,
 } from "./identity-access.model-types.js";
 
 const customerRoleCode = "CUSTOMER" as const;
@@ -138,15 +138,13 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
     }
 
     async findCredentialByEmailOrPhone(scope: StoreScope, identifier: string): Promise<CustomerCredential | null> {
-        const customer = await this.findCustomer(scope, identifier);
-        if (!customer?.dataValues.accountId) return null;
-
-        const accountId = serializeEntityId(customer.dataValues.accountId);
-        const [account, customerRole] = await Promise.all([
-            this.account.findByPk(accountId),
+        const [found, customerRole] = await Promise.all([
+            identifier.includes("@") ? this.findByEmail(scope, identifier) : this.findByPhone(scope, identifier),
             this.role.findOne({ where: { code: customerRoleCode } }),
         ]);
-        if (!account || !customerRole) return null;
+        if (!found || !customerRole) return null;
+        const { account, customer } = found;
+        const accountId = serializeEntityId(account.dataValues.id);
 
         const assignment = await this.accountRole.findOne({
             where: {
@@ -160,13 +158,27 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
 
         return {
             accountId,
-            customerId: serializeEntityId(customer.dataValues.id),
             email: account.dataValues.email,
             passwordHash: account.dataValues.passwordHash,
             accountStatus: account.dataValues.status,
-            customerStatus: customer.dataValues.status,
+            profile: customer && {
+                customerId: serializeEntityId(customer.dataValues.id), customerStatus: customer.dataValues.status,
+            },
             role: { code: customerRoleCode, name: customerRole.dataValues.name },
         };
+    }
+
+    async openProfile({ storeId }: StoreScope, accountId: string): Promise<CustomerProfile> {
+        // Two first sign-ins may arrive together. The unique key keeps one profile and never touches an existing one.
+        await this.persistence.sequelize.query(
+            `INSERT INTO customers (store_id, account_id, full_name, status, loyalty_points, created_at, updated_at)
+             SELECT ?, id, username, 'active', 0, statement_timestamp(), statement_timestamp() FROM accounts WHERE id = ?
+             ON CONFLICT (account_id, store_id) DO NOTHING`,
+            { replacements: [storeId, accountId], type: QueryTypes.INSERT },
+        );
+        const profile = await this.customer.findOne({ where: { accountId, storeId } });
+        if (!profile) throw new Error("Database V2 did not persist the customer profile.");
+        return { customerId: serializeEntityId(profile.dataValues.id), customerStatus: profile.dataValues.status };
     }
 
     async recordSuccessfulLogin(accountId: string): Promise<void> {
@@ -177,21 +189,27 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
         );
     }
 
-    private async findCustomer({ storeId }: StoreScope, identifier: string): Promise<Model<CustomerAttributes, NewEntity<CustomerAttributes>> | null> {
-        if (identifier.includes("@")) {
-            const account = await this.account.findOne({ where: { email: identifier } });
-            if (!account) return null;
-            return this.customer.findOne({ where: { accountId: serializeEntityId(account.dataValues.id), storeId } });
-        }
+    /** An email belongs to the account, so it is found in every shop. */
+    private async findByEmail({ storeId }: StoreScope, email: string) {
+        const account = await this.account.findOne({ where: { email } });
+        if (!account) return null;
+        const customer = await this.customer.findOne({ where: { accountId: serializeEntityId(account.dataValues.id), storeId } });
+        return { account, customer };
+    }
 
+    /** A phone number belongs to the profile, so it is found only in its own shop. */
+    private async findByPhone({ storeId }: StoreScope, phone: string) {
         const customers = await this.customer.findAll({
             where: {
-                phone: identifier,
+                phone,
                 storeId,
                 accountId: { [Op.not]: null },
             },
             limit: 2,
         });
-        return customers.length === 1 ? customers[0]! : null;
+        const [customer] = customers;
+        if (!customer || customers.length > 1) return null;
+        const account = await this.account.findByPk(serializeEntityId(customer.dataValues.accountId!));
+        return account && { account, customer };
     }
 }

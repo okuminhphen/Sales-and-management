@@ -9,7 +9,11 @@ class ChatTurn:
         self.content = content
 
 
-class ProductRepository(Protocol):
+class StoreDirectory(Protocol):
+    async def find_store_name(self, store_id: int) -> str | None: ...
+
+
+class ProductRepository(StoreDirectory, Protocol):
     """Mọi hàm chỉ đọc dữ liệu của shop nêu ở tham số đầu tiên."""
 
     async def list_products(self, store_id: int) -> list[Product]: ...
@@ -27,7 +31,7 @@ class CatalogSource(Protocol):
 
 class ChatModel(Protocol):
     async def reply(
-        self, message: str, products: list[Product], history: list[ChatTurn]
+        self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]: ...
 
 

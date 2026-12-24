@@ -30,6 +30,15 @@
   color: var(--hs-color-brand);
 }
 
+/* A shop name may be 100 characters long. */
+.hs-store-nav__brand bdi {
+  display: block;
+  overflow: hidden;
+  max-inline-size: min(16rem, 55vw);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .hs-store-nav__content,
 .hs-store-nav__links,
 .hs-store-nav__actions {

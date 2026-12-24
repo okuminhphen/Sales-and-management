@@ -2,6 +2,7 @@ import "./Register.scss";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import { useShop } from "../../providers/ShopProvider";
 import { registerNewUser } from "../../services/userService";
 import {
   FaUserAlt,
@@ -69,6 +70,7 @@ const extractErrorMessage = (error: unknown, fallback: string): string => {
 };
 
 const Register = () => {
+  const { isHappyshop, name } = useShop();
   const navigate = useNavigate();
   const location = useLocation();
   const returnState = customerReturnState(location.state);
@@ -382,13 +384,13 @@ const Register = () => {
                     <div className="position-relative">
                       <div className="mb-4">
                         <FaShoppingBag className="fs-1 mb-2" />
-                        <h2 className="fw-bold mb-1">HappyShop</h2>
-                        <p className="small mb-3">
+                        <h2 className="fw-bold mb-1">{name}</h2>
+                        {isHappyshop && <p className="small mb-3">
                           Thời trang thoải mái - Phong cách mỗi ngày
-                        </p>
+                        </p>}
                       </div>
 
-                      <div className="mb-3">
+                      {isHappyshop && <div className="mb-3">
                         <p className="fs-6 fw-light mb-2">
                           Sản phẩm chúng tôi cam kết:
                         </p>
@@ -404,7 +406,7 @@ const Register = () => {
                           </div>
                           <span className="small">Form dáng thoải mái</span>
                         </div>
-                      </div>
+                      </div>}
                     </div>
                   </div>
                 </div>
@@ -414,10 +416,10 @@ const Register = () => {
                   <div className="card-body p-3 p-md-4">
                     <div className="text-center d-md-none mb-3">
                       <FaShoppingBag className="text-primary fs-1 mb-2" />
-                      <h3 className="fw-bold">HappyShop</h3>
-                      <p className="text-muted small">
+                      <h3 className="fw-bold">{name}</h3>
+                      {isHappyshop && <p className="text-muted small">
                         Thời trang thoải mái - Phong cách mỗi ngày
-                      </p>
+                      </p>}
                     </div>
 
                     {step === "FORM" ? (
@@ -428,7 +430,8 @@ const Register = () => {
                         </div>
 
                         <p className="text-muted small mb-3">
-                          Tạo tài khoản để mua sắm quần áo chất lượng cao
+                          {isHappyshop ? "Tạo tài khoản để mua sắm quần áo chất lượng cao"
+                            : "Nếu đã có tài khoản ở cửa hàng khác, bạn không cần đăng ký lại. Hãy đăng nhập bằng email và mật khẩu đó."}
                         </p>
 
                         <div className="form-floating mb-2">

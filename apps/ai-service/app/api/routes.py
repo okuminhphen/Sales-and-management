@@ -52,6 +52,9 @@ def create_router(
     @router.post("/chat", response_model=ChatResponse, tags=["chat"])
     async def chat_with_customer(store_id: StoreId, payload: LegacyChatRequest) -> ChatReply:
         history = [ChatTurn(item.role, item.content.strip()) for item in payload.history]
-        return await chat.reply(store_id, payload.message.strip(), history)
+        try:
+            return await chat.reply(store_id, payload.message.strip(), history)
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
 
     return router

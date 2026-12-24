@@ -34,7 +34,9 @@ def create_app(
     embeddings = _build_embedding_model(resolved_settings)
     vector_store = _build_vector_store(resolved_settings)
     recommendations = RecommendationService(product_repository, embeddings, vector_store)
-    chat = ChatService(recommendations, model, resolved_settings.rag_product_limit)
+    chat = ChatService(
+        recommendations, product_repository, model, resolved_settings.rag_product_limit
+    )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:

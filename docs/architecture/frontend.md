@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (apps/web)
 
-Cập nhật: 2026-12-17. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 6,
+Cập nhật: 2026-12-24. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 6,
 React Bootstrap + SCSS, Socket.IO client, Vitest + Testing Library.
 
 ## Cấu trúc hiện tại
@@ -17,13 +17,26 @@ src/
   services/               gọi API (axios) + parser contract V2 (`*-v2.contract.ts`)
   store/slices/           Redux state theo tài nguyên
   types/                  kiểu dữ liệu theo domain
-  middlewares/axiosConfig base URL `/api/v1`, cookie, chuẩn hóa lỗi
-  providers/              reCAPTCHA, Google OAuth (đang đóng)
+  middlewares/axiosConfig base URL theo shop, cookie, chuẩn hóa lỗi
+  config/shop.ts          shop của trang: slug, đường dẫn, khóa lưu trữ
+  providers/              ShopProvider, reCAPTCHA, Google OAuth (đang đóng)
   utils/                  tiền tệ, giỏ local, checkout recovery…
 ```
 
 Điểm tốt: không còn `any` hay `@ts-nocheck`; contract V2 được parse ở tầng service trước khi
 vào UI; design system có primitive riêng; lazy-load route khách hàng.
+
+## Shop của trang
+
+- `/s/{slug}/…` là trang của một shop, còn lại là HappyShop. [`config/shop.ts`](../../apps/web/src/config/shop.ts) đọc địa chỉ một lần khi tải trang.
+- Đổi shop là tải lại trang. Trình duyệt tự bỏ Redux, yêu cầu đang chờ và kết nối chat của shop cũ. Vì vậy đi sang shop khác bằng
+  `<a href>`, không dùng `<Link>`.
+- Trong một shop, `<Link>` và `navigate` tự thêm địa chỉ shop. Liên kết `<a href>` thường phải qua `shopPath()`.
+- Khóa mới trong `sessionStorage` hoặc `localStorage` phải qua `shopKey()`, trừ khi tên khóa đã có ID khách.
+- `customerApi` và client mặc định gọi `/shops/{slug}`. `adminApi` không nêu shop, vì khu quản trị còn là của HappyShop tới T09c.
+- `useShop()` trả tên shop. Không viết chữ HappyShop vào màn hình dùng chung cho mọi shop.
+
+Địa chỉ, khóa và lỗi nằm ở [hợp đồng](../../specs/007-store-scope-web/contracts/shop-address.md).
 
 ## Điểm chưa hợp lý
 

@@ -18,9 +18,12 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
+import { shopKey } from "../../config/shop";
+import { useShop } from "../../providers/ShopProvider";
 import { logoutUser } from "../../services/userService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { logout } from "../../store/slices/userSlice";
+import ShopBrand from "../storefront/ShopBrand/ShopBrand";
 import { IconButton } from "../ui";
 import "./Nav.scss";
 import NotificationInbox from "../NotificationInbox/NotificationInbox";
@@ -29,6 +32,7 @@ const navClassName = ({ isActive }: { isActive: boolean }) =>
   `hs-store-nav__link${isActive ? " hs-store-nav__link--active" : ""}`;
 
 const Navigation = () => {
+  const { isHappyshop, name } = useShop();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const totalQuantity = useAppSelector((state) => state.cart.totalQuantity);
@@ -45,7 +49,8 @@ const Navigation = () => {
 
   const userId = currentUser?.userId;
   const roleName = currentUser?.userRole.name.toUpperCase() ?? "";
-  const isAdmin = roleName.includes("ADMIN");
+  // The back office still runs happyshop only.
+  const isAdmin = isHappyshop && roleName.includes("ADMIN");
   const cartLabel = `Giỏ hàng, ${totalQuantity} sản phẩm`;
 
   useEffect(() => {
@@ -91,16 +96,16 @@ const Navigation = () => {
 
   const handleLogout = async () => {
     if (logoutBusy.current) return;
-    const issuingToken = sessionStorage.getItem("token");
+    const issuingToken = sessionStorage.getItem(shopKey("token"));
     logoutBusy.current = true; setLoggingOut(true);
     try {
       await logoutUser();
-      if (sessionStorage.getItem("token") !== issuingToken) return;
+      if (sessionStorage.getItem(shopKey("token")) !== issuingToken) return;
       dispatch(logout());
       closeNavigation();
       navigate("/login");
     } catch {
-      if (sessionStorage.getItem("token") === issuingToken) toast.error("Không thể đăng xuất. Vui lòng thử lại.");
+      if (sessionStorage.getItem(shopKey("token")) === issuingToken) toast.error("Không thể đăng xuất. Vui lòng thử lại.");
     } finally {
       logoutBusy.current = false; setLoggingOut(false);
     }
@@ -114,12 +119,12 @@ const Navigation = () => {
     >
       <div className="hs-store-nav__inner">
         <NavLink
-          aria-label="HappyShop — Trang chủ"
+          aria-label={`${name} — Trang chủ`}
           className="hs-store-nav__brand"
           onClick={closeNavigation}
           to="/"
         >
-          <span>Happy</span>Shop
+          <ShopBrand />
         </NavLink>
 
         <IconButton
@@ -147,12 +152,14 @@ const Navigation = () => {
               Sản phẩm
             </NavLink>
             {currentUser && <NavLink className={navClassName} onClick={closeNavigation} to="/favorites">Yêu thích</NavLink>}
-            <NavLink className={navClassName} onClick={closeNavigation} to="/about">
-              Câu chuyện
-            </NavLink>
-            <NavLink className={navClassName} onClick={closeNavigation} to="/contact">
-              Liên hệ
-            </NavLink>
+            {isHappyshop && <>
+              <NavLink className={navClassName} onClick={closeNavigation} to="/about">
+                Câu chuyện
+              </NavLink>
+              <NavLink className={navClassName} onClick={closeNavigation} to="/contact">
+                Liên hệ
+              </NavLink>
+            </>}
           </div>
 
           <div className="hs-store-nav__actions">
@@ -187,7 +194,7 @@ const Navigation = () => {
                         autoFocus
                         id="store-search-input"
                         onChange={(event) => setSearchQuery(event.target.value)}
-                        placeholder="Áo sơ mi, váy, phụ kiện..."
+                        placeholder={isHappyshop ? "Áo sơ mi, váy, phụ kiện..." : "Tên sản phẩm"}
                         type="search"
                         value={searchQuery}
                         aria-label="Từ khóa sản phẩm"

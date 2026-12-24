@@ -4,5 +4,8 @@
  */
 export type StoreScope = Readonly<{ storeId: string }>;
 
+/** What a request says about its shop. Only the shop router sets it, after it has found an open shop. */
+export type ShopRequest = { storeScope?: StoreScope };
+
 /** Resolves the shop of a public request that carries no access context. */
-export type StoreScopeResolver = () => Promise<StoreScope>;
+export type StoreScopeResolver = (request: ShopRequest) => Promise<StoreScope>;

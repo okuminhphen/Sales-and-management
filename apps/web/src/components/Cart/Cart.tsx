@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { FaArrowRight, FaImage, FaTrash } from "react-icons/fa";
 import { Link } from "react-router-dom";
 
+import { useShop } from "../../providers/ShopProvider";
 import { getProductAvailability } from "../../services/productService";
 import { cartLineTotal, cartTotal, formatCartMoney } from "../../utils/cartMoney";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
@@ -21,6 +22,7 @@ const formatMoney = (value: unknown): string => {
 };
 
 const CartContent = () => {
+  const shop = useShop();
   const dispatch = useAppDispatch();
   const { cartItems, totalQuantity, error, status, pendingRequests } = useAppSelector((state) => state.cart);
   const [pendingItems, setPendingItems] = useState<string[]>([]);
@@ -64,7 +66,7 @@ const CartContent = () => {
   return (
     <div className="hs-cart">
       <header className="hs-cart__header">
-        <div><p>HappyShop bag</p><h1>Giỏ hàng của bạn</h1></div>
+        <div><p>{shop.name} bag</p><h1>Giỏ hàng của bạn</h1></div>
         <span>{totalQuantity} sản phẩm</span>
       </header>
       {isLoading && <FeedbackState state="loading" title="Đang tải giỏ hàng" message="Đang đồng bộ giỏ với máy chủ." />}

@@ -1,11 +1,13 @@
 # Danh mục endpoint API
 
-Cập nhật: 2026-12-17. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
+Cập nhật: 2026-12-24. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
 rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [conventions.md](conventions.md).
 
 - **Công khai**: không cần đăng nhập (có thể vẫn bị rate limit hoặc reCAPTCHA).
 - **Đăng nhập**: cần cookie hợp lệ; permission cụ thể được kiểm trong service, xem spec tương ứng
   và [vai trò](../product/roles-and-permissions.md).
+- **Theo shop**: mọi route bên dưới, trừ Store Studio, cũng có ở `/shops/:slug/…`. `GET /shops/:slug` là công khai, trả tên và ID của shop
+  đang mở bán. Xem [hợp đồng](../../specs/007-store-scope-web/contracts/shop-address.md).
 
 AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`, `GET /recommend/{product_id}?storeId=`,
 `GET /recommend-product-for-user?storeId=&userId=&num=`. Thiếu `storeId` trả 422, xem

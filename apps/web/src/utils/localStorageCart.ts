@@ -1,8 +1,9 @@
 // Utility functions for managing cart in localStorage (for non-logged-in users)
+import { shopKey } from "../config/shop";
 import { parseV2EntityId } from "../services/database-v2.contract";
 import { cartMoneyUnits } from "./cartMoney";
 
-const CART_STORAGE_KEY = "guest_cart";
+const CART_STORAGE_KEY = shopKey("guest_cart");
 
 export type CartImage = string | { url: string };
 

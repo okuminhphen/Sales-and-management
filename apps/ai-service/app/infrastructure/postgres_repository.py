@@ -35,6 +35,8 @@ FIND_ACTIVE_SELLABLE_PRODUCT_SQL = text(
 
 LIST_STORE_IDS_SQL = text("SELECT id FROM stores ORDER BY id ASC")
 
+FIND_STORE_NAME_SQL = text("SELECT name FROM stores WHERE id = :store_id")
+
 # A customer profile belongs to one shop, and composite foreign keys keep its rows in that shop.
 V2_USER_SIGNALS_SQL = text(
     """
@@ -88,6 +90,10 @@ class PostgresProductRepository:
 
     async def list_store_ids(self) -> list[int]:
         return [int(row["id"]) for row in await self._fetch_rows(LIST_STORE_IDS_SQL)]
+
+    async def find_store_name(self, store_id: int) -> str | None:
+        rows = await self._fetch_rows(FIND_STORE_NAME_SQL, {"store_id": store_id})
+        return str(rows[0]["name"]) if rows else None
 
     async def list_products(self, store_id: int) -> list[Product]:
         rows = await self._fetch_rows(LIST_ACTIVE_SELLABLE_PRODUCTS_SQL, {"store_id": store_id})

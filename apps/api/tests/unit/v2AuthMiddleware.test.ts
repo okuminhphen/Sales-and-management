@@ -69,7 +69,7 @@ describe("createV2AuthMiddleware", () => {
         await middleware(request, response, next);
 
         expect(verifyToken).toHaveBeenCalledWith("signed-token");
-        expect(accessContexts.findActiveByAccountId).toHaveBeenCalledWith(context.accountId);
+        expect(accessContexts.findActiveByAccountId).toHaveBeenCalledWith(context.accountId, undefined);
         expect((request as Request & { v2AccessContext?: V2AccessContext }).v2AccessContext).toEqual(context);
         expect(next).toHaveBeenCalledOnce();
         expect(response.status).not.toHaveBeenCalled();

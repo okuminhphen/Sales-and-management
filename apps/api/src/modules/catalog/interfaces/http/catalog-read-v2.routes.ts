@@ -27,7 +27,7 @@ export const createCatalogReadV2Router = (services: Dependencies): Router => {
         handler: (scope: StoreScope, request: Request, response: Response) => Promise<void>,
     ): RequestHandler => async (request, response) => {
         let scope: StoreScope;
-        try { scope = await services.store(); }
+        try { scope = await services.store(request); }
         catch (error) { reportDependencyFailure("catalog.store-scope", error); unavailable(response); return; }
         await handler(scope, request, response);
     };
