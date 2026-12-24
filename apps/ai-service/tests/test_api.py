@@ -6,14 +6,14 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.domain.models import Product, UserSignal
 from app.main import create_app
-from tests.fakes import FakeChatModel, FakeProductRepository
+from tests.fakes import STORE, FakeChatModel, FakeProductRepository
 
 
 def test_health_and_chat_contracts() -> None:
     products = [Product(1, "Pijama", "Mềm", Decimal("120000"), ["a.jpg"], "Đồ ngủ")]
     app = create_app(
         settings=Settings(qdrant_enabled=False),
-        repository=FakeProductRepository(products),
+        repository=FakeProductRepository({STORE: products}),
         chat_model=FakeChatModel(),
     )
 
@@ -21,7 +21,9 @@ def test_health_and_chat_contracts() -> None:
         health = client.get("/health/live", headers={"X-Request-ID": "ai-contract-123"})
         assert health.json() == {"status": "ok"}
         assert health.headers["x-request-id"] == "ai-contract-123"
-        response = client.post("/chat", json={"message": "Có đồ ngủ không?"})
+        response = client.post(
+            "/chat", params={"storeId": STORE}, json={"message": "Có đồ ngủ không?"}
+        )
 
     assert response.status_code == 200
     assert response.json()["reply"] == "Echo: Có đồ ngủ không?"
@@ -39,11 +41,11 @@ def test_health_and_chat_contracts() -> None:
 def test_chat_rejects_invalid_wire_input(payload: dict) -> None:
     app = create_app(
         settings=Settings(qdrant_enabled=False),
-        repository=FakeProductRepository([]),
+        repository=FakeProductRepository({}),
         chat_model=FakeChatModel(),
     )
     with TestClient(app) as client:
-        response = client.post("/chat", json=payload)
+        response = client.post("/chat", params={"storeId": STORE}, json=payload)
     assert response.status_code == 422
 
 
@@ -57,12 +59,14 @@ def test_recommendation_endpoints_preserve_product_serialization() -> None:
     ]
     app = create_app(
         settings=Settings(qdrant_enabled=False),
-        repository=FakeProductRepository(products, [UserSignal(1, 1.0)]),
+        repository=FakeProductRepository({STORE: products}, {STORE: [UserSignal(1, 1.0)]}),
         chat_model=FakeChatModel(),
     )
     with TestClient(app) as client:
-        similar = client.get("/recommend/1", params={"limit": 1})
-        personalized = client.get("/recommend-product-for-user", params={"userId": 99, "num": 1})
+        similar = client.get("/recommend/1", params={"storeId": STORE, "limit": 1})
+        personalized = client.get(
+            "/recommend-product-for-user", params={"storeId": STORE, "userId": 99, "num": 1}
+        )
 
     expected = [{
         "product_id": "9007199254740993",

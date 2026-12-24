@@ -9,7 +9,7 @@ Cập nhật: 2026-12-22. Số lượng test xem trong lần chạy CI gần nh�
 | Unit API | Vitest | `apps/api/tests/unit` | `npm run test:unit --workspace @sales/api` |
 | Integration API (PostgreSQL, Redis thật, DB `_test`) | Vitest + Supertest | `apps/api/tests/integration` | `npm run test:integration --workspace @sales/api` (CI có container) |
 | Unit/component Web | Vitest + Testing Library + jsdom | `apps/web/tests/unit` | `npm test --workspace @sales/web` |
-| AI | Pytest, Ruff, Mypy strict | `apps/ai-service/tests` | `pytest`, `ruff check .`, `mypy app` |
+| AI | Pytest, Ruff, Mypy strict | `apps/ai-service/tests` | `pytest`, `ruff check .`, `mypy app`. Test đọc PostgreSQL chạy trong job `infrastructure-integration` |
 | Schema DB | Node test | `scripts/database-v2` | `npm run test:db:v2` |
 | Đánh giá chatbot | Bộ case | `knowledge/chatbot/eval/cases.jsonl` | thủ công/bán tự động |
 | Liên kết tài liệu | Script Node | `scripts/docs` | `npm run docs:check` |
@@ -25,7 +25,7 @@ Cập nhật: 2026-12-22. Số lượng test xem trong lần chạy CI gần nh�
    (`contracts/chatbot-agent.v1.json`, `tests/test_agent_contracts.py`).
 5. Không gọi dịch vụ ngoài thật trong test: dùng `EMAIL_PROVIDER=test`, fake gateway VNPay/GHN.
 6. Bug fix bắt đầu bằng một test tái hiện lỗi.
-7. **Tách shop** có test chạy hai shop trùng mã, trùng khóa (`storeScope*.test.ts`). Bỏ thử từng điều kiện `store_id`
+7. **Tách shop** có test chạy hai shop trùng mã, trùng khóa (`storeScope*.test.ts`, `test_store_scope*.py`). Bỏ thử từng điều kiện `store_id`
    thì test phải đỏ. Cách làm ở [quickstart T07c](../../specs/001-store-scope-orders/quickstart.md).
 
 ## Cổng CI (`.github/workflows/ci.yml`)

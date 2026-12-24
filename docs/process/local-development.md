@@ -90,7 +90,7 @@ npm run rehearsal:up -- --profile ai-indexing
 ```
 
 Worker API `outbox:publish:v2` phát event PostgreSQL đã commit sang RabbitMQ; `ai-catalog-indexer`
-nhận event và upsert/delete vector Qdrant. Hai worker là process deploy độc lập, không chạy
+nhận event, đọc lại sản phẩm trong shop của event rồi upsert/delete vector Qdrant. Hai worker là process deploy độc lập, không chạy
 trong request HTTP. Qdrant chỉ là read-model: PostgreSQL vẫn là nguồn dữ liệu chuẩn.
 
 Khi không dùng launcher/Compose, chạy thêm hai terminal worker dưới đây. Cần cả outbox

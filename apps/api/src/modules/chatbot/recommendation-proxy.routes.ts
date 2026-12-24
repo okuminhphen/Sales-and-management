@@ -5,6 +5,8 @@ import { env } from "../../config/env.js";
 import { validateRequest } from "../../middlewares/validateRequest.js";
 import { rateLimit } from "../../middlewares/rateLimit.js";
 import type { V2AuthenticatedRequest } from "../identity-access/interfaces/http/v2-auth.middleware.js";
+import type { StoreScope, StoreScopeResolver } from "../stores/application/store-scope.js";
+import { reportDependencyFailure } from "../../observability/dependency-failure.js";
 import type { RequestHandler } from "express";
 import {
     aiPersonalizedRecommendationResponse,
@@ -23,12 +25,24 @@ const recommendationRateLimit = () => rateLimit({
 });
 
 /** Browser-facing recommendation proxy. The browser never receives the private AI service URL. */
-export const createRecommendationProxyRouter = (dependencies: { auth: RequestHandler }): Router => {
+export const createRecommendationProxyRouter = (dependencies: {
+    auth: RequestHandler;
+    /** The shop of the public route. The personalized route uses the shop of the session. */
+    store: StoreScopeResolver;
+}): Router => {
     const router = Router();
     router.get("/product/recommend/:productId", recommendationRateLimit(),
         validateRequest({ params: productParams }), async (request, response) => {
+        let scope: StoreScope;
+        try { scope = await dependencies.store(); }
+        catch (error) {
+            reportDependencyFailure("recommendation.store-scope", error);
+            response.status(503).json(unavailable);
+            return;
+        }
         try {
             const upstream = await axios.get(`${env.AI_SERVICE_URL}/recommend/${request.params.productId}`, {
+                params: { storeId: scope.storeId },
                 timeout: env.AI_SERVICE_TIMEOUT_MS,
             });
             const products = aiRecommendationResponse.parse(upstream.data);
@@ -43,7 +57,7 @@ export const createRecommendationProxyRouter = (dependencies: { auth: RequestHan
             const context = (request as V2AuthenticatedRequest).v2AccessContext!;
             try {
                 const upstream = await axios.get(`${env.AI_SERVICE_URL}/recommend-product-for-user`, {
-                    params: { userId: context.accountId, num: request.query.num },
+                    params: { storeId: context.storeId, userId: context.accountId, num: request.query.num },
                     timeout: env.AI_SERVICE_TIMEOUT_MS,
                 });
                 const payload = aiPersonalizedRecommendationResponse.parse(upstream.data);

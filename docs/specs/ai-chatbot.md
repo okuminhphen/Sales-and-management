@@ -1,6 +1,6 @@
 # Spec: Chatbot AI và gợi ý sản phẩm
 
-Cập nhật: 2026-12-17 · Trạng thái: Đã triển khai · PRD: C-19, C-20
+Cập nhật: 2026-12-24 · Trạng thái: Đã triển khai · PRD: C-19, C-20
 Code: `apps/ai-service`, API `modules/chatbot`, contract `contracts/chatbot-agent.v1.json`, tài liệu [docs/ai](../ai/)
 
 ## 1. Mục tiêu
@@ -12,7 +12,7 @@ phẩm có thật trong catalog; không bịa sản phẩm.
 
 ```text
 Web ─POST /api/v1/bot/chat─> API (validate, rate limit Redis, X-Request-ID, timeout)
-     ─POST /chat─> AI FastAPI ─> Qdrant (semantic) + TF-IDF (lexical fallback)
+     ─POST /chat?storeId=─> AI FastAPI ─> Qdrant (semantic) + TF-IDF (lexical fallback)
                                ─> đọc lại product từ PostgreSQL ─> Gemini ─> trả lời + sản phẩm
 ```
 
@@ -28,12 +28,16 @@ Web ─POST /api/v1/bot/chat─> API (validate, rate limit Redis, X-Request-ID, 
 - **BR-6** Gợi ý tương tự: `GET /product/recommend/:productId` (công khai). Cá nhân hóa:
   `GET /recommend-product` (đăng nhập), dùng tín hiệu xem/thích/giỏ/mua của account.
 - **BR-7** Index: API ghi outbox `catalog.product.*` → worker publish RabbitMQ → `ai-catalog-indexer`
-  upsert/delete vector Qdrant. Qdrant là read-model, dựng lại được từ PostgreSQL bằng
+  đọc lại sản phẩm trong shop của sự kiện: còn bán thì upsert, không thì delete vector Qdrant. Sự kiện hỏng hoặc thiếu
+  shop vào `ai.catalog-indexer.quarantine`. Qdrant là read-model, dựng lại được từ PostgreSQL bằng
   `sales-ai-sync-catalog`.
 - **BR-8** Chat public rate limit `CHAT_RATE_LIMIT_MAX`/`CHAT_RATE_LIMIT_WINDOW_SECONDS`.
+- **BR-9** Mọi lời gọi AI nêu shop, do API xác định. Sản phẩm, hành vi khách, TF-IDF và Qdrant chỉ trong shop đó. Chat công
+  khai là của `happyshop` cho tới T09. Xem [spec](../../specs/005-store-scope-ai/spec.md).
 
 ## 4. Tiêu chí chấp nhận
 
+- Given hai shop bán hàng giống nhau, when chat ở một shop, then chỉ thấy sản phẩm của shop đó.
 - Given Qdrant down, when chat, then vẫn trả lời bằng TF-IDF.
 - Given AI quá `AI_SERVICE_TIMEOUT_MS`, then API trả lỗi chuẩn, không treo request.
 - Given câu hỏi không có sản phẩm phù hợp, then bot nói không tìm thấy, không bịa tên sản phẩm.

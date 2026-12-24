@@ -12,6 +12,8 @@ Trình duyệt gửi câu hỏi qua API Express, rồi Express gọi AI service:
 { "message": "Tôi muốn tìm áo thun", "history": [] }
 ```
 
+API gửi thêm shop trên URL: `POST /chat?storeId=1`. Thiếu `storeId` thì bị từ chối.
+
 Đọc ba file này trước, mỗi lần chỉ tập trung vào một bước:
 
 1. [api/chat_dto.py](app/api/chat_dto.py): tìm `LegacyChatRequest`. Đây là DTO
@@ -47,6 +49,7 @@ app/
 ├── application/
 │   ├── chat.py                  # Xử lý công việc chat
 │   ├── recommendations.py       # Xử lý công việc gợi ý sản phẩm
+│   ├── catalog_index.py         # Kiểm sự kiện, giữ chỉ mục khớp sản phẩm đang bán
 │   ├── ports.py                 # Interface cho model/repository/vector store
 │   ├── product_mapper.py        # Product -> dữ liệu kết quả
 │   ├── chunking.py              # Helper chia văn bản đã có

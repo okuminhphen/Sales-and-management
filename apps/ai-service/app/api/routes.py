@@ -11,6 +11,9 @@ from app.application.ports import ChatTurn
 from app.application.product_mapper import to_public_product
 from app.application.recommendations import RecommendationService
 
+# API xác định shop rồi gửi sang. Không có mặc định, để lời gọi quên shop bị từ chối.
+StoreId = Annotated[int, Query(alias="storeId", gt=0, le=9_223_372_036_854_775_807)]
+
 
 def create_router(
     recommendations: RecommendationService,
@@ -25,28 +28,30 @@ def create_router(
     @router.get("/recommend/{product_id}", tags=["recommendations"])
     async def recommend_product(
         product_id: int,
+        store_id: StoreId,
         limit: Annotated[int, Query(ge=1, le=50)] = 10,
     ) -> list[PublicProduct]:
         try:
-            products = await recommendations.similar_products(product_id, limit)
+            products = await recommendations.similar_products(store_id, product_id, limit)
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
         return [to_public_product(product) for product in products]
 
     @router.get("/recommend-product-for-user", tags=["recommendations"])
     async def recommend_for_user(
+        store_id: StoreId,
         user_id: Annotated[int, Query(alias="userId", gt=0)],
         limit: Annotated[int, Query(alias="num", ge=1, le=50)] = 10,
     ) -> dict[str, object]:
-        products = await recommendations.products_for_user(user_id, limit)
+        products = await recommendations.products_for_user(store_id, user_id, limit)
         return {
             "user_id": str(user_id),
             "recommendations": [to_public_product(product) for product in products],
         }
 
     @router.post("/chat", response_model=ChatResponse, tags=["chat"])
-    async def chat_with_customer(payload: LegacyChatRequest) -> ChatReply:
+    async def chat_with_customer(store_id: StoreId, payload: LegacyChatRequest) -> ChatReply:
         history = [ChatTurn(item.role, item.content.strip()) for item in payload.history]
-        return await chat.reply(payload.message.strip(), history)
+        return await chat.reply(store_id, payload.message.strip(), history)
 
     return router
