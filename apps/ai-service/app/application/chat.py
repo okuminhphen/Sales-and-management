@@ -56,9 +56,11 @@ class ChatService:
         self._model = model
         self._product_limit = product_limit
 
-    async def reply(self, message: str, history: list[ChatTurn] | None = None) -> ChatReply:
+    async def reply(
+        self, store_id: int, message: str, history: list[ChatTurn] | None = None
+    ) -> ChatReply:
         relevant_products = await self._recommendations.products_for_query(
-            message, self._product_limit
+            store_id, message, self._product_limit
         )
         model_result = await self._model.reply(message, relevant_products, history or [])
         return canonicalize_chat_result(model_result, relevant_products)

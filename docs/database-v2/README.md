@@ -1033,6 +1033,8 @@ request thật chỉ được triển khai trong lát có authorization/integrat
 `base_price`; images JSON được chuẩn hoá thành danh sách URL HTTP(S), nên `publicId`, path nội bộ và
 shape JSON sai không thể đi vào prompt hay response chatbot.
 
+Từ T08b, mọi câu đọc của AI nhận `store_id` làm tham số đầu, xem [spec](../../specs/005-store-scope-ai/spec.md).
+
 Catalog port có thêm `find_product_by_id`. Worker catalog-event dùng phương thức này để rehydrate đúng
 một product cho mỗi event, thay vì đọc toàn bộ catalog rồi lọc bằng Python. T40 cố ý **không** đổi
 `get_user_signals`: các bảng hành vi/cart/order legacy sẽ được thay tại T41; RAG, Gemini, embedding và
@@ -1053,7 +1055,7 @@ Test từ chối database không kết thúc bằng `_test`, vì vậy không đ
 
 ## AI personalization query V2 — T41
 
-`get_user_signals(account_id)` đã không còn đọc `UserBehavior`, `Cart`, `CartProductSize`, `Orders`
+`get_user_signals(store_id, account_id)` đã không còn đọc `UserBehavior`, `Cart`, `CartProductSize`, `Orders`
 hay `OrdersDetails` legacy. Query bắt đầu bằng account/customer `active` (`accounts.id` →
 `customers.account_id`), rồi cộng các tín hiệu V2: `customer_product_stats` giữ view/like, cart hiện
 tại giữ tín hiệu 10, order `confirmed|completed` giữ tín hiệu 15. Không có customer active hoặc chưa

@@ -63,21 +63,23 @@ async def test_v2_catalog_repository_maps_safe_public_images_and_queries_one_pro
         ]
     )
 
-    product = await repository.find_product_by_id(42)
+    product = await repository.find_product_by_id(3, 42)
 
     assert product is not None
     assert product.id == 42
     assert product.description == ""
     assert product.price == Decimal("1250000.0000")
     assert product.images == ["https://cdn.example.com/dress.jpg"]
-    assert repository.calls == [(str(FIND_ACTIVE_SELLABLE_PRODUCT_SQL), {"product_id": 42})]
+    assert repository.calls == [
+        (str(FIND_ACTIVE_SELLABLE_PRODUCT_SQL), {"store_id": 3, "product_id": 42})
+    ]
 
 
 @pytest.mark.asyncio
 async def test_v2_catalog_repository_returns_none_when_product_is_not_sellable() -> None:
     repository = StubPostgresProductRepository([])
 
-    product = await repository.find_product_by_id(7)
+    product = await repository.find_product_by_id(3, 7)
 
     assert product is None
 
@@ -114,7 +116,7 @@ async def test_v2_personalization_repository_maps_v2_signal_rows_for_the_account
         ],
     )
 
-    signals = await repository.get_user_signals(99)
+    signals = await repository.get_user_signals(3, 99)
 
     assert [(signal.product_id, signal.score) for signal in signals] == [(5, 7.0), (9, 15.0)]
-    assert repository.calls == [(str(V2_USER_SIGNALS_SQL), {"account_id": 99})]
+    assert repository.calls == [(str(V2_USER_SIGNALS_SQL), {"store_id": 3, "account_id": 99})]

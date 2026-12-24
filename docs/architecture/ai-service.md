@@ -1,6 +1,6 @@
 # Kiến trúc AI Service (apps/ai-service)
 
-Cập nhật: 2026-12-17. Chi tiết thư mục và thứ tự đọc code: [README AI service](../../apps/ai-service/README.md).
+Cập nhật: 2026-12-24. Chi tiết thư mục và thứ tự đọc code: [README AI service](../../apps/ai-service/README.md).
 Contract agent: [docs/ai](../ai/) và `contracts/chatbot-agent.v1.json`.
 
 ## Vai trò
@@ -21,6 +21,13 @@ app/
   scripts/           sync catalog, consumer sự kiện
 ```
 
+## Phạm vi shop
+
+- Mọi endpoint nghiệp vụ bắt buộc có `storeId`, xem [hợp đồng](../../specs/005-store-scope-ai/contracts/ai-internal-http.md). Không có shop mặc định.
+- Hàm đọc dữ liệu của repository và kho vector nhận `store_id` làm tham số đầu và lọc theo nó.
+- Qdrant dùng một collection. Mỗi điểm ghi `store_id`, có payload index loại tenant. Điểm cũ không ghi shop không bao giờ được trả về.
+- Consumer không tin loại sự kiện. Nó đọc lại sản phẩm trong shop rồi ghi hoặc xóa, nên sự kiện trùng hay tới muộn đều an toàn.
+
 Đây là ports-and-adapters chuẩn: application chỉ biết port, adapter thay được (test dùng fake).
 Được kiểm tra tự động bởi `tests/test_architecture.py`.
 
@@ -39,6 +46,6 @@ Mỗi sản phẩm ngắn được index thành một vector với `name + categ
 chunk máy móc theo từng đoạn. Khi chat, AI kết hợp thứ hạng semantic Qdrant và lexical
 TF-IDF (fallback khi Qdrant/embedding lỗi), đọc lại product từ PostgreSQL, rồi chỉ đưa tối đa
 `RAG_PRODUCT_LIMIT` product và `RAG_DESCRIPTION_CHAR_LIMIT` ký tự mô tả/product vào Gemini.
-Client có thể gửi tối đa 6 lượt lịch sử `{ role: "user" | "assistant", content }`; API
+Các bước này đều nằm trong một shop. Client có thể gửi tối đa 6 lượt lịch sử `{ role: "user" | "assistant", content }`; API
 validate trước khi chuyển tiếp. `app/application/chunking.py` chỉ dành cho FAQ, policy hoặc
 tài liệu dài khi được bổ sung sau này.

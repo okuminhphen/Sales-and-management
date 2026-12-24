@@ -15,7 +15,8 @@ _ACTIVE_SELLABLE_PRODUCT_SELECT = """
            c.name AS category_name
     FROM products AS p
     JOIN categories AS c ON c.id = p.category_id
-    WHERE p.status = 'active'
+    WHERE p.store_id = :store_id
+      AND p.status = 'active'
       AND EXISTS (
           SELECT 1
           FROM product_variants AS pv
@@ -32,6 +33,9 @@ FIND_ACTIVE_SELLABLE_PRODUCT_SQL = text(
     f"{_ACTIVE_SELLABLE_PRODUCT_SELECT}\n  AND p.id = :product_id\nLIMIT 1"
 )
 
+LIST_STORE_IDS_SQL = text("SELECT id FROM stores ORDER BY id ASC")
+
+# A customer profile belongs to one shop, and composite foreign keys keep its rows in that shop.
 V2_USER_SIGNALS_SQL = text(
     """
     SELECT product_id, SUM(score) AS score
@@ -42,6 +46,7 @@ V2_USER_SIGNALS_SQL = text(
         JOIN customers AS c ON c.account_id = a.id
         JOIN customer_product_stats AS stats ON stats.customer_id = c.id
         WHERE a.id = :account_id
+          AND c.store_id = :store_id
           AND a.status = 'active'
           AND c.status = 'active'
         UNION ALL
@@ -52,6 +57,7 @@ V2_USER_SIGNALS_SQL = text(
         JOIN cart_items AS item ON item.cart_id = cart.id
         JOIN product_variants AS variant ON variant.id = item.product_variant_id
         WHERE a.id = :account_id
+          AND c.store_id = :store_id
           AND a.status = 'active'
           AND c.status = 'active'
         UNION ALL
@@ -61,6 +67,7 @@ V2_USER_SIGNALS_SQL = text(
         JOIN orders AS o ON o.customer_id = c.id
         JOIN order_items AS item ON item.order_id = o.id
         WHERE a.id = :account_id
+          AND c.store_id = :store_id
           AND a.status = 'active'
           AND c.status = 'active'
           AND o.status IN ('confirmed', 'completed')
@@ -79,18 +86,23 @@ class PostgresProductRepository:
             pool_recycle=1_800,
         )
 
-    async def list_products(self) -> list[Product]:
-        rows = await self._fetch_rows(LIST_ACTIVE_SELLABLE_PRODUCTS_SQL)
+    async def list_store_ids(self) -> list[int]:
+        return [int(row["id"]) for row in await self._fetch_rows(LIST_STORE_IDS_SQL)]
+
+    async def list_products(self, store_id: int) -> list[Product]:
+        rows = await self._fetch_rows(LIST_ACTIVE_SELLABLE_PRODUCTS_SQL, {"store_id": store_id})
         return [self._to_product(row) for row in rows]
 
-    async def find_product_by_id(self, product_id: int) -> Product | None:
+    async def find_product_by_id(self, store_id: int, product_id: int) -> Product | None:
         rows = await self._fetch_rows(
-            FIND_ACTIVE_SELLABLE_PRODUCT_SQL, {"product_id": product_id}
+            FIND_ACTIVE_SELLABLE_PRODUCT_SQL, {"store_id": store_id, "product_id": product_id}
         )
         return self._to_product(rows[0]) if rows else None
 
-    async def get_user_signals(self, account_id: int) -> list[UserSignal]:
-        rows = await self._fetch_rows(V2_USER_SIGNALS_SQL, {"account_id": account_id})
+    async def get_user_signals(self, store_id: int, account_id: int) -> list[UserSignal]:
+        rows = await self._fetch_rows(
+            V2_USER_SIGNALS_SQL, {"store_id": store_id, "account_id": account_id}
+        )
         return [
             UserSignal(product_id=int(row["product_id"]), score=float(row["score"])) for row in rows
         ]

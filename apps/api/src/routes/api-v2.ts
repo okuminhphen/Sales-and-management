@@ -20,6 +20,7 @@ import { createOrderV2Router } from "./order-v2.js";
 import { createPaymentV2Router } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
 import { env } from "../config/env.js";
+import { createLegacyStoreScope } from "../modules/stores/persistence/legacy-store.js";
 import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
 import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
 
@@ -53,8 +54,9 @@ export const createApiV2Router = (dependencies: {
     router.use(createBehaviorV2Router({ persistence, audit }));
     router.use(createNotificationV2Router({ persistence }));
     router.use(createConversationV2Router({ persistence }));
-    router.use(createChatbotRouter());
-    router.use(createRecommendationProxyRouter({ auth: createV2AuthMiddleware({
+    const store = createLegacyStoreScope(persistence);
+    router.use(createChatbotRouter({ store }));
+    router.use(createRecommendationProxyRouter({ store, auth: createV2AuthMiddleware({
         accessContexts: new SequelizeV2AccessContextRepository(persistence),
     }) }));
     router.use(createAddressRouter());

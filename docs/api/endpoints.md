@@ -7,8 +7,9 @@ rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [convent
 - **Đăng nhập**: cần cookie hợp lệ; permission cụ thể được kiểm trong service, xem spec tương ứng
   và [vai trò](../product/roles-and-permissions.md).
 
-AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat`, `GET /recommend/{product_id}`,
-`GET /recommend-product-for-user?userId=&num=`; OpenAPI tại `http://localhost:8000/docs`.
+AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`, `GET /recommend/{product_id}?storeId=`,
+`GET /recommend-product-for-user?storeId=&userId=&num=`. Thiếu `storeId` trả 422, xem
+[hợp đồng](../../specs/005-store-scope-ai/contracts/ai-internal-http.md). OpenAPI tại `http://localhost:8000/docs`.
 
 ## API Node
 

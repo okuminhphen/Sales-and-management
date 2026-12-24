@@ -8,6 +8,12 @@ from app.core.config import Settings
 from app.infrastructure.postgres_repository import PostgresProductRepository
 
 
+async def happyshop_id(repository: PostgresProductRepository) -> int:
+    async with repository._engine.connect() as connection:
+        found = await connection.execute(text("SELECT id FROM stores WHERE slug = 'happyshop'"))
+        return int(found.scalar_one())
+
+
 @pytest.mark.asyncio
 async def test_v2_catalog_repository_reads_only_active_products_with_an_active_variant() -> None:
     if os.getenv("RUN_DATABASE_V2_TESTS") != "true":
@@ -114,10 +120,13 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                     },
                 )
 
-        products = await repository.list_products()
-        sellable = await repository.find_product_by_id(sellable_id)
-        inactive_product = await repository.find_product_by_id(inactive_product_id)
-        inactive_variant = await repository.find_product_by_id(inactive_variant_product_id)
+        store_id = await happyshop_id(repository)
+        products = await repository.list_products(store_id)
+        sellable = await repository.find_product_by_id(store_id, sellable_id)
+        inactive_product = await repository.find_product_by_id(store_id, inactive_product_id)
+        inactive_variant = await repository.find_product_by_id(
+            store_id, inactive_variant_product_id
+        )
 
         found = [product for product in products if product.id in {
             sellable_id,
@@ -246,7 +255,9 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
                 {"customer_id": customer_id, "product_id": product_id},
             )
 
-        signals = await repository.get_user_signals(account_id)
+        signals = await repository.get_user_signals(
+            await happyshop_id(repository), account_id
+        )
 
         assert [(signal.product_id, signal.score) for signal in signals] == [(product_id, 7.0)]
     finally:

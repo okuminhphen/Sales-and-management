@@ -1,5 +1,6 @@
 import asyncio
 
+from app.application.catalog_index import CatalogIndexer
 from app.core.config import get_settings
 from app.infrastructure.gemini_embeddings import GeminiEmbeddingModel
 from app.infrastructure.postgres_repository import PostgresProductRepository
@@ -24,11 +25,7 @@ async def run() -> int:
     )
     try:
         await store.ensure_collection()
-        products = await repository.list_products()
-        for product in products:
-            document = " ".join((product.name, product.category_name, product.description)).strip()
-            await store.upsert(product, await embeddings.embed_document(document))
-        return len(products)
+        return await CatalogIndexer(repository, embeddings, store).sync()
     finally:
         await repository.close()
         await store.close()

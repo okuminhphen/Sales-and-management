@@ -3,6 +3,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[impo
 from sklearn.metrics.pairwise import cosine_similarity  # type: ignore[import-untyped]
 
 from app.application.ports import EmbeddingModel, ProductRepository, ProductVectorStore
+from app.application.product_mapper import to_search_document
 from app.domain.models import Product
 
 
@@ -17,13 +18,17 @@ class RecommendationService:
         self._embeddings = embeddings
         self._vector_store = vector_store
 
-    async def similar_products(self, product_id: int, limit: int = 10) -> list[Product]:
-        products = await self._repository.list_products()
+    async def similar_products(
+        self, store_id: int, product_id: int, limit: int = 10
+    ) -> list[Product]:
+        products = await self._repository.list_products(store_id)
         product_by_id = {product.id: product for product in products}
         selected = product_by_id.get(product_id)
         if selected is None:
             raise LookupError(f"Product {product_id} was not found")
-        semantic_ids = await self._semantic_ids(self._document(selected), limit + 1, document=True)
+        semantic_ids = await self._semantic_ids(
+            store_id, to_search_document(selected), limit + 1, document=True
+        )
         semantic = [
             product_by_id[item_id]
             for item_id in semantic_ids
@@ -32,25 +37,27 @@ class RecommendationService:
         fallback = await anyio.to_thread.run_sync(self._rank_similar, products, product_id, limit)
         return self._merge(semantic, fallback, limit)
 
-    async def products_for_user(self, account_id: int, limit: int = 10) -> list[Product]:
-        products = await self._repository.list_products()
-        signals = await self._repository.get_user_signals(account_id)
+    async def products_for_user(
+        self, store_id: int, account_id: int, limit: int = 10
+    ) -> list[Product]:
+        products = await self._repository.list_products(store_id)
+        signals = await self._repository.get_user_signals(store_id, account_id)
         weights = {signal.product_id: signal.score for signal in signals}
         return await anyio.to_thread.run_sync(self._rank_for_user, products, weights, limit)
 
-    async def products_for_query(self, query: str, limit: int = 20) -> list[Product]:
-        products = await self._repository.list_products()
+    async def products_for_query(
+        self, store_id: int, query: str, limit: int = 20
+    ) -> list[Product]:
+        products = await self._repository.list_products(store_id)
         product_by_id = {product.id: product for product in products}
-        semantic_ids = await self._semantic_ids(query, limit)
+        semantic_ids = await self._semantic_ids(store_id, query, limit)
         semantic = [product_by_id[item_id] for item_id in semantic_ids if item_id in product_by_id]
         fallback = await anyio.to_thread.run_sync(self._rank_query, products, query, limit)
         return self._merge(semantic, fallback, limit)
 
-    @staticmethod
-    def _document(product: Product) -> str:
-        return " ".join((product.name, product.category_name, product.description)).strip()
-
-    async def _semantic_ids(self, text: str, limit: int, document: bool = False) -> list[int]:
+    async def _semantic_ids(
+        self, store_id: int, text: str, limit: int, document: bool = False
+    ) -> list[int]:
         if self._embeddings is None or self._vector_store is None:
             return []
         try:
@@ -59,7 +66,7 @@ class RecommendationService:
                 if document
                 else self._embeddings.embed_query(text)
             )
-            return await self._vector_store.search(vector, limit)
+            return await self._vector_store.search(store_id, vector, limit)
         except Exception:
             # Search remains available through TF-IDF if the optional read model is unavailable.
             return []
@@ -78,11 +85,7 @@ class RecommendationService:
 
     @staticmethod
     def _documents(products: list[Product]) -> list[str]:
-        return [
-            " ".join((product.name, product.category_name, product.description)).strip()
-            or "unknown"
-            for product in products
-        ]
+        return [to_search_document(product) or "unknown" for product in products]
 
     @classmethod
     def _rank_similar(cls, products: list[Product], product_id: int, limit: int) -> list[Product]:
