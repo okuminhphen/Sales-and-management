@@ -71,9 +71,9 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Các giải pháp còn lại
 
-- [ ] **T16 ← 15** · Catalog và Web furniture. Đăng sofa không size, lọc 180 cm và xem điểm nhận. Thử C2.
-- [ ] **T17 ← 15** · Catalog và Web electronics. Hai cấu hình, đổi giá, bảng so sánh và bảo hành 0 tháng. Thử C3.
-- [ ] **T18 ← 16,17** · Catalog và Web general. Chọn hồ sơ theo danh mục và đổi bộ lọc. Kiểm C1–C7, F1 trên cả bốn giải pháp, gồm ảnh lỗi và hết hàng.
+- [x] **T16 ← 15** · Catalog và Web furniture. Đăng sofa không size, lọc 180 cm và xem điểm nhận. Thử C2. [spec 023](../../specs/023-four-solutions/spec.md).
+- [x] **T17 ← 15** · Catalog và Web electronics. Hai cấu hình, đổi giá, bảng so sánh và bảo hành 0 tháng. Thử C3. Cùng spec 023, [khối so sánh](../../apps/web/tests/unit/storefront/shopPage.test.tsx).
+- [x] **T18 ← 16,17** · Catalog và Web general. Chọn hồ sơ theo danh mục và đổi bộ lọc. Kiểm C1–C7, F1 trên cả bốn giải pháp, gồm ảnh lỗi và hết hàng. Cùng spec 023, [C1–C7](../../apps/api/tests/integration/storeProducts.test.ts), [F1](../../apps/api/tests/integration/storefrontPublish.test.ts).
 
 **Mốc 3** · Thêm ngành không thay code tính tiền.
 

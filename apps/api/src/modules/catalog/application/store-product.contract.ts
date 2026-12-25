@@ -3,7 +3,7 @@ import { plainParagraph, plainText } from "../../../shared/contracts/plain-text.
 import { serializeMoney } from "../../../shared/contracts/database-scalars.js";
 import { invalidInput, problemDetails, type ProblemDetail } from "../../../shared/http/data-endpoint.js";
 import { entityId } from "../../stores/application/studio.contract.js";
-import { filtersOf, productProfiles, solutionProfiles,
+import { filtersOf, kindCodes, productProfiles, solutionProfiles,
     type Field, type Fields, type ProductProfile, type Solution } from "./product-profiles.js";
 import { MAX_VARIANTS, productSchema, type ProductSpec } from "./product-spec.js";
 
@@ -68,6 +68,7 @@ const shopListQuery = z.object({
     id: z.preprocess((value) => typeof value === "string" ? [value] : value, z.array(entityId).min(1).max(12).optional()),
     categoryId: entityId.optional(),
     branchId: entityId.optional(),
+    productKind: z.enum(kindCodes).optional(),
     minPrice: money.optional(),
     maxPrice: money.optional(),
     inStock: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),

@@ -10,7 +10,7 @@ export type StorefrontBlock =
     | { source: "newest" | "available"; limit: number }
     | { source: "category"; categoryId: string; limit: number }
     | { source: "picked"; productIds: string[] }))
-  | { type: "finder"; title: string; field: string }
+  | { type: "finder"; title: string; field: string; categoryId?: string }
   | { type: "compare"; title: string; productKind: string }
   | { type: "story"; title: string; text: string; imageAssetId?: string }
   | { type: "pickup"; title: string };

@@ -75,6 +75,12 @@ describe("product kinds", () => {
         expect(comparableKinds("general")).toEqual(comparableKinds("electronics"));
         expect(comparableKinds("fashion")).toEqual([]);
     });
+
+    it("says which goods the customer has to move, for every kind of furniture and nothing else", () => {
+        for (const [profile, kindsOf] of Object.entries(productProfiles)) {
+            for (const kind of Object.values(kindsOf)) expect(kind.selfTransport ?? false).toBe(profile === "furniture");
+        }
+    });
 });
 
 describe("shared product samples", () => {

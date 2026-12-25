@@ -21,6 +21,8 @@ export type Kind = Readonly<{
     needsAxis?: boolean;
     /** Two products of this kind can be put side by side. */
     comparable?: boolean;
+    /** Too big to carry home, so the customer arranges a vehicle. Shown before the order button. */
+    selfTransport?: boolean;
 }>;
 
 const text = (label: string, max: number, filter?: Filter): Field => ({ type: "text", label, max, filter });
@@ -71,7 +73,7 @@ const computing = (label: string): Kind => ({
 });
 const furniture = (label: string): Kind => ({
     label, required: { room, material: furnishing, widthCm, depthCm, heightCm },
-    optional: { assemblyNote: text("Lưu ý lắp ráp", 300) }, axes: { finish, color },
+    optional: { assemblyNote: text("Lưu ý lắp ráp", 300) }, axes: { finish, color }, selfTransport: true,
 });
 
 const profiles = ["fashion", "electronics", "furniture", "general"] as const;
@@ -128,6 +130,9 @@ export const filtersOf = (allowed: readonly ProductProfile[]): ReadonlyMap<strin
     }));
 
 export const filterFields = (solution: Solution): string[] => [...filtersOf(solutionProfiles[solution]).keys()];
+
+/** Every kind there is, for reading one from an address. */
+export const kindCodes: readonly string[] = [...kindsByCode.keys()];
 
 export const comparableKinds = (solution: Solution): string[] =>
     kindsOf(solutionProfiles[solution]).flatMap(([code, kind]) => kind.comparable ? [code] : []);

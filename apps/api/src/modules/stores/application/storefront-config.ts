@@ -52,7 +52,9 @@ const oncePerPage = new Set(["hero", "search", "compare", "pickup"]);
 function configFor(solution: Solution) {
     const field = z.enum(filterFields(solution));
     const kinds = comparableKinds(solution);
-    const finder = z.strictObject({ type: z.literal("finder"), title, field });
+    // The list of a general shop has no fields until a group is chosen, so its finder names the group.
+    const group = (solution === "general" ? v2EntityId : v2EntityId.optional()) as z.ZodOptional<typeof v2EntityId>;
+    const finder = z.strictObject({ type: z.literal("finder"), title, field, categoryId: group });
     const compare = z.strictObject({ type: z.literal("compare"), title, productKind: z.enum(kinds) });
     const block = z.discriminatedUnion("type", [
         hero, search, categories, products, finder, story, pickup, ...(kinds.length > 0 ? [compare] : []),

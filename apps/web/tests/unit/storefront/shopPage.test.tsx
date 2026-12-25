@@ -3,13 +3,15 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BlockPage from "../../../src/components/storefront/blocks/BlockPage";
 import { getActiveBannerService } from "../../../src/services/bannerService";
+import { getPickupBranches } from "../../../src/services/branchService";
 import { getProductCategories } from "../../../src/services/productService";
-import { shopProducts, type ShopFilters } from "../../../src/services/shopProductService";
+import { shopProducts, type ShopFilters, type ShopProduct } from "../../../src/services/shopProductService";
 import type { StorefrontBlock, StorefrontPage } from "../../../src/services/storefrontPage";
 
 vi.mock("../../../src/services/shopProductService", async (original) => ({ ...await original<object>(),
   shopProducts: { list: vi.fn(), filters: vi.fn(), read: vi.fn() } }));
 vi.mock("../../../src/services/productService", () => ({ getProductCategories: vi.fn() }));
+vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: vi.fn() }));
 vi.mock("../../../src/services/bannerService", () => ({ getActiveBannerService: vi.fn() }));
 
 const row = (id: string, name: string) => ({ id, name, slug: name, productKind: null, categoryId: "1", image: { url: `/${id}.jpg` },
@@ -159,5 +161,87 @@ describe("the home page of a shop", () => {
     await waitFor(() => expect(shopProducts.filters).toHaveBeenCalled());
     await act(async () => undefined);
     expect(screen.queryByRole("heading", { name: "Theo hãng" })).toBeNull();
+  });
+
+  it("finds inside the group a general shop chose", async () => {
+    show({ type: "finder", title: "Chọn cỡ áo", field: "size", categoryId: "4" });
+    fireEvent.click(await screen.findByRole("link", { name: "Cỡ M" }));
+    expect(shopProducts.filters).toHaveBeenCalledWith("4", expect.anything());
+    expect(address()).toBe("/products?category=4&size=m");
+  });
+
+  it("shows where goods can be collected, and nothing when there is no such place", async () => {
+    const places = vi.mocked(getPickupBranches);
+    places.mockResolvedValue([{ id: "1", name: "Nếp Quận 1", address: "12 Lê Lợi", type: "branch" }, { id: "2", name: "Nếp Thủ Đức", address: "", type: "branch" }]);
+    const view = show({ type: "pickup", title: "Ghé nhận hàng" });
+    const items = await screen.findAllByRole("listitem");
+    expect(items.map(({ textContent }) => textContent)).toEqual(["Nếp Quận 112 Lê Lợi", "Nếp Thủ Đức"]);
+    view.unmount();
+
+    places.mockResolvedValue([]);
+    show({ type: "pickup", title: "Ghé nhận hàng" });
+    await waitFor(() => expect(places).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(screen.queryByRole("heading", { name: "Ghé nhận hàng" })).toBeNull();
+  });
+});
+
+describe("comparing two products", () => {
+  const spec = (code: string, label: string, value: string) => ({ code, label, value });
+  const phone = (id: string, name: string, change: Partial<ShopProduct>): ShopProduct => ({ id, name, slug: name, description: null,
+    category: { id: "1", name: "Điện thoại", slug: "dt" }, kind: { code: "phone", label: "Điện thoại", comparable: true, selfTransport: false },
+    minPrice: "9000000.0000", maxPrice: "9000000.0000", images: [], specs: [], sizeGuide: null, options: [],
+    variants: [{ id: `${id}1`, choices: {}, price: "9000000.0000", inStock: true }], ...change });
+  const phones: Record<string, ShopProduct> = {
+    "5": phone("5", "Nova A", { specs: [spec("brand", "Thương hiệu", "Nova"), spec("warrantyMonths", "Bảo hành", "0 tháng")], maxPrice: "10500000.0000",
+      options: [{ code: "storageGb", label: "Dung lượng", values: [{ code: "128", label: "128 GB" }, { code: "256", label: "256 GB" }] }] }),
+    "6": phone("6", "Nova B", { specs: [spec("brand", "Thương hiệu", "Nova"), spec("ramGb", "RAM", "8 GB")], variants: [{ id: "61", choices: {}, price: "9000000.0000", inStock: false }] }),
+    "7": phone("7", "Nova C", { specs: [spec("ramGb", "RAM", "12 GB")] }),
+  };
+  const block: StorefrontBlock = { type: "compare", title: "Đặt hai máy cạnh nhau", productKind: "phone" };
+  const line = (name: string) => within(screen.getByRole("row", { name: new RegExp(`^${name}`) })).getAllByRole("cell").map(({ textContent }) => textContent);
+  beforeEach(() => {
+    vi.mocked(shopProducts.list).mockResolvedValue(found(...Object.values(phones).map(({ id, name }) => row(id, name))));
+    vi.mocked(shopProducts.read).mockImplementation(async (id) => phones[id]);
+  });
+
+  it("puts everything known about both side by side, and says what nobody declared", async () => {
+    show(block);
+    const table = await screen.findByRole("table", { name: "Đặt hai máy cạnh nhau" });
+    await waitFor(() => expect(line("Giá")).toEqual(["Từ 9.000.000 ₫", "9.000.000 ₫"]));
+    expect(shopProducts.list).toHaveBeenCalledWith({ productKind: "phone", sort: "name_asc", limit: 100 }, expect.anything());
+    expect(within(table).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Nova A", "/product/5"], ["Nova B", "/product/6"]]);
+    expect(line("Tình trạng")).toEqual(["Còn hàng", "Hết hàng"]);
+    expect(line("Dung lượng")).toEqual(["128 GB, 256 GB", "Chưa công bố"]);
+    // A warranty of 0 months is something the shop said. Silence is not.
+    expect(line("Bảo hành")).toEqual(["0 tháng", "Chưa công bố"]);
+    expect(line("RAM")).toEqual(["Chưa công bố", "8 GB"]);
+  });
+
+  it("changes one side and never puts a product next to itself", async () => {
+    show(block);
+    const second = await screen.findByRole("combobox", { name: "Sản phẩm thứ hai" });
+    expect(within(second).getAllByRole("option").map(({ textContent }) => textContent)).toEqual(["Nova B", "Nova C"]);
+    fireEvent.change(second, { target: { value: "7" } });
+    await waitFor(() => expect(line("RAM")).toEqual(["Chưa công bố", "12 GB"]));
+    expect(within(screen.getByRole("combobox", { name: "Sản phẩm thứ nhất" })).getAllByRole("option").map(({ textContent }) => textContent)).toEqual(["Nova A", "Nova B"]);
+  });
+
+  it("keeps the other side when one product cannot be read", async () => {
+    vi.mocked(shopProducts.read).mockImplementation(async (id) => { if (id === "6") throw new Error("gone"); return phones[id]; });
+    show(block);
+    const again = await screen.findByRole("button", { name: "Tải lại: Nova B" });
+    expect(line("Thương hiệu")).toEqual(["Nova", "–"]);
+    vi.mocked(shopProducts.read).mockImplementation(async (id) => phones[id]);
+    fireEvent.click(again);
+    await waitFor(() => expect(line("Thương hiệu")).toEqual(["Nova", "Nova"]));
+  });
+
+  it("is left out until there are two products of that kind", async () => {
+    vi.mocked(shopProducts.list).mockResolvedValue(found(row("5", "Nova A")));
+    show(block);
+    await waitFor(() => expect(shopProducts.list).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByRole("heading", { name: block.title })).toBeNull();
   });
 });

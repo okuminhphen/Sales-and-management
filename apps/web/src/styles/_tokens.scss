@@ -53,6 +53,9 @@
   --hs-font-weight-semibold: 600;
   --hs-font-weight-bold: 700;
 
+  /* The height of whatever stays at the top while scrolling. Zero, because the header scrolls away. */
+  --hs-sticky-top: 0px;
+
   --hs-space-1: 0.25rem;
   --hs-space-2: 0.5rem;
   --hs-space-3: 0.75rem;

@@ -1,6 +1,6 @@
 # Spec · Danh mục, thuộc tính và biến thể theo ngành
 
-Cập nhật 2026-12-25 · Dữ liệu và API đã làm, form và trang khách chưa làm · PL-03, PL-15 · Module `industry-catalog` · [Bốn giải pháp](../templates.md)
+Cập nhật 2026-12-25 · Đã làm dữ liệu, API, form và trang khách. C1 tới C7 có test · PL-03, PL-15 · Module `industry-catalog` · [Bốn giải pháp](../templates.md)
 
 ## Mục tiêu
 

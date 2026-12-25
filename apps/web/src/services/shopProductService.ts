@@ -16,7 +16,7 @@ export type ShopSku = { id: string; choices: Record<string, string>; price: stri
 export type ShopOption = Labelled & { values: Labelled[] };
 export type ShopProduct = {
   id: string; name: string; slug: string; description: string | null; category: { id: string; name: string; slug: string };
-  kind: (Labelled & { comparable: boolean }) | null; minPrice: string; maxPrice: string; images: { url: string }[];
+  kind: (Labelled & { comparable: boolean; selfTransport: boolean }) | null; minPrice: string; maxPrice: string; images: { url: string }[];
   specs: (Labelled & { value: string })[]; sizeGuide: Record<string, string | number>[] | null;
   options: ShopOption[]; variants: ShopSku[];
 };
@@ -32,8 +32,8 @@ export const shopProducts = {
   async list(params: URLSearchParams | Record<string, string | number>, signal?: AbortSignal, shop = "") {
     return read(await axios.get<{ data?: ShopProductPage }>(`${shop}/products`, { params, signal }));
   },
-  async filters(categoryId: string, signal?: AbortSignal) {
-    return read(await axios.get<{ data?: ShopFilters }>("/catalog/filters", { params: categoryId ? { categoryId } : {}, signal }));
+  async filters(categoryId: string, signal?: AbortSignal, shop = "") {
+    return read(await axios.get<{ data?: ShopFilters }>(`${shop}/catalog/filters`, { params: categoryId ? { categoryId } : {}, signal }));
   },
   async read(id: string, signal?: AbortSignal) {
     return read(await axios.get<{ data?: ShopProduct }>(`/products/${encodeURIComponent(id)}`, { signal }));

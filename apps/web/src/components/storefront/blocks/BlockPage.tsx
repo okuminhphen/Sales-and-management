@@ -1,8 +1,10 @@
 import type { ComponentType } from "react";
 import type { BlockOf, CardLayout, StorefrontBlock, StorefrontPage } from "../../../services/storefrontPage";
 import CategoriesBlock from "./CategoriesBlock";
+import CompareBlock from "./CompareBlock";
 import FinderBlock from "./FinderBlock";
 import HeroBlock from "./HeroBlock";
+import PickupBlock from "./PickupBlock";
 import ProductsBlock from "./ProductsBlock";
 import SearchBlock from "./SearchBlock";
 import StoryBlock from "./StoryBlock";
@@ -11,7 +13,8 @@ import "./blocks.scss";
 type BlockProps<T extends StorefrontBlock["type"]> = { block: BlockOf<T>; shopName: string; layout: CardLayout };
 /** The only place that knows how a block looks. A type missing here is left out, so a new one never breaks an open tab. */
 const blocks: { [T in StorefrontBlock["type"]]?: ComponentType<BlockProps<T>> } = {
-  hero: HeroBlock, search: SearchBlock, categories: CategoriesBlock, products: ProductsBlock, finder: FinderBlock, story: StoryBlock,
+  hero: HeroBlock, search: SearchBlock, categories: CategoriesBlock, products: ProductsBlock, finder: FinderBlock,
+  compare: CompareBlock, story: StoryBlock, pickup: PickupBlock,
 };
 
 /** The home page as its shop arranged it. */

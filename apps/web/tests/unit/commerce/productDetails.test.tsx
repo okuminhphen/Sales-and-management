@@ -4,6 +4,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ProductDetails from "../../../src/components/ProductDetails/ProductDetails";
+import { getPickupBranches } from "../../../src/services/branchService";
 import { getProductAvailability } from "../../../src/services/productService";
 import { shopProducts, type ShopProduct } from "../../../src/services/shopProductService";
 import { addToCartAsync } from "../../../src/store/slices/cartSlice";
@@ -28,6 +29,8 @@ vi.mock("../../../src/services/productService", () => ({
 vi.mock("../../../src/services/shopProductService", async (original) => ({
   ...await original<typeof import("../../../src/services/shopProductService")>(), shopProducts: { read: vi.fn() },
 }));
+
+vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: vi.fn() }));
 
 vi.mock("../../../src/services/reviewService", () => ({
   addReview: vi.fn(),
@@ -179,7 +182,7 @@ describe("ProductDetails", () => {
   const open = () => render(<MemoryRouter initialEntries={["/product/7"]}><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
   const add = () => screen.getByRole("button", { name: /Thêm vào giỏ hàng/ });
   const twoOptions: Partial<ShopProduct> = {
-    minPrice: "490000.0000", maxPrice: "520000.0000", kind: { code: "apparel", label: "Quần áo", comparable: true },
+    minPrice: "490000.0000", maxPrice: "520000.0000", kind: { code: "apparel", label: "Quần áo", comparable: true, selfTransport: false },
     options: [{ code: "size", label: "Cỡ", values: ["m", "l", "xl"].map((code) => ({ code, label: code.toUpperCase() })) },
       { code: "color", label: "Màu", values: [{ code: "kem", label: "Kem" }, { code: "đen", label: "Đen" }] }],
     variants: [
@@ -223,6 +226,29 @@ describe("ProductDetails", () => {
     expect(screen.getByRole("row", { name: "M 98,5 –" })).toBeInTheDocument();
     fireEvent.click(add());
     expect(addToCartAsync).toHaveBeenCalledWith(expect.objectContaining({ productVariantId: "21", choices: [] }));
+  });
+  it("tells the buyer of furniture its size, where it is collected and who moves it, before the order button", async () => {
+    vi.mocked(getPickupBranches).mockRejectedValueOnce(new Error("down")).mockResolvedValue([{ id: "1", name: "Nếp Quận 1", address: "12 Lê Lợi", type: "branch" }]);
+    const measure = (code: string, label: string, value: string) => ({ code, label, value });
+    serve({ options: [], variants: [{ id: "21", choices: {}, price: "129000.0000", inStock: true }],
+      kind: { code: "sofa", label: "Sofa", comparable: false, selfTransport: true },
+      specs: [measure("room", "Phòng", "Phòng khách"), measure("widthCm", "Rộng", "180,5 cm"), measure("depthCm", "Sâu", "90 cm"), measure("heightCm", "Cao", "75 cm")] });
+    open();
+    expect((await screen.findByText("Kích thước")).closest("div")).toHaveTextContent("Kích thước180,5 × 90 × 75 cm (rộng × sâu × cao)");
+    expect(screen.queryByText("Rộng")).toBeNull();
+    const note = screen.getByRole("region", { name: "Nhận hàng" });
+    expect(note).toHaveTextContent("Bạn tự bố trí vận chuyển");
+    fireEvent.click(await screen.findByRole("button", { name: "Tải lại điểm nhận" }));
+    expect(await screen.findByText("Nếp Quận 1")).toBeVisible();
+    expect(note.compareDocumentPosition(add()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("says nothing about transport for goods that can be carried", async () => {
+    vi.mocked(getPickupBranches).mockClear();
+    serve({ kind: { code: "bag", label: "Túi xách", comparable: false, selfTransport: false }, specs: [{ code: "widthCm", label: "Rộng", value: "30 cm" }] });
+    open();
+    expect(await screen.findByText("Rộng")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Nhận hàng" })).toBeNull();
+    expect(getPickupBranches).not.toHaveBeenCalled();
   });
   it("says that a product is gone, and offers a retry only when a retry can help", async () => {
     vi.mocked(shopProducts.read).mockRejectedValueOnce(new AxiosError("gone", "ERR", undefined, null, { status: 404, data: { error: { code: "PRODUCT_NOT_FOUND" } } } as never));
