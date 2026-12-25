@@ -15,8 +15,9 @@ const socket = vi.hoisted(() => {
 vi.mock("socket.io-client", () => ({ io: socket.io }));
 import App from "../../../src/App";
 import sharedApi, { adminApi, customerApi } from "../../../src/middlewares/axiosConfig";
-import { createNewProduct } from "../../../src/services/productService";
+import { storeProducts } from "../../../src/services/storeProductService";
 import store from "../../../src/store/store";
+import { unsavedForm } from "../../../src/utils/unsavedForm";
 import { logoutAdmin } from "../../../src/store/slices/adminSlice";
 
 // The pages load on demand, and the first load of each one is slow while other test files run beside this one.
@@ -28,7 +29,6 @@ let role = "STORE_OWNER";
 let scope: object = { type: "store", storeId: "7" };
 let profile: () => { status?: number; data: unknown };
 let refuseAll = false;
-let created: object | null = null;
 
 const adapter: AxiosAdapter = async (config) => {
   const url = `${config.baseURL}${config.url}`;
@@ -42,7 +42,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (url === `${base}/admin/login`) {
     return reply({ EC: 0, EM: "ok", DT: { token: "may-admin", accountId: "9", adminId: "9", employeeId: null, role, roleGrants: [{ roleCode: role, scope }] } });
   }
-  if (url === `${base}/product/create` && created) return reply({ EC: 0, DT: created });
+  if (url === `${base}/catalog/products`) return reply({ data: config.method === "post" ? { id: "80" } : { page: 1, limit: 20, totalItems: 0, items: [] } });
   if (url === base) { const { status, data } = profile(); return reply(data, status); }
   return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
 };
@@ -62,7 +62,7 @@ const mine = () => Object.keys(sessionStorage).filter((key) => key.startsWith("s
 describe("the back office of another shop", () => {
   const before = happyshop();
   beforeEach(() => {
-    sent.length = 0; role = "STORE_OWNER"; scope = { type: "store", storeId: "7" }; refuseAll = false; created = null; document.title = "HappyShop";
+    sent.length = 0; role = "STORE_OWNER"; scope = { type: "store", storeId: "7" }; refuseAll = false; document.title = "HappyShop";
     profile = () => ({ data: { data: { storeId: "7", slug: "may-wear", name: "Mây", open: false } } });
     for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = adapter;
   });
@@ -106,19 +106,17 @@ describe("the back office of another shop", () => {
     expect(sent.length).toBeGreaterThan(9);
   }, 60_000);
 
-  it("creates a product here while one of happyshop is still unresolved", async () => {
-    const unresolved = JSON.stringify({ productId: "73" });
-    sessionStorage.setItem("catalog-create-recovery", unresolved);
+  it("saves a product to this shop and keeps unsaved text apart from happyshop", async () => {
     visit("/admin/login"); await signIn();
     await screen.findByRole("heading", { level: 1, name: "Tổng quan" });
-    created = { id: "80" };
-    const draft = new FormData();
-    for (const [key, value] of [["name", "Ghế mây"], ["price", "900000.0000"], ["categoryId", "8"], ["sizes", "[]"]]) draft.set(key, value);
-    await createNewProduct(draft);
-    expect(sent.filter(({ url }) => url === `${base}/product/create`)).toEqual([{ url: `${base}/product/create`, authorization: "Bearer may-admin" }]);
-    expect(sessionStorage.getItem("catalog-create-recovery")).toBe(unresolved);
-    expect(mine()).toEqual(["store:7:adminInfo", "store:7:adminToken"]);
-    sessionStorage.removeItem("catalog-create-recovery");
+    const product = { name: "Ghế mây", description: null, categoryId: "8", status: "draft", productKind: "chair", attributes: {}, options: [], variants: [] } as const;
+    expect(await storeProducts.save({ ...product, options: [], variants: [] })).toEqual({ id: "80" });
+    expect(sent.at(-1)).toEqual({ url: `${base}/catalog/products`, authorization: "Bearer may-admin" });
+    const kept = unsavedForm<{ name: string }>("product:new", "9", ({ name }) => typeof name === "string");
+    kept.save({ name: "Ghế mây" });
+    expect(mine()).toContain("store:7:unsaved:9:product:new");
+    expect(unsavedForm("product:new", "10", () => true).read()).toBeNull();
+    kept.clear();
   });
 
   it("links to the storefront only when customers can visit it", async () => {
