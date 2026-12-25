@@ -53,7 +53,7 @@ P0 là điều kiện mở thử nghiệm cho cả bốn giải pháp. P1 và P2
 | PL-14 | P0 | Landing page tĩnh và bản minh họa hoạt động ngay cả khi web bán hàng, API, AI hoặc DB ngừng phục vụ. | [Kiến trúc triển khai](../../apps/landing/README.md) |
 | PL-15 | P0 | Một shop tổng hợp bán nhiều nhóm hàng. Dữ liệu thuộc tính, bộ lọc, lựa chọn biến thể đổi theo nhóm. Người mua dùng một giỏ và cùng giao dịch nếu chung điểm nhận. | [Danh mục](specs/industry-catalog.md) |
 
-**Giới hạn thử nghiệm.** Tiếng Việt, VND. Giữ toàn bộ nghiệp vụ online đang hoạt động trong repo, gồm checkout nhận tại cửa hàng và VNPay. Dùng cấu hình thanh toán đã xác minh riêng cho từng shop, không dùng mặc định thông tin shop cũ. GHN/COD hiện chưa có checkout trọn vòng, đề xuất hoàn thiện ở PL-10. Chưa đưa giỏ chung nhiều chủ shop, chia tiền, POS, mã tùy chỉnh hay AI tự chạy chiến dịch vào phạm vi này.
+**Giới hạn thử nghiệm.** Tiếng Việt, VND. Chỉ bán hàng mới, thuộc [18 loại đã chốt](specs/industry-catalog.md). Giữ toàn bộ nghiệp vụ online đang hoạt động trong repo, gồm checkout nhận tại cửa hàng và VNPay. Dùng cấu hình thanh toán đã xác minh riêng cho từng shop, không dùng mặc định thông tin shop cũ. GHN/COD hiện chưa có checkout trọn vòng, đề xuất hoàn thiện ở PL-10. Chưa đưa giỏ chung nhiều chủ shop, chia tiền, POS, mã tùy chỉnh hay AI tự chạy chiến dịch vào phạm vi này.
 
 ## 4. Mục tiêu đo lường đề xuất
 

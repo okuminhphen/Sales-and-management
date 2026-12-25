@@ -37,7 +37,7 @@ Bản vừa nhận chỉ mình bạn thấy. Thêm điểm nhận, sản phẩm 
 | Mã | Thiết kế hiện tại | Điểm cần lưu ý |
 | --- | --- | --- |
 | D1 | Nền tảng cho nhiều shop độc lập. Một tài khoản có thể tạo, quản lý và sở hữu nhiều shop. Mỗi shop có URL và nhiều chi nhánh. | Sàn tìm kiếm chung, giỏ nhiều người bán và chia tiền sẽ cần thêm thiết kế riêng. |
-| D2 | Bốn giải pháp gồm thời trang & phụ kiện, điện tử, nội thất và tổng hợp. Mỗi giải pháp có ba cách bố trí. | Shop tổng hợp dùng hồ sơ thuộc tính theo danh mục, có chung quyền, kho và checkout trong shop. |
+| D2 | Bốn giải pháp gồm thời trang & phụ kiện, điện tử, nội thất và tổng hợp. Mỗi giải pháp có ba cách bố trí. | Shop tổng hợp dùng hồ sơ thuộc tính theo danh mục, có chung quyền, kho và checkout trong shop. Bản đầu có [18 loại hàng](specs/industry-catalog.md), chỉ bán hàng mới. |
 | D3 | Web responsive trước. Điểm vào là `/s/{slug}`. Ứng dụng native, tên miền riêng và kết nối sàn ở giai đoạn sau. | Nếu “đa nền tảng” bắt buộc có kênh ngoài ngay, chọn một kênh thí điểm và đưa đồng bộ kho lên trước đợt mở bán. |
 | D4 | Mọi shop kế thừa bộ tính năng bán online của repo, gồm cả VNPay với cấu hình riêng đã xác minh. | [Ma trận kế thừa](specs/online-retail.md) phân biệt tính năng đang hoạt động với giao hàng GHN/COD còn dang dở. |
 | D5 | Giữ dữ liệu cũ cho một shop `happyshop` sau khi xác minh chủ sở hữu và đối soát. | Nếu dữ liệu thuộc nhiều đơn vị, cần bảng ánh xạ quyền sở hữu trước khi chuyển đổi. |

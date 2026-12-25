@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { plainText } from "../../../shared/contracts/plain-text.js";
 
 export const industryCode = z.enum(["fashion", "electronics", "furniture", "general"]);
 export const entityId = z.string().regex(/^[1-9]\d{0,18}$/).refine(
     (id) => /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n,
 );
 export const commandKey = z.string().regex(/^[A-Za-z0-9._:-]{1,120}$/);
-const caption = z.string().trim().min(2).max(100).regex(/^[^<>\p{Cc}]+$/u);
+const caption = plainText(2, 100);
 const reserved = new Set(["admin", "api", "platform", "support", "happyshop"]);
 export const createShop = z.strictObject({
     name: caption,

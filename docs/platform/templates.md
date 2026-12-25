@@ -52,7 +52,7 @@ Trên desktop, cột trái là hội thoại hoặc danh sách khối, bên ph�
 | Tên hiển thị trong phần giới thiệu, khẩu hiệu, giọng văn, màu trong bảng cho phép, cặp font, mật độ, tỉ lệ và cách cắt ảnh | Chủ sở hữu, địa chỉ web đã xác nhận, ngành, đăng nhập, script, điều hướng thanh toán |
 | Thứ tự và biến thể các khối hợp lệ, nút dẫn tới trang nội bộ, nhóm sản phẩm có thật, vị trí thông số và gợi ý | Giá, tồn, ưu đãi, điều kiện bảo hành, chứng nhận, phí giao, thông tin khách và trạng thái đơn |
 
-Trang chủ cho phép 1–8 khối nội dung. Header, footer và vùng giao dịch do hệ thống thêm. Danh sách luôn có lưới hàng, chi tiết luôn có tên, giá, chọn SKU, tồn, thông tin bắt buộc theo ngành và nút hành động. Không cho ẩn cảnh báo tự nhận. Khi khối tùy chọn hết sản phẩm thì ẩn khối, khi hết hàng toàn shop vẫn xem được danh mục với trạng thái hết hàng. Ảnh lỗi dùng ô giữ chỗ trung tính. Bộ lọc không ra kết quả có nút “Xóa bộ lọc”.
+Trang chủ cho phép 1–8 khối nội dung thuộc [tám loại đã chốt](../../specs/011-storefront-contract/contracts/storefront-config.md). Bản đầu có 4 bảng màu: hồng đất, xanh biển, kem, xanh lá. Header, footer và vùng giao dịch do hệ thống thêm. Danh sách luôn có lưới hàng, chi tiết luôn có tên, giá, chọn SKU, tồn, thông tin bắt buộc theo ngành và nút hành động. Không cho ẩn cảnh báo tự nhận. Khi khối tùy chọn hết sản phẩm thì ẩn khối, khi hết hàng toàn shop vẫn xem được danh mục với trạng thái hết hàng. Ảnh lỗi dùng ô giữ chỗ trung tính. Bộ lọc không ra kết quả có nút “Xóa bộ lọc”.
 
 ## 4. Cách đánh giá bản xem trước
 

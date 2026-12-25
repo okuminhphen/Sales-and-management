@@ -76,7 +76,7 @@ Base `/api/v1`. `B = /stores/:storeId/design-sessions`. Các lệnh tạo và l�
 | `POST B/:id/apply` | `candidateId, expectedVersion` | 201 với `draftRevisionId, version`. Cùng giao dịch đổi phiên thành `applied`. |
 | `POST B/:id/discard` | ID phiên | Hủy lượt còn chạy, đóng phiên, giữ nháp và bản live |
 
-Ví dụ **một** phương án đã được API kiểm và chuẩn hóa trong bộ ba, rút gọn phần hiển thị. Mọi định danh và đường dẫn do server cấp hoặc đối chiếu.
+Ví dụ **một** phương án đã được API kiểm và chuẩn hóa trong bộ ba, rút gọn phần hiển thị. Mọi định danh và đường dẫn do server cấp hoặc đối chiếu. `config` theo [hợp đồng phiên bản 2](../../../specs/011-storefront-contract/contracts/storefront-config.md).
 
 ```json
 {
@@ -86,16 +86,16 @@ Ví dụ **một** phương án đã được API kiểm và chuẩn hóa trong 
   "reason": "Ưu tiên bề ngang vì khách ở căn hộ nhỏ.",
   "tradeoff": "Cần đo chiều rộng từng món.",
   "config": {
-    "schemaVersion": 1,
-    "template": "furniture/rooms@1",
+    "schemaVersion": 2,
     "palette": "cream",
     "fontPair": "book",
     "home": [
-      { "type": "widthFinder", "title": "Nhà bạn còn bao nhiêu chỗ?" },
-      { "type": "productGrid", "source": "available" }
+      { "type": "hero", "style": "plain", "title": "Vừa vặn từng mét vuông" },
+      { "type": "finder", "title": "Nhà bạn còn bao nhiêu chỗ?", "field": "widthCm" },
+      { "type": "products", "title": "Có sẵn hôm nay", "source": "available", "limit": 8 }
     ],
     "listing": { "layout": "wide", "facets": ["widthCm", "room", "material"] },
-    "detail": { "layout": "dimensionsFirst" }
+    "detail": { "layout": "specsFirst" }
   }
 }
 ```

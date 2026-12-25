@@ -1,0 +1,112 @@
+{
+  "contractVersion": "2.0",
+  "note": "Blocks are placed alone in page.home and checked for the named solution. An invalid page replaces the patched fields of page, then drops the fields in remove. Every invalid case fails at exactly one place, given by at: relative to the block for invalidBlocks, to the page for invalidPages.",
+  "page": {
+    "schemaVersion": 2,
+    "palette": "cream",
+    "fontPair": "clean",
+    "home": [{ "type": "hero", "style": "plain", "title": "Một góc để trở về" }],
+    "listing": { "layout": "square", "facets": [] },
+    "detail": { "layout": "galleryFirst" }
+  },
+  "blocks": [
+    { "name": "large photo leading to a category", "solution": "fashion", "block": { "type": "hero", "style": "photo", "title": "Linen mỗi ngày", "text": "Bộ sưu tập cho ngày hè", "imageAssetId": "9007199254740993", "action": { "label": "Xem bộ sưu tập", "to": "category", "categoryId": "12" } } },
+    { "name": "photo of one product", "solution": "electronics", "block": { "type": "hero", "style": "photo", "title": "Volt One", "action": { "label": "Xem cấu hình", "to": "product", "productId": "501" } } },
+    { "name": "title only, leading to all products", "solution": "general", "block": { "type": "hero", "style": "plain", "title": "Đủ món cho một ngày", "action": { "label": "Xem hàng", "to": "products" } } },
+    { "name": "search box", "solution": "electronics", "block": { "type": "search", "title": "Tìm thiết bị" } },
+    { "name": "every category as tiles", "solution": "general", "block": { "type": "categories", "title": "Bạn cần gì hôm nay?", "style": "tiles" } },
+    { "name": "chosen categories as chips", "solution": "fashion", "block": { "type": "categories", "title": "Tủ đồ theo nhóm", "style": "chips", "categoryIds": ["12", "15"] } },
+    { "name": "newest products", "solution": "fashion", "block": { "type": "products", "title": "Hàng mới về", "source": "newest", "limit": 8 } },
+    { "name": "products in stock", "solution": "furniture", "block": { "type": "products", "title": "Có sẵn hôm nay", "source": "available", "limit": 12 } },
+    { "name": "products of one category", "solution": "general", "block": { "type": "products", "title": "Giày dép", "source": "category", "categoryId": "12", "limit": 4 } },
+    { "name": "hand-picked products", "solution": "electronics", "block": { "type": "products", "title": "Thiết bị tiêu điểm", "source": "picked", "productIds": ["501", "502"] } },
+    { "name": "find by width", "solution": "furniture", "block": { "type": "finder", "title": "Nhà bạn còn bao nhiêu chỗ?", "field": "widthCm" } },
+    { "name": "find by size", "solution": "fashion", "block": { "type": "finder", "title": "Tìm món vừa với bạn", "field": "size" } },
+    { "name": "find by weight in a general store", "solution": "general", "block": { "type": "finder", "title": "Chọn khối lượng", "field": "weightG" } },
+    { "name": "compare two phones", "solution": "electronics", "block": { "type": "compare", "title": "So sánh hai máy", "productKind": "phone" } },
+    { "name": "compare watches in a general store", "solution": "general", "block": { "type": "compare", "title": "So sánh đồng hồ", "productKind": "watch" } },
+    { "name": "story in two paragraphs", "solution": "furniture", "block": { "type": "story", "title": "Xưởng nhỏ của Nếp", "text": "Nếp làm từng món theo đơn.\n\nMời bạn ghé xem gỗ trước khi chọn.", "imageAssetId": "77" } },
+    { "name": "pickup points", "solution": "furniture", "block": { "type": "pickup", "title": "Điểm nhận hàng" } }
+  ],
+  "invalidBlocks": [
+    { "name": "raw markup as a block", "solution": "general", "block": { "type": "html", "title": "Xin chào" }, "at": "type" },
+    { "name": "hero without a title", "solution": "fashion", "block": { "type": "hero", "style": "plain" }, "at": "title" },
+    { "name": "markup in a hero title", "solution": "fashion", "block": { "type": "hero", "style": "plain", "title": "<script>alert(1)</script>" }, "at": "title" },
+    { "name": "line break in a hero title", "solution": "fashion", "block": { "type": "hero", "style": "plain", "title": "Một\nHai" }, "at": "title" },
+    { "name": "hero with an unknown style", "solution": "fashion", "block": { "type": "hero", "style": "video", "title": "Linen" }, "at": "style" },
+    { "name": "hero button to another site", "solution": "fashion", "block": { "type": "hero", "style": "plain", "title": "Linen", "action": { "label": "Xem", "to": "https://example.com" } }, "at": "action.to" },
+    { "name": "hero button carrying an address", "solution": "fashion", "block": { "type": "hero", "style": "plain", "title": "Linen", "action": { "label": "Xem", "to": "products", "href": "https://example.com" } }, "at": "action.href" },
+    { "name": "hero button to no category in particular", "solution": "fashion", "block": { "type": "hero", "style": "plain", "title": "Linen", "action": { "label": "Xem", "to": "category" } }, "at": "action.categoryId" },
+    { "name": "hero image given as an address", "solution": "fashion", "block": { "type": "hero", "style": "photo", "title": "Linen", "imageAssetId": "https://example.com/a.jpg" }, "at": "imageAssetId" },
+    { "name": "hero promising a price", "solution": "fashion", "block": { "type": "hero", "style": "plain", "title": "Linen", "price": "1000" }, "at": "price" },
+    { "name": "search box without a title", "solution": "electronics", "block": { "type": "search" }, "at": "title" },
+    { "name": "search box sending elsewhere", "solution": "electronics", "block": { "type": "search", "title": "Tìm", "url": "https://example.com" }, "at": "url" },
+    { "name": "categories in an unknown style", "solution": "general", "block": { "type": "categories", "title": "Nhóm", "style": "carousel" }, "at": "style" },
+    { "name": "category listed twice", "solution": "general", "block": { "type": "categories", "title": "Nhóm", "style": "tiles", "categoryIds": ["12", "12"] }, "at": "categoryIds.1" },
+    { "name": "empty choice of categories", "solution": "general", "block": { "type": "categories", "title": "Nhóm", "style": "tiles", "categoryIds": [] }, "at": "categoryIds" },
+    { "name": "products from an unknown source", "solution": "general", "block": { "type": "products", "title": "Bán chạy", "source": "bestseller", "limit": 8 }, "at": "source" },
+    { "name": "products with an odd limit", "solution": "general", "block": { "type": "products", "title": "Hàng mới", "source": "newest", "limit": 5 }, "at": "limit" },
+    { "name": "products of an unnamed category", "solution": "general", "block": { "type": "products", "title": "Giày", "source": "category", "limit": 8 }, "at": "categoryId" },
+    { "name": "no product picked", "solution": "general", "block": { "type": "products", "title": "Tiêu điểm", "source": "picked", "productIds": [] }, "at": "productIds" },
+    { "name": "product id as a number", "solution": "general", "block": { "type": "products", "title": "Tiêu điểm", "source": "picked", "productIds": [501] }, "at": "productIds.0" },
+    { "name": "finding clothes by RAM", "solution": "fashion", "block": { "type": "finder", "title": "Tìm", "field": "ramGb" }, "at": "field" },
+    { "name": "finding by something that is not a filter", "solution": "electronics", "block": { "type": "finder", "title": "Tìm", "field": "warrantyMonths" }, "at": "field" },
+    { "name": "comparison in a furniture store", "solution": "furniture", "block": { "type": "compare", "title": "So sánh", "productKind": "sofa" }, "at": "type" },
+    { "name": "comparing accessories", "solution": "electronics", "block": { "type": "compare", "title": "So sánh", "productKind": "tech_accessory" }, "at": "productKind" },
+    { "name": "story without text", "solution": "furniture", "block": { "type": "story", "title": "Về Nếp" }, "at": "text" },
+    { "name": "markup in a story", "solution": "furniture", "block": { "type": "story", "title": "Về Nếp", "text": "<iframe></iframe>" }, "at": "text" },
+    { "name": "pickup point typed by hand", "solution": "furniture", "block": { "type": "pickup", "title": "Điểm nhận", "address": "12 Lê Lợi" }, "at": "address" }
+  ],
+  "invalidPages": [
+    { "name": "no block", "solution": "general", "patch": { "home": [] }, "at": "home" },
+    { "name": "two heroes", "solution": "general", "patch": { "home": [{ "type": "hero", "style": "plain", "title": "Một" }, { "type": "hero", "style": "plain", "title": "Hai" }] }, "at": "home.1" },
+    { "name": "two comparisons", "solution": "electronics", "patch": { "home": [{ "type": "compare", "title": "So sánh", "productKind": "phone" }, { "type": "compare", "title": "So sánh", "productKind": "watch" }] }, "at": "home.1" },
+    { "name": "filter the industry does not have", "solution": "furniture", "patch": { "listing": { "layout": "wide", "facets": ["widthCm", "storageGb"] } }, "at": "listing.facets.1" },
+    { "name": "filter listed twice", "solution": "furniture", "patch": { "listing": { "layout": "wide", "facets": ["room", "room"] } }, "at": "listing.facets.1" },
+    { "name": "unknown listing layout", "solution": "furniture", "patch": { "listing": { "layout": "masonry", "facets": [] } }, "at": "listing.layout" },
+    { "name": "colour outside the four", "solution": "general", "patch": { "palette": "black" }, "at": "palette" },
+    { "name": "unknown font pair", "solution": "general", "patch": { "fontPair": "Comic Sans" }, "at": "fontPair" },
+    { "name": "missing product page", "solution": "general", "remove": ["detail"], "at": "detail" },
+    { "name": "version 1 number on a version 2 page", "solution": "general", "patch": { "schemaVersion": 1 }, "at": "schemaVersion" },
+    { "name": "page naming its own template", "solution": "general", "patch": { "template": "furniture/rooms@1" }, "at": "template" },
+    { "name": "custom CSS", "solution": "general", "patch": { "css": "body{display:none}" }, "at": "css" }
+  ],
+  "upgrades": [
+    {
+      "name": "general store arranged by category",
+      "solution": "general",
+      "from": { "schemaVersion": 1, "headline": "Mỗi ngày một món mới", "layout": "categories", "palette": "green" },
+      "to": {
+        "schemaVersion": 2,
+        "palette": "green",
+        "fontPair": "clean",
+        "home": [
+          { "type": "hero", "style": "plain", "title": "Mỗi ngày một món mới" },
+          { "type": "search", "title": "Tìm trong cửa hàng" },
+          { "type": "categories", "title": "Bạn cần gì hôm nay?", "style": "tiles" },
+          { "type": "products", "title": "Có sẵn hôm nay", "source": "available", "limit": 8 }
+        ],
+        "listing": { "layout": "square", "facets": ["size", "shoeSize", "color", "material", "brand", "storageGb", "caseMm", "widthCm", "weightG"] },
+        "detail": { "layout": "galleryFirst" }
+      }
+    },
+    {
+      "name": "furniture store arranged as a list",
+      "solution": "furniture",
+      "from": { "schemaVersion": 1, "headline": "Vừa vặn từng mét vuông", "layout": "list", "palette": "cream" },
+      "to": {
+        "schemaVersion": 2,
+        "palette": "cream",
+        "fontPair": "clean",
+        "home": [
+          { "type": "hero", "style": "plain", "title": "Vừa vặn từng mét vuông" },
+          { "type": "finder", "title": "Nhà bạn còn bao nhiêu chỗ?", "field": "widthCm" },
+          { "type": "products", "title": "Có sẵn hôm nay", "source": "available", "limit": 8 },
+          { "type": "pickup", "title": "Điểm nhận hàng" }
+        ],
+        "listing": { "layout": "wide", "facets": ["widthCm", "room", "material"] },
+        "detail": { "layout": "specsFirst" }
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Spec · Danh mục, thuộc tính và biến thể theo ngành
 
-Cập nhật 2026-12-18 · Đề xuất P0 · PL-03, PL-15 · Module `industry-catalog` · [Bốn giải pháp](../templates.md)
+Cập nhật 2026-12-25 · Hợp đồng dữ liệu đã chốt, API và form chưa làm · PL-03, PL-15 · Module `industry-catalog` · [Bốn giải pháp](../templates.md)
 
 ## Mục tiêu
 
@@ -8,14 +8,16 @@ Chủ shop đăng được hàng đơn giản hoặc hàng nhiều lựa chọn.
 
 ## Quy tắc và biểu mẫu
 
-| Hồ sơ v1 | Thuộc tính chung | Trục lựa chọn SKU | Ví dụ |
-| --- | --- | --- | --- |
-| `fashion` | `material`, bảng `sizeGuide` tùy chọn theo cm | `color`, `size` khi có | Áo M kem, M đen là hai SKU, một túi đơn sắc có thể chỉ có SKU mặc định |
-| `furniture` | `room, material, widthCm, depthCm, heightCm` bắt buộc, `assemblyNote` tùy chọn | `finish`, `color` | Sofa 180 cm, chân sồi, vải kem |
-| `electronics` | `deviceType, brand, model` bắt buộc, `ramGb` chỉ cho thiết bị phù hợp, `warrantyMonths` tùy chọn | `storageGb` khi phù hợp, `color` | Điện thoại 8 GB RAM, 128 hoặc 256 GB. Đồng hồ dùng `caseMm` thay dung lượng khi phù hợp. |
-| `general` | Chọn hồ sơ theo danh mục. Hàng đóng gói cần số lượng mỗi gói và đơn vị. | Theo loại sản phẩm, ví dụ `packSize` hoặc `shoeSize` | Giày 39, áo M, điện thoại 256 GB và cà phê 250 g dùng chung một giỏ |
+Chủ dự án chốt ngày 2026-12-25: 18 loại hàng, chỉ bán hàng mới. Danh sách đủ trường, kiểu và giới hạn nằm ở [hợp đồng](../../../specs/011-storefront-contract/contracts/product-profiles.md).
 
-- **BR-1** Giải pháp shop xác định khung trang và tập hồ sơ được phép. Danh mục chọn `catalog_profile_id`, từng sản phẩm chọn `product_kind` tương thích. Hồ sơ phiên bản cố định khai báo loại, đơn vị, giới hạn, trường lọc và mẫu tương thích. Nháp cho phép thiếu thuộc tính bắt buộc. Khi bật bán, kiểm số đo dương tối đa hai chữ số thập phân, RAM và dung lượng là số nguyên dương, bảo hành là tháng nguyên ≥ 0. Không nhận cột ngoài hồ sơ hoặc nhập đơn vị lẫn số. Chuỗi phân loại dùng mã ổn định kèm nhãn tiếng Việt.
+| Hồ sơ | Loại hàng | Bắt buộc khi mở bán | Lựa chọn tạo SKU | Ví dụ |
+| --- | --- | --- | --- | --- |
+| `fashion` | Quần áo, giày dép, túi xách, phụ kiện thời trang | Chất liệu, trừ phụ kiện | Cỡ hoặc cỡ giày EU, màu | Áo M kem, M đen là hai SKU, một túi đơn sắc chỉ có một SKU |
+| `electronics` | Điện thoại, máy tính bảng, laptop, đồng hồ, tai nghe, phụ kiện điện tử | Thương hiệu, mẫu máy. Phụ kiện chỉ cần thương hiệu | Dung lượng hoặc cỡ mặt đồng hồ, màu | Điện thoại 8 GB RAM, 128 hoặc 256 GB. Máy khác RAM là sản phẩm khác |
+| `furniture` | Sofa, bàn, ghế, giường, tủ kệ | Phòng, chất liệu, rộng, sâu, cao theo cm | Hoàn thiện, màu | Sofa 180 cm, chân sồi, vải kem |
+| `general` | Hàng đóng gói, đồ gia dụng, hàng khác | Hàng đóng gói cần khối lượng, thể tích hoặc số cái | Khối lượng g, thể tích ml, số cái. Cỡ, màu. Phân loại | Cà phê 250 g, lốc 6 chai 500 ml, sổ bìa cứng |
+
+- **BR-1** Giải pháp shop xác định khung trang và tập hồ sơ được phép. Danh mục chọn `catalog_profile_id`, từng sản phẩm chọn `product_kind` tương thích. Hồ sơ phiên bản cố định khai báo loại, đơn vị, giới hạn, trường lọc và mẫu tương thích, hiện nằm trong [product-profiles.ts](../../../apps/api/src/modules/catalog/application/product-profiles.ts). Nháp cho phép thiếu thuộc tính bắt buộc. Khi bật bán, kiểm số đo dương tối đa hai chữ số thập phân, RAM và dung lượng là số nguyên dương, bảo hành là tháng nguyên ≥ 0. Không nhận cột ngoài hồ sơ hoặc nhập đơn vị lẫn số. Chuỗi phân loại dùng mã ổn định kèm nhãn tiếng Việt.
 - **BR-2** Mỗi sản phẩm thuộc một danh mục cùng shop. Tối đa ba trục và 100 SKU trên sản phẩm trong pilot. Từng SKU chọn đúng một giá trị cho mỗi trục khai báo. Không tự tạo toàn bộ tích Descartes. Không có trục thì đúng một SKU `default`. Khóa tổ hợp do server chuẩn hóa, không dựa vào thứ tự JSON hay tên hiển thị. SKU duy nhất trong shop, trùng tổ hợp trả 409.
 - **BR-3** Giá hiệu lực bằng `price_override ?? base_price`. Giá bán phải dương trước ưu đãi. Tồn khả dụng bằng stock trừ tổng giữ đang active theo chi nhánh và SKU. Khóa trục, ý nghĩa giá trị và tổ hợp đã phát sinh giao dịch. Ngừng bán SKU cũ và tạo SKU mới khi cần đổi ý nghĩa. Lưu tên và lựa chọn vào dòng đơn.
 - **BR-4** `draft → active → inactive`, có thể kích hoạt lại sau kiểm tra. Chỉ hiện công khai sản phẩm active có SKU active. Hết tồn vẫn xem được. Danh sách hiển thị “Từ” nếu giá khác nhau. Các bộ lọc giá, màu, cỡ, còn hàng phải khớp cùng SKU tại điểm nhận đã chọn. Số đo và dung lượng so bằng số.
@@ -31,7 +33,7 @@ Form sinh từ hồ sơ, gắn đơn vị tại trường, hiện lỗi cạnh g
 - **C2** Bàn gỗ một SKU không có size tạo được, rộng 180 cm khớp lọc ≤ 180. Giá trị âm hoặc `"180 cm"` bị từ chối.
 - **C3** Điện thoại 256 GB có giá riêng, đổi tên sản phẩm và sửa giá sau đặt không đổi dòng đơn. Trùng tổ hợp đảo thứ tự bị từ chối.
 - **C4** Hai shop dùng cùng slug sản phẩm và SKU được. Trỏ sang danh mục, ảnh, giá trị lựa chọn hoặc chi nhánh shop khác bị từ chối.
-- **C5** Khi bổ sung loại sản phẩm mới, thêm hồ sơ, bản dịch, mẫu và test dữ liệu. Nếu vẫn theo SKU và một điểm nhận, không thêm bảng đơn hoặc luồng checkout riêng.
+- **C5** Khi bổ sung loại sản phẩm mới, thêm khai báo và một sản phẩm vào [dữ liệu mẫu](../../../contracts/catalog-product.v1.json). Nếu vẫn theo SKU và một điểm nhận, không thêm bảng đơn hoặc luồng checkout riêng.
 
 ## Shop tổng hợp
 

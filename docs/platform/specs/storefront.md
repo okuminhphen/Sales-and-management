@@ -1,12 +1,12 @@
 # Spec · Trình dựng, bản nháp và xuất bản
 
-Cập nhật 2026-12-18 · Đề xuất P0 · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
+Cập nhật 2026-12-25 · Hợp đồng cấu hình đã chốt, lưu và xuất bản chưa làm · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
 
 ## Mục tiêu và luật
 
 Chủ shop có thể mở trang từ bộ mẫu mà không có AI, hoặc nhận [phương án của agent](store-builder.md) và tiếp tục bằng tay. Cả hai cho ra cùng dạng cấu hình. Chưa hỗ trợ chèn HTML, JavaScript, CSS tùy ý hay tải plugin.
 
-- **BR-1** Hồ sơ ngành chỉ ra mẫu mặc định. Phiên bản mẫu đã dùng được giữ để hiển thị và khôi phục. Từng cấu hình có `schemaVersion, template, palette, fontPair, home, listing, detail`, có thể kèm logo, ảnh và khối nội dung hợp lệ. Trình dựng kiểm phiên bản, cấu trúc, tương phản, tham chiếu cùng shop, địa chỉ nội bộ và giới hạn [theo trang](../templates.md).
+- **BR-1** Hồ sơ ngành chỉ ra mẫu mặc định. Phiên bản mẫu đã dùng được giữ để hiển thị và khôi phục. Từng cấu hình có `schemaVersion, palette, fontPair, home, listing, detail` theo [hợp đồng phiên bản 2](../../../specs/011-storefront-contract/contracts/storefront-config.md). Mẫu và ngành nằm trên revision, cấu hình không tự khai. Trình dựng kiểm phiên bản, cấu trúc, tương phản, tham chiếu cùng shop, địa chỉ nội bộ và giới hạn [theo trang](../templates.md).
 - **BR-2** Mỗi lần lưu tạo revision bất biến. `draft_revision_id` trỏ lần lưu hiện hành, `live_revision_id` bắt đầu NULL. Xem trước chỉ đọc đúng bản được phép, có nhãn, không index hoặc cache công khai, vô hiệu hóa mọi thao tác giao dịch. Chỉnh tay, áp dụng AI và khôi phục đều dùng chung kiểm tra.
 - **BR-3** Xuất bản khi shop active, bản đang xem vẫn là nháp mới nhất, tên và mẫu hợp lệ, có điểm nhận mở, ít nhất một sản phẩm thật có SKU hợp lệ còn hàng tại đó, ảnh/tham chiếu hợp lệ và không chứa nội dung minh họa. Hiện danh sách việc cần làm khi thiếu. Khối động không đủ dữ liệu có thể ẩn nếu không bắt buộc.
 - **BR-4** Khóa hàng trạng thái trang, kiểm lại phiên bản và quyền, đổi con trỏ live, tăng version, ghi audit và outbox trong một transaction. Người mua đọc một phiên bản trọn vẹn. Hết hàng sau khi xuất bản không tự đóng trang. Giá, tồn và trạng thái sản phẩm luôn lấy từ dữ liệu hiện hành. Nội dung và bố cục nằm trong revision.
@@ -15,7 +15,7 @@ Chủ shop có thể mở trang từ bộ mẫu mà không có AI, hoặc nhận
 
 ## Hợp đồng và UI
 
-M1a đã có GET storefront và PUT draft với [cấu hình nháp v1](../studio-m1a.md). Đọc nháp chỉ dành cho owner. Các trường lịch sử, điều kiện xuất bản, revision preview riêng và các lệnh phát hành/khôi phục nằm ở giai đoạn sau.
+M1a đã có GET storefront và PUT draft với [cấu hình nháp v1](../studio-m1a.md). T14 chuyển sang phiên bản 2, nháp cũ được đổi bằng quy tắc cố định. Đọc nháp chỉ dành cho owner. Các trường lịch sử, điều kiện xuất bản, revision preview riêng và các lệnh phát hành/khôi phục nằm ở giai đoạn sau.
 
 Dưới `/api/v1/stores/:storeId/storefront` chỉ owner có quyền. Lệnh ghi gửi `expectedVersion` và `Idempotency-Key`. Khóa trùng nội dung hợp lệ trả kết quả lần đầu trước khi kiểm xung đột phiên bản, sau khi kiểm quyền.
 
