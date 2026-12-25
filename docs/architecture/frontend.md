@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (apps/web)
 
-Cập nhật: 2026-12-24. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 6,
+Cập nhật: 2026-12-25. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 6,
 React Bootstrap + SCSS, Socket.IO client, Vitest + Testing Library.
 
 ## Cấu trúc hiện tại
@@ -40,6 +40,16 @@ vào UI; design system có primitive riêng; lazy-load route khách hàng.
 
 Địa chỉ, khóa và lỗi nằm ở hợp đồng [trang mua hàng](../../specs/007-store-scope-web/contracts/shop-address.md) và
 [khu quản trị](../../specs/008-store-scope-admin/contracts/admin-address.md).
+
+## Form dài trong khu quản trị
+
+[`ManageProducts`](../../apps/web/src/components/ManageProducts) là mẫu cho form mới:
+
+- Luật của form nằm trong một file không có React, nên test được mà không dựng màn hình.
+- Một hook lo tải, lưu và lỗi. Component chỉ hiển thị.
+- [`unsavedForm.ts`](../../apps/web/src/utils/unsavedForm.ts) giữ nội dung chưa lưu theo shop và tài khoản, còn nguyên sau khi đăng nhập lại.
+- Lỗi máy chủ có `path`. Form đưa lỗi về đúng ô và chuyển con trỏ tới ô đầu tiên.
+- Token `--hs-*` phải khai báo trong `_tokens.scss`. Trình duyệt bỏ cả dòng CSS khi token chưa có, nên `designTokens.test.ts` chặn trước.
 
 ## Điểm chưa hợp lý
 
