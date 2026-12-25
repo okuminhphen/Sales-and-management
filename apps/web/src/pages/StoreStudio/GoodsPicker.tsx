@@ -48,7 +48,7 @@ export function ProductPicker({ storeId, label, value, max, onChange, error }: P
     const pause = window.setTimeout(() => setAsked(typed.trim()), 300);
     return () => window.clearTimeout(pause);
   }, [typed]);
-  const found = useLoaded(asked, (signal) => shopProducts.list({ limit: 8, ...(asked && { search: asked }) }, signal, shop));
+  const found = useLoaded(asked, (signal) => shopProducts.list({ limit: 8, ...(asked && { q: asked }) }, signal, shop));
   const unknown = value.filter((key) => key && !(key in names));
   const named = useLoaded(unknown.join(), async (signal) => unknown.length ? shopProducts.list(new URLSearchParams(unknown.map((key) => ["id", key])), signal, shop) : null);
   const labelOf = (key: string) => names[key] ?? named.data?.items.find((item) => item.id === key)?.name ?? (named.loading ? "Đang tải…" : "Sản phẩm không còn bán");

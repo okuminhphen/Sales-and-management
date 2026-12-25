@@ -22,7 +22,9 @@ const adapter: AxiosAdapter = async (config) => {
     if (call.path === "/stores/42/category/read") return { data: { EC: 0, DT: [{ id: "3", name: "Ghế", parentId: null }, { id: "4", name: "Ghế gỗ", parentId: "3" }], pagination: { page: 1, limit: 100, totalItems: 2, totalPages: 1 } } };
     if (call.path === "/stores/42/products") {
       const ids = params.getAll("id");
-      const items = goods.filter(({ id, name }) => ids.length ? ids.includes(id) : name.toLowerCase().includes((params.get("search") ?? "").toLowerCase()));
+      // The API refuses a question it does not know.
+      if ([...params.keys()].some((name) => !["id", "limit", "q"].includes(name))) return { status: 400, data: { error: { code: "INVALID_INPUT" } } };
+      const items = goods.filter(({ id, name }) => ids.length ? ids.includes(id) : name.toLowerCase().includes((params.get("q") ?? "").toLowerCase()));
       return { data: { data: { page: 1, limit: 8, totalItems: items.length, items } } };
     }
     if (call.path === "/stores/42/storefront") return { data: { data: draft } };
@@ -99,6 +101,9 @@ describe("Editing a page", () => {
   it("picks products by name in the order they were chosen", async () => {
     await open();
     click(/^Sản phẩm/); fill("Lấy sản phẩm từ", "picked");
+    await screen.findByRole("button", { name: "+ Ghế mây" });
+    fill("Tìm sản phẩm", "trà");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "+ Ghế mây" })).toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: "+ Bàn trà" }));
     fill("Tìm sản phẩm", "mây");
     fireEvent.click(await screen.findByRole("button", { name: "+ Ghế mây" }));
