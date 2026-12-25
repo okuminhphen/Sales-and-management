@@ -38,7 +38,8 @@ const setPageTitle = (title: string) => {
   document.querySelector('meta[name="description"]')?.setAttribute("content", title);
 };
 const PageTitle = ({ title }: { title: string }) => {
-  useEffect(() => setPageTitle(title), [title]);
+  // Before the browser paints, so the tab never shows the name of the page before.
+  useLayoutEffect(() => setPageTitle(title), [title]);
   return null;
 };
 

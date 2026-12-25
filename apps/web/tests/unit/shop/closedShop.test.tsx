@@ -56,6 +56,18 @@ describe("a shop that closed", () => {
     expect(screen.queryByRole("link", { name: /giỏ hàng|sản phẩm/i })).toBeNull();
   });
 
+  it("names the browser tab together with the page", async () => {
+    let titleWithPage: string | undefined;
+    const observer = new MutationObserver(() => {
+      if (document.querySelector("h1")?.textContent?.includes("Mây")) titleWithPage ??= document.title;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    visit("");
+    await heading("Mây đang tạm đóng");
+    observer.disconnect();
+    expect(titleWithPage).toBe("Mây");
+  });
+
   it("takes a customer from sign-in to their orders and leaves the guest cart alone", async () => {
     addToLocalStorageCart({ productId: "5", productVariantId: "6", quantity: 3 });
     visit("");
