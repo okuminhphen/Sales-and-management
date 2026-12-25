@@ -220,8 +220,9 @@ export const initV2Socket = async (
 
 export const closeV2Socket = async (): Promise<void> => {
     clearInterval(recheckTimer);
-    if (subscriber?.isOpen) await subscriber.quit();
+    // The adapter still unsubscribes while the server closes, so its connection goes last.
     if (io) await new Promise<void>((resolve) => io?.close(() => resolve()));
+    if (subscriber?.isOpen) await subscriber.quit();
     subscriber = undefined;
     io = undefined;
 };

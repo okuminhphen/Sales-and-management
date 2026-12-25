@@ -6,6 +6,7 @@ import { assertV2RuntimeReady, createV2RuntimePersistence } from "./database/v2/
 import { logger } from "./observability/logger.js";
 import { createApiV2Router } from "./routes/api-v2.js";
 import { closeV2Socket, initV2Socket } from "./socket-v2.js";
+import { stopServer } from "./stop-server.js";
 
 const start = async (): Promise<void> => {
     const persistence = createV2RuntimePersistence();
@@ -29,16 +30,21 @@ const start = async (): Promise<void> => {
 
         const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
             logger.info("server.shutdown_requested", { signal });
-            server.close(async () => {
-                await closeV2Socket();
-                await disconnectRedis();
-                await persistence.sequelize.close();
-                process.exit(0);
-            });
+            await stopServer(server, closeV2Socket);
+            await disconnectRedis();
+            await persistence.sequelize.close();
+            logger.info("server.stopped");
+            process.exit(0);
         };
 
-        process.once("SIGINT", () => void shutdown("SIGINT"));
-        process.once("SIGTERM", () => void shutdown("SIGTERM"));
+        const stop = (signal: NodeJS.Signals): void => {
+            shutdown(signal).catch((error: unknown) => {
+                logger.error("server.shutdown_failed", { error });
+                process.exit(1);
+            });
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
     } catch (error) {
         await closeV2Socket().catch(() => undefined);
         await disconnectRedis().catch(() => undefined);

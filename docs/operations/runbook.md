@@ -93,6 +93,11 @@ Cả ba cách đã thử ngày 2026-12-26, [biên bản](../platform/evidence/ac
 | Chat chậm/timeout | `AI_SERVICE_TIMEOUT_MS`, quota Gemini | Giảm `RAG_PRODUCT_LIMIT`; bot vẫn chạy fallback |
 | Form địa chỉ lỗi 502 | Log `address.directory`; `GHN_TOKEN`, `GHN_BASE_URL` | Sửa cấu hình GHN; cache 12 giờ giúp giảm ảnh hưởng |
 
+## Dừng API
+
+Khi nhận `SIGTERM`, API ngắt kết nối chat, chờ yêu cầu đang chạy tối đa 8 giây rồi thoát. Trình duyệt tự nối lại chat. Docker ngắt ngang sau 10 giây,
+nên không đặt `stop_grace_period` ngắn hơn. Dừng gọn thì log có `server.shutdown_requested` rồi `server.stopped`.
+
 ## Diễn tập trước khi phát hành
 
 ```powershell
