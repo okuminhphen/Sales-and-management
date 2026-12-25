@@ -1,5 +1,6 @@
 import { parseV2CatalogImage } from "./catalog-v2.contract";
 import { parseV2EntityId, parseV2Money, parseV2OffsetPagination } from "./database-v2.contract";
+import { parseChoices } from "../utils/choices";
 import type { V2CatalogImage } from "../types/catalog-v2";
 import type {
   V2FulfillmentStatus,
@@ -107,19 +108,19 @@ const parseOrderItem = (value: unknown, orderId: string): V2OrderItem | null => 
   const productId = parseNullableEntityId(value.productId);
   const skuSnapshot = parseText(value.skuSnapshot, 100);
   const productName = parseText(value.productName, 255);
-  const productSize = parseText(value.productSize, 100);
+  const choices = parseChoices(value.choices);
   const productImage = parseNullableOrderImages(value.productImage);
   const quantity = parseQuantity(value.quantity);
   const priceAtOrder = parseV2Money(value.priceAtOrder);
   const discountAmount = parseV2Money(value.discountAmount);
   const totalPrice = parseV2Money(value.totalPrice);
   if (!id || !itemOrderId || itemOrderId !== orderId || productId === undefined || !skuSnapshot || !productName ||
-      !productSize || productImage === undefined || !quantity || !priceAtOrder || !discountAmount || !totalPrice) return null;
+      !choices || productImage === undefined || !quantity || !priceAtOrder || !discountAmount || !totalPrice) return null;
 
   const gross = moneyToMinorUnits(priceAtOrder) * BigInt(quantity);
   const discount = moneyToMinorUnits(discountAmount);
   if (discount > gross || gross - discount !== moneyToMinorUnits(totalPrice)) return null;
-  return { id, orderId: itemOrderId, productId, skuSnapshot, productName, productSize, productImage,
+  return { id, orderId: itemOrderId, productId, skuSnapshot, productName, choices, productImage,
     quantity, priceAtOrder, discountAmount, totalPrice };
 };
 

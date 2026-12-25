@@ -2,6 +2,7 @@
 import { shopKey } from "../config/shop";
 import { parseV2EntityId } from "../services/database-v2.contract";
 import { cartMoneyUnits } from "./cartMoney";
+import { parseChoices, type Choice } from "./choices";
 
 const CART_STORAGE_KEY = shopKey("guest_cart");
 
@@ -12,13 +13,11 @@ export interface CartItem {
   productId: string;
   /** V2 checkout consumes this immutable catalog variant identifier. */
   productVariantId: string;
-  sizeId?: string;
   quantity: number;
   price?: number | string;
   name?: string;
   images?: string | readonly CartImage[];
-  size?: string;
-  sizeName?: string;
+  choices?: readonly Choice[];
   catalogActive?: boolean;
   userId?: string;
 }
@@ -30,11 +29,17 @@ const validQuantity = (value: unknown): value is number => typeof value === "num
 const validItem = (value: unknown): value is CartItem => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const item = value as CartItem;
-  if (typeof item.id !== "string" || !item.id || !parseV2EntityId(item.productId) || !parseV2EntityId(item.productVariantId) || !validQuantity(item.quantity) || (item.sizeId !== undefined && typeof item.sizeId !== "string")) return false;
-  if ([item.name, item.size, item.sizeName].some(text => text !== undefined && typeof text !== "string")) return false;
+  if (typeof item.id !== "string" || !item.id || !parseV2EntityId(item.productId) || !parseV2EntityId(item.productVariantId) || !validQuantity(item.quantity)) return false;
+  if ((item.name !== undefined && typeof item.name !== "string") || (item.choices !== undefined && !parseChoices(item.choices))) return false;
   if (item.images !== undefined && typeof item.images !== "string" && (!Array.isArray(item.images) || !item.images.every(image => typeof image === "string" || (image && typeof image === "object" && typeof image.url === "string")))) return false;
   try { cartMoneyUnits(item.price ?? 0); } catch { return false; }
   return true;
+};
+
+/** Carts saved before products had choices of their own named only a size. */
+const withChoices = ({ size, sizeName, sizeId: _sizeId, ...item }: CartItem & { size?: unknown; sizeName?: unknown; sizeId?: unknown }): CartItem => {
+  const value = sizeName ?? size;
+  return !item.choices && typeof value === "string" && value ? { ...item, choices: [{ code: "size", label: "Cỡ", value }] } : item;
 };
 
 /**
@@ -44,7 +49,7 @@ export const getLocalStorageCart = (): CartItem[] => {
   try {
     const cartData = localStorage.getItem(CART_STORAGE_KEY);
     const parsed: unknown = cartData ? JSON.parse(cartData) : [];
-    return Array.isArray(parsed) ? parsed.filter(validItem) : [];
+    return Array.isArray(parsed) ? parsed.filter(validItem).map(withChoices) : [];
   } catch (error) {
     return [];
   }
@@ -62,14 +67,10 @@ export const saveLocalStorageCart = (cartItems: readonly CartItem[]): void => {
  * Add item to localStorage cart
  */
 export const addToLocalStorageCart = (item: NewCartItem): CartItem[] => {
-  if (!validItem({ ...item, id: item.id ?? "new" }) || (item.sizeId !== undefined && !parseV2EntityId(item.sizeId))) throw new TypeError("Dữ liệu giỏ hàng không hợp lệ.");
+  if (!validItem({ ...item, id: item.id ?? "new" })) throw new TypeError("Dữ liệu giỏ hàng không hợp lệ.");
   const cartItems = getLocalStorageCart();
 
-  // Check if item already exists (same productId and sizeId)
-  const existingIndex = cartItems.findIndex(
-    (cartItem) =>
-      cartItem.productId === item.productId && cartItem.productVariantId === item.productVariantId
-  );
+  const existingIndex = cartItems.findIndex((cartItem) => cartItem.productVariantId === item.productVariantId);
 
   if (existingIndex !== -1) {
     // Update quantity if item exists
@@ -134,21 +135,11 @@ export const clearLocalStorageCart = (): void => {
  */
 export const mergeLocalStorageCartWithServer = async (
   localCartItems: readonly CartItem[],
-  addItemToCartAPI: (payload: {
-    id: string;
-    sizeId: string;
-    quantity: number;
-  }) => Promise<unknown>,
+  addItemToCartAPI: (payload: { productVariantId: string; quantity: number }) => Promise<unknown>,
   onAcknowledged?: (item: CartItem) => void,
 ): Promise<void> => {
     for (const item of localCartItems) {
-      const sizeId = parseV2EntityId(item.sizeId);
-      if (!sizeId || !parseV2EntityId(item.productId)) throw new TypeError("Guest cart item requires a valid size");
-      const response = await addItemToCartAPI({
-          id: item.productId,
-          sizeId,
-          quantity: item.quantity,
-      });
+      const response = await addItemToCartAPI({ productVariantId: item.productVariantId, quantity: item.quantity });
       const data = (response as { data?: { EC?: number | string } })?.data;
       if (!data || Number(data.EC) !== 0) throw new Error("Guest cart item was not acknowledged");
       // Persist each acknowledgement before sending the next item; failures retain the remainder.

@@ -13,7 +13,7 @@ describe("cart V2 response contract", () => {
         name: "Áo khoác",
         price: "129000.0000",
         images: [{ url: "https://cdn.example.test/products/jacket.jpg" }],
-        size: "L",
+        choices: [{ code: "size", label: "Cỡ", value: "L" }],
         quantity: 2,
         catalogActive: true,
       }],
@@ -51,12 +51,19 @@ describe("cart V2 response contract", () => {
         name: "Áo khoác",
         price: "129000.0000",
         images: [],
-        size: "L",
+        choices: [{ code: "size", label: "Cỡ", value: "L" }],
         quantity: 1,
         catalogActive: true,
       }],
       pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 },
     })).toBeNull();
+  });
+
+  it("accepts a product with nothing to choose, and rejects a cart that does not say", () => {
+    const line = { id: "7", productId: "8", productVariantId: "9", name: "Nến thơm", price: "129000.0000", images: [], quantity: 1, catalogActive: true };
+    const read = (item: object) => parseV2CartReadResponse({ EM: "ok", EC: 0, DT: [item], pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 } });
+    expect(read({ ...line, choices: [] })?.items[0].choices).toEqual([]);
+    expect(read(line)).toBeNull();
   });
 
   it("rejects a non-success response envelope before reading its payload", () => {
@@ -79,7 +86,7 @@ describe("cart V2 response contract", () => {
         name: "Áo khoác",
         price: "129000.0000",
         images: [{ url: "javascript:alert(1)" }],
-        size: "L",
+        choices: [{ code: "size", label: "Cỡ", value: "L" }],
         quantity: 1,
         catalogActive: true,
       }],
@@ -98,7 +105,7 @@ describe("cart V2 response contract", () => {
         name: "Áo khoác",
         price: "129000",
         images: [],
-        size: "L",
+        choices: [{ code: "size", label: "Cỡ", value: "L" }],
         quantity: 1,
         catalogActive: true,
       }],
@@ -115,7 +122,7 @@ describe("cart V2 response contract", () => {
         name: "Áo khoác",
         price: "129000.0000",
         images: [],
-        size: "L",
+        choices: [{ code: "size", label: "Cỡ", value: "L" }],
         quantity: 1,
         catalogActive: true,
       }],

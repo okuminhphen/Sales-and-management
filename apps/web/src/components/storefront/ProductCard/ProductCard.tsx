@@ -3,13 +3,25 @@ import { FaArrowRight, FaImage } from "react-icons/fa";
 import { Link } from "react-router-dom";
 
 import { formatV2Money } from "../../../services/database-v2.contract";
-import type { ProductDto } from "../../../types/catalog";
+import type { ShopProductRow } from "../../../services/shopProductService";
 import "./ProductCard.scss";
 
+export type CardProduct = {
+  id: string;
+  name: string;
+  images?: unknown;
+  /** The lowest price, or the only one. */
+  price: number | string;
+  maxPrice?: string;
+  inStock?: boolean;
+};
+
+export const productCard = ({ id, name, image, minPrice, maxPrice, inStock }: ShopProductRow): CardProduct =>
+  ({ id, name, images: image ? [image] : [], price: minPrice, maxPrice, inStock });
+
 interface ProductCardProps {
-  badge?: string;
   priority?: boolean;
-  product: ProductDto;
+  product: CardProduct;
   onOpen?: MouseEventHandler<HTMLAnchorElement>;
 }
 
@@ -40,7 +52,7 @@ const firstImageUrl = (value: unknown, depth = 0): string | null => {
   return candidate;
 };
 
-const formatProductPrice = (value: ProductDto["price"]): string => {
+const formatProductPrice = (value: CardProduct["price"]): string => {
   const exact = formatV2Money(value);
   if (exact) return `${exact} ₫`;
   const numericValue = typeof value === "number" ? value : Number(value);
@@ -48,9 +60,9 @@ const formatProductPrice = (value: ProductDto["price"]): string => {
   return `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(numericValue)} ₫`;
 };
 
-const ProductCard = ({ badge, priority = false, product, onOpen }: ProductCardProps) => {
+const ProductCard = ({ priority = false, product, onOpen }: ProductCardProps) => {
   const imageUrl = useMemo(() => firstImageUrl(product.images), [product.images]);
-  const [failedImage, setFailedImage] = useState<{ product: ProductDto; url: string | null } | null>(null);
+  const [failedImage, setFailedImage] = useState<{ product: CardProduct; url: string | null } | null>(null);
   const showImage = Boolean(imageUrl) && !(failedImage?.product === product && failedImage.url === imageUrl);
 
   return (
@@ -62,7 +74,7 @@ const ProductCard = ({ badge, priority = false, product, onOpen }: ProductCardPr
         onClick={onOpen}
       >
         <div className="hs-product-card__media">
-          {badge && <span className="hs-product-card__badge">{badge}</span>}
+          {product.inStock === false && <span className="hs-product-card__badge">Hết hàng</span>}
           {showImage ? (
             <img
               alt={product.name}
@@ -85,7 +97,7 @@ const ProductCard = ({ badge, priority = false, product, onOpen }: ProductCardPr
         <div className="hs-product-card__content">
           <div>
             <h3>{product.name}</h3>
-            <p>{formatProductPrice(product.price)}</p>
+            <p>{product.maxPrice !== undefined && product.maxPrice !== product.price && "Từ "}{formatProductPrice(product.price)}</p>
           </div>
           <span aria-hidden="true" className="hs-product-card__arrow">
             <FaArrowRight />

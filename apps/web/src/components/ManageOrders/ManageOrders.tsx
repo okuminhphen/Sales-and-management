@@ -12,6 +12,7 @@ import {
 import { Button, StatusBadge, Surface, type UiStatus } from "../ui";
 import { isAdminRole, isShopWideRole } from "../AdminShell/adminNavigation";
 import { formatV2Money } from "../../services/database-v2.contract";
+import { choiceText } from "../../utils/choices";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { deleteAdminOrderThunk, fetchOrdersThunk, updateAdminOrderStatusThunk } from "../../store/slices/orderSlice";
 import type { OrderDto, OrderStatus } from "../../types/order";
@@ -150,7 +151,7 @@ const ManageOrders = () => {
       </DataTableShell>
 
       <AdminDialog onClose={() => setDetailOrder(null)} open={Boolean(detailOrder)} title={detailOrder ? `Chi tiết ${detailOrder.code}` : "Chi tiết đơn hàng"}>
-        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge></div></div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.productSize} · {item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface></div>}
+        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge></div></div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.choices.length > 0 && `${choiceText(item.choices)} · `}{item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface></div>}
       </AdminDialog>
 
       <AdminDialog description="Chỉ các transition được backend cho phép mới xuất hiện." footer={<><Button data-autofocus disabled={mutating} onClick={() => setTransitionOrder(null)} variant="secondary">Hủy</Button><Button loading={mutating} onClick={updateStatus}>Xác nhận</Button></>} onClose={() => !mutating && setTransitionOrder(null)} open={Boolean(transitionOrder)} title="Cập nhật trạng thái đơn">

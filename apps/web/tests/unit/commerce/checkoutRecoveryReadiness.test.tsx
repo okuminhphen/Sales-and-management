@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 const cartItems = [{
   id: "cart-1", productId: "11", productVariantId: "22", quantity: 2,
-  price: "150000.0000", name: "Áo linen", images: [], sizeName: "M",
+  price: "150000.0000", name: "Áo linen", images: [], choices: [{ code: "size", label: "Cỡ", value: "M" }],
 }];
 const state = { cart: { cartItems }, user: { currentUser: { userId: "7" } } };
 

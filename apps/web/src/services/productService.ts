@@ -1,11 +1,8 @@
 import axios from "../middlewares/axiosConfig";
-import type { ProductDto, RecommendationProductDto } from "../types/catalog";
+import type { RecommendationProductDto } from "../types/catalog";
 import type { ApiEnvelope, EntityId } from "../types/http";
-import { parseV2CatalogProduct } from "./catalog-v2.contract";
 import { parseV2EntityId } from "./database-v2.contract";
 import { loadCatalogDirectory } from "./catalogDirectory";
-
-type ProductVariant = { id: string; productId: string; sizeId: string; sizeName: string };
 
 export type VariantAvailability = { variantId: string; available: number };
 export const getProductAvailability = async (productId: EntityId): Promise<VariantAvailability[]> => {
@@ -24,60 +21,6 @@ export const getProductAvailability = async (productId: EntityId): Promise<Varia
     seen.add(variantId);
     return { variantId, available: row.available };
   });
-};
-
-const parseProductVariants = (value: unknown, productId: string): ProductVariant[] => {
-  if (!Array.isArray(value)) throw new TypeError("Invalid catalog variants response");
-  return value.map((entry) => {
-    if (!entry || typeof entry !== "object") throw new TypeError("Invalid catalog variant");
-    const variant = entry as Record<string, unknown>;
-    const id = parseV2EntityId(variant.id);
-    const parsedProductId = parseV2EntityId(variant.productId);
-    const sizeId = parseV2EntityId(variant.sizeId);
-    const sizeName = typeof variant.sizeName === "string" && variant.sizeName.trim() ? variant.sizeName : null;
-    if (!id || parsedProductId !== productId || !sizeId || !sizeName) {
-      throw new TypeError("Invalid catalog variant");
-    }
-    return { id, productId: parsedProductId, sizeId, sizeName };
-  });
-};
-
-const loadProductVariants = async (productId: string): Promise<ProductVariant[]> => {
-  const response = await axios.get<ApiEnvelope<unknown>>(`/product/${productId}/variants`);
-  if (+response.data.EC !== 0) throw new TypeError("Catalog variants unavailable");
-  return parseProductVariants(response.data.DT, productId);
-};
-
-const toProductDto = async (value: unknown, includeVariants = true): Promise<ProductDto> => {
-  const product = parseV2CatalogProduct(value);
-  if (!product) throw new TypeError("Invalid catalog product response");
-  const variants = includeVariants ? await loadProductVariants(product.id) : [];
-  return {
-    id: product.id,
-    categoryId: product.categoryId,
-    name: product.name,
-    description: product.description,
-    price: product.basePrice,
-    images: JSON.stringify(product.images),
-    sizes: variants.map((variant) => ({ id: variant.sizeId, name: variant.sizeName, variantId: variant.id })),
-  };
-};
-
-const getProducts = async (signal?: AbortSignal) => {
-  const response = await loadCatalogDirectory("/product/read", value => {
-    const product = parseV2CatalogProduct(value);
-    if (!product) throw new TypeError("Invalid catalog product response");
-    return product;
-  }, signal);
-  const products = await Promise.all(response.data.DT.map(value => toProductDto(value, false)));
-  return { ...response, data: { ...response.data, DT: products } };
-};
-
-const getProductById = async (idProduct: EntityId) => {
-  const response = await axios.get<ApiEnvelope<unknown>>(`/product/${idProduct}`);
-  if (+response.data.EC !== 0) throw new TypeError("Catalog product unavailable");
-  const product = await toProductDto(response.data.DT);
-  return { ...response, data: { ...response.data, DT: product } };
 };
 
 export type ProductCategoryOption = { id: string; name: string; parentId?: string | null };
@@ -120,8 +63,6 @@ const getRecommendProductsForUser = () => {
 };
 
 export {
-  getProducts,
-  getProductById,
   getRecommendProducts,
   getRecommendProductsForUser,
 };

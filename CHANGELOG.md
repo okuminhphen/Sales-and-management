@@ -18,7 +18,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
 - Hợp đồng cho trình dựng cửa hàng: biểu mẫu của 18 loại hàng, cấu hình trang phiên bản 2 với tám loại khối, 12 bố cục dựng sẵn và bốn shop mẫu. Chưa có màn hình hoặc API nào dùng.
 - API sản phẩm theo ngành: đọc và lưu cả sản phẩm một lần, nhập tồn, danh sách và chi tiết công khai với bộ lọc theo nhóm hàng. [Hợp đồng](specs/016-product-options/contracts/product-api.md).
-- Form sản phẩm theo ngành trong khu quản trị: chọn loại hàng, nhập lựa chọn, SKU tự lập, sửa tồn ngay tại dòng SKU. Nội dung chưa lưu được giữ khi rời màn hình hoặc phải đăng nhập lại. Sản phẩm có lựa chọn khác cỡ chưa mua được ở trang khách.
+- Form sản phẩm theo ngành trong khu quản trị: chọn loại hàng, nhập lựa chọn, SKU tự lập, sửa tồn ngay tại dòng SKU. Nội dung chưa lưu được giữ khi rời màn hình hoặc phải đăng nhập lại.
+- Khách mua được mọi loại hàng theo đúng SKU: chọn cỡ, màu, dung lượng hoặc không phải chọn gì, giá và tồn đổi theo. Danh sách có bộ lọc lấy từ hàng đang bán, tìm tên không cần gõ dấu. [Spec](specs/019-shop-by-sku/spec.md).
 - Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
 - Form tạo shop dùng thẻ ngành, báo lỗi tại từng ô và giữ nội dung khi phải đăng nhập lại.
 - Shop mới có sẵn danh mục của giải pháp đã chọn, chủ shop sửa hoặc xóa được. **Cửa hàng của tôi** hiện cả shop bạn làm nhân viên, kèm vai trò.
@@ -28,6 +29,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- **Breaking:** `POST /cart/add` nhận `productVariantId` thay cho cặp `id` và `sizeId`. Giỏ và đơn trả `choices` thay cho `size` và `productSize`. Triển khai API và web cùng lúc.
 - Schema revision 11: mọi câu truy vấn nêu shop của dữ liệu, và bớt một index ở 42 bảng nên ghi đơn, sản phẩm nhẹ hơn. API không đổi. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 10: sản phẩm có lựa chọn riêng như cỡ, màu, dung lượng. SKU có giá riêng, đơn giữ mọi lựa chọn lúc đặt. Khách chỉ nhận hàng ở chi nhánh bật nhận hàng, chi nhánh đang có giữ như cũ, kho mới mặc định tắt. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 9: khóa chính của dữ liệu bán hàng gồm cả shop, để sau này tách được dữ liệu theo shop. Tốc độ và API không đổi. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.

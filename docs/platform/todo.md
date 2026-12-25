@@ -61,9 +61,10 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 **Mốc 2a** · Chủ shop mở được nháp thật và có sản phẩm với tồn đúng.
 
 - [x] **T13a ← 11,12** · Web. Form sản phẩm dựng từ hồ sơ của 18 loại hàng, SKU tự lập, sửa tồn tại chỗ, danh sách tìm ở máy chủ. [Spec](../../specs/018-product-form/spec.md), test [luật của form](../../apps/web/tests/unit/products/productForm.test.ts) và [màn hình](../../apps/web/tests/unit/products/productPage.test.tsx).
-- [ ] **T13b ← 13a** · Web. Trang chủ, danh sách và chi tiết đọc API theo SKU, registry khối và render thời trang. Giỏ thêm hàng theo SKU. Kiểm bàn phím, 360/768/1440 px.
+- [x] **T13b ← 13a** · API, Web. Trang chủ, danh sách, chi tiết, giỏ và đơn theo SKU, bộ lọc lấy từ hàng đang bán. [Spec](../../specs/019-shop-by-sku/spec.md), test [danh sách](../../apps/web/tests/unit/commerce/productsPage.test.tsx), [chi tiết](../../apps/web/tests/unit/commerce/productDetails.test.tsx) và [API](../../apps/api/tests/integration/storeProducts.test.ts).
 - [ ] **T13c ← 13b** · API, DB, Web. Bỏ API sản phẩm theo cỡ kiểu cũ, `product_variants.size_id` và bảng `sizes`.
-- [ ] **T14 ← 13b** · API storefront. Lưu revision, kiểm version, publish và restore. Thử F2, F3 và lỗi trước commit.
+- [ ] **T13d ← 13b** · Web. Registry khối và giao diện thời trang cho trang chủ, danh sách và chi tiết, dựng từ cấu hình trang phiên bản 2.
+- [ ] **T14 ← 13d** · API storefront. Lưu revision, kiểm version, publish và restore. Thử F2, F3 và lỗi trước commit.
 - [ ] **T15 ← 14** · Web studio và API stores. Kiểm điều kiện mở, ngưng, gỡ trang và khôi phục qua link public. Chạy S3, F1, F4.
 
 **Mốc 2b** · Mở được shop Mây không cần mô hình AI và không cần deploy mới.

@@ -20,7 +20,7 @@ describe("order detail media recovery", () => {
       totalPrice: "150000.0000", subtotalAmount: "150000.0000", discountAmount: "0.0000", shippingFee: "0.0000",
       status: "CONFIRMED", customerName: "Customer", customerEmail: null, customerPhone: null, shipment: null,
       ordersDetails: [{ id: "10", orderId: "9", productId: "11", skuSnapshot: "SKU-1", productName: "Áo linen",
-        productSize: "M", productImage: [{ url: "/missing-order-image.jpg" }], quantity: 1,
+        choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: [{ url: "/missing-order-image.jpg" }], quantity: 1,
         priceAtOrder: "150000.0000", discountAmount: "0.0000", totalPrice: "150000.0000" }],
     } as unknown as OrderDto;
     boundary.getOrder.mockResolvedValue({ data: { EC: 0, EM: "OK", DT: order } });

@@ -27,7 +27,7 @@ const order = (status: OrderDto["status"]): OrderDto => ({
   status, customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000",
   shipment: null, ordersDetails: [{
     id: entity("10"), orderId: entity("9"), productId: entity("11"), skuSnapshot: "SKU-11",
-    productName: "Áo linen", productSize: "M", productImage: null, quantity: 1,
+    productName: "Áo linen", choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: null, quantity: 1,
     priceAtOrder: money("150000.0000"), discountAmount: money("0.0000"), totalPrice: money("150000.0000"),
   }],
 });

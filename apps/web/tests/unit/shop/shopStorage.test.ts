@@ -65,7 +65,7 @@ it("ends only the session of this shop", async () => {
 });
 
 it("merges only the guest cart of this shop after sign-in", async () => {
-  addToLocalStorageCart({ productId: "5", productVariantId: "6", sizeId: "2", quantity: 3 });
+  addToLocalStorageCart({ productId: "5", productVariantId: "6", quantity: 3 });
   store.dispatch(setUser(session));
   await mergeGuestCart("21");
   expect(sent.filter(({ url }) => url.endsWith("/cart/add"))).toHaveLength(1);

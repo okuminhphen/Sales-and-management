@@ -1,5 +1,6 @@
 import { parseV2CatalogImage } from "./catalog-v2.contract";
 import { parseV2EntityId, parseV2Money, parseV2OffsetPagination } from "./database-v2.contract";
+import { parseChoices } from "../utils/choices";
 import type { V2CatalogImage } from "../types/catalog-v2";
 import type { V2CartItem, V2CartReadPage } from "../types/cart-v2";
 
@@ -33,13 +34,13 @@ const parseCartItem = (value: unknown): V2CartItem | null => {
   const name = parseText(value.name, 255);
   const price = parseV2Money(value.price);
   const images = parseImages(value.images);
-  const size = parseText(value.size, 255);
+  const choices = parseChoices(value.choices);
   const quantity = parseQuantity(value.quantity);
 
-  if (!id || !productId || !productVariantId || !name || !price || !images || !size || !quantity ||
+  if (!id || !productId || !productVariantId || !name || !price || !images || !choices || !quantity ||
       typeof value.catalogActive !== "boolean") return null;
 
-  return { id, productId, productVariantId, name, price, images, size, quantity, catalogActive: value.catalogActive };
+  return { id, productId, productVariantId, name, price, images, choices, quantity, catalogActive: value.catalogActive };
 };
 
 /**

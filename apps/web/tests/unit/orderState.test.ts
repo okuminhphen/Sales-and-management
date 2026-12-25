@@ -54,7 +54,7 @@ describe("order state", () => {
         productId: "11",
         skuSnapshot: "SKU-1",
         productName: "Áo",
-        productSize: "M",
+        choices: [{ code: "size", label: "Cỡ", value: "M" }],
         productImage: null,
         quantity: 1,
         priceAtOrder: "100.0000",

@@ -6,8 +6,8 @@ import { cartLineTotal, cartTotal } from "../../src/utils/cartMoney";
 const api = vi.hoisted(() => ({ readCompleteCart: vi.fn(), addItemToCart: vi.fn(), updateItemInCart: vi.fn(), deleteItemInCart: vi.fn() }));
 vi.mock("../../src/services/cartRead", () => ({ readCompleteCart: api.readCompleteCart }));
 vi.mock("../../src/services/cartService", () => api);
-const line = (quantity = 1) => ({ id: "10", productId: "1", productVariantId: "11", size: "M", quantity, name: "Áo", price: "0.1001", images: [], catalogActive: true });
-const input = { productId: "1", productVariantId: "11", sizeId: "2", quantity: 2 };
+const line = (quantity = 1) => ({ id: "10", productId: "1", productVariantId: "11", choices: [{ code: "size", label: "Cỡ", value: "M" }], quantity, name: "Áo", price: "0.1001", images: [], catalogActive: true });
+const input = { productId: "1", productVariantId: "11", quantity: 2 };
 const makeStore = () => configureStore({ reducer: { cart: cartReducer, user: () => ({ currentUser: { userId: "21" } as never }) } });
 describe("cart consistency and retry", () => {
   beforeEach(() => { vi.resetAllMocks(); sessionStorage.clear(); localStorage.clear(); });

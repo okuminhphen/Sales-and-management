@@ -4,7 +4,7 @@ vi.mock("../../src/services/cartService", () => mocks);
 const modules = import.meta.glob("../../src/services/cartRead.ts");
 const page = (number: number, count: number) => ({ data: { EC: 0, EM: "OK", DT: Array.from({ length: count }, (_, index) => ({
   id: String((number - 1) * 100 + index + 1), productId: "1", productVariantId: String((number - 1) * 100 + index + 1),
-  name: "Product", price: "1.0000", images: [], size: "M", quantity: 1, catalogActive: true,
+  name: "Product", price: "1.0000", images: [], choices: [{ code: "size", label: "Cỡ", value: "M" }], quantity: 1, catalogActive: true,
 })), pagination: { page: number, limit: 100, totalItems: 101, totalPages: 2 } } });
 async function read() {
   expect(modules["../../src/services/cartRead.ts"]).toBeTypeOf("function");

@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AxiosError } from "axios";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ProductDetails from "../../../src/components/ProductDetails/ProductDetails";
-import { getProductAvailability, getProductById } from "../../../src/services/productService";
+import { getProductAvailability } from "../../../src/services/productService";
+import { shopProducts, type ShopProduct } from "../../../src/services/shopProductService";
 import { addToCartAsync } from "../../../src/store/slices/cartSlice";
 import { addReview, getReviewsByProductId, getOwnReview, updateOwnReview, deleteOwnReview } from "../../../src/services/reviewService";
 import { addViewAPI, getLikeStatusAPI, setLikeAPI } from "../../../src/services/behaviorService";
@@ -19,9 +21,12 @@ vi.mock("../../../src/store/hooks", () => ({
 }));
 
 vi.mock("../../../src/services/productService", () => ({
-  getProductById: vi.fn(),
   getRecommendProducts: vi.fn().mockResolvedValue({ data: { DT: [] } }),
   getProductAvailability: vi.fn(),
+}));
+
+vi.mock("../../../src/services/shopProductService", async (original) => ({
+  ...await original<typeof import("../../../src/services/shopProductService")>(), shopProducts: { read: vi.fn() },
 }));
 
 vi.mock("../../../src/services/reviewService", () => ({
@@ -41,6 +46,14 @@ vi.mock("../../../src/store/slices/cartSlice", () => ({
   addToCartAsync: vi.fn((payload) => ({ type: "cart/add", payload })),
 }));
 
+const size = { code: "size", label: "Cỡ", values: [{ code: "m", label: "M" }] };
+const shirt: ShopProduct = {
+  id: "7", name: "Áo linen", slug: "ao-linen", description: "Mềm mại và dễ phối.", category: { id: "8", name: "Áo", slug: "ao" }, kind: null,
+  minPrice: "129000.0000", maxPrice: "129000.0000", images: [], specs: [], sizeGuide: null, options: [size],
+  variants: [{ id: "21", choices: { size: "m" }, price: "129000.0000", inStock: true }],
+};
+const serve = (change: Partial<ShopProduct>) => vi.mocked(shopProducts.read).mockResolvedValue({ ...shirt, ...change });
+
 function LoginDestination() {
   const { state } = useLocation();
   return <output aria-label="Login return">{JSON.stringify(state?.from)}</output>;
@@ -59,17 +72,8 @@ describe("ProductDetails", () => {
     vi.mocked(getReviewsByProductId).mockReset().mockResolvedValue({ data: { EC: 0, DT: [], pagination: { page: 1, limit: 20, totalItems: 0, totalPages: 0 } } } as never);
     mocks.dispatch.mockClear();
     vi.mocked(addToCartAsync).mockClear();
-    vi.mocked(getProductById).mockResolvedValue({
-      data: { EC: 0, EM: "ok", DT: {
-        id: "7",
-        categoryId: "8",
-        description: "Mềm mại và dễ phối.",
-        images: null,
-        name: "Áo linen",
-        price: "129000.0000",
-        sizes: [{ id: "2", name: "M", variantId: "21" }],
-      } },
-    } as never);
+    vi.mocked(shopProducts.read).mockReset();
+    serve({});
   });
 
   it("renders safe media and adds the selected V2 variant to cart", async () => {
@@ -81,15 +85,14 @@ describe("ProductDetails", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Áo linen" })).toBeVisible();
     expect(screen.getByLabelText("Chưa có ảnh cho Áo linen")).toBeVisible();
-    fireEvent.click(screen.getByRole("radio", { name: "M" }));
-    fireEvent.click(screen.getByRole("button", { name: /Thêm vào giỏ hàng/ }));
+    // One value is not a question: it is already chosen.
+    expect(screen.getByRole("radio", { name: "M" })).toBeChecked();
+    fireEvent.click(await screen.findByRole("button", { name: /Thêm vào giỏ hàng/ }));
 
-    await waitFor(() => expect(addToCartAsync).toHaveBeenCalledWith(expect.objectContaining({
-      productId: "7",
-      productVariantId: "21",
-      quantity: 1,
-      sizeId: "2",
-    })));
+    await waitFor(() => expect(addToCartAsync).toHaveBeenCalledWith({
+      productId: "7", productVariantId: "21", quantity: 1, name: "Áo linen", price: "129000.0000", images: [],
+      choices: [{ code: "size", label: "Cỡ", value: "M" }],
+    }));
   });
 
   it.each(["Thêm vào yêu thích", "Gửi đánh giá"])("retains the product destination when a guest selects %s", async action => {
@@ -107,23 +110,20 @@ describe("ProductDetails", () => {
   });
 
   it("replaces a failed gallery image with a usable placeholder", async () => {
-    vi.mocked(getProductById).mockResolvedValueOnce({ data: { DT: {
-      id: "7", name: "Áo linen", price: "129000.0000", sizes: [], images: ["https://example.test/broken.jpg"],
-    } } } as never);
+    serve({ images: [{ url: "https://example.test/broken.jpg" }] });
     render(<MemoryRouter initialEntries={["/product/7"]}><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
     fireEvent.error(await screen.findByRole("img", { name: "Áo linen" }));
     expect(screen.getByLabelText("Chưa có ảnh cho Áo linen")).toBeVisible();
   });
 
   it("keeps product B when the earlier product A response arrives last", async () => {
-    let resolveA!: (value: never) => void;
-    vi.mocked(getProductById).mockImplementation((id) => id === "7"
-      ? new Promise(resolve => { resolveA = resolve; })
-      : Promise.resolve({ data: { DT: { id: "8", name: "Sản phẩm B", price: "100.0000", sizes: [], images: [] } } } as never));
+    let resolveA!: (value: ShopProduct) => void;
+    vi.mocked(shopProducts.read).mockImplementation((id) => id === "7"
+      ? new Promise(resolve => { resolveA = resolve; }) : Promise.resolve({ ...shirt, id: "8", name: "Sản phẩm B" }));
     render(<MemoryRouter initialEntries={["/product/7"]}><Link to="/product/8">Mở B</Link><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
     fireEvent.click(screen.getByRole("link", { name: "Mở B" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sản phẩm B" })).toBeVisible();
-    await act(async () => resolveA({ data: { DT: { id: "7", name: "Sản phẩm A", price: "100.0000", sizes: [], images: [] } } } as never));
+    await act(async () => resolveA({ ...shirt, name: "Sản phẩm A" }));
     expect(screen.getByRole("heading", { level: 1, name: "Sản phẩm B" })).toBeVisible();
     expect(screen.queryByRole("heading", { level: 1, name: "Sản phẩm A" })).not.toBeInTheDocument();
   });
@@ -150,7 +150,7 @@ describe("ProductDetails", () => {
     expect(await screen.findByText(/Chưa có đánh giá nào/)).toBeVisible();
   });
 
-  it("caps quantity at availability and disables an out-of-stock size", async () => {
+  it("caps quantity at availability and disables an out-of-stock value", async () => {
     vi.mocked(getProductAvailability).mockResolvedValueOnce([{ variantId: "21", available: 0 }]);
     render(<MemoryRouter initialEntries={["/product/7"]}><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
     expect(await screen.findByRole("radio", { name: /M.*Hết hàng/ })).toBeDisabled();
@@ -159,7 +159,7 @@ describe("ProductDetails", () => {
 
   it("prevents quantities above the available stock", async () => {
     render(<MemoryRouter initialEntries={["/product/7"]}><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
-    fireEvent.click(await screen.findByRole("radio", { name: /M/ }));
+    await screen.findByText(/Tối đa 3 sản phẩm/);
     const quantity = screen.getByRole("spinbutton", { name: "Số lượng" });
     fireEvent.change(quantity, { target: { value: "4" } });
     expect(quantity).toHaveValue(3);
@@ -173,10 +173,68 @@ describe("ProductDetails", () => {
     const retry = await screen.findByRole("button", { name: "Thử lại tồn kho" });
     expect(screen.getByRole("button", { name: /Thêm vào giỏ hàng/ })).toBeDisabled();
     fireEvent.click(retry);
-    await waitFor(() => expect(screen.getByRole("radio", { name: /M/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Thêm vào giỏ hàng/ })).toBeEnabled());
   });
 
   const open = () => render(<MemoryRouter initialEntries={["/product/7"]}><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
+  const add = () => screen.getByRole("button", { name: /Thêm vào giỏ hàng/ });
+  const twoOptions: Partial<ShopProduct> = {
+    minPrice: "490000.0000", maxPrice: "520000.0000", kind: { code: "apparel", label: "Quần áo", comparable: true },
+    options: [{ code: "size", label: "Cỡ", values: ["m", "l", "xl"].map((code) => ({ code, label: code.toUpperCase() })) },
+      { code: "color", label: "Màu", values: [{ code: "kem", label: "Kem" }, { code: "đen", label: "Đen" }] }],
+    variants: [
+      { id: "21", choices: { size: "m", color: "kem" }, price: "490000.0000", inStock: true },
+      { id: "22", choices: { size: "l", color: "kem" }, price: "490000.0000", inStock: true },
+      { id: "23", choices: { size: "m", color: "đen" }, price: "520000.0000", inStock: true },
+      { id: "24", choices: { size: "xl", color: "đen" }, price: "520000.0000", inStock: true }],
+  };
+  it("leads from two options to one SKU, its price and its stock", async () => {
+    serve(twoOptions);
+    vi.mocked(getProductAvailability).mockResolvedValue([{ variantId: "21", available: 3 }, { variantId: "22", available: 0 }, { variantId: "23", available: 5 }, { variantId: "24", available: 1 }]);
+    open();
+    expect(await screen.findByText("Từ 490.000 ₫")).toBeVisible();
+    // Sold out in one place and in another way: the shop has no XL in Kem at all.
+    expect(await screen.findByRole("radio", { name: "L · Hết hàng" })).toBeDisabled();
+    fireEvent.click(add());
+    expect(addToCartAsync).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "Kem" }));
+    expect(screen.getByRole("radio", { name: "XL · Không có" })).toBeDisabled();
+    expect(screen.getByText("490.000 ₫")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Chọn lại" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Đen" }));
+    fireEvent.click(screen.getByRole("radio", { name: "M" }));
+    expect(screen.getByText("520.000 ₫")).toBeVisible();
+    expect(screen.getByText(/Cỡ: M · Màu: Đen\. Tối đa 5 sản phẩm/)).toBeVisible();
+    fireEvent.click(add());
+    expect(addToCartAsync).toHaveBeenCalledWith(expect.objectContaining({ productVariantId: "23", price: "520000.0000",
+      choices: [{ code: "size", label: "Cỡ", value: "M" }, { code: "color", label: "Màu", value: "Đen" }] }));
+  });
+  it("sells a product with nothing to choose, and shows its specs and size guide", async () => {
+    serve({ options: [], variants: [{ id: "21", choices: {}, price: "129000.0000", inStock: true }],
+      specs: [{ code: "material", label: "Chất liệu", value: "Linen" }, { code: "widthCm", label: "Rộng", value: "180 cm" }],
+      sizeGuide: [{ size: "M", chestCm: 98.5 }, { size: "L", chestCm: 104, lengthCm: 70 }] });
+    open();
+    expect(await screen.findByText(/^Tối đa 3 sản phẩm/)).toBeVisible();
+    expect(screen.queryByRole("group", { name: /^Chọn/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Chọn lại" })).not.toBeInTheDocument();
+    expect(screen.getByText("Chất liệu").closest("div")).toHaveTextContent("Chất liệuLinen");
+    fireEvent.click(screen.getByText("Bảng số đo"));
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Cỡ", "Ngực (cm)", "Dài (cm)"]);
+    expect(screen.getByRole("row", { name: "M 98,5 –" })).toBeInTheDocument();
+    fireEvent.click(add());
+    expect(addToCartAsync).toHaveBeenCalledWith(expect.objectContaining({ productVariantId: "21", choices: [] }));
+  });
+  it("says that a product is gone, and offers a retry only when a retry can help", async () => {
+    vi.mocked(shopProducts.read).mockRejectedValueOnce(new AxiosError("gone", "ERR", undefined, null, { status: 404, data: { error: { code: "PRODUCT_NOT_FOUND" } } } as never));
+    const view = open();
+    expect(await screen.findByText("Sản phẩm này không còn bán")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
+    view.unmount();
+    vi.mocked(shopProducts.read).mockRejectedValueOnce(new Error("offline"));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Áo linen" })).toBeVisible();
+  });
   it("uses the server like result after another tab changed the favorite", async () => {
     mocks.state.user.currentUser = { userId: "1" };
     vi.mocked(getLikeStatusAPI).mockResolvedValueOnce({ data: { EC: 0, DT: false } } as never)
@@ -308,6 +366,7 @@ describe("ProductDetails", () => {
   });
   it("ignores an old product's pending review page after navigation", async () => {
     let finish!: (response: never) => void;
+    vi.mocked(shopProducts.read).mockImplementation(async (id) => ({ ...shirt, id }));
     vi.mocked(getReviewsByProductId).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     render(<MemoryRouter initialEntries={["/product/7"]}><Link to="/product/8">Đổi sản phẩm</Link><Routes><Route path="/product/:id" element={<ProductDetails />} /></Routes></MemoryRouter>);
     await screen.findByRole("heading", { name: "Áo linen", level: 1 });

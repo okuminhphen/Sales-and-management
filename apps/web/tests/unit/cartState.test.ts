@@ -6,7 +6,6 @@ describe("cart state", () => {
     const item = {
       id: "local-1",
       productId: "1",
-      sizeId: "2",
       productVariantId: "11",
       quantity: 1,
       price: 100,

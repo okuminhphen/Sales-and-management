@@ -34,7 +34,7 @@ const order = {
     productId: "11",
     skuSnapshot: "SKU-1",
     productName: "Áo khoác",
-    productSize: "L",
+    choices: [{ code: "size", label: "Cỡ", value: "L" }],
     productImage: [{ url: "https://cdn.example.test/products/jacket.jpg" }],
     quantity: 2,
     priceAtOrder: "60000.0000",
@@ -65,6 +65,13 @@ describe("order V2 response contract", () => {
       }],
       pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 },
     });
+  });
+
+  it("reads what was chosen, and an item of a product with nothing to choose", () => {
+    const [item] = order.ordersDetails;
+    const detail = parseV2OrderDetailResponse({ EM: "ok", EC: 0, DT: { ...order, ordersDetails: [{ ...item, choices: [] }] } });
+    expect(detail?.ordersDetails[0].choices).toEqual([]);
+    expect(parseV2OrderDetailResponse({ EM: "ok", EC: 0, DT: { ...order, ordersDetails: [{ ...item, choices: [{ code: "size", value: "M" }] }] } })).toBeNull();
   });
 
   it("normalizes a safe internal image path from an immutable order snapshot", () => {

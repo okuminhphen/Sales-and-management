@@ -19,7 +19,7 @@ const admin = {
   role: "SUPER_ADMIN", roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }], branchId: null,
 } as AdminSession;
 const cart: CartItem[] = [{
-  id: "31", productId: "11", productVariantId: "111", sizeId: "1", quantity: 2, price: "129000.0000",
+  id: "31", productId: "11", productVariantId: "111", quantity: 2, price: "129000.0000",
 }];
 const order = {
   id: "9", code: "ORD-9", customerId: "21", branchId: "2", channel: "online",
@@ -27,7 +27,7 @@ const order = {
   totalPrice: "100.0000", subtotalAmount: "100.0000", discountAmount: "0.0000", shippingFee: "0.0000",
   status: "CANCELLED", customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000",
   shipment: null, ordersDetails: [{
-    id: "10", orderId: "9", productId: "11", skuSnapshot: "SKU-1", productName: "Áo", productSize: "M",
+    id: "10", orderId: "9", productId: "11", skuSnapshot: "SKU-1", productName: "Áo", choices: [{ code: "size", label: "Cỡ", value: "M" }],
     productImage: null, quantity: 1, priceAtOrder: "100.0000", discountAmount: "0.0000", totalPrice: "100.0000",
   }],
 } as unknown as OrderDto;

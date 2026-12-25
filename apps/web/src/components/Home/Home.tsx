@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FaArrowRight,
   FaExchangeAlt,
@@ -11,16 +11,16 @@ import { Link } from "react-router-dom";
 import defaultHero from "../../assets/banner.jpg";
 import { useShop } from "../../providers/ShopProvider";
 import { getActiveBannerService } from "../../services/bannerService";
-import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { fetchProducts } from "../../store/slices/productSlice";
-import type { ProductDto } from "../../types/catalog";
+import { shopProducts } from "../../services/shopProductService";
 import { Button, FeedbackState } from "../ui";
 import ProductCard, {
+  type CardProduct,
   firstImageUrl,
+  productCard,
 } from "../storefront/ProductCard/ProductCard";
 import "./StoreHome.scss";
 
-type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
+type RequestStatus = "loading" | "succeeded" | "failed";
 
 interface HeroContent {
   imageUrl: string;
@@ -32,7 +32,7 @@ interface HomeViewProps {
   onRetry?: () => void;
   error: string | null;
   hero: HeroContent | null;
-  products: ProductDto[];
+  products: CardProduct[];
   status: RequestStatus;
 }
 
@@ -65,9 +65,9 @@ const fallbackHero: HeroContent = {
   url: "/products",
 };
 
-const FeaturedProducts = ({ products }: { products: ProductDto[] }) => products.length > 0 ? (
+const FeaturedProducts = ({ products }: { products: CardProduct[] }) => products.length > 0 ? (
   <div className="hs-home__product-grid">
-    {products.slice(0, 8).map((product, index) => (
+    {products.map((product, index) => (
       <ProductCard
         key={product.id}
         priority={index < 2}
@@ -89,7 +89,7 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
   const activeHero = hero ?? fallbackHero;
   const heroImage = !failedImages.includes(activeHero.imageUrl) ? activeHero.imageUrl : !failedImages.includes(defaultHero) ? defaultHero : null;
 
-  if (status === "idle" || status === "loading") {
+  if (status === "loading") {
     return (
       <div className="hs-home hs-home__state">
         <FeedbackState
@@ -235,21 +235,22 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
 };
 
 const Home = () => {
-  const dispatch = useAppDispatch();
-  const { products, status, error } = useAppSelector((state) => state.product);
   const { name } = useShop();
   const [hero, setHero] = useState<HeroContent | null>(null);
-  const retryBusy = useRef(false);
-  const retry = async () => {
-    if (retryBusy.current || status === "loading") return;
-    retryBusy.current = true;
-    try { await dispatch(fetchProducts()).unwrap(); } catch { /* The store owns the visible error. */ }
-    finally { retryBusy.current = false; }
-  };
+  const [products, setProducts] = useState<CardProduct[]>([]);
+  const [status, setStatus] = useState<RequestStatus>("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (status === "idle") void dispatch(fetchProducts());
-  }, [dispatch, status]);
+    const controller = new AbortController();
+    setStatus("loading");
+    shopProducts.list({ limit: 8 }, controller.signal).then(({ items }) => {
+      if (controller.signal.aborted) return;
+      setProducts(items.map(productCard));
+      setStatus("succeeded");
+    }).catch(() => { if (!controller.signal.aborted) setStatus("failed"); });
+    return () => controller.abort();
+  }, [attempt]);
 
   useEffect(() => {
     let active = true;
@@ -268,7 +269,7 @@ const Home = () => {
     };
   }, [name]);
 
-  return <HomeView error={error} hero={hero} products={products} status={status} onRetry={() => void retry()} />;
+  return <HomeView error={null} hero={hero} products={products} status={status} onRetry={() => setAttempt((value) => value + 1)} />;
 };
 
 export default Home;

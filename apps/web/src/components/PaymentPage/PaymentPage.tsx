@@ -8,6 +8,7 @@ import { continueOrderPayment, newPaymentRequestKey, paymentFailureCode, payment
 import { getOrder } from "../../services/orderService";
 import { checkoutFingerprint, clearCheckoutRecovery, readCheckoutRecovery, saveCheckoutRecovery } from "../../utils/checkoutRecovery";
 import { cartLineTotal, cartTotal, formatCartMoney } from "../../utils/cartMoney";
+import { choiceText } from "../../utils/choices";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { createOrderThunk } from "../../store/slices/orderSlice";
 import { fetchCart } from "../../store/slices/cartSlice";
@@ -210,7 +211,7 @@ const PaymentPage = () => {
               return (
                 <article className="hs-checkout-item" key={item.id}>
                   {imageUrl && !failedImages.includes(imageUrl) ? <img alt={name} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} /> : <div aria-label={`Chưa có ảnh cho ${name}`} role="img"><FiImage aria-hidden="true" /></div>}
-                  <div><h3>{name}</h3><p>{item.sizeName || item.size || "—"} · {item.quantity} × {formatMoney(item.price ?? 0)}</p></div>
+                  <div><h3>{name}</h3>{item.choices && item.choices.length > 0 && <p>{choiceText(item.choices)}</p>}<p>{item.quantity} × {formatMoney(item.price ?? 0)}</p></div>
                   <strong>{formatMoney(cartLineTotal(item.price, item.quantity))}</strong>
                 </article>
               );

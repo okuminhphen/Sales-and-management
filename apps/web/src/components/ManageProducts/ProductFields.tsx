@@ -2,7 +2,8 @@ import type { FormField } from "../../services/storeProductService";
 import { AdminFormField } from "../admin/AdminOperations";
 import { Button } from "../ui";
 import { GroupProblem } from "./ProductChoices";
-import { sizeGuideMeasures, type Problems, type ProductForm, type SizeRow } from "./productForm";
+import { sizeGuideMeasures } from "../../utils/sizeGuide";
+import type { Problems, ProductForm, SizeRow } from "./productForm";
 
 type Props = { fields: readonly FormField[]; required?: boolean; form: ProductForm; problems: Problems; onChange: (next: ProductForm, ...places: string[]) => void };
 const MAX_SIZE_ROWS = 30;

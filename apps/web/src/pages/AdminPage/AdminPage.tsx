@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import AdminLeftNavbar from "../../components/AdminLeftNavbar/AdminLeftNavbar";
@@ -11,9 +11,9 @@ import {
 } from "../../components/AdminShell/adminNavigation";
 import AdminTopNavbar from "../../components/AdminTopNavbar/AdminTopNavbar";
 import { Button, FeedbackState } from "../../components/ui";
+import { shopProducts } from "../../services/shopProductService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchOrdersThunk } from "../../store/slices/orderSlice";
-import { fetchProducts } from "../../store/slices/productSlice";
 import { buildDashboardMetrics } from "./dashboard-mappers";
 import "./AdminPage.scss";
 
@@ -42,7 +42,6 @@ const isAdminTab = (value: string | null): value is AdminTab => [
 const AdminPage = () => {
   const dispatch = useAppDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { products, status: productStatus, error: productError } = useAppSelector((state) => state.product);
   const { orders, status: orderStatus, error: orderError } = useAppSelector((state) => state.orders);
   const { adminInfo } = useAppSelector((state) => state.admin);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
@@ -57,11 +56,21 @@ const AdminPage = () => {
   const activeTab: AdminTab = role && isAdminTab(requestedTab) && isAdminTabAllowed(requestedTab, role) ? requestedTab : home;
   const pageTitle = role ? getAdminNavigation(role).find((item) => item.id === activeTab)?.label ?? "Chi tiết vận hành" : "Quản trị";
 
-  useEffect(() => {
-    if (activeTab !== "dashboard" || !adminInfo || !role) return;
-    void dispatch(fetchProducts());
+  const [productsOnSale, setProductsOnSale] = useState<number | null>(null);
+  const [productError, setProductError] = useState(false);
+  const loadDashboard = useCallback((signal?: AbortSignal) => {
+    if (!adminInfo || !role) return;
+    setProductError(false);
+    shopProducts.list({ limit: 1 }, signal).then(({ totalItems }) => { if (!signal?.aborted) setProductsOnSale(totalItems); })
+      .catch(() => { if (!signal?.aborted) setProductError(true); });
     void dispatch(fetchOrdersThunk({ role, branchId: adminInfo.branchId }));
-  }, [activeTab, adminInfo, dispatch, role]);
+  }, [adminInfo, dispatch, role]);
+  useEffect(() => {
+    if (activeTab !== "dashboard") return;
+    const controller = new AbortController();
+    loadDashboard(controller.signal);
+    return () => controller.abort();
+  }, [activeTab, loadDashboard]);
 
   useEffect(() => {
     document.documentElement.dataset.adminTheme = theme;
@@ -69,7 +78,7 @@ const AdminPage = () => {
     return () => { delete document.documentElement.dataset.adminTheme; };
   }, [theme]);
 
-  const metrics = useMemo(() => buildDashboardMetrics(orders, products.length), [orders, products.length]);
+  const metrics = useMemo(() => buildDashboardMetrics(orders, productsOnSale ?? 0), [orders, productsOnSale]);
   const setActiveTab = (tab: AdminTab) => setSearchParams(tab === home ? {} : { tab });
   const toggleSidebar = () => {
     if (window.matchMedia("(max-width: 900px)").matches) setIsMobileOpen((open) => !open);
@@ -86,11 +95,11 @@ const AdminPage = () => {
     }
     switch (activeTab) {
       case "dashboard":
-        if ((productStatus === "loading" || orderStatus === "loading") && orders.length === 0 && products.length === 0) {
+        if (!productError && !orderError && (productsOnSale === null || (orderStatus === "loading" && orders.length === 0))) {
           return <FeedbackState state="loading" title="Đang tải dashboard" message="Dữ liệu vận hành đang được tổng hợp." />;
         }
         if (productError || orderError) {
-          return <FeedbackState action={<Button onClick={() => { void dispatch(fetchProducts()); void dispatch(fetchOrdersThunk({ role, branchId: adminInfo.branchId })); }}>Thử lại</Button>} state="error" title="Không tải được dashboard" message={productError || orderError || "Không thể tải dữ liệu."} />;
+          return <FeedbackState action={<Button onClick={() => loadDashboard()}>Thử lại</Button>} state="error" title="Không tải được dashboard" message={orderError || "Không đếm được sản phẩm đang bán."} />;
         }
         return <DashboardView metrics={metrics} orders={orders} />;
       case "products": return <Products />;

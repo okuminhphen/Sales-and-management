@@ -1,29 +1,25 @@
-import { configureStore } from "@reduxjs/toolkit";
-import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Home, { HomeView, normalizeInternalPath } from "../../../src/components/Home/Home";
-import product from "../../../src/store/slices/productSlice";
-import { getProducts } from "../../../src/services/productService";
+import { shopProducts } from "../../../src/services/shopProductService";
 import { getActiveBannerService } from "../../../src/services/bannerService";
 
-vi.mock("../../../src/services/productService", () => ({ getProducts: vi.fn(), createNewProduct: vi.fn(), deleteProduct: vi.fn(), updateProductAPI: vi.fn() }));
+vi.mock("../../../src/services/shopProductService", () => ({ shopProducts: { list: vi.fn() } }));
 vi.mock("../../../src/services/bannerService", () => ({ getActiveBannerService: vi.fn() }));
-const response = { data: { EC: 0, DT: [{ id: "1", name: "Áo có sẵn", price: "100.0000", images: [] }] } };
+const response = { page: 1, limit: 8, totalItems: 1, items: [{ id: "1", name: "Áo có sẵn", slug: "ao", productKind: null, categoryId: "1", image: null, minPrice: "100.0000", maxPrice: "200.0000", inStock: true }] };
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(getActiveBannerService).mockResolvedValue({ data: { EC: 0, DT: [] } } as never); });
-it("TC01 recovers the real Redux homepage after catalog failure and sends one retry", async () => {
+it("TC01 recovers the homepage after the products fail to load and sends one retry", async () => {
   let finish!: (value: never) => void;
-  vi.mocked(getProducts).mockRejectedValueOnce(new Error("offline")).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-  const store = configureStore({ reducer: { product } });
-  render(<Provider store={store}><MemoryRouter><Home /></MemoryRouter></Provider>);
+  vi.mocked(shopProducts.list).mockRejectedValueOnce(new Error("offline")).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  render(<MemoryRouter><Home /></MemoryRouter>);
   expect(await screen.findByRole("alert", { name: "Không thể tải sản phẩm" })).toBeVisible();
   const retry = screen.getByRole("button", { name: "Thử tải lại sản phẩm" });
   fireEvent.click(retry); fireEvent.click(retry);
-  expect(getProducts).toHaveBeenCalledTimes(2);
+  expect(shopProducts.list).toHaveBeenCalledTimes(2);
+  expect(shopProducts.list).toHaveBeenLastCalledWith({ limit: 8 }, expect.any(AbortSignal));
   await act(async () => finish(response as never));
-  expect(await screen.findByRole("link", { name: "Xem Áo có sẵn" })).toBeVisible();
-  expect(store.getState().product.status).toBe("succeeded");
+  expect(await screen.findByRole("link", { name: "Xem Áo có sẵn" })).toHaveTextContent("Từ 100 ₫");
 });
 it("TC05 falls back from remote hero to bundled hero, then a placeholder if that also fails", () => {
   render(<MemoryRouter><HomeView error={null} status="succeeded" products={[]} hero={{ imageUrl: "https://example.test/bad.jpg", name: "Ảnh hỏng", url: "/products" }} /></MemoryRouter>);

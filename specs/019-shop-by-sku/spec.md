@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: [T13b](../../docs/platform/todo.md), phần trang mua hàng. Chủ shop đã đăng được hàng theo ngành từ [spec 018](../018-product-form/spec.md).
 
