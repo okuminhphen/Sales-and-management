@@ -56,8 +56,10 @@ async def open_shop(connection: AsyncConnection, account_id: int, size_id: int) 
     )
     category = await insert(
         connection,
-        f"""INSERT INTO categories (store_id, code, name, slug, created_at, updated_at)
-            VALUES (:store, 'AO', 'Áo', 'ao', {NOW})""",
+        f"""INSERT INTO categories (store_id, catalog_profile_id, code, name, slug,
+                created_at, updated_at)
+            VALUES (:store, (SELECT industry_profile_id FROM stores WHERE id = :store),
+                'AO', 'Áo', 'ao', {NOW})""",
         store=store,
     )
     product = await insert(

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { QueryTypes } from "sequelize";
+import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type {
@@ -11,11 +11,23 @@ import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type CategoryLink = { id: string; parentId: string | null };
 
-const slugFor = (name: string): string => {
-    const prefix = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "").slice(0, 180) || "category";
-    return `${prefix}-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+const plainSlug = (name: string): string => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "").slice(0, 180) || "category";
+const slugFor = (name: string): string => `${plainSlug(name)}-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+
+/**
+ * Gives a shop that has no category yet the groups of its solution, inside the transaction that opens it.
+ * Categories are read in code order. These codes keep the given order and come before the ones owners add.
+ */
+export const insertStarterCategories = async (
+    persistence: V2Persistence, { storeId }: StoreScope, categories: readonly { name: string; profileId: string }[], transaction: Transaction,
+): Promise<void> => {
+    const now = new Date();
+    await getCatalogModel<CategoryAttributes>(persistence, "Category").bulkCreate(categories.map(({ name, profileId }, index) => ({
+        storeId, parentId: null, catalogProfileId: profileId, code: `BASE_${String(index + 1).padStart(2, "0")}`,
+        name, slug: plainSlug(name), description: null, createdAt: now, updatedAt: now,
+    })), { transaction });
 };
 
 /** Locks the hierarchy of one shop in ID order to serialize concurrent reparenting decisions. */
@@ -41,10 +53,17 @@ export class SequelizeCatalogCategoryCommandV2Repository implements CatalogCateg
                 const hierarchy = await this.lockedHierarchy(scope, transaction);
                 if (!hierarchy.some((item) => item.id === input.parentId)) return { kind: "parent_not_found" };
             }
+            // A group inside another sells the same kind of goods. Otherwise it follows the solution of the shop.
+            const [form] = await this.persistence.sequelize.query<{ id: string }>(
+                `SELECT COALESCE((SELECT catalog_profile_id FROM categories WHERE store_id = s.id AND id = ?), s.industry_profile_id) AS id
+                 FROM stores s WHERE s.id = ?`,
+                { replacements: [input.parentId, scope.storeId], type: QueryTypes.SELECT, transaction },
+            );
             const now = new Date();
             const category = await this.category.create({
                 storeId: scope.storeId,
                 parentId: input.parentId,
+                catalogProfileId: form!.id,
                 code: `CAT_${randomUUID().replace(/-/g, "").toUpperCase()}`,
                 name: input.name,
                 slug: slugFor(input.name),

@@ -13,7 +13,7 @@ import { SequelizeReviewCommandV2Repository } from "../../src/modules/review/per
 import { ReviewQueryV2Service } from "../../src/modules/review/application/review-query-v2.service.js";
 import { SequelizeReviewQueryV2Repository } from "../../src/modules/review/persistence/review-query-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -66,7 +66,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 review command on PostgreSQL",
         owner = { accountId: "1", storeId: "1", customerId: ownerId, employeeId: null, grants: [] };
         other = { accountId: "2", storeId: "1", customerId: otherId, employeeId: null, grants: [] };
         await sequelize.query(
-            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'Review category', ?, NULL, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO categories (store_id, catalog_profile_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, NULL, ?, 'Review category', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`REV_${suffix.toUpperCase()}`, `review-${suffix}`] },
         );
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`REV_${suffix.toUpperCase()}`])).id;

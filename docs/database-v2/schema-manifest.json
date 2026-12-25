@@ -1,10 +1,10 @@
 {
-  "schemaRevision": 6,
+  "schemaRevision": 7,
   "schemaFile": "docs/database-v2/target-schema.dbml",
-  "sha256": "d636164f903d773988b0664954130a4e9771889ef7569586b9f112475035d86b",
+  "sha256": "1b23ef902fb557c8db84992675123e74c731800606100cd290c513f6bae50197",
   "databaseType": "PostgreSQL",
   "tableCount": 55,
-  "referenceCount": 160,
+  "referenceCount": 161,
   "parser": {
     "package": "@dbml/core",
     "version": "10.1.1",

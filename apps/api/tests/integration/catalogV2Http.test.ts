@@ -11,7 +11,7 @@ import { createCatalogV2Router } from "../../src/routes/catalog-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import { SequelizeCatalogMediaCleanupV2Repository } from "../../src/modules/catalog/persistence/catalog-media-cleanup-v2.repository.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -52,7 +52,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         const productSlug = `http-product-${suffix}`;
         const inactiveSlug = `http-inactive-${suffix}`;
         const sizeName = `HTTP SIZE ${suffix}`;
-        await sequelize.query(`INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`, {
+        await sequelize.query(`INSERT INTO categories (store_id, catalog_profile_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`, {
             replacements: [code, "HTTP category", slug],
         });
         categoryId = (await sequelize.query<{ id: string }>("SELECT id FROM categories WHERE code = ?", {

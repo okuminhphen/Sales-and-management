@@ -81,6 +81,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
         return { category, product, variant, banner };
     };
     /** Every catalog row and event of one shop, to prove that a rejected command changed nothing. */
+    /** What every shop of this file starts with. */
+    const starters = [{ slug: "sofa" }, { slug: "ban-ghe" }];
     const snapshot = (storeId: string) => Promise.all(["categories", "products", "product_variants", "banners", "outbox_events"]
         .map((table) => rows(`SELECT * FROM ${table} WHERE store_id = ? ORDER BY id`, [storeId])));
 
@@ -126,7 +128,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
     it("writes the whole catalog and its events into the shop of the caller", async () => {
         for (const [shop, ids] of [[a, inA], [b, inB]] as const) {
             const [categoryRows, productRows, variantRows, bannerRows, events] = await snapshot(shop.storeId);
-            expect(categoryRows).toEqual([expect.objectContaining({ id: ids.category })]);
+            expect(categoryRows).toMatchObject([...starters, { id: ids.category }]);
             expect(productRows).toEqual([expect.objectContaining({ id: ids.product })]);
             expect(variantRows).toEqual([expect.objectContaining({ id: ids.variant, sku })]);
             expect(bannerRows).toEqual([expect.objectContaining({ id: ids.banner })]);
@@ -138,7 +140,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
 
     it("lists and counts only the asked shop", async () => {
         const one = { totalItems: 1, totalPages: 1 };
-        expect(await categories.list(a)).toMatchObject({ page: { ...one, categories: [{ id: inA.category }] } });
+        expect(await categories.list(a)).toMatchObject({ page: { totalItems: 3, totalPages: 1, categories: [...starters, { id: inA.category }] } });
         expect(await products.list(a)).toMatchObject({ page: { ...one, products: [{ id: inA.product }] } });
         expect(await banners.list(a)).toMatchObject({ page: { ...one, banners: [{ id: inA.banner }] } });
         expect(await allBanners.list(a)).toMatchObject({ page: { ...one, banners: [{ id: inA.banner }] } });

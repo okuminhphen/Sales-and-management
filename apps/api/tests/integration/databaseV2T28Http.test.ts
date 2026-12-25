@@ -14,7 +14,7 @@ import { requestContext } from "../../src/middlewares/requestContext.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { V2HttpAuditEntry } from "../../src/observability/v2-http-audit.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -82,7 +82,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         }
         ownerId = customers[0]!;
         adminToken = token(adminId); ownerToken = token(ownerId); otherToken = token(customers[1]!);
-        await sequelize.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'T28 HTTP', ?, statement_timestamp(), statement_timestamp())`,
+        await sequelize.query(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'T28 HTTP', ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [`T28_${suffix.toUpperCase()}`, `t28-${suffix}`] });
         const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`T28_${suffix.toUpperCase()}`]);
         await sequelize.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'T28 product', ?, '125000.0000', 'active', statement_timestamp(), statement_timestamp())`,

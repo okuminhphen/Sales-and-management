@@ -47,9 +47,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
     const stamps = { created_at: now, updated_at: now };
 
     const account = (tx: Transaction) => insert(tx, "accounts", { email: `${randomUUID()}@example.test`, ...stamps });
+    const furniture = async (tx: Transaction): Promise<string> =>
+        (await rows<{ id: string }>("SELECT id FROM industry_profiles WHERE code = 'furniture'", [], tx))[0].id;
     const store = async (tx: Transaction, owner: string): Promise<string> => {
-        const [profile] = await rows<{ id: string }>("SELECT id FROM industry_profiles WHERE code = 'furniture'", [], tx);
-        return insert(tx, "stores", { owner_account_id: owner, industry_profile_id: profile.id, slug: `s-${randomUUID()}`,
+        return insert(tx, "stores", { owner_account_id: owner, industry_profile_id: await furniture(tx), slug: `s-${randomUUID()}`,
             name: "Nếp", creation_key: randomUUID(), creation_hash: "a".repeat(64), ...stamps });
     };
     /** The same business values in every shop. Only ids and store_id differ. */
@@ -58,8 +59,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
         const branch = await insert(tx, "branches", { ...own, code, name: "Quận 3", address: "1 Test", ...stamps });
         const employee = await insert(tx, "employees", {
             ...own, account_id: buyer, branch_id: branch, code, full_name: "An", ...stamps });
+        const profile = await furniture(tx);
         const category = await insert(tx, "categories", {
-            ...own, code, name: "Sofa", slug: code.toLowerCase(), ...stamps });
+            ...own, catalog_profile_id: profile, code, name: "Sofa", slug: code.toLowerCase(), ...stamps });
         const product = await insert(tx, "products", { ...own, category_id: category, name: "Sofa",
             slug: code.toLowerCase(), base_price: "100", ...stamps });
         const [size] = await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
@@ -74,7 +76,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
             subtotal_amount: "100", discount_amount: "0", shipping_fee: "0", total_amount: "100", placed_at: now, ...stamps });
         const voucher = await insert(tx, "vouchers", { ...own, code, discount_type: "fixed",
             discount_value: "10", starts_at: now, ends_at: new Date(now.getTime() + 86_400_000), ...stamps });
-        return { branch, employee, category, product, variant, customer, cart, order, voucher, size: size.id };
+        return { profile, branch, employee, category, product, variant, customer, cart, order, voucher, size: size.id };
     };
     const uniqueCode = () => `SP-${randomUUID().slice(0, 8).toUpperCase()}`;
     const twoShops = async (tx: Transaction) => {
@@ -130,8 +132,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
             ["branches", { ...own, code, name: "x", address: "x", ...stamps }],
             ["employees", { ...own, branch_id: inA.branch, code, full_name: "x", ...stamps }],
             ["employees", { ...own, account_id: buyer, branch_id: inA.branch, code: uniqueCode(), full_name: "x", ...stamps }],
-            ["categories", { ...own, code, name: "x", slug: "other-" + code.toLowerCase(), ...stamps }],
-            ["categories", { ...own, code: uniqueCode(), name: "x", slug: code.toLowerCase(), ...stamps }],
+            ["categories", { ...own, catalog_profile_id: inA.profile, code, name: "x", slug: "other-" + code.toLowerCase(), ...stamps }],
+            ["categories", { ...own, catalog_profile_id: inA.profile, code: uniqueCode(), name: "x", slug: code.toLowerCase(), ...stamps }],
             ["products", { ...own, category_id: inA.category, name: "x", slug: code.toLowerCase(), base_price: "1", ...stamps }],
             ["customers", { ...own, account_id: buyer, ...stamps }],
             ["vouchers", { ...own, code, discount_type: "fixed", discount_value: "1", starts_at: now, ends_at: later, ...stamps }],
@@ -146,6 +148,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
             slug: uniqueCode().toLowerCase(), base_price: "1", ...stamps });
         await expectRejectsInSavepoint(tx, () => insert(tx, "product_variants", {
             ...own, product_id: otherProduct, size_id: inA.size, sku: code.toLowerCase(), ...stamps }));
+    }));
+
+    it("refuses a category that names no product form, or one that does not exist", () => inRollback(async (tx) => {
+        const shop = await store(tx, await account(tx));
+        const category = { store_id: shop, code: uniqueCode(), name: "x", slug: "x", ...stamps };
+        await expectRejectsInSavepoint(tx, () => insert(tx, "categories", category), /catalog_profile_id/);
+        await expectRejectsInSavepoint(tx, () => insert(tx, "categories", { ...category, catalog_profile_id: "9007199254740993" }),
+            /fk_categories_profile/);
     }));
 
     it("rejects any row that mixes two shops, whichever side store_id names", () => inRollback(async (tx) => {

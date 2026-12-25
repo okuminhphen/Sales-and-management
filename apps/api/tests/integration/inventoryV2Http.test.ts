@@ -11,7 +11,7 @@ import { seedV2Database } from "../../src/database/v2/seed.js";
 import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-access/persistence/customer-auth-v2.repository.js";
 import { createInventoryV2Router } from "../../src/routes/inventory-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -58,7 +58,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         if (customer.kind !== "created") throw Error("Could not create customer fixture.");
         customerToken = token(customer.accountId);
         branchId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Inventory', 'Test', statement_timestamp(), statement_timestamp())`, [`INV-${suffix.toUpperCase()}`]);
-        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Inventory', ?, statement_timestamp(), statement_timestamp())`, [`INVCAT-${suffix.toUpperCase()}`, `invcat-${suffix}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Inventory', ?, statement_timestamp(), statement_timestamp())`, [`INVCAT-${suffix.toUpperCase()}`, `invcat-${suffix}`]);
         productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Inventory product', ?, '25000.0000', 'active', statement_timestamp(), statement_timestamp())`, [categoryId, `invproduct-${suffix}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`INVSIZE-${suffix.toUpperCase()}`]);
         variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, [productId, sizeId, `INVSKU-${suffix.toUpperCase()}`]);

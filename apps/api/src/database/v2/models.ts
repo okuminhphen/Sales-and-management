@@ -32,6 +32,7 @@ const associateCrossModuleRelations = (registry: V2ModelRegistry): void => {
     belongsTo("AccountRole", "Branch", "branchId", "scopeBranch");
 
     // Catalog and commerce.
+    belongsTo("Category", "IndustryProfile", "catalogProfileId", "profile");
     belongsTo("Review", "Customer", "customerId", "customer");
     belongsTo("Review", "OrderItem", "orderItemId", "orderItem");
     belongsTo("Cart", "Customer", "customerId", "customer");

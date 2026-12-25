@@ -79,7 +79,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
                   THEN cardinality(c.conkey) = 1 ELSE a.attname <> 'store_id' END
             ORDER BY 1, 2
         `, { type: QueryTypes.SELECT });
-        expect(foreignKeys).toHaveLength(111);
+        expect(foreignKeys).toHaveLength(112);
 
         const modelsByTable = new Map<string, ModelStatic<Model>>(
             persistence.models.names().map((name) => {

@@ -12,9 +12,11 @@ export type DraftConfig = {
 };
 export type Industry = { code: string; label: string; categories: string[] };
 export type StoreInput = { name: string; slug: string; industryCode: string };
-export type MyStore = StoreInput & { storeId: string; status: "active" | "suspended" };
+type Store = StoreInput & { storeId: string; status: "active" | "suspended" };
+/** A shop the account owns or works in. `role` is STORE_OWNER or the code of a staff role. */
+export type MyStore = Store & { role: string };
 type Receipt = { storeId: string; draftRevisionId: string; version: string };
-export type StoreDraft = MyStore & Receipt & { config: DraftConfig; categories: string[] };
+export type StoreDraft = Store & Receipt & { config: DraftConfig; categories: string[] };
 
 type Result<T> = { data: T };
 const command = (key: string, signal: AbortSignal) => ({ signal, headers: { "Idempotency-Key": key } });
@@ -28,7 +30,7 @@ export const storeStudio = {
     return { stores: stores.data.data, industries: industries.data.data };
   },
   async create(input: StoreInput, key: string, signal: AbortSignal) {
-    const result = await customerApi.post<Result<Receipt>>("/stores", input, command(key, signal));
+    const result = await customerApi.post<Result<Receipt & { slug: string }>>("/stores", input, command(key, signal));
     return result.data.data;
   },
   async read(id: string, signal: AbortSignal) {
