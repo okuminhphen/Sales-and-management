@@ -24,7 +24,7 @@ validate DTO, xác thực/ủy quyền bằng trạng thái đọc lại từ Da
 
 ## Database V2 là runtime duy nhất
 
-Runtime đã cutover sang Database V2 revision 8: 55 bảng nghiệp vụ, 161 khóa ngoại và bảng
+Runtime đã cutover sang Database V2 revision 9: 55 bảng nghiệp vụ, 161 khóa ngoại và bảng
 metadata `database_v2_migrations`. `main.ts` tạo đúng một `V2Persistence`; startup gate
 fail-closed nếu checksum migration, danh sách bảng hoặc metadata không khớp. Không còn
 legacy migration, model registry, dual-write, compatibility view hoặc `sync({ alter: true })`.

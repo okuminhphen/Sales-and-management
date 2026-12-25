@@ -1,7 +1,7 @@
 {
-  "schemaRevision": 8,
+  "schemaRevision": 9,
   "schemaFile": "docs/database-v2/target-schema.dbml",
-  "sha256": "4a07762c4864ad988056b3787b136868b2f47b7eed14c3b7a9d74e1bdcd52f35",
+  "sha256": "46b3d249e2303e78ebd6cfdcd6f4cf0bd743fe81d5d8553f4b3ab54faa9d425d",
   "databaseType": "PostgreSQL",
   "tableCount": 55,
   "referenceCount": 161,

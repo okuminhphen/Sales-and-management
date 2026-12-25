@@ -11,7 +11,8 @@ Cập nhật 2026-12-25 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | V2 revision 5 | 55 / 160 | [Migration 0008](../../apps/api/src/database/v2/migrations/0008-store-scope.ts) gắn `store_id` cho 43 bảng, 70 FK ghép, unique theo shop và shop `happyshop`. |
 | V2 revision 6 | 55 / 160 | [Migration 0009](../../apps/api/src/database/v2/migrations/0009-store-scope-required.ts) bỏ mặc định của `store_id`. Lệnh ghi phải nêu shop. |
 | V2 revision 7 | 55 / 161 | [Migration 0010](../../apps/api/src/database/v2/migrations/0010-category-profile.ts) thêm `categories.catalog_profile_id`. Danh mục cũ nhận hồ sơ của shop. |
-| **V2 revision 8 (đang chạy)** | 55 / 161 | [Migration 0011](../../apps/api/src/database/v2/migrations/0011-shop-list-indexes.ts) thay bốn index của `orders` và `products` để danh sách của một shop đọc đúng thứ tự. |
+| V2 revision 8 | 55 / 161 | [Migration 0011](../../apps/api/src/database/v2/migrations/0011-shop-list-indexes.ts) thay bốn index của `orders` và `products` để danh sách của một shop đọc đúng thứ tự. |
+| **V2 revision 9 (đang chạy)** | 55 / 161 | [Migration 0012](../../apps/api/src/database/v2/migrations/0012-shop-primary-keys.ts) đổi khóa chính của 44 bảng thuộc shop sang dạng mở đầu bằng `store_id` ([ADR-0005](../adr/0005-shop-primary-keys.md)). |
 | Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.
@@ -87,7 +88,7 @@ erDiagram
 | Catalog, giỏ, kho, đơn, voucher, tiền, vận chuyển, trả hàng | Mọi bảng nghiệp vụ gắn store_id, kể cả dòng con, lịch sử và bảng nối. Unique theo shop cho SKU, mã chi nhánh, mã voucher, slug sản phẩm, mã đơn và checkout_key. |
 | Đánh giá, hành vi, hội thoại, tin nhắn, thông báo, outbox | store_id bắt buộc. conversation thuộc một khách của shop. Account nhận thông báo phải được kiểm quyền khi tạo và khi đọc. Bảng `assistant_runs` của hội thoại người mua độc lập với `design_runs`. |
 
-ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian UTC, PK số tăng toàn cục vẫn giữ để bảo toàn ID cũ. Các quan hệ giữa hai bảng thuộc shop dùng FK kiểu `(store_id, variant_id) → (store_id, id)` với unique tương ứng ở cha. Với tùy chọn, thêm cả product_id và option_id. Không cho đổi store_id để di chuyển tài nguyên.
+ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian UTC, số `id` tăng chung trên mọi shop vẫn giữ để bảo toàn ID cũ. Khóa chính của bảng thuộc shop là `(store_id, id)`, trừ `account_roles`. Bảng thêm mới dùng luôn dạng này và không cần unique riêng cho `id`. Các quan hệ giữa hai bảng thuộc shop dùng FK kiểu `(store_id, variant_id) → (store_id, id)`, trỏ vào khóa chính của cha. Với tùy chọn, thêm cả product_id và option_id. Không cho đổi store_id để di chuyển tài nguyên.
 
 **Cửa hàng tổng hợp.** `stores.industry_profile_id` chốt giải pháp cho toàn shop, ví dụ `general@1`. `categories.catalog_profile_id` trỏ đúng phiên bản hồ sơ dữ liệu danh mục. Manifest của giải pháp khai báo danh sách hồ sơ tương thích. Với shop chuyên ngành, dùng hồ sơ cùng ngành. Với shop tổng hợp, cho phép fashion, electronics, furniture và general cho tạp hóa. `products.product_kind` phân biệt loại chi tiết như giày, áo, túi, đồng hồ, điện thoại, sofa hoặc hàng đóng gói. API kiểm quan hệ này khi tạo, di chuyển, kích hoạt sản phẩm và đổi danh mục. Chặn thay hồ sơ đã có hàng cho đến khi có mapping và kiểm lại thuộc tính, SKU và tồn. Không phát sinh shop hoặc giỏ thứ hai. Bảng `storefront_revisions` tiếp tục khớp mẫu của shop.
 

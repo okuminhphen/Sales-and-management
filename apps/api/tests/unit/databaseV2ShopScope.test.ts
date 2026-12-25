@@ -17,4 +17,18 @@ describe("Database V2 shop scope of models", () => {
         expect(await missing({})).toContain("storeId");
         expect(await missing({ storeId: "7" })).not.toContain("storeId");
     });
+
+    // PostgreSQL finds a row by shop and id. The id stays first here, because Sequelize joins on the first key column.
+    it.each(shopModels)("identifies a saved %s by its shop as well", (name) => {
+        const keys = models.get(name).primaryKeyAttributes;
+        expect(keys).toContain("storeId");
+        expect(models.get(name).primaryKeyAttribute).not.toBe("storeId");
+        const saved = models.get(name).build(Object.fromEntries(keys.map((key) => [key, key === "storeId" ? "7" : "9"])), { isNewRecord: false });
+        expect(saved.where()).toMatchObject({ store_id: "7" });
+        expect(Object.values(saved.where())).toHaveLength(keys.length);
+    });
+
+    it("gives the revisions and commands of a shop the same key", () => {
+        for (const name of ["StorefrontRevision", "StoreCommand"]) expect(models.get(name).primaryKeyAttributes).toEqual(["id", "store_id"]);
+    });
 });

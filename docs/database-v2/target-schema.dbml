@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 8 - every business row belongs to one shop, every write names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 9 - every business row belongs to one shop and carries that shop in its primary key (ADR-0005), every write names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One common product price across online/offline. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -297,7 +297,7 @@ Table account_roles {
 
 Table customers {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   account_id bigint [note: 'Nullable for known customers without a login account']
   full_name varchar(255)
   phone varchar(30)
@@ -307,14 +307,15 @@ Table customers {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_customers_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_customers_id']
     (account_id, store_id) [unique, name: 'uq_customers_account']
   }
 }
 
 Table customer_addresses {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   customer_id bigint [not null]
   recipient_name varchar(255) [not null]
   recipient_phone varchar(30) [not null]
@@ -327,14 +328,15 @@ Table customer_addresses {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_customer_addresses_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_customer_addresses_id']
     customer_id [name: 'idx_customer_addresses_customer']
   }
 }
 
 Table branches {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   code varchar(50) [not null]
   name varchar(255) [not null]
   address varchar(500) [not null]
@@ -346,14 +348,15 @@ Table branches {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_branches_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_branches_id']
     (store_id, code) [unique, name: 'uq_branches_code']
   }
 }
 
 Table employees {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   account_id bigint [note: 'Nullable when employee has no login access']
   branch_id bigint [not null]
   code varchar(50) [not null]
@@ -368,7 +371,8 @@ Table employees {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_employees_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_employees_id']
     (account_id, store_id) [unique, name: 'uq_employees_account']
     (store_id, code) [unique, name: 'uq_employees_code']
     branch_id [name: 'idx_employees_branch']
@@ -381,7 +385,7 @@ Table employees {
 
 Table categories {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   parent_id bigint
   catalog_profile_id bigint [not null, note: 'Product form of the goods in this category. Must be supported by the store solution.']
   code varchar(50) [not null]
@@ -392,7 +396,8 @@ Table categories {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_categories_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_categories_id']
     (store_id, code) [unique, name: 'uq_categories_code']
     (store_id, slug) [unique, name: 'uq_categories_slug']
     catalog_profile_id [name: 'idx_categories_profile']
@@ -401,7 +406,7 @@ Table categories {
 
 Table products {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   category_id bigint [not null]
   name varchar(255) [not null]
   slug varchar(255) [not null]
@@ -413,7 +418,8 @@ Table products {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_products_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_products_id']
     (store_id, slug) [unique, name: 'uq_products_slug']
     category_id [name: 'idx_products_category']
     (store_id, status, created_at, id) [name: 'idx_products_store_status_created', note: 'Public product list, newest first']
@@ -429,7 +435,7 @@ Table sizes {
 
 Table product_variants {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   product_id bigint [not null]
   size_id bigint [not null]
   sku varchar(100) [not null]
@@ -438,7 +444,8 @@ Table product_variants {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_product_variants_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_product_variants_id']
     (store_id, sku) [unique, name: 'uq_product_variants_sku']
     (product_id, size_id) [unique, name: 'uq_product_variants_product_size']
   }
@@ -446,7 +453,7 @@ Table product_variants {
 
 Table reviews {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   customer_id bigint [not null]
   product_id bigint [not null]
   order_item_id bigint [note: 'Optional link used to mark a verified purchase']
@@ -456,7 +463,8 @@ Table reviews {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_reviews_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_reviews_id']
     (customer_id, product_id) [unique, name: 'uq_reviews_customer_product']
     product_id [name: 'idx_reviews_product']
   }
@@ -464,7 +472,7 @@ Table reviews {
 
 Table banners {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   name varchar(255) [not null]
   image json
   target_url varchar(1000)
@@ -473,7 +481,8 @@ Table banners {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_banners_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_banners_id']
   }
 }
 
@@ -483,20 +492,21 @@ Table banners {
 
 Table carts {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   customer_id bigint [not null, unique]
   Note: 'One reusable cart per customer. Checkout removes purchased items; cart does not become a historical order.'
   created_at timestamp [not null]
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_carts_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_carts_id']
   }
 }
 
 Table cart_items {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   cart_id bigint [not null]
   product_variant_id bigint [not null]
   quantity integer [not null, check: `quantity > 0`]
@@ -504,14 +514,15 @@ Table cart_items {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_cart_items_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_cart_items_id']
     (cart_id, product_variant_id) [unique, name: 'uq_cart_items_cart_variant']
   }
 }
 
 Table orders {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   code varchar(50) [not null]
   checkout_key varchar(191) [not null, note: 'Retry key bound to actor and immutable checkout payload']
   customer_id bigint [note: 'Nullable for anonymous in-store orders']
@@ -539,7 +550,8 @@ Table orders {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_orders_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_orders_id']
     (store_id, code) [unique, name: 'uq_orders_code']
     (store_id, checkout_key) [unique, name: 'uq_orders_checkout_key']
     (store_id, placed_at, id) [name: 'idx_orders_store_placed', note: 'Order list of a shop, newest first']
@@ -559,7 +571,7 @@ Table orders {
 
 Table order_items {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   order_id bigint [not null]
   product_id bigint [note: 'Nullable for imported legacy rows; catalog referenced by new orders is retained']
   product_variant_id bigint [note: 'Required for new stock operations; legacy backfill must resolve the variant']
@@ -574,7 +586,8 @@ Table order_items {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_order_items_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_order_items_id']
     order_id [name: 'idx_order_items_order']
     product_id [name: 'idx_order_items_product']
   }
@@ -586,7 +599,7 @@ Table order_items {
 
 Table order_status_history {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   order_id bigint [not null]
   from_status order_status
   to_status order_status [not null]
@@ -597,14 +610,15 @@ Table order_status_history {
   changed_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_order_status_history_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_order_status_history_id']
     (order_id, changed_at) [name: 'idx_order_status_history_order_changed']
   }
 }
 
 Table vouchers {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   code varchar(50) [not null]
   description varchar(500)
   discount_type voucher_discount_type [not null]
@@ -630,7 +644,8 @@ Table vouchers {
   }
 
   indexes {
-    (store_id, id) [unique, name: 'uq_vouchers_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_vouchers_id']
     (store_id, code) [unique, name: 'uq_vouchers_code']
   }
 }
@@ -640,14 +655,13 @@ Table voucher_branches {
   voucher_id bigint [not null]
   branch_id bigint [not null]
   indexes {
-    store_id [name: 'idx_voucher_branches_store']
-    (voucher_id, branch_id) [pk]
+    (store_id, voucher_id, branch_id) [pk]
   }
 }
 
 Table voucher_redemptions {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   voucher_id bigint [not null]
   order_id bigint [not null, unique, note: 'Draft minimum: at most one voucher per order; released rows are retained']
   customer_id bigint
@@ -659,7 +673,8 @@ Table voucher_redemptions {
   released_at timestamp
 
   indexes {
-    (store_id, id) [unique, name: 'uq_voucher_redemptions_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_voucher_redemptions_id']
     (voucher_id, status) [name: 'idx_voucher_redemptions_voucher_status']
     (customer_id, voucher_id) [name: 'idx_voucher_redemptions_customer_voucher']
   }
@@ -677,7 +692,7 @@ Table payment_methods {
 
 Table payments {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   order_id bigint [not null]
   payment_method_id bigint [not null]
   collected_by_account_id bigint
@@ -691,7 +706,8 @@ Table payments {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_payments_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_payments_id']
     (store_id, provider, provider_transaction_id) [unique, name: 'uq_payment_provider_transaction']
     (order_id, created_at) [name: 'idx_payments_order_created']
     (status, created_at) [name: 'idx_payments_status_created']
@@ -704,7 +720,7 @@ Table payments {
 
 Table payment_events {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   payment_id bigint [not null]
   provider varchar(50) [not null]
   event_key varchar(191) [not null, note: 'Stable provider event id or canonical business-event key']
@@ -713,7 +729,8 @@ Table payment_events {
   processed_at timestamp
   created_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_payment_events_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_payment_events_id']
     (store_id, provider, event_key) [unique, name: 'uq_payment_event_provider_key']
     (payment_id, created_at) [name: 'idx_payment_events_payment_created']
   }
@@ -726,7 +743,7 @@ Table payment_events {
 
 Table shipments {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   order_id bigint [not null, unique]
   provider varchar(50) [not null]
   provider_request_key varchar(191) [not null, unique]
@@ -747,7 +764,8 @@ Table shipments {
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_shipments_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_shipments_id']
     (provider, provider_order_id) [unique, name: 'uq_shipment_provider_order']
     (status, updated_at) [name: 'idx_shipments_status_updated']
   }
@@ -760,7 +778,7 @@ Table shipments {
 
 Table shipment_events {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   shipment_id bigint [not null]
   event_key varchar(191) [not null]
   status shipment_status [not null]
@@ -768,7 +786,8 @@ Table shipment_events {
   received_at timestamp [not null]
   processed_at timestamp
   indexes {
-    (store_id, id) [unique, name: 'uq_shipment_events_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_shipment_events_id']
     (shipment_id, event_key) [unique, name: 'uq_shipment_event_key']
     (shipment_id, occurred_at) [name: 'idx_shipment_events_timeline']
   }
@@ -776,7 +795,7 @@ Table shipment_events {
 
 Table returns {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   code varchar(50) [not null]
   request_key varchar(191) [not null]
   order_id bigint [not null]
@@ -793,7 +812,8 @@ Table returns {
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_returns_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_returns_id']
     (store_id, code) [unique, name: 'uq_returns_code']
     (store_id, request_key) [unique, name: 'uq_returns_request_key']
     (order_id, status) [name: 'idx_returns_order_status']
@@ -802,7 +822,7 @@ Table returns {
 
 Table return_items {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   return_id bigint [not null]
   order_item_id bigint [not null]
   requested_quantity integer [not null]
@@ -815,7 +835,8 @@ Table return_items {
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_return_items_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_return_items_id']
     (return_id, order_item_id) [unique, name: 'uq_return_items_return_order_item']
   }
   checks {
@@ -826,7 +847,7 @@ Table return_items {
 
 Table refunds {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   payment_id bigint [not null]
   return_id bigint [note: 'Nullable for cancellation, failed delivery or excess/late payment refunds']
   idempotency_key varchar(191) [not null]
@@ -841,7 +862,8 @@ Table refunds {
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_refunds_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_refunds_id']
     (store_id, idempotency_key) [unique, name: 'uq_refunds_idempotency_key']
     (payment_id, provider_refund_id) [unique, name: 'uq_refund_payment_provider_reference']
     (payment_id, status) [name: 'idx_refunds_payment_status']
@@ -859,7 +881,7 @@ Table refunds {
 
 Table inventories {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   branch_id bigint [not null]
   product_variant_id bigint [not null]
   stock integer [not null, default: 0, check: `stock >= 0`, note: 'Sellable on-hand units, including held units. Available = stock - SUM(active reservations).']
@@ -867,14 +889,15 @@ Table inventories {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_inventories_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_inventories_id']
     (branch_id, product_variant_id) [unique, name: 'uq_inventories_branch_variant']
   }
 }
 
 Table inventory_reservations {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   inventory_id bigint [not null]
   order_item_id bigint
   transfer_receipt_item_id bigint
@@ -888,7 +911,8 @@ Table inventory_reservations {
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_inventory_reservations_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_inventory_reservations_id']
     (store_id, idempotency_key) [unique, name: 'uq_inventory_reservations_idempotency_key']
     (inventory_id, status) [name: 'idx_reservations_inventory_status']
     (status, expires_at) [name: 'idx_reservations_expiry']
@@ -905,7 +929,7 @@ Table inventory_reservations {
 
 Table inventory_movements {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   branch_id bigint [not null]
   product_variant_id bigint [not null]
   quantity_delta integer [not null, check: `quantity_delta <> 0`]
@@ -922,7 +946,8 @@ Table inventory_movements {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_inventory_movements_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_inventory_movements_id']
     (store_id, idempotency_key) [unique, name: 'uq_inventory_movements_idempotency_key']
     (branch_id, product_variant_id, occurred_at) [name: 'idx_inventory_movements_ledger']
     (reference_type, reference_id) [name: 'idx_inventory_movements_reference']
@@ -934,7 +959,7 @@ Table inventory_movements {
 
 Table stock_requests {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   code varchar(50) [not null]
   from_branch_id bigint [not null]
   to_branch_id bigint [not null]
@@ -950,14 +975,15 @@ Table stock_requests {
   Note: 'from_branch is requesting/receiving branch; to_branch is supplying branch. Physical transfer direction is reversed.'
 
   indexes {
-    (store_id, id) [unique, name: 'uq_stock_requests_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_stock_requests_id']
     (store_id, code) [unique, name: 'uq_stock_requests_code']
   }
 }
 
 Table stock_request_items {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   stock_request_id bigint [not null]
   product_variant_id bigint [not null]
   quantity integer [not null, check: `quantity > 0`]
@@ -966,14 +992,15 @@ Table stock_request_items {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_stock_request_items_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_stock_request_items_id']
     (stock_request_id, product_variant_id) [unique, name: 'uq_stock_request_items_request_variant']
   }
 }
 
 Table stock_request_history {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   stock_request_id bigint [not null]
   action varchar(100) [not null]
   performed_by_account_id bigint [not null]
@@ -981,14 +1008,15 @@ Table stock_request_history {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_stock_request_history_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_stock_request_history_id']
     (stock_request_id, created_at) [name: 'idx_stock_request_history_request_created']
   }
 }
 
 Table transfer_receipts {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   stock_request_id bigint
   code varchar(50) [not null]
   from_branch_id bigint [not null]
@@ -1003,7 +1031,8 @@ Table transfer_receipts {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_transfer_receipts_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_transfer_receipts_id']
     (store_id, code) [unique, name: 'uq_transfer_receipts_code']
     stock_request_id [name: 'idx_transfer_receipts_stock_request']
     (from_branch_id, to_branch_id, status) [name: 'idx_transfer_receipts_route_status']
@@ -1015,7 +1044,7 @@ Table transfer_receipts {
 
 Table transfer_receipt_items {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   transfer_receipt_id bigint [not null]
   product_variant_id bigint [not null]
   quantity integer [not null, note: 'Must be greater than 0']
@@ -1027,7 +1056,8 @@ Table transfer_receipt_items {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_transfer_receipt_items_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_transfer_receipt_items_id']
     (transfer_receipt_id, product_variant_id) [unique, name: 'uq_transfer_receipt_items_receipt_variant']
   }
   checks {
@@ -1037,7 +1067,7 @@ Table transfer_receipt_items {
 
 Table transfer_history {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   transfer_receipt_id bigint [not null]
   action varchar(100) [not null]
   performed_by_account_id bigint [not null]
@@ -1045,7 +1075,8 @@ Table transfer_history {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_transfer_history_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_transfer_history_id']
     (transfer_receipt_id, created_at) [name: 'idx_transfer_history_receipt_created']
   }
 }
@@ -1056,7 +1087,7 @@ Table transfer_history {
 
 Table conversations {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   customer_id bigint [not null]
   branch_id bigint [note: 'NULL = central support queue; not automatic access for every branch']
   assigned_account_id bigint
@@ -1074,7 +1105,8 @@ Table conversations {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_conversations_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_conversations_id']
     (customer_id, created_at) [name: 'idx_conversations_customer_created']
     (branch_id, status, last_message_at, id) [name: 'idx_conversations_branch_queue']
     (assigned_account_id, status, last_message_at, id) [name: 'idx_conversations_assignee_queue']
@@ -1091,7 +1123,7 @@ Table conversations {
 
 Table messages {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   conversation_id bigint [not null]
   seq bigint [not null, check: `seq > 0`]
   sender_account_id bigint
@@ -1105,7 +1137,8 @@ Table messages {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_messages_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_messages_id']
     (conversation_id, seq) [unique, name: 'uq_messages_conversation_seq']
     (conversation_id, dedup_key) [unique, name: 'uq_messages_conversation_dedup']
     (conversation_id, created_at) [name: 'idx_messages_conversation_created']
@@ -1120,7 +1153,7 @@ Table messages {
 
 Table conversation_events {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   conversation_id bigint [not null]
   event_type conversation_event_type [not null]
   actor_account_id bigint [note: 'NULL only for authenticated internal system actions']
@@ -1138,7 +1171,8 @@ Table conversation_events {
   reason_code varchar(100)
   created_at timestamp [not null]
   indexes {
-    (store_id, id) [unique, name: 'uq_conversation_events_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_conversation_events_id']
     (conversation_id, command_key) [unique, name: 'uq_conversation_events_command']
     (conversation_id, version_after) [unique, name: 'uq_conversation_events_version']
     (conversation_id, created_at, id) [name: 'idx_conversation_events_timeline']
@@ -1159,8 +1193,7 @@ Table conversation_read_states {
   last_read_seq bigint [not null, default: 0, check: `last_read_seq >= 0`]
   read_at timestamp [not null]
   indexes {
-    store_id [name: 'idx_conversation_read_states_store']
-    (conversation_id, account_id) [pk]
+    (store_id, conversation_id, account_id) [pk]
     account_id [name: 'idx_conversation_reads_account']
   }
   Note: 'Read watermark per account. Service enforces current access, monotonic progress and seq <= conversation.last_message_seq; this row grants no membership or permission.'
@@ -1168,7 +1201,7 @@ Table conversation_read_states {
 
 Table assistant_runs {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   conversation_id bigint [not null]
   trigger_message_id bigint [not null]
   expected_version bigint [not null, check: `expected_version >= 0`]
@@ -1185,7 +1218,8 @@ Table assistant_runs {
   started_at timestamp
   completed_at timestamp
   indexes {
-    (store_id, id) [unique, name: 'uq_assistant_runs_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_assistant_runs_id']
     (conversation_id, trigger_message_id) [unique, name: 'uq_assistant_runs_trigger']
     (status, next_attempt_at, id) [name: 'idx_assistant_runs_ready']
     (status, lease_expires_at, id) [name: 'idx_assistant_runs_lease']
@@ -1201,7 +1235,7 @@ Table assistant_runs {
 
 Table notifications {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   recipient_account_id bigint [not null]
   type notification_type [not null]
   title varchar(255) [not null]
@@ -1211,14 +1245,15 @@ Table notifications {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_notifications_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_notifications_id']
     (recipient_account_id, read_at, created_at) [name: 'idx_notifications_recipient_read_created']
   }
 }
 
 Table behavior_events {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   customer_id bigint [note: 'Nullable only if anonymous behavior is approved later']
   anonymous_session_id varchar(100)
   product_id bigint [not null]
@@ -1228,7 +1263,8 @@ Table behavior_events {
   created_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_behavior_events_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_behavior_events_id']
     (customer_id, occurred_at) [name: 'idx_behavior_events_customer_occurred']
     (product_id, event_type, occurred_at) [name: 'idx_behavior_events_product_type_occurred']
   }
@@ -1236,7 +1272,7 @@ Table behavior_events {
 
 Table customer_product_stats {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   customer_id bigint [not null]
   product_id bigint [not null]
   view_count integer [not null, default: 0]
@@ -1245,7 +1281,8 @@ Table customer_product_stats {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_customer_product_stats_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_customer_product_stats_id']
     (customer_id, product_id) [unique, name: 'uq_customer_product_stats_customer_product']
     (customer_id, updated_at) [name: 'idx_customer_product_stats_customer_updated']
   }
@@ -1257,7 +1294,7 @@ Table customer_product_stats {
 
 Table outbox_events {
   store_id bigint [not null]
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   event_id char(36) [not null, unique, note: 'UUID string; native uuid is not a MySQL type']
   event_type varchar(100) [not null]
   aggregate_type varchar(100) [not null]
@@ -1272,7 +1309,8 @@ Table outbox_events {
   updated_at timestamp [not null]
 
   indexes {
-    (store_id, id) [unique, name: 'uq_outbox_events_store']
+    (store_id, id) [pk]
+    id [unique, name: 'uq_outbox_events_id']
     (published_at, locked_at, id) [name: 'idx_outbox_events_dispatch']
   }
 }
@@ -1449,7 +1487,7 @@ Table stores {
 }
 
 Table storefront_revisions {
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   store_id bigint [not null]
   industry_profile_id bigint [not null]
   template_version_id bigint [not null]
@@ -1459,7 +1497,8 @@ Table storefront_revisions {
   created_by_account_id bigint [not null]
   created_at timestamp [not null]
   indexes {
-    (store_id, id) [unique]
+    (store_id, id) [pk]
+    id [unique, name: 'uq_storefront_revisions_id']
     (store_id, created_at, id)
   }
   Note: 'Immutable. Keep rendered configuration independent of transient design sessions.'
@@ -1474,7 +1513,7 @@ Table storefronts {
 }
 
 Table store_commands {
-  id bigint [pk, increment]
+  id bigint [not null, increment]
   store_id bigint [not null]
   actor_account_id bigint [not null]
   action varchar(60) [not null]
@@ -1486,7 +1525,8 @@ Table store_commands {
   reason_code varchar(60)
   created_at timestamp [not null]
   indexes {
-    (store_id, id) [unique]
+    (store_id, id) [pk]
+    id [unique, name: 'uq_store_commands_id']
     (store_id, actor_account_id, action, command_key) [unique]
     (store_id, created_at)
   }

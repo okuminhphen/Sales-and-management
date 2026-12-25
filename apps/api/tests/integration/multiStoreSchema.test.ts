@@ -116,6 +116,43 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
         expect(missing).toEqual([]);
     });
 
+    it("starts the primary key of every shop table with its shop", async () => {
+        const keys = await rows<{ table: string; key: string[] }>(`SELECT c.conrelid::regclass::text AS "table",
+              (SELECT json_agg(a.attname ORDER BY k.position) FROM unnest(c.conkey) WITH ORDINALITY k(attnum, position)
+                  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum) AS key
+            FROM pg_constraint c
+            WHERE c.contype = 'p' AND c.connamespace = current_schema()::regnamespace`);
+        const owned = keys.filter((row) => !platformTables.includes(row.table));
+        expect(owned.length).toBeGreaterThan(40);
+        // A platform-wide grant belongs to no shop, and a primary key cannot hold an empty column.
+        expect(owned.filter((row) => row.key[0] !== "store_id")).toEqual([{ table: "account_roles", key: ["id"] }]);
+    });
+
+    it("still finds a row by its id alone, and never gives two shops the same id", async () => {
+        const slow = await rows<{ table: string }>(`SELECT a.attrelid::regclass::text AS "table" FROM pg_attribute a
+            JOIN pg_class t ON t.oid = a.attrelid AND t.relkind = 'r' AND t.relnamespace = current_schema()::regnamespace
+            WHERE a.attname = 'id' AND NOT a.attisdropped AND NOT EXISTS (SELECT 1 FROM pg_index i
+                WHERE i.indrelid = a.attrelid AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 1 AND i.indkey[0] = a.attnum)`);
+        expect(slow).toEqual([]);
+        await inRollback(async (tx) => {
+            const { b, inA } = await twoShops(tx);
+            const reuse = () => insert(tx, "customers", { id: inA.customer, store_id: b, ...stamps })
+                .catch((error) => { throw new Error(error.parent?.constraint); });
+            await expectRejectsInSavepoint(tx, reuse, "uq_customers_id");
+        });
+    });
+
+    it("keeps no other index that only repeats the primary key", async () => {
+        const redundant = await rows<{ name: string }>(`SELECT other.indexrelid::regclass::text AS name
+            FROM pg_index other
+            JOIN pg_index key ON key.indrelid = other.indrelid AND key.indisprimary AND other.indnkeyatts <= key.indnkeyatts
+            JOIN pg_class t ON t.oid = other.indrelid AND t.relnamespace = current_schema()::regnamespace
+            WHERE NOT other.indisprimary AND other.indpred IS NULL AND other.indexprs IS NULL
+              AND (string_to_array(key.indkey::text, ' '))[1:other.indnkeyatts] = string_to_array(other.indkey::text, ' ')
+              AND (NOT other.indisunique OR other.indnkeyatts = key.indnkeyatts)`);
+        expect(redundant).toEqual([]);
+    });
+
     it("lets two shops reuse every business code and share one account", () => inRollback(async (tx) => {
         const { a, b, inA, inB } = await twoShops(tx);
         expect(a).not.toBe(b);
