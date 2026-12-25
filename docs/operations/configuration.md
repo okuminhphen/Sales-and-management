@@ -48,6 +48,7 @@ xác minh email và reCAPTCHA ở API, đồng thời cấu hình các biến fr
 | `PAYMENT_CONFIG_KEY` | Khóa để mã hóa chuỗi bí mật VNPay của mọi shop. 32 byte ngẫu nhiên, viết bằng base64. Trống thì chủ shop chưa kết nối được VNPay |
 | `VNP_API_URL` | Địa chỉ API truy vấn giao dịch của VNPay. Production phải là HTTPS |
 | `VNP_URL`, `VNP_RETURN_URL` | Trang thanh toán của VNPay, và địa chỉ VNPay đưa khách về. Địa chỉ IPN cho chủ shop lấy cùng gốc với `VNP_RETURN_URL` |
+| `PAYMENT_RECONCILE_ENABLED` | `true` để chạy worker `payment:reconcile`. Worker dùng cùng bốn biến `PAYMENT_CONFIG_KEY`, `VNP_API_URL`, `VNP_TMN_CODE`, `VNP_HASH_SECRET` với API. Compose đã bật sẵn |
 | `VNP_TMN_CODE`, `VNP_HASH_SECRET` | Tài khoản riêng của HappyShop. Đặt cả hai hoặc để trống cả hai. Shop khác không dùng được |
 
 Tạo khóa:

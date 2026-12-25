@@ -1,6 +1,6 @@
 # Runbook vận hành
 
-Cập nhật: 2026-12-24. Phân mức và phối hợp: [xử lý sự cố](incident-response.md). Triển khai: [deployment.md](deployment.md). Kiến trúc: [overview](../architecture/overview.md).
+Cập nhật: 2026-12-26. Phân mức và phối hợp: [xử lý sự cố](incident-response.md). Triển khai: [deployment.md](deployment.md). Kiến trúc: [overview](../architecture/overview.md).
 
 ## Process và health check
 
@@ -11,6 +11,7 @@ Cập nhật: 2026-12-24. Phân mức và phối hợp: [xử lý sự cố](inc
 | AI | `GET /health/live` (cổng 8000, private) | Chạy được không cần Gemini (TF-IDF) |
 | Outbox publisher | log `outbox.v2.broker_ready`, `outbox.v2.event_published` | Cần RabbitMQ. Chỉ gửi `catalog.product.*`; `commerce.order.*` nằm lại với `attempts = 0` là đúng |
 | Reservation expiry | log `inventory_reservation.expiry_worker_started`, `inventory_reservation.hold_expired` | Bắt buộc chạy, nếu không hàng giữ không được nhả. Một process phục vụ mọi shop |
+| Payment reconciliation | log `payment.reconciliation_worker_started`, `payment.reconciliation_asked` | Bắt buộc chạy khi có shop nhận VNPay, nếu không đơn khách bỏ dở giữ hàng mãi. Chạy hai process cũng an toàn |
 | AI catalog indexer | log `catalog.event.consumer_started` | Profile `ai-indexing`. Một process phục vụ mọi shop |
 
 ## Tra log theo request
@@ -25,9 +26,11 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 | --- | --- | --- |
 | API không khởi động, báo schema | `npm run db:migrate:status --workspace @sales/api` | Chạy migration job đã review; **không** reset DB production |
 | Đăng nhập trả 503 `RATE_LIMIT_UNAVAILABLE` | Redis | Khôi phục Redis (rate limit auth fail-closed có chủ đích) |
-| Khách trả tiền VNPay nhưng đơn chưa cập nhật | Log `/vnpay/ipn` theo `vnp_TxnRef`, bảng `payment_events` | Kiểm tra IPN URL cấu hình ở cổng VNPay, firewall; IPN idempotent nên có thể yêu cầu VNPay gửi lại |
+| Khách trả tiền VNPay nhưng đơn chưa cập nhật | Log `/vnpay/ipn` theo `vnp_TxnRef`, bảng `payment_events` | Kiểm tra IPN URL cấu hình ở cổng VNPay, firewall. Worker đối soát tự hỏi VNPay từ phút thứ 17. IPN idempotent nên cũng có thể yêu cầu VNPay gửi lại |
 | IPN trả `99`, log có `payment.vnpay-payment-callback` | `PAYMENT_CONFIG_KEY` có còn khóa đã mã hóa cấu hình của khoản đó không | Đặt lại khóa cũ vào danh sách rồi khởi động lại. VNPay tự gửi lại IPN |
 | Shop mất lựa chọn VNPay, log có `payment.shop-merchant` | Như trên | Như trên, hoặc chủ shop kết nối lại |
+| Log `application.dependency_failed` với `payment.reconcile` | VNPay có trả lời không, `VNP_API_URL`, `PAYMENT_CONFIG_KEY` có còn khóa của shop đó không | Sửa cấu hình rồi khởi động lại worker. Khoản chưa rõ được giữ nguyên và hỏi lại |
+| Khoản VNPay `pending` quá một giờ | Log worker đối soát. Trạng thái `07` (nghi gian lận) hoặc sai số tiền không được tự quyết | Xem giao dịch ở trang merchant của VNPay. Không sửa tay bảng `payments` |
 | Tồn kho bị "kẹt" ở trạng thái giữ | Worker expiry có chạy không; `inventory_reservations` `active` quá hạn | Bật worker `V2_INVENTORY_RESERVATION_EXPIRY_ENABLED=true` |
 | Bot trả lời không có sản phẩm mới | Outbox publisher, RabbitMQ queue, indexer | Chạy lại `sales-ai-sync-catalog` để dựng lại Qdrant từ PostgreSQL |
 | Log `outbox.v2.publish_retry_scheduled` lặp lại | Queue `ai.catalog-indexer` có tồn tại không; cột `attempts`, `last_error` của `outbox_events` | Chạy AI catalog indexer một lần để tạo queue, rồi `sales-ai-sync-catalog` để bù sự kiện đã thử đủ 20 lần |
@@ -51,5 +54,5 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 - [ ] CI xanh (typecheck, unit, integration, build, ruff, mypy, pytest).
 - [ ] Backup DB và chạy thử migration trên bản sao.
 - [ ] Biến môi trường production đủ (env schema tự chặn thiếu JWT/VNPay/reCAPTCHA/OTP).
-- [ ] Hai worker và indexer đã deploy cùng phiên bản API.
+- [ ] Ba worker và indexer đã deploy cùng phiên bản API.
 - [ ] Kiểm tra [checklist bảo mật](../quality/security.md#checklist-release).

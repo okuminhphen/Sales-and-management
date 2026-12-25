@@ -44,7 +44,7 @@ const getOrderList = (path: string, client: AxiosInstance) =>
     .then(adaptOrderListResponse));
 
 /** What staff can do with a pickup order. `cashReceived` is what they collected, or null when there is nothing to collect. */
-export type OrderStep = { action: "confirm" } | { action: "ready" } | { action: "handover"; cashReceived: string | null } | { action: "cancel"; reason: string };
+export type OrderStep = { action: "confirm" } | { action: "ready" } | { action: "handover"; cashReceived: string | null } | { action: "exception" | "cancel"; reason: string };
 
 /** Safe to send again: a step that was already taken changes nothing. */
 const takeOrderStep = (orderId: EntityId, { action, ...details }: OrderStep) => {

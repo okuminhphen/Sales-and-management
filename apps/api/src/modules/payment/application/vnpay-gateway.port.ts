@@ -29,6 +29,10 @@ export type VnPayCallback =
         eventKey: string;
     };
 
+/** What VNPay says about one payment when asked. Anything that cannot be believed is unknown. */
+export type VnPayFinding = { kind: "found"; transactionStatus: string; amount: Money; transactionId: string | null }
+    | { kind: "missing" | "unknown" };
+
 /** Port for signing and verifying VNPay payloads without provider network I/O. */
 export interface VnPayGatewayPort {
     createPaymentUrl: (input: VnPayPaymentUrlInput) => VnPayPaymentUrl;

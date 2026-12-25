@@ -62,7 +62,7 @@ apps/api/src/
   observability/          logger JSON có che PII, audit HTTP, dependency-failure
   security/               JWT
   shared/contracts/       EntityId, Money và scalar dùng chung
-  workers/                outbox publisher, reservation expiry (process riêng)
+  workers/                outbox publisher, reservation expiry, payment reconciliation (process riêng)
 ```
 
 Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `inventory-transfer`,

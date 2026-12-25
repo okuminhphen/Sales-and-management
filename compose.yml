@@ -79,6 +79,21 @@ services:
       DATABASE_PORT: 5432
     networks: [infrastructure]
 
+  payment-reconciliation:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    command: ["node", "dist/workers/run-payment-reconciliation.js"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PAYMENT_RECONCILE_ENABLED: "true"
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+    networks: [infrastructure]
+
   # Needs AI_INTERNAL_TOKEN in .env. Start it with --profile store-assistant.
   store-assistant:
     build:

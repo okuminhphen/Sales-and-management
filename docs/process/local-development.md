@@ -106,14 +106,18 @@ npm run outbox:publish:v2 --workspace @sales/api
 $env:V2_INVENTORY_RESERVATION_EXPIRY_ENABLED='true'
 npm run inventory-reservation:expire --workspace @sales/api
 
+# Terminal đối soát VNPay, chỉ khi thử thanh toán VNPay
+$env:PAYMENT_RECONCILE_ENABLED='true'
+npm run payment:reconcile --workspace @sales/api
+
 # Terminal trợ lý dựng cửa hàng, chỉ khi cần. Đặt AI_INTERNAL_TOKEN trong .env trước.
 $env:STORE_ASSISTANT_ENABLED='true'
 npm run store-assistant:work --workspace @sales/api
 ```
 
-Local/production Compose đều chạy hai worker bằng compiled JS của image API, với flag
+Local/production Compose đều chạy ba worker bằng compiled JS của image API, với flag
 enable tường minh. Production worker chỉ cần cấu hình PostgreSQL, `NODE_ENV`/`LOG_LEVEL` và
-RabbitMQ đối với outbox; không cần JWT, email, reCAPTCHA hay VNPay secrets. API HTTP vẫn
+RabbitMQ đối với outbox; không cần JWT, email hay reCAPTCHA. Chỉ worker đối soát cần khóa thanh toán và địa chỉ API của VNPay. API HTTP vẫn
 giữ các guard production riêng. `outbox.v2.broker_ready` và
 `inventory_reservation.expiry_worker_started` cho biết startup; theo dõi thêm
 `outbox.v2.event_published`, `inventory_reservation.hold_expired` và log retry/error

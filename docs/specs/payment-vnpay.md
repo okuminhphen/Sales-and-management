@@ -1,7 +1,7 @@
 # Spec: Thanh toán VNPay
 
 Cập nhật: 2026-12-26 · Trạng thái: Đã triển khai · PRD: C-12, C-13
-Code: `modules/payment`, `infrastructure/payment/`, web `PaymentPage`, `PaymentStatusPage`, `PaymentSettings`
+Code: `modules/payment`, `infrastructure/payment/`, worker `payment:reconcile`, web `PaymentPage`, `PaymentStatusPage`, `PaymentSettings`, `OrderMoney`
 
 ## 1. Mục tiêu
 
@@ -39,13 +39,22 @@ Web ◀─Socket.IO joinPayment/payment status── API
 - **BR-12** Tài khoản chỉ được bật sau khi VNPay xác nhận. API hỏi về một giao dịch không tồn tại: `91` là đúng,
   `02` hoặc `97` là sai, còn lại là chưa biết và không lưu gì.
 - **BR-13** Chuỗi bí mật được mã hóa, gắn với shop và mã kết nối, không bao giờ trả ra ([ADR-0007](../adr/0007-shop-payment-secrets.md)).
+- **BR-14** Chủ shop hoàn tiền thủ công: tạo khoản hoàn, tự chuyển tiền, rồi nhập mã giao dịch. Mỗi khoản hoàn bằng cả khoản thu,
+  mỗi khoản thu có nhiều nhất một khoản hoàn đang chờ hoặc đã hoàn. Mã giao dịch không dùng lại trong shop.
+  Khoản hoàn đang chờ chặn mọi bước của đơn. Hoàn xong thì đơn hủy, hàng và voucher quay lại trong cùng một transaction.
+- **BR-15** Khoản VNPay chưa có kết quả được worker hỏi lại từ phút thứ 17, thưa dần tới mỗi ngày một lần. Không có giao dịch (`91`)
+  hoặc thất bại (`02`) là thất bại. Chưa hoàn tất (`01`) được chờ tới phút 45. Câu trả lời sai chữ ký, sai khoản, sai số tiền
+  hoặc trạng thái khác không đổi gì. Kết quả ghi qua cùng đường với IPN nên IPN tới sau không ghi thêm.
+- **BR-16** Tiền tới sau khi đơn đã hủy vẫn được ghi nhận. Đơn không mở lại, chủ shop hoàn khoản đó.
 
 ## 4. API
 
 `GET /payment-methods`, `GET /payment-capabilities`, `POST /create-payment-url`,
 `GET /vnpay/ipn`, `GET /payment-return`, `GET /order/:orderId/payment-status`.
 
-Chủ shop: `GET`, `PUT`, `DELETE /payment-config/vnpay` ([hợp đồng](../../specs/029-shop-vnpay/plan.md)).
+Chủ shop: `GET`, `PUT`, `DELETE /payment-config/vnpay` ([hợp đồng](../../specs/029-shop-vnpay/plan.md)),
+`POST /payments/:paymentId/refunds`, `POST /refunds/:refundId/{complete,cancel}`. Người của chi nhánh: `GET /orders/:orderId/payments`
+([hợp đồng](../../specs/030-refund-reconcile/plan.md#hợp-đồng)).
 
 ## 5. Tiêu chí chấp nhận
 
@@ -56,4 +65,6 @@ Chủ shop: `GET`, `PUT`, `DELETE /payment-config/vnpay` ([hợp đồng](../../
 - Given cùng mã giao dịch ở hai shop, when IPN của cả hai tới, then mỗi shop ghi nhận đúng khoản của mình.
 - Given khoản của shop A, when IPN ký bằng tài khoản của shop B hoặc của nền tảng, then trả `97` và sổ không đổi.
 - Given shop đổi tài khoản khi khách đang trả, when IPN tới, then khoản được ghi nhận bằng tài khoản cũ.
+- Given khách đóng trang VNPay, when VNPay trả lời không có giao dịch, then đơn quá hạn tự hủy và hàng quay lại.
+- Given hai người cùng bấm hoàn, then có một khoản hoàn và hàng quay lại một lần.
 - Given chủ shop A, when hỏi trạng thái thanh toán đơn của shop B, then nhận kết quả như đơn không tồn tại.

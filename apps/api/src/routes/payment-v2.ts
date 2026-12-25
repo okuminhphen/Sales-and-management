@@ -28,6 +28,9 @@ import { ShopGateways } from "../modules/payment/application/shop-gateways.js";
 import { createPaymentConfigRouter } from "../modules/payment/interfaces/http/payment-config.routes.js";
 import { SequelizePaymentConfigRepository } from "../modules/payment/persistence/payment-config.repository.js";
 import { actorOf } from "../modules/stores/interfaces/http/studio.routes.js";
+import { RefundService } from "../modules/payment/application/refund.service.js";
+import { createRefundRouter } from "../modules/payment/interfaces/http/refund.routes.js";
+import { SequelizeRefundRepository } from "../modules/payment/persistence/refund.repository.js";
 import { SecretBox } from "../security/secret-box.js";
 import type { V2HttpAuditWriter } from "../observability/v2-http-audit.js";
 
@@ -76,6 +79,7 @@ export const createPaymentV2Router = (dependencies: {
             usesPlatformMerchant: gateways.usesPlatformMerchant,
             checkMerchant: dependencies.checkMerchant ?? ((merchant) => new VnPayQueryClient({ url: env.VNP_API_URL }).checkMerchant(merchant)),
         }) }));
+    router.use(createRefundRouter({ auth, audit, refunds: new RefundService({ refunds: new SequelizeRefundRepository(persistence) }) }));
     router.use(createVnPayPaymentV2Router({
         auth,
         audit,

@@ -1,5 +1,5 @@
 {
-  "schemaRevision": 15,
+  "schemaRevision": 16,
   "hashAlgorithm": "sha256-lf",
   "migrations": {
     "0001-identity-access": "40772abbf4156b1656f7ac6182f44ebc850c6d98ea96d6cd28a3b904a779dc61",
@@ -19,6 +19,7 @@
     "0015-drop-sizes": "e2e54a17a364d8d1a770000c673569375ce0a0ddcca126204fe207007b9789f7",
     "0016-store-assistant": "dd65df7e8c06b706c859e17c5a3a1e719623f25df7c145885791af8303aa13fc",
     "0017-order-payment-mode": "12c8515a4f825c6ba0a3007c8f55e073d50bb85ac57d6e110cda721fa09460e7",
-    "0018-shop-payment-config": "17ef4a8aea2b6140cb2b075aa8c07b5e66d3e2fa02bb0c4398b76aca4777afb3"
+    "0018-shop-payment-config": "17ef4a8aea2b6140cb2b075aa8c07b5e66d3e2fa02bb0c4398b76aca4777afb3",
+    "0019-unsettled-payments": "fff1079afe426ab0a5cfa3725a68eb302441940e4ec28cbf5322f95e5aa4c51a"
   }
 }

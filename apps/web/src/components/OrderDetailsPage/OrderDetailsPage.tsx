@@ -75,6 +75,7 @@ const OrderDetailsPage = () => {
   }
 
   const orderStatus = ORDER_STATUS[order.status];
+  const stopped = order.fulfillmentStatus === "exception";
 
   return (
     <main className="hs-order-detail">
@@ -126,7 +127,7 @@ const OrderDetailsPage = () => {
               <div><dt>Hình thức</dt><dd>{FULFILLMENT_TYPE[order.fulfillmentType]}</dd></div>
               <div><dt>Trạng thái</dt><dd>{fulfillmentStatusText[order.fulfillmentStatus]}</dd></div>
               <div><dt>{order.fulfillmentType === "store_pickup" ? "Điểm nhận hàng" : "Chi nhánh xử lý"}</dt><dd>{order.fulfillmentType === "store_pickup" ? <PickupLocation key={order.branchId} branchId={order.branchId} /> : `#${order.branchId}`}</dd></div>
-              {order.status === "CONFIRMED" && order.pickupDueAt && <div><dt>Đến lấy trước</dt><dd>{formatDate(order.pickupDueAt)}</dd></div>}
+              {order.status === "CONFIRMED" && !stopped && order.pickupDueAt && <div><dt>Đến lấy trước</dt><dd>{formatDate(order.pickupDueAt)}</dd></div>}
               {order.shipment && <div><dt>Vận chuyển</dt><dd>{order.shipment.provider}{order.shipment.trackingNumber ? ` · ${order.shipment.trackingNumber}` : ""}</dd></div>}
             </dl>
           </Surface>
@@ -142,6 +143,7 @@ const OrderDetailsPage = () => {
             <div className="hs-order-detail__total"><dt>Tổng cộng</dt><dd>{formatPrice(order.totalPrice)}</dd></div>
           </dl>
           {order.paymentMode && <p>Cách trả tiền: <strong>{paymentModeText[order.paymentMode].label}</strong></p>}
+          {stopped && <p>Cửa hàng đang có vấn đề với đơn này nên bạn chưa thể đến lấy hàng. Cửa hàng sẽ báo lại khi giao tiếp được hoặc khi hoàn tiền.</p>}
           {order.status === "PENDING" && order.paymentMode && order.paymentMode !== "vnpay" && <p>Cửa hàng sẽ xem và xác nhận đơn này.{order.paymentMode === "cash_pickup" && ` Bạn trả ${formatPrice(order.totalPrice)} tại quầy khi đến lấy hàng.`}</p>}
           {order.status === "CONFIRMED" && order.paymentMode === "cash_pickup" && <p>Bạn trả {formatPrice(order.totalPrice)} tại quầy khi đến lấy hàng.</p>}
           {order.channel === "online" && (order.paymentMode ?? "vnpay") === "vnpay" && <Button onClick={() => navigate(`/payment-status?orderId=${order.id}`)} variant="secondary">Kiểm tra thanh toán</Button>}

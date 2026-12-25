@@ -63,7 +63,7 @@ export type PaymentMethodAttributes = Timestamps & {
 export type PaymentAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; paymentMethodId: BigIntId; collectedByAccountId: BigIntId | null;
     provider: string; merchantReference: string; providerTransactionId: string | null; amount: Money;
-    status: PaymentStatus; paidAt: Date | null; paymentConfigId: BigIntId | null;
+    status: PaymentStatus; paidAt: Date | null; paymentConfigId: BigIntId | null; nextCheckAt: Date | null;
 };
 export type StorePaymentConfigAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; tmnCode: string; secretCiphertext: string; isActive: boolean;
@@ -243,7 +243,8 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         providerTransactionId: { type: DataTypes.STRING(191), allowNull: true, field: "provider_transaction_id" },
         amount: { type: money(), allowNull: false }, status: { type: paymentStatus(), allowNull: false },
         paidAt: { type: DataTypes.DATE, allowNull: true, field: "paid_at" },
-        paymentConfigId: { type: DataTypes.BIGINT, allowNull: true, field: "payment_config_id" }, ...timestamps,
+        paymentConfigId: { type: DataTypes.BIGINT, allowNull: true, field: "payment_config_id" },
+        nextCheckAt: { type: DataTypes.DATE, allowNull: true, field: "next_check_at" }, ...timestamps,
     }, v2ModelOptions("payments"));
     const StorePaymentConfig = sequelize.define<Model<StorePaymentConfigAttributes, New<StorePaymentConfigAttributes>>>("StorePaymentConfig", {
         ...shopKey(), tmnCode: { type: DataTypes.STRING(20), allowNull: false, field: "tmn_code" },

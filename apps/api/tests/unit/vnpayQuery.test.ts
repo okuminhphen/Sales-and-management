@@ -67,3 +67,33 @@ describe("VnPayQueryClient.checkMerchant", () => {
         silent.closeAllConnections(); silent.close();
     });
 });
+
+describe("VnPayQueryClient.find", () => {
+    const payment = { id: "41", createdAt: new Date("2026-12-26T02:03:04.000Z") };
+    const fields = { vnp_ResponseId: "r1", vnp_Command: "querydr", vnp_ResponseCode: "00", vnp_Message: "ok", vnp_TmnCode: merchant.tmnCode, vnp_TxnRef: "V241",
+        vnp_Amount: "30000000", vnp_BankCode: "NCB", vnp_PayDate: "20261226091000", vnp_TransactionNo: "14000001", vnp_TransactionType: "01", vnp_TransactionStatus: "00", vnp_OrderInfo: "x" };
+    const says = (over: Record<string, string> = {}, secret = merchant.hashSecret) => () => {
+        const all: Record<string, string> = { ...fields, ...over };
+        const text = ["ResponseId", "Command", "ResponseCode", "Message", "TmnCode", "TxnRef", "Amount", "BankCode", "PayDate", "TransactionNo", "TransactionType",
+            "TransactionStatus", "OrderInfo", "PromotionCode", "PromotionAmount"].map((name) => all[`vnp_${name}`] ?? "").join("|");
+        return { body: JSON.stringify({ ...all, vnp_SecureHash: createHmac("sha512", secret).update(text, "utf8").digest("hex") }) };
+    };
+
+    it("asks about one payment with the time it was signed, and reads what became of it", async () => {
+        const { seen, client } = await answer(says());
+        expect(await client.find(merchant, payment)).toEqual({ kind: "found", transactionStatus: "00", amount: "300000.0000", transactionId: "14000001" });
+        expect(seen[0]).toMatchObject({ vnp_TxnRef: "V241", vnp_TransactionDate: "20261226090304", vnp_TmnCode: merchant.tmnCode });
+    });
+
+    it("knows that there is no such payment", async () => {
+        const { client } = await answer(says({ vnp_ResponseCode: "91", vnp_Amount: "", vnp_TransactionNo: "", vnp_TransactionStatus: "" }));
+        expect(await client.find(merchant, payment)).toEqual({ kind: "missing" });
+    });
+
+    it.each([["another secret", {}, "somebody-elses-secret"], ["another shop", { vnp_TmnCode: "OTHER001" }], ["another payment", { vnp_TxnRef: "V242" }], ["a refund", { vnp_TransactionType: "02" }],
+        ["no amount", { vnp_Amount: "" }], ["an unknown code", { vnp_ResponseCode: "99" }], ["a repeated question", { vnp_ResponseCode: "94" }],
+        ["paid without a number", { vnp_TransactionNo: "0" }]] as [string, Record<string, string>, string?][])("believes nothing about %s", async (_name, over, secret) => {
+        const { client } = await answer(says(over, secret));
+        expect(await client.find(merchant, payment)).toEqual({ kind: "unknown" });
+    });
+});

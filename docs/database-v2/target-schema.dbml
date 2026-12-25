@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 15 - every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 16 - payments without a result are asked about, every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -763,6 +763,7 @@ Table payments {
   status payment_status [not null, default: 'pending']
   paid_at timestamp
   payment_config_id bigint [note: 'The merchant that signed it. Null: cash, or the merchant in the environment']
+  next_check_at timestamp [note: 'When the worker asks VNPay next, while the payment has no result']
   created_at timestamp [not null]
   updated_at timestamp [not null]
 
@@ -772,6 +773,7 @@ Table payments {
     (store_id, provider, provider_transaction_id) [unique, name: 'uq_payment_provider_transaction']
     (order_id, created_at) [name: 'idx_payments_order_created']
     (status, created_at) [name: 'idx_payments_status_created']
+    next_check_at [name: 'idx_payments_next_check', note: 'Only pending and processing payments']
   }
   checks {
     `status <> 'completed' OR paid_at IS NOT NULL` [name: 'chk_payment_completion_time']
@@ -921,7 +923,7 @@ Table refunds {
   indexes {
     (store_id, id) [pk]
     (store_id, idempotency_key) [unique, name: 'uq_refunds_idempotency_key']
-    (payment_id, provider_refund_id) [unique, name: 'uq_refund_payment_provider_reference']
+    (store_id, provider_refund_id) [unique, name: 'uq_refund_store_reference']
     (payment_id, status) [name: 'idx_refunds_payment_status']
     return_id [name: 'idx_refunds_return']
   }

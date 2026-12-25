@@ -31,6 +31,8 @@
     "banner-media:cleanup:prod": "node dist/workers/run-banner-media-cleanup.js",
     "inventory-reservation:expire": "tsx src/workers/run-inventory-reservation-expiry.ts",
     "inventory-reservation:expire:prod": "node dist/workers/run-inventory-reservation-expiry.js",
+    "payment:reconcile": "tsx src/workers/run-payment-reconciliation.ts",
+    "payment:reconcile:prod": "node dist/workers/run-payment-reconciliation.js",
     "store-assistant:work": "tsx src/workers/run-store-assistant.ts",
     "store-assistant:work:prod": "node dist/workers/run-store-assistant.js"
   },
