@@ -3,7 +3,7 @@ import { adminApi } from "../../../src/middlewares/axiosConfig";
 import { createStockRequest } from "../../../src/services/stockRequestService";
 import { resolveStockRequestAttempt } from "../../../src/services/stockRequestRecovery";
 vi.mock("../../../src/middlewares/axiosConfig", () => ({ adminApi: { post: vi.fn() } }));
-const input = { fromBranchId: "1", toBranchId: "2", items: [{ productSizeId: "3", quantity: 2, note: null }] };
+const input = { fromBranchId: "1", toBranchId: "2", items: [{ productVariantId: "3", quantity: 2, note: null }] };
 beforeEach(() => { sessionStorage.clear(); vi.resetAllMocks(); });
 it("REQ01 does not repeat a stock request with an unknown acknowledgement after a module reload", async () => {
   vi.mocked(adminApi.post).mockRejectedValue(new Error("timeout after commit"));

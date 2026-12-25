@@ -41,7 +41,7 @@ describe("cart consistency and retry", () => {
     api.updateItemInCart.mockResolvedValue({ data: { EC: 0 } });
     const read = store.dispatch(fetchCart());
     await vi.waitFor(() => expect(resolveRead).toBeTypeOf("function"));
-    const write = store.dispatch(updateCartItemQuantityAsync({ cartProductSizeId: "10", quantity: 5 }));
+    const write = store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 5 }));
     expect(api.updateItemInCart).not.toHaveBeenCalled();
     resolveRead([line(1)]); await read; await write;
     expect(store.getState().cart.cartItems[0].quantity).toBe(5);
@@ -52,7 +52,7 @@ describe("cart consistency and retry", () => {
     api.readCompleteCart.mockImplementationOnce(() => new Promise(resolve => { resolveRead = resolve; }));
     const first = store.dispatch(fetchCart());
     await vi.waitFor(() => expect(resolveRead).toBeTypeOf("function"));
-    const second = store.dispatch(updateCartItemQuantityAsync({ cartProductSizeId: "10", quantity: 5 }));
+    const second = store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 5 }));
     sessionStorage.setItem("token", "second"); resolveRead([]); await first; await second;
     expect(api.updateItemInCart).not.toHaveBeenCalled();
   });

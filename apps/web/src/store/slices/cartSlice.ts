@@ -116,13 +116,13 @@ export const updateCartItemQuantityAsync = createAsyncThunk<
   CartThunkConfig
 >(
   "cart/updateQuantity",
-  async ({ cartProductSizeId, quantity }, { getState, rejectWithValue }) => {
+  async ({ cartItemId, quantity }, { getState, rejectWithValue }) => {
     try {
       const userId = v2UserId(getState().user.currentUser);
       const assertOwner = cartSessionGuard();
       return await runCartOperation(async () => { assertOwner();
-        if (!userId) return updateLocalStorageCartItem(cartProductSizeId, quantity);
-        const response = await updateItemInCart({ cartProductSizeId, quantity }); assertOwner();
+        if (!userId) return updateLocalStorageCartItem(cartItemId, quantity);
+        const response = await updateItemInCart({ cartItemId, quantity }); assertOwner();
         if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
         const rows = await loadCart(userId); assertOwner(); return rows;
       });

@@ -25,7 +25,6 @@ const Voucher = lazy(() => import("../VoucherPage/Voucher"));
 const BranchManager = lazy(() => import("../BranchManagerPage/BranchManager"));
 const BranchDetail = lazy(() => import("../BranchDetail/BranchDetail"));
 const Category = lazy(() => import("../CategoryPage/Category"));
-const SizePage = lazy(() => import("../SizePage/SizePage"));
 const InventoryPage = lazy(() => import("../InventoryPage/InventoryPage"));
 const StockRequestPage = lazy(() => import("../StockRequestPage/StockRequestPage"));
 const StockRequestCreatePage = lazy(() => import("../StockRequestCreatePage/StockRequestCreatePage"));
@@ -36,7 +35,7 @@ const RolePage = lazy(() => import("../RolePage/Role"));
 const isAdminTab = (value: string | null): value is AdminTab => [
   "dashboard", "products", "inventory", "stock-request", "stock-request-create",
   "stock-request-admin", "transfer-receipt", "orders", "banners", "vouchers",
-  "branch-manager", "branch-detail", "categorys", "sizes", "roles",
+  "branch-manager", "branch-detail", "categorys", "roles",
 ].includes(value ?? "");
 
 const AdminPage = () => {
@@ -110,7 +109,6 @@ const AdminPage = () => {
       case "branch-manager": return <BranchManager setSelectedBranchId={(id: string) => setSelectedBranchId(id)} setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
       case "branch-detail": return selectedBranchId ? <BranchDetail branchId={selectedBranchId} /> : <FeedbackState state="empty" title="Chưa chọn chi nhánh" message="Quay lại danh sách và chọn một chi nhánh để xem chi tiết." />;
       case "categorys": return <Category />;
-      case "sizes": return <SizePage />;
       case "stock-request": return <StockRequestPage setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
       case "stock-request-create": return <StockRequestCreatePage setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
       case "stock-request-admin": return <StockRequestAdminPage />;

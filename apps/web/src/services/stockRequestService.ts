@@ -11,7 +11,7 @@ import { retainStockRequestAttempt, resolveStockRequestAttempt, StockRequestReco
 
 const assertStockRequestIds = (data: CreateStockRequestInput | UpdateStockRequestInput): void => {
   if (("fromBranchId" in data && !parseV2EntityId(data.fromBranchId)) || !parseV2EntityId(data.toBranchId) ||
-      data.items.some((item) => !parseV2EntityId(item.productSizeId))) {
+      data.items.some((item) => !parseV2EntityId(item.productVariantId))) {
     throw new TypeError("Invalid stock request ID");
   }
 };

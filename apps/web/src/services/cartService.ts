@@ -4,7 +4,7 @@ import type { ApiEnvelope, EntityId } from "../types/http";
 import { parseV2EntityId } from "./database-v2.contract";
 
 export interface UpdateCartItemInput {
-  cartProductSizeId: string;
+  cartItemId: string;
   quantity: number;
 }
 
@@ -23,13 +23,13 @@ const addItemToCart = (cartItem: AddCartItemInput) => {
   return axios.post<ApiEnvelope<null>>("/cart/add", cartItem);
 };
 const updateItemInCart = (cartItem: UpdateCartItemInput) => {
-  if (!parseV2EntityId(cartItem.cartProductSizeId) || !Number.isInteger(cartItem.quantity) || cartItem.quantity < 1) {
+  if (!parseV2EntityId(cartItem.cartItemId) || !Number.isInteger(cartItem.quantity) || cartItem.quantity < 1) {
     throw new TypeError("Invalid cart update");
   }
   return axios.put<ApiEnvelope<null>>("/cart/update", cartItem);
 };
-const deleteItemInCart = (cartProductSizeId: EntityId) => {
-  if (!parseV2EntityId(cartProductSizeId)) throw new TypeError("Invalid cart entity ID");
-  return axios.delete<ApiEnvelope<null>>(`/cart/delete/${cartProductSizeId}`);
+const deleteItemInCart = (cartItemId: EntityId) => {
+  if (!parseV2EntityId(cartItemId)) throw new TypeError("Invalid cart entity ID");
+  return axios.delete<ApiEnvelope<null>>(`/cart/delete/${cartItemId}`);
 };
 export { getCart, addItemToCart, updateItemInCart, deleteItemInCart };

@@ -22,10 +22,11 @@ import {
 } from "../../store/slices/transferReceiptSlice";
 import type { TransferReceiptDto, TransferReceiptStatus } from "../../types/inventory";
 import "../StockOperations.scss";
+import { readSkuName } from "../../utils/choices";
 import TransferLifecycleActions from "../../components/admin/TransferLifecycleActions";
 import { clearSelectedReceipt } from "../../store/slices/transferReceiptSlice";
 
-type TransferItemView = { name: string; note: string | null; productSizeId: string; quantity: number; size: string };
+type TransferItemView = { name: string; note: string | null; productVariantId: string; quantity: number };
 
 export const TRANSFER_STATUS_VIEW: Record<TransferReceiptStatus, { label: string; status: UiStatus }> = {
   approved: { label: "Đã duyệt", status: "info" },
@@ -41,13 +42,10 @@ export const readTransferItems = (value: unknown): TransferItemView[] => {
   return value.map((item) => {
     if (typeof item !== "object" || item === null) return null;
     const row = item as Record<string, unknown>;
-    const productSize = typeof row.productSize === "object" && row.productSize !== null ? row.productSize as Record<string, unknown> : null;
-    const product = productSize && typeof productSize.product === "object" && productSize.product !== null ? productSize.product as Record<string, unknown> : null;
-    const size = productSize && typeof productSize.size === "object" && productSize.size !== null ? productSize.size as Record<string, unknown> : null;
-    const productSizeId = typeof row.productSizeId === "string" ? row.productSizeId : "";
+    const productVariantId = typeof row.productVariantId === "string" ? row.productVariantId : "";
     const quantity = Number(row.quantity);
-    if (!productSizeId || !Number.isSafeInteger(quantity) || quantity < 1) return null;
-    return { productSizeId, quantity, name: typeof product?.name === "string" ? product.name : `Biến thể #${productSizeId}`, size: typeof size?.name === "string" ? size.name : "—", note: typeof row.note === "string" ? row.note : null };
+    if (!productVariantId || !Number.isSafeInteger(quantity) || quantity < 1) return null;
+    return { productVariantId, quantity, name: readSkuName(row, productVariantId), note: typeof row.note === "string" ? row.note : null };
   }).filter((item): item is TransferItemView => item !== null);
 };
 
@@ -134,7 +132,7 @@ const TransferReceiptPage = () => {
       <AdminDialog onClose={() => setDetailOpen(false)} open={detailOpen} title={selectedReceipt ? `Chi tiết ${selectedReceipt.code ?? selectedReceipt.id}` : error ? "Không tải được phiếu" : "Đang tải chi tiết phiếu"}>
         {!selectedReceipt && error && <p role="alert">{error}. Đóng hộp thoại và mở lại phiếu để thử lại.</p>}
         {selectedReceipt && adminInfo && <TransferLifecycleActions key={selectedReceipt.id} receipt={selectedReceipt} accountId={adminInfo.accountId} branchId={adminInfo.branchId ?? null} globalActor={isShopWideRole(adminInfo.role)} onChanged={async () => { await dispatch(fetchTransferReceiptDetail(selectedReceipt.id)).unwrap(); await dispatch(fetchTransferReceipts()).unwrap(); }} />}
-        {selectedReceipt ? <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh gửi</dt><dd>{branchName(selectedReceipt.fromBranchId)}</dd></div><div><dt>Chi nhánh nhận</dt><dd>{branchName(selectedReceipt.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={TRANSFER_STATUS_VIEW[selectedReceipt.status].status}>{TRANSFER_STATUS_VIEW[selectedReceipt.status].label}</StatusBadge></dd></div></dl><ul>{readTransferItems(selectedReceipt.items).map((item) => <li key={item.productSizeId}><div><strong>{item.name} · {item.size}</strong><span>{item.note || `Biến thể #${item.productSizeId}`}</span></div><strong>{item.quantity}</strong></li>)}</ul></div> : !error && <p role="status">Đang tải dữ liệu phiếu...</p>}
+        {selectedReceipt ? <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh gửi</dt><dd>{branchName(selectedReceipt.fromBranchId)}</dd></div><div><dt>Chi nhánh nhận</dt><dd>{branchName(selectedReceipt.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={TRANSFER_STATUS_VIEW[selectedReceipt.status].status}>{TRANSFER_STATUS_VIEW[selectedReceipt.status].label}</StatusBadge></dd></div></dl><ul>{readTransferItems(selectedReceipt.items).map((item) => <li key={item.productVariantId}><div><strong>{item.name}</strong><span>{item.note || `Biến thể #${item.productVariantId}`}</span></div><strong>{item.quantity}</strong></li>)}</ul></div> : !error && <p role="status">Đang tải dữ liệu phiếu...</p>}
       </AdminDialog>
       <ConfirmDialog confirmLabel="Duyệt phiếu" description={`Duyệt phiếu ${toApprove?.code ?? toApprove?.id ?? "đã chọn"}?`} loading={mutating} onCancel={() => setToApprove(null)} onConfirm={() => toApprove && void runMutation("approve", toApprove)} open={Boolean(toApprove)} title="Xác nhận duyệt phiếu" />
       <ConfirmDialog confirmLabel="Hủy phiếu" description={`Hủy phiếu ${toCancel?.code ?? toCancel?.id ?? "đã chọn"}? Chỉ người tạo phiếu đang chờ duyệt mới được hủy.`} loading={mutating} onCancel={() => setToCancel(null)} onConfirm={() => toCancel && void runMutation("cancel", toCancel)} open={Boolean(toCancel)} title="Xác nhận hủy phiếu" />

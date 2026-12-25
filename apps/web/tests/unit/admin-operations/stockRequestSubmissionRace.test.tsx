@@ -21,7 +21,7 @@ describe("stock request submission race", () => {
         { id: "1", code: "SHOP", name: "Shop", type: "branch" },
         { id: "2", code: "CENTRAL", name: "Central", type: "central" },
       ] }),
-      inventory: () => ({ status: "succeeded", items: [{ name: "Áo", sizes: [{ productSizeId: "3", sizeName: "M", stock: 4 }] }] }),
+      inventory: () => ({ status: "succeeded", items: [{ name: "Áo", variants: [{ productVariantId: "3", choices: [{ code: "size", label: "Cỡ", value: "M" }], stock: 4 }] }] }),
       admin: () => ({ adminInfo: { branchId: "1" } }),
     } });
     render(<Provider store={store}><StockRequestCreatePage setActiveTab={vi.fn()} /></Provider>);

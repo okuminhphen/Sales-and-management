@@ -26,14 +26,15 @@ import type {
 } from "../../types/inventory";
 import { mapInventoryVariants } from "../StockRequestCreatePage/StockRequestCreatePage";
 import { hasUncertainStockRequest, resolveStockRequestAttempt } from "../../services/stockRequestRecovery";
+import { readSkuName } from "../../utils/choices";
 import "../StockOperations.scss";
 
 type StockRequestPageProps = { setActiveTab: (tab: AdminTab) => void };
-type RequestItemView = { note: string | null; productSizeId: string; quantity: number };
-type EditableRequestItem = { note: string; productSizeId: string; quantity: string };
+type RequestItemView = { name: string; note: string | null; productVariantId: string; quantity: number };
+type EditableRequestItem = { note: string; productVariantId: string; quantity: string };
 type RequestHistoryView = { action: string; createdAt: string | null; note: string | null };
 
-const EMPTY_ITEM: EditableRequestItem = { note: "", productSizeId: "", quantity: "1" };
+const EMPTY_ITEM: EditableRequestItem = { note: "", productVariantId: "", quantity: "1" };
 
 export const STOCK_REQUEST_STATUS: Record<StockRequestStatus, { label: string; status: UiStatus }> = {
   approved: { label: "Đã duyệt", status: "success" },
@@ -48,10 +49,10 @@ export const readRequestItems = (value: unknown): RequestItemView[] => {
   return value.map((item) => {
     if (typeof item !== "object" || item === null) return null;
     const row = item as Record<string, unknown>;
-    const productSizeId = typeof row.productSizeId === "string" ? row.productSizeId : "";
+    const productVariantId = typeof row.productVariantId === "string" ? row.productVariantId : "";
     const quantity = Number(row.quantity);
-    if (!productSizeId || !Number.isSafeInteger(quantity) || quantity < 1) return null;
-    return { productSizeId, quantity, note: typeof row.note === "string" ? row.note : null };
+    if (!productVariantId || !Number.isSafeInteger(quantity) || quantity < 1) return null;
+    return { productVariantId, quantity, name: readSkuName(row, productVariantId), note: typeof row.note === "string" ? row.note : null };
   }).filter((item): item is RequestItemView => item !== null);
 };
 
@@ -75,9 +76,9 @@ export const buildStockRequestUpdatePayload = (
 ): UpdateStockRequestInput => ({
   toBranchId,
   items: items
-    .filter((item) => item.productSizeId && Number.isSafeInteger(Number(item.quantity)) && Number(item.quantity) > 0)
+    .filter((item) => item.productVariantId && Number.isSafeInteger(Number(item.quantity)) && Number(item.quantity) > 0)
     .map((item) => ({
-      productSizeId: item.productSizeId,
+      productVariantId: item.productVariantId,
       quantity: Number(item.quantity),
       note: item.note.trim() || null,
     })),
@@ -191,7 +192,7 @@ const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
       setMutationError("Mỗi dòng cần có sản phẩm và số lượng nguyên lớn hơn 0.");
       return;
     }
-    if (new Set(payload.items.map((item) => item.productSizeId)).size !== payload.items.length) {
+    if (new Set(payload.items.map((item) => item.productVariantId)).size !== payload.items.length) {
       setMutationError("Không thể thêm trùng một biến thể sản phẩm.");
       return;
     }
@@ -247,7 +248,7 @@ const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
       </DataTableShell>
 
       <AdminDialog onClose={() => setDetail(null)} open={Boolean(detail)} title={detail ? `Chi tiết ${detail.code}` : "Chi tiết yêu cầu"}>
-        {detail && <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh yêu cầu</dt><dd>{branchName(detail.fromBranchId)}</dd></div><div><dt>Kho cung cấp</dt><dd>{branchName(detail.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={STOCK_REQUEST_STATUS[detail.status].status}>{STOCK_REQUEST_STATUS[detail.status].label}</StatusBadge></dd></div></dl><ul>{readRequestItems(detail.items).map((item) => <li key={item.productSizeId}><div><strong>Biến thể #{item.productSizeId}</strong><span>{item.note || "Không có ghi chú"}</span></div><strong>{item.quantity}</strong></li>)}</ul>{readRequestHistories(detail.histories).length > 0 && <section aria-labelledby="stock-request-history"><h3 id="stock-request-history">Lịch sử xử lý</h3><ul>{readRequestHistories(detail.histories).map((history, index) => <li key={`${history.action}-${history.createdAt ?? index}`}><div><strong>{history.action}</strong><span>{history.note || "Không có ghi chú"}</span></div><time>{formatDate(history.createdAt)}</time></li>)}</ul></section>}</div>}
+        {detail && <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh yêu cầu</dt><dd>{branchName(detail.fromBranchId)}</dd></div><div><dt>Kho cung cấp</dt><dd>{branchName(detail.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={STOCK_REQUEST_STATUS[detail.status].status}>{STOCK_REQUEST_STATUS[detail.status].label}</StatusBadge></dd></div></dl><ul>{readRequestItems(detail.items).map((item) => <li key={item.productVariantId}><div><strong>{item.name}</strong><span>{item.note || "Không có ghi chú"}</span></div><strong>{item.quantity}</strong></li>)}</ul>{readRequestHistories(detail.histories).length > 0 && <section aria-labelledby="stock-request-history"><h3 id="stock-request-history">Lịch sử xử lý</h3><ul>{readRequestHistories(detail.histories).map((history, index) => <li key={`${history.action}-${history.createdAt ?? index}`}><div><strong>{history.action}</strong><span>{history.note || "Không có ghi chú"}</span></div><time>{formatDate(history.createdAt)}</time></li>)}</ul></section>}</div>}
       </AdminDialog>
 
       <AdminDialog onClose={closeEdit} open={Boolean(toEdit)} title={toEdit ? `Sửa ${toEdit.code}` : "Sửa yêu cầu"}>
@@ -255,10 +256,10 @@ const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
           {mutationError && <div className="hs-stock-operation__error" role="alert">{mutationError}</div>}
           <AdminFormField label="Kho tổng cung cấp" name="editToBranchId" onChange={(event) => { setEditBranchId(event.target.value); setMutationError(null); }} options={[{ label: "Chọn kho tổng", value: "" }, ...centralBranches.map((branch) => ({ label: `${branch.code} · ${branch.name}`, value: branch.id }))]} required type="select" value={editBranchId} />
           <fieldset className="hs-stock-operation__items"><legend>Sản phẩm yêu cầu</legend>{editItems.map((item, index) => {
-            const itemOptions = !item.productSizeId || variants.some((variant) => variant.id === item.productSizeId)
+            const itemOptions = !item.productVariantId || variants.some((variant) => variant.id === item.productVariantId)
               ? variants
-              : [{ id: item.productSizeId, label: `Biến thể #${item.productSizeId}`, stock: 0 }, ...variants];
-            return <div className="hs-stock-operation__form-row" key={`${item.productSizeId}-${index}`}><AdminFormField label={`Biến thể ${index + 1}`} name={`editProductSizeId-${index}`} onChange={(event) => updateEditItem(index, "productSizeId", event.target.value)} options={[{ label: "Chọn sản phẩm · kích thước", value: "" }, ...itemOptions.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productSizeId} /><AdminFormField label="Số lượng" name={`editQuantity-${index}`} onChange={(event) => updateEditItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`editNote-${index}`} onChange={(event) => updateEditItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>;
+              : [{ id: item.productVariantId, label: `Biến thể #${item.productVariantId}`, stock: 0 }, ...variants];
+            return <div className="hs-stock-operation__form-row" key={`${item.productVariantId}-${index}`}><AdminFormField label={`Biến thể ${index + 1}`} name={`editProductVariantId-${index}`} onChange={(event) => updateEditItem(index, "productVariantId", event.target.value)} options={[{ label: "Chọn sản phẩm", value: "" }, ...itemOptions.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productVariantId} /><AdminFormField label="Số lượng" name={`editQuantity-${index}`} onChange={(event) => updateEditItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`editNote-${index}`} onChange={(event) => updateEditItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>;
           })}</fieldset>
           <div className="hs-stock-operation__form-actions"><Button onClick={() => setEditItems((current) => [...current, { ...EMPTY_ITEM }])} size="sm" variant="secondary"><FaPlus /> Thêm dòng</Button><Button disabled={!editable} loading={updating} type="submit">Lưu thay đổi</Button></div>
         </form>}

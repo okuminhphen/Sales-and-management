@@ -27,7 +27,7 @@ export interface TransferReceiptDto {
 export type StockRequestStatus = "pending" | "approved" | "rejected" | "cancelled" | "fulfilled";
 
 export interface StockRequestItemInput {
-  productSizeId: string;
+  productVariantId: string;
   quantity: number;
   note?: string | null;
 }

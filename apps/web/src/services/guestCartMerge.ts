@@ -28,7 +28,7 @@ export async function mergeGuestCart(customerId: string): Promise<void> {
     if (intent.attempted) throw new Error("Giỏ khách chưa rõ kết quả gộp. Hãy kiểm tra giỏ máy chủ trước khi thử lại; hệ thống không tự cộng trùng.");
     sessionStorage.setItem(key, JSON.stringify({ ...intent, attempted: true }));
     try {
-      const mutation = current ? await updateItemInCart({ cartProductSizeId: current.id, quantity: intent.target })
+      const mutation = current ? await updateItemInCart({ cartItemId: current.id, quantity: intent.target })
         : await addItemToCart({ ...input, quantity: intent.target });
       assertOwner();
       return mutation;

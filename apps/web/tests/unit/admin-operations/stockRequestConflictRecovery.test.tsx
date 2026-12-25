@@ -17,7 +17,7 @@ vi.mock("../../../src/store/slices/branchSlice", () => ({ fetchBranches: () => (
 vi.mock("../../../src/store/slices/inventorySlice", () => ({ fetchInventoryByBranch: () => ({ type: "test/inventory" }) }));
 const request = (id = "9", status = "pending") => ({
   id, code: `REQ-${id}`, fromBranchId: "1", toBranchId: "2", createdBy: "3", status,
-  items: [{ productSizeId: "4", quantity: 2, note: "Trưng bày" }],
+  items: [{ productVariantId: "4", quantity: 2, note: "Trưng bày" }],
 });
 const envelope = (DT: unknown) => ({ data: { EC: 0, EM: "OK", DT } });
 const httpError = (status: number, EM: string) => new AxiosError(EM, "ERR_BAD_RESPONSE", undefined, undefined, {

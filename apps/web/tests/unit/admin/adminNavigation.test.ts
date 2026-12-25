@@ -23,7 +23,7 @@ describe("admin navigation", () => {
   it("gives a shop owner every shop operation but no platform dictionary", () => {
     const owner = getAdminNavigation("STORE_OWNER").map((item) => item.id);
     const admin = getAdminNavigation("SUPER_ADMIN").map((item) => item.id);
-    expect(owner).toEqual(admin.filter((id) => id !== "roles" && id !== "sizes"));
+    expect(owner).toEqual(admin.filter((id) => id !== "roles"));
     expect(isAdminTabAllowed("branch-detail", "STORE_OWNER")).toBe(true);
     expect(isAdminTabAllowed("roles", "STORE_OWNER")).toBe(false);
   });
