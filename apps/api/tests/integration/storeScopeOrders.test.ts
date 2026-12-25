@@ -12,16 +12,14 @@ import { seedV2Database } from "../../src/database/v2/seed.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { CartQueryV2Service } from "../../src/modules/commerce/application/cart-query-v2.service.js";
-import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
-import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
 import { OrderQueryV2Service } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import { VoucherDirectoryV2Service } from "../../src/modules/commerce/application/voucher-directory-v2.service.js";
 import { createVoucherDirectoryV2Router } from "../../src/modules/commerce/interfaces/http/voucher-directory-v2.routes.js";
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
 import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persistence/cart-query-v2.repository.js";
-import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
+import { SequelizeOrderLifecycleRepository } from "../../src/modules/commerce/persistence/order-lifecycle.repository.js";
+import { createTestLifecycle, type TestLifecycle } from "./support/lifecycle.js";
 import { createTestCheckout, type TestCheckout, type TestOrder } from "./support/checkout.js";
-import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import { SequelizeVoucherClaimV2Repository } from "../../src/modules/commerce/persistence/voucher-claim-v2.repository.js";
 import { SequelizeVoucherDirectoryV2Repository } from "../../src/modules/commerce/persistence/voucher-directory-v2.repository.js";
@@ -42,7 +40,7 @@ import { InventoryReservationExpiryV2Worker } from "../../src/modules/inventory-
 import { InventoryReservationReleaseV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-release-v2.service.js";
 import { InventoryReservationV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-v2.service.js";
 import { SequelizeInventoryBalanceV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-balance-v2.repository.js";
-import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
+import { SequelizeOrderExpiryRepository } from "../../src/modules/commerce/persistence/order-expiry.repository.js";
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { createCatalogCommerceV2Router } from "../../src/routes/catalog-commerce-v2.js";
 import { createIdentityV2Router } from "../../src/routes/identity-v2.js";
@@ -76,8 +74,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
     let balances: InventoryBalanceV2Service;
     let cart: CartMutationV2Service, carts: CartQueryV2Service;
     let vouchers: VoucherDirectoryV2Service, checkout: TestCheckout, orders: OrderQueryV2Service;
-    let confirmation: OrderConfirmationV2Service, cancellation: OrderCancellationV2Service;
-    let holds: SequelizeInventoryReservationV2Repository, expiry: SequelizeInventoryReservationExpiryV2Repository;
+    let lifecycle: TestLifecycle;
+    let holds: SequelizeInventoryReservationV2Repository, expiry: SequelizeOrderExpiryRepository;
     let reserve: InventoryReservationV2Service, consume: InventoryReservationConsumeV2Service;
     let auth: CustomerAuthV2Service, profiles: CustomerProfileV2Service;
 
@@ -143,10 +141,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         vouchers = new VoucherDirectoryV2Service(new SequelizeVoucherDirectoryV2Repository(persistence));
         checkout = createTestCheckout(persistence);
         orders = new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) });
-        confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
-        cancellation = new OrderCancellationV2Service({ repository: new SequelizeOrderCancellationV2Repository(persistence) });
+        lifecycle = createTestLifecycle(persistence);
         holds = new SequelizeInventoryReservationV2Repository(persistence);
-        expiry = new SequelizeInventoryReservationExpiryV2Repository(persistence);
+        expiry = new SequelizeOrderExpiryRepository(persistence);
         reserve = new InventoryReservationV2Service({ repository: holds });
         consume = new InventoryReservationConsumeV2Service({ repository: holds });
         auth = new CustomerAuthV2Service({ repository: new SequelizeCustomerAuthV2Repository(persistence),
@@ -178,25 +175,25 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
             const sold = await placed(buyer, shop);
             expect(await orders.detail(owner, sold.id)).toMatchObject({ order: { totalAmount: total } });
             await pay(sold.id);
-            expect(await confirmation.confirm(owner, sold.id)).toEqual({ kind: "confirmed", orderId: sold.id });
+            expect(await lifecycle.confirm(owner, sold.id)).toBe("confirmed/preparing");
             await run("UPDATE orders SET fulfillment_status = 'fulfilled' WHERE id = ?", [sold.id]);
             // Both shops use the same operation key.
             expect(await consume.consume(owner, sold.hold, handover, owner.accountId)).toEqual({ kind: "consumed", balanceAfter: 99 });
             const cancelled = await placed(buyer, shop);
-            expect(await cancellation.cancel(owner, cancelled.id, "Khách đổi ý")).toEqual({ kind: "cancelled", orderId: cancelled.id });
+            expect(await lifecycle.cancel(owner, cancelled.id, "Khách đổi ý")).toBe("cancelled/cancelled");
             const lapsed = await placed(buyer, shop);
             await lapse(lapsed);
             expect(await expiry.expireCandidate(owner, eid(lapsed.hold))).toEqual(kind("expired"));
             const counts = Object.fromEntries(await Promise.all(tables.map(async (table) =>
                 [table, await count(table, owner.storeId)] as const)));
             expect(counts).toEqual({ customers: 1, carts: 1, cart_items: 1, vouchers: 1, voucher_redemptions: 3, orders: 3,
-                order_items: 3, order_status_history: 5, payments: 1, inventories: 1, inventory_reservations: 3,
-                inventory_movements: 2, outbox_events: 7 });
+                order_items: 3, order_status_history: 6, payments: 1, inventories: 1, inventory_reservations: 3,
+                inventory_movements: 2, outbox_events: 8 });
             expect((await rows<{ type: string }>("SELECT event_type AS type FROM outbox_events WHERE store_id = ? AND event_type LIKE 'commerce.%' ORDER BY id",
                 [owner.storeId])).map(({ type }) => type.replace("commerce.order.", "")))
-                .toEqual(["created", "confirmed", "created", "cancelled", "created"]);
+                .toEqual(["created", "confirmed", "created", "cancelled", "created", "cancelled"]);
             expect(await rows("SELECT status FROM voucher_redemptions WHERE store_id = ? ORDER BY id", [owner.storeId]))
-                .toEqual([{ status: "redeemed" }, { status: "released" }, { status: "reserved" }]);
+                .toEqual([{ status: "redeemed" }, { status: "released" }, { status: "released" }]);
             expect(await carts.getOwnCart(buyer)).toMatchObject({ page: { totalItems: 1, items: [{ quantity: 1 }] } });
             expect(await balances.get(owner, shop.outlet, shop.variant)).toMatchObject({ balance: { stock: 99, reserved: 0 } });
         }
@@ -287,17 +284,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         const manager: V2AccessContext = { ...a, grants: [{ roleCode: "BRANCH_MANAGER",
             scope: { type: "branch", branchId: inA.outlet }, permissions: ["order.manage.branch", "order.read.branch"] }] };
         for (const staff of [a, manager]) {
-            expect(await confirmation.confirm(staff, paid.id)).toEqual(kind("order_not_found"));
-            expect(await cancellation.cancel(staff, open.id, "x")).toEqual(kind("order_not_found"));
+            expect(await lifecycle.confirm(staff, paid.id)).toBe("ORDER_NOT_FOUND");
+            expect(await lifecycle.cancel(staff, open.id, "x")).toBe("ORDER_NOT_FOUND");
             expect(await orders.detail(staff, open.id)).toEqual(kind("order_not_found"));
         }
 
         // The repositories hold the same line without the service in front of them.
         const command = { branchId: eid(inB.outlet), actorAccountId: eid(a.accountId) };
-        await expect(new SequelizeOrderConfirmationV2Repository(persistence).confirm(a, { ...command, orderId: eid(paid.id) }))
-            .rejects.toThrow("Order confirmation branch changed.");
-        await expect(new SequelizeOrderCancellationV2Repository(persistence).cancel(a, { ...command, orderId: eid(open.id), reason: "x" }))
-            .rejects.toThrow("Order cancellation branch changed.");
+        const steps = new SequelizeOrderLifecycleRepository(persistence);
+        await expect(steps.run(a, { ...command, orderId: eid(paid.id) }, { action: "confirm" })).rejects.toThrow("The order disappeared.");
+        await expect(steps.run(a, { ...command, orderId: eid(open.id) }, { action: "cancel", reason: "x" })).rejects.toThrow("The order disappeared.");
         expect(await reserve.reserveOrderItem(a, { orderItemId: open.item, idempotencyKey: randomUUID(),
             expiresAt: new Date(Date.now() + 60_000) })).toEqual(kind("order_item_not_reservable"));
         const missing = kind("reservation_not_found");
@@ -392,8 +388,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         await customer(request(app).put(`/cart/items/${inB.variant}`)).send({ quantity: 1, from: 0 }).expect(404);
         const staff = (test: request.Test) => test.set("Authorization", platformAdmin);
         await staff(request(app).get(`/order/${order.id}`)).expect(404);
-        await staff(request(app).post(`/order/${order.id}/confirm`)).expect(404);
-        await staff(request(app).post(`/order/${order.id}/cancel`)).send({ reason: "x" }).expect(404);
+        await staff(request(app).post(`/orders/${order.id}/confirm`)).send({}).expect(404);
+        await staff(request(app).post(`/orders/${order.id}/cancel`)).send({ reason: "x" }).expect(404);
         expect(await snapshot(b.storeId)).toEqual(before);
     });
 

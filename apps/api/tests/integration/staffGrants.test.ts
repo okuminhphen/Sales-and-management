@@ -127,7 +127,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
         await work.get("/branch/read").expect(200);
         await work.get(`/inventory/${a.shop.outlet}`).expect(200);
         await work.get(`/order/branch/${a.shop.outlet}`).expect(orders ? 200 : 403);
-        await work.post(`/order/${unknown}/confirm`).expect(orders ? 404 : 403);
+        await work.post(`/orders/${unknown}/confirm`).expect(orders ? 404 : 403);
         await work.get(`/stock-requests/my/${a.shop.outlet}`).expect(moves ? 200 : 403);
         await work.get("/transfer-receipts").expect(moves ? 200 : 403);
 

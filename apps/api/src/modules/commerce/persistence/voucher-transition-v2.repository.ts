@@ -30,7 +30,7 @@ export class SequelizeVoucherTransitionV2Repository {
         ))[0];
         if (!order) return { kind: "redemption_not_found" };
         const eligible = input.action === "redeem"
-            ? order.status === "confirmed" && order.fulfillmentStatus === "unfulfilled"
+            ? ["confirmed/unfulfilled", "confirmed/preparing", "completed/fulfilled"].includes(`${order.status}/${order.fulfillmentStatus}`)
             : order.status === "cancelled"
                 && ["unfulfilled", "preparing", "ready_for_pickup", "cancelled"].includes(order.fulfillmentStatus);
         if (!eligible) return { kind: "transition_not_allowed" };

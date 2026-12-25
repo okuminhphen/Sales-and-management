@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { serializeEntityId, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 
-const entityId = z.string().transform((value, context): EntityId => {
+export const entityId = z.string().transform((value, context): EntityId => {
     try { return serializeEntityId(value); } catch { context.addIssue({ code: "custom", message: "invalid_id" }); return z.NEVER; }
 });
 const contact = (max: number) => z.string().trim().min(1).max(max);

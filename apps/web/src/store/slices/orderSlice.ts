@@ -1,12 +1,12 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
 import {
-  deleteOrder,
   fetchAllOrders,
   fetchOrdersByBranch,
   getOrder,
   getOrdersByUserId,
-  updateOrderStatus,
+  takeOrderStep,
+  type OrderStep,
 } from "../../services/orderService";
 import { isAdminRole, isShopWideRole } from "../../config/adminRoles";
 import type { UserSession } from "../../types/auth";
@@ -14,7 +14,6 @@ import type { ApiEnvelope, EntityId } from "../../types/http";
 import type {
   FetchOrdersInput,
   OrderDto,
-  UpdateOrderStatusInput,
 } from "../../types/order";
 
 interface OrderState {
@@ -67,40 +66,16 @@ export const fetchOrdersThunk = createAsyncThunk<
   }
 });
 
-export const updateAdminOrderStatusThunk = createAsyncThunk<
+/** `code` says why the server refused. Without a code nobody knows whether the step was taken. */
+export const takeOrderStepThunk = createAsyncThunk<
   OrderDto,
-  UpdateOrderStatusInput,
-  OrderThunkConfig
->(
-  "order/updateAdminOrderStatus",
-  async ({ orderId, updatedData }, { rejectWithValue }) => {
-    try {
-      const response = await updateOrderStatus(orderId, updatedData);
-      if (Number(response.data.EC) !== 0) {
-        return rejectWithValue(response.data.EM || "Không thể cập nhật đơn hàng!");
-      }
-      return response.data.DT;
-    } catch (error) {
-      return rejectWithValue(
-        apiErrorMessage(error, "Lỗi khi cập nhật đơn hàng!"),
-      );
-    }
-  },
-);
-
-export const deleteAdminOrderThunk = createAsyncThunk<
-  EntityId,
-  EntityId,
-  OrderThunkConfig
->("order/deleteAdminOrder", async (orderId, { rejectWithValue }) => {
+  { orderId: EntityId; step: OrderStep },
+  { rejectValue: { code?: string } }
+>("order/takeStep", async ({ orderId, step }, { rejectWithValue }) => {
   try {
-    const response = await deleteOrder(orderId);
-    if (Number(response.data.EC) !== 0) {
-      return rejectWithValue(response.data.EM || "Không thể xóa đơn hàng!");
-    }
-    return orderId;
+    return (await takeOrderStep(orderId, step)).data.DT;
   } catch (error) {
-    return rejectWithValue(apiErrorMessage(error, "Lỗi khi xóa đơn hàng!"));
+    return rejectWithValue({ code: isAxiosError<{ error?: { code?: string } }>(error) ? error.response?.data?.error?.code : undefined });
   }
 });
 
@@ -139,27 +114,6 @@ export const fetchOrderDetailThunk = createAsyncThunk<
     return rejectWithValue(apiErrorMessage(error, "Lỗi khi lấy chi tiết đơn hàng!"));
   }
 });
-
-export const updateOrderStatusThunk = createAsyncThunk<
-  OrderDto,
-  UpdateOrderStatusInput,
-  OrderThunkConfig
->(
-  "order/updateOrderStatus",
-  async ({ orderId, updatedData }, { rejectWithValue }) => {
-    try {
-      const response = await updateOrderStatus(orderId, updatedData);
-      if (Number(response.data.EC) !== 0) {
-        return rejectWithValue(response.data.EM || "Không thể cập nhật đơn hàng!");
-      }
-      return response.data.DT;
-    } catch (error) {
-      return rejectWithValue(
-        apiErrorMessage(error, "Lỗi khi cập nhật đơn hàng!"),
-      );
-    }
-  },
-);
 
 const initialState: OrderState = {
   orders: [],
@@ -248,49 +202,19 @@ const orderSlice = createSlice({
         state.status = "failed";
         state.error = action.payload ?? "Lỗi khi lấy chi tiết đơn hàng";
       })
-      .addCase(updateAdminOrderStatusThunk.pending, (state) => {
+      .addCase(takeOrderStepThunk.pending, (state) => {
         if (state.cacheScope === "customer") {
           state.orders = [];
           state.listRequestId = null; state.detailRequestId = null;
         }
         state.cacheScope = "admin";
       })
-      .addCase(deleteAdminOrderThunk.pending, (state) => {
-        if (state.cacheScope === "customer") {
-          state.orders = [];
-          state.listRequestId = null; state.detailRequestId = null;
-        }
-        state.cacheScope = "admin";
-      })
-      .addCase(updateOrderStatusThunk.fulfilled, (state, action) => {
-        if (state.cacheScope === "admin") return;
-        state.listRequestId = null; state.detailRequestId = null; state.status = "succeeded";
-        upsertOrder(state, action.payload);
-        state.error = null;
-      })
-      .addCase(updateAdminOrderStatusThunk.fulfilled, (state, action) => {
+      .addCase(takeOrderStepThunk.fulfilled, (state, action) => {
         if (state.cacheScope !== "admin") return;
         state.listRequestId = null; state.detailRequestId = null; state.status = "succeeded";
         upsertOrder(state, action.payload);
         state.error = null;
-      })
-      .addCase(deleteAdminOrderThunk.fulfilled, (state, action) => {
-        if (state.cacheScope !== "admin") return;
-        state.listRequestId = null; state.detailRequestId = null; state.status = "succeeded";
-        state.orders = state.orders.filter(
-          (order) => String(order.id) !== String(action.payload),
-        );
-        state.error = null;
-      })
-      .addMatcher(
-        (action): action is { type: string; payload?: string } =>
-          [updateOrderStatusThunk.rejected.type, updateAdminOrderStatusThunk.rejected.type, deleteAdminOrderThunk.rejected.type].includes(action.type),
-        (state, action) => {
-          const adminMutation = action.type === updateAdminOrderStatusThunk.rejected.type || action.type === deleteAdminOrderThunk.rejected.type;
-          if (adminMutation ? state.cacheScope !== "admin" : state.cacheScope === "admin") return;
-          state.error = action.payload ?? "Thao tác đơn hàng thất bại";
-        },
-      );
+      });
   },
 });
 

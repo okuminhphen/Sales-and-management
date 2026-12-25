@@ -16,7 +16,7 @@ vi.mock("../../../src/components/RevenueChart/RevenueChart", () => ({ default: (
 vi.mock("../../../src/components/OrderStatusChart/OrderStatusChart", () => ({ default: () => null }));
 vi.mock("../../../src/services/shopProductService", () => ({ shopProducts: { list: vi.fn() } }));
 vi.mock("../../../src/services/orderService", () => ({
-  fetchAllOrders: vi.fn(), fetchOrdersByBranch: vi.fn(), createOrder: vi.fn(), deleteOrder: vi.fn(), getOrder: vi.fn(), getOrdersByUserId: vi.fn(), updateOrderStatus: vi.fn(),
+  fetchAllOrders: vi.fn(), fetchOrdersByBranch: vi.fn(), createOrder: vi.fn(), getOrder: vi.fn(), getOrdersByUserId: vi.fn(), takeOrderStep: vi.fn(),
 }));
 
 describe("dashboard partial-load recovery through real Redux (DASH02)", () => {

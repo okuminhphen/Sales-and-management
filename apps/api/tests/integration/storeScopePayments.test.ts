@@ -10,11 +10,10 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 import { DeliveryShipmentV2Service } from "../../src/modules/commerce/application/delivery-shipment-v2.service.js";
-import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
 import { OrderQueryV2Service } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import { SequelizeDeliveryShipmentV2Repository } from "../../src/modules/commerce/persistence/delivery-shipment-v2.repository.js";
+import { createTestLifecycle, type TestLifecycle } from "./support/lifecycle.js";
 import { createTestCheckout, type TestCheckout } from "./support/checkout.js";
-import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { SequelizeV2AccessContextRepository } from "../../src/modules/identity-access/persistence/v2-access-context.repository.js";
@@ -45,7 +44,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
     let happyshop: V2AccessContext, platformAdmin: string;
     /** One buyer in two shops that share codes, SKUs and keys but not prices. */
     let a: Side, b: Side;
-    let checkout: TestCheckout, confirmation: OrderConfirmationV2Service, consume: InventoryReservationConsumeV2Service;
+    let checkout: TestCheckout, lifecycle: TestLifecycle, consume: InventoryReservationConsumeV2Service;
     let attempts: VnPayAttemptV2Service, callbacks: SequelizeVnPayPaymentCallbackV2Repository, status: PaymentStatusV2Service;
     let restock: SequelizeInventoryReturnRestockV2Repository, shipments: DeliveryShipmentV2Service;
 
@@ -72,7 +71,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
     const handedOver = async (side: Side) => {
         const orderId = await placed(side);
         await callbacks.apply(paidCallback(await opened(side, orderId), side.total));
-        expect(await confirmation.confirm(side.owner, orderId)).toMatchObject(kind("confirmed"));
+        expect(await lifecycle.confirm(side.owner, orderId)).toBe("confirmed/preparing");
         await run("UPDATE orders SET fulfillment_status = 'fulfilled' WHERE id = ?", [orderId]);
         const [line] = await rows<{ item: string; hold: string }>(`SELECT oi.id AS item, r.id AS hold FROM order_items oi
             JOIN inventory_reservations r ON r.order_item_id = oi.id WHERE oi.order_id = ?`, [orderId]);
@@ -116,7 +115,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
 
         const holds = new SequelizeInventoryReservationV2Repository(persistence);
         checkout = createTestCheckout(persistence);
-        confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
+        lifecycle = createTestLifecycle(persistence);
         consume = new InventoryReservationConsumeV2Service({ repository: holds });
         attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });
         callbacks = new SequelizeVnPayPaymentCallbackV2Repository(persistence);
@@ -153,7 +152,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
             expect(await callbacks.apply(callback)).toMatchObject({ kind: "processed", status: "completed" });
             expect(await callbacks.apply(callback)).toMatchObject({ kind: "replayed", status: "completed" });
             expect(await status.read(side.owner, orderId)).toMatchObject({ status: { paymentStatus: "paid", amountPaid: side.total } });
-            expect(await confirmation.confirm(side.owner, orderId)).toEqual({ kind: "confirmed", orderId });
+            expect(await lifecycle.confirm(side.owner, orderId)).toBe("confirmed/preparing");
             expect(await counts(side.owner.storeId, "payments", "payment_events")).toEqual([1, 1]);
         }
         expect(await counts(happyshop.storeId, "payments", "payment_events")).toEqual(legacy);

@@ -3,7 +3,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import orderReducer, { fetchOrdersThunk, updateAdminOrderStatusThunk, deleteAdminOrderThunk } from "../../../src/store/slices/orderSlice";
+import orderReducer, { fetchOrdersThunk, takeOrderStepThunk } from "../../../src/store/slices/orderSlice";
 import rootStore from "../../../src/store/store";
 import { logout, setUser } from "../../../src/store/slices/userSlice";
 import OrderDetailsPage from "../../../src/components/OrderDetailsPage/OrderDetailsPage";
@@ -132,16 +132,15 @@ describe("customer order route read ownership", () => {
     expect(screen.getByText("Chưa tải được chi tiết đơn hàng")).toBeVisible();
   });
 
-  it.each(["update", "delete", "failure"])("ignores a late admin %s after switching to customer history", async outcome => {
+  it.each(["update", "failure"])("ignores a late admin %s after switching to customer history", async outcome => {
     const list = deferred<ReturnType<typeof reply<OrderDto[]>>>();
     boundary.list.mockReturnValue(list.promise);
     const store = open("/orders/user/7", true);
     await act(async () => list.resolve(reply([order("CONFIRMED")])));
-    const command = { orderId: "9", updatedData: { status: "CANCELLED" as const } };
+    const command = { orderId: "9", step: { action: "cancel" as const, reason: "x" } };
     await act(async () => {
-      if (outcome === "update") store.dispatch(updateAdminOrderStatusThunk.fulfilled({ ...order("CANCELLED"), customerId: entity("88") }, "late-admin", command));
-      else if (outcome === "delete") store.dispatch(deleteAdminOrderThunk.fulfilled("9", "late-admin", "9"));
-      else store.dispatch(updateAdminOrderStatusThunk.rejected(new Error("Staff failure"), "late-admin", command, "Staff failure"));
+      if (outcome === "update") store.dispatch(takeOrderStepThunk.fulfilled({ ...order("CANCELLED"), customerId: entity("88") }, "late-admin", command));
+      else store.dispatch(takeOrderStepThunk.rejected(new Error("Staff failure"), "late-admin", command, { code: "FORBIDDEN" }));
     });
     expect(screen.getByRole("button", { name: "Xem đơn ORD-000009" })).toBeVisible();
     expect(within(screen.getByRole("article")).getByText("Đã xác nhận")).toBeVisible();
@@ -155,25 +154,23 @@ describe("order mutations after a customer session resets the shared cache", () 
     userId: entity("7"), customerId: entity("7"), accountId: entity("17"),
     token: "synthetic-customer-token", email: "customer@example.test", userRole: { name: "CUSTOMER" },
   };
-  const command = { orderId: "9", updatedData: { status: "CANCELLED" as const } };
+  const command = { orderId: "9", step: { action: "cancel" as const, reason: "x" } };
   beforeEach(() => { rootStore.dispatch(logout()); });
   afterEach(() => { rootStore.dispatch(logout()); });
 
-  it.each(["update", "delete", "failure"])("ignores an admin %s that arrives after customer login and before a customer read", outcome => {
-    if (outcome === "delete") rootStore.dispatch(deleteAdminOrderThunk.pending("admin-before-login", "9"));
-    else rootStore.dispatch(updateAdminOrderStatusThunk.pending("admin-before-login", command));
+  it.each(["update", "failure"])("ignores an admin %s that arrives after customer login and before a customer read", outcome => {
+    rootStore.dispatch(takeOrderStepThunk.pending("admin-before-login", command));
     rootStore.dispatch(setUser(customer));
     expect(rootStore.getState().orders.cacheScope).toBeNull();
-    if (outcome === "update") rootStore.dispatch(updateAdminOrderStatusThunk.fulfilled({ ...order("CANCELLED"), customerId: entity("88") }, "admin-before-login", command));
-    else if (outcome === "delete") rootStore.dispatch(deleteAdminOrderThunk.fulfilled("9", "admin-before-login", "9"));
-    else rootStore.dispatch(updateAdminOrderStatusThunk.rejected(new Error("Staff failure"), "admin-before-login", command, "Staff failure"));
+    if (outcome === "update") rootStore.dispatch(takeOrderStepThunk.fulfilled({ ...order("CANCELLED"), customerId: entity("88") }, "admin-before-login", command));
+    else rootStore.dispatch(takeOrderStepThunk.rejected(new Error("Staff failure"), "admin-before-login", command, { code: "FORBIDDEN" }));
     expect(rootStore.getState().orders).toMatchObject({ orders: [], cacheScope: null, status: "idle", error: null });
   });
 
   it("does not show staff detail received between customer login and a rejected detail read", async () => {
-    rootStore.dispatch(updateAdminOrderStatusThunk.pending("admin-before-login", command));
+    rootStore.dispatch(takeOrderStepThunk.pending("admin-before-login", command));
     rootStore.dispatch(setUser(customer));
-    rootStore.dispatch(updateAdminOrderStatusThunk.fulfilled({
+    rootStore.dispatch(takeOrderStepThunk.fulfilled({
       ...order("CONFIRMED"), customerId: entity("88"), customerName: "Khách hàng nội bộ khác",
     }, "admin-before-login", command));
     boundary.detail.mockRejectedValue(new Error("This order is not owned by this customer"));

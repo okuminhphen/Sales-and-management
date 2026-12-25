@@ -4,17 +4,15 @@ import { env } from "../config/env.js";
 import { rateLimit } from "../middlewares/rateLimit.js";
 import { CheckoutService } from "../modules/commerce/application/checkout.service.js";
 import { QuoteSigner } from "../modules/commerce/application/quote-signature.js";
-import { OrderCancellationV2Service } from "../modules/commerce/application/order-cancellation-v2.service.js";
-import { OrderConfirmationV2Service } from "../modules/commerce/application/order-confirmation-v2.service.js";
+import { OrderLifecycleService } from "../modules/commerce/application/order-lifecycle.service.js";
 import { OrderQueryV2Service } from "../modules/commerce/application/order-query-v2.service.js";
 import { VoucherDirectoryV2Service } from "../modules/commerce/application/voucher-directory-v2.service.js";
 import { createCheckoutRouter } from "../modules/commerce/interfaces/http/checkout.routes.js";
-import { createOrderLifecycleV2Router } from "../modules/commerce/interfaces/http/order-lifecycle-v2.routes.js";
+import { createOrderLifecycleRouter } from "../modules/commerce/interfaces/http/order-lifecycle.routes.js";
 import { createOrderReadV2Router } from "../modules/commerce/interfaces/http/order-read-v2.routes.js";
 import { createVoucherDirectoryV2Router } from "../modules/commerce/interfaces/http/voucher-directory-v2.routes.js";
 import { SequelizeCheckoutRepository } from "../modules/commerce/persistence/checkout.repository.js";
-import { SequelizeOrderCancellationV2Repository } from "../modules/commerce/persistence/order-cancellation-v2.repository.js";
-import { SequelizeOrderConfirmationV2Repository } from "../modules/commerce/persistence/order-confirmation-v2.repository.js";
+import { SequelizeOrderLifecycleRepository } from "../modules/commerce/persistence/order-lifecycle.repository.js";
 import { SequelizeOrderQueryV2Repository } from "../modules/commerce/persistence/order-query-v2.repository.js";
 import { SequelizeVoucherDirectoryV2Repository } from "../modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { createV2AuthMiddleware } from "../modules/identity-access/interfaces/http/v2-auth.middleware.js";
@@ -39,13 +37,7 @@ export const createOrderV2Router = (persistence: V2Persistence, { vnPayEnabled }
         limit: rateLimit({ keyPrefix: "rate-limit:checkout", maxRequests: 60, windowSeconds: 60, keyGenerator: actorOf }), checkout: new CheckoutService({ vnPayEnabled,
         checkout: new SequelizeCheckoutRepository(persistence), quotes: new QuoteSigner(env.JWT_SECRET),
         isOpen: async (storeId) => (await findShop(storeId))?.open === true }) }));
-    router.use(createOrderLifecycleV2Router({ auth,
-        confirmation: new OrderConfirmationV2Service({
-            repository: new SequelizeOrderConfirmationV2Repository(persistence),
-        }),
-        cancellation: new OrderCancellationV2Service({
-            repository: new SequelizeOrderCancellationV2Repository(persistence),
-        }),
-    }));
+    router.use(createOrderLifecycleRouter({ auth,
+        orders: new OrderLifecycleService({ orders: new SequelizeOrderLifecycleRepository(persistence) }) }));
     return router;
 };

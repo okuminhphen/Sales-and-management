@@ -23,7 +23,7 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
   Giá đã đổi thì trả 409 `PRICE_CHANGED`, khách xem tổng mới rồi tự bấm lại.
 - **BR-6** Thiếu hàng ở bất kỳ dòng nào thì cả đơn bị từ chối với `OUT_OF_STOCK` và nêu đúng món thiếu.
 - **BR-7** Cách trả tiền chốt lúc đặt: `cash_pickup` giữ hàng 2 giờ để shop xác nhận, `vnpay` giữ 15 phút để thanh toán, `none` cho đơn 0đ.
-  Mỗi khách có tối đa ba đơn chờ xác nhận chưa thanh toán ở một shop. Quá hạn thì worker `inventory-reservation:expire` nhả lại kho.
+  Mỗi khách có tối đa ba đơn chờ xác nhận chưa thanh toán ở một shop. Quá hạn thì worker `inventory-reservation:expire` hủy đơn, trả hàng và voucher.
   Một lượt lỗi không chặn các lượt sau.
 - **BR-8** Voucher: trạng thái `draft/active/inactive/expired`; redemption `reserved → redeemed | released`.
   Admin hiện chỉ xem voucher.

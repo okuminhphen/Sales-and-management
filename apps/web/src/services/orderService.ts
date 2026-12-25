@@ -3,10 +3,7 @@ import type { AxiosResponse, AxiosInstance } from "axios";
 import type { ApiEnvelope, EntityId } from "../types/http";
 import { parseV2EntityId } from "./database-v2.contract";
 import { parseV2OrderDetailResponse, parseV2OrderListResponse } from "./order-v2.contract";
-import type {
-  OrderDto,
-  UpdateOrderStatusInput,
-} from "../types/order";
+import type { OrderDto } from "../types/order";
 import type { V2Order } from "../types/order-v2";
 import { loadAllPages } from "./pagination";
 
@@ -46,22 +43,14 @@ const getOrderList = (path: string, client: AxiosInstance) =>
   loadAllPages((page, limit) => client.get<OrderListEnvelope>(path, { params: { page, limit } })
     .then(adaptOrderListResponse));
 
-const updateOrderStatus = (
-  orderId: EntityId,
-  updatedData: UpdateOrderStatusInput["updatedData"],
-) => {
+/** What staff can do with a pickup order. `cashReceived` is what they collected, or null when there is nothing to collect. */
+export type OrderStep = { action: "confirm" } | { action: "ready" } | { action: "handover"; cashReceived: string | null } | { action: "cancel"; reason: string };
+
+/** Safe to send again: a step that was already taken changes nothing. */
+const takeOrderStep = (orderId: EntityId, { action, ...details }: OrderStep) => {
   const id = requireOrderId(orderId);
-  let transition: Promise<unknown>;
-  if (updatedData.status === "CONFIRMED") {
-    transition = adminApi.post(`/order/${id}/confirm`, {});
-  } else if (updatedData.status === "CANCELLED") {
-    transition = adminApi.post(`/order/${id}/cancel`, {
-      reason: "Cancelled by an authorized user",
-    });
-  } else {
-    return Promise.reject(new TypeError(`Unsupported order transition: ${updatedData.status}`));
-  }
-  return transition.then(() => adminApi.get<ApiEnvelope<unknown>>(`/order/${id}`).then(adaptOrderDetailResponse));
+  return adminApi.post(`/orders/${id}/${action}`, details)
+    .then(() => adminApi.get<ApiEnvelope<unknown>>(`/order/${id}`)).then(adaptOrderDetailResponse);
 };
 
 const getOrder = (orderId: EntityId) => {
@@ -74,12 +63,6 @@ const getOrdersByUserId = (userId: EntityId) => {
   return getOrderList(`/order/read/${id}`, customerApi);
 };
 
-const deleteOrder = (orderId: EntityId) => {
-  const id = requireOrderId(orderId);
-  return adminApi.post<ApiEnvelope<{ orderId: string }>>(`/order/${id}/cancel`, {
-    reason: "Cancelled by an authorized user",
-  });
-};
 const fetchAllOrders = () => {
   return getOrderList("/order/read", adminApi);
 };
@@ -89,9 +72,8 @@ const fetchOrdersByBranch = (branchId: EntityId) => {
 };
 export {
   getOrder,
-  updateOrderStatus,
+  takeOrderStep,
   getOrdersByUserId,
-  deleteOrder,
   fetchAllOrders,
   fetchOrdersByBranch,
 };

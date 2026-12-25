@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import reducer, { updateOrderStatusThunk } from "../../src/store/slices/orderSlice";
+import reducer, { takeOrderStepThunk } from "../../src/store/slices/orderSlice";
 import type { OrderDto } from "../../src/types/order";
 
 describe("order state", () => {
@@ -36,13 +36,9 @@ describe("order state", () => {
         totalPrice: "100.0000",
       }],
     } as unknown as OrderDto;
-    const state = reducer(
-      undefined,
-      updateOrderStatusThunk.fulfilled(order, "request-id", {
-        orderId: 9,
-        updatedData: { status: "CANCELLED" },
-      }),
-    );
+    const command = { orderId: 9, step: { action: "cancel" as const, reason: "x" } };
+    const pending = reducer(undefined, takeOrderStepThunk.pending("request-id", command));
+    const state = reducer(pending, takeOrderStepThunk.fulfilled(order, "request-id", command));
 
     expect(state.orders).toEqual([order]);
   });

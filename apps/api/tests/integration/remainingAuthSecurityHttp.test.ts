@@ -221,7 +221,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
       .set("Authorization", a.bearer).expect(403);
     await request(app).get(`/api/v1/order/${order.id}?branchId=${a.branchId}`).set("Authorization", a.bearer).expect(404);
     await request(app).get("/api/v1/order/read").set("Authorization", a.bearer).expect(403);
-    await request(app).post(`/api/v1/order/${order.id}/cancel`).set("Authorization", a.bearer)
+    await request(app).post(`/api/v1/orders/${order.id}/cancel`).set("Authorization", a.bearer)
       .send({ reason: "Unauthorized cancellation" }).expect(403);
 
     await request(app).get(`/api/v1/stock-requests/my/${a.branchId}`).set("Authorization", a.bearer).expect(200)

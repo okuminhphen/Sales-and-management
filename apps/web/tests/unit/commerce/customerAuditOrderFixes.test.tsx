@@ -5,7 +5,7 @@ const order = { id: "9", code: "ORD-9", branchId: "2", channel: "online", fulfil
 vi.mock("react-router-dom", () => ({ useNavigate: () => api.navigate, useParams: () => ({ orderId: api.id }) }));
 vi.mock("../../../src/store/hooks", () => ({ useAppDispatch: () => api.dispatch, useAppSelector: (select: (value: unknown) => unknown) => select({ orders: { orders: [order], status: "succeeded", error: null, cacheScope: "customer" } }) }));
 vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: api.branches }));
-vi.mock("../../../src/store/slices/orderSlice", () => ({ fetchOrderDetailThunk: (id: string) => ({ type: "detail", payload: id }), fetchOrdersUserThunk: () => ({ type: "list" }), updateOrderStatusThunk: vi.fn() }));
+vi.mock("../../../src/store/slices/orderSlice", () => ({ fetchOrderDetailThunk: (id: string) => ({ type: "detail", payload: id }), fetchOrdersUserThunk: () => ({ type: "list" }) }));
 import OrderDetailsPage from "../../../src/components/OrderDetailsPage/OrderDetailsPage";
 import OrdersPage from "../../../src/components/OrdersPage/OrdersPage";
 beforeEach(() => {

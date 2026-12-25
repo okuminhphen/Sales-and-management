@@ -6,15 +6,11 @@ import { QueryTypes, Sequelize } from "sequelize";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
-import { createOrderLifecycleV2Router } from "../../src/modules/commerce/interfaces/http/order-lifecycle-v2.routes.js";
+import { createTestLifecycle, type TestLifecycle } from "./support/lifecycle.js";
 import { createTestCheckout, type TestCheckout } from "./support/checkout.js";
-import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
-import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
-import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
-import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
-import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
+import { SequelizeOrderExpiryRepository } from "../../src/modules/commerce/persistence/order-expiry.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
@@ -26,9 +22,7 @@ const happyshop = { storeId: "1" };
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup checkout on PostgreSQL", () => {
     let db: Sequelize;
     let service: TestCheckout;
-    let lifecycleHttpApp: express.Express;
-    let confirmation: OrderConfirmationV2Service;
-    let cancellation: OrderCancellationV2Service;
+    let lifecycle: TestLifecycle;
     let actor: V2AccessContext;
     let manager: V2AccessContext;
     let branchId: string;
@@ -49,10 +43,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         });
         await db.authenticate();
         service = createTestCheckout(createSalesV2Persistence(db));
-        confirmation = new OrderConfirmationV2Service({ repository:
-            new SequelizeOrderConfirmationV2Repository(createSalesV2Persistence(db)) });
-        cancellation = new OrderCancellationV2Service({ repository:
-            new SequelizeOrderCancellationV2Repository(createSalesV2Persistence(db)) });
+        lifecycle = createTestLifecycle(createSalesV2Persistence(db));
         const email = `checkout-${suffix}@example.test`;
         await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", { replacements: [email] });
         const accountId = (await one<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email])).id;
@@ -61,16 +52,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         actor = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
         manager = { accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        lifecycleHttpApp = express();
-        lifecycleHttpApp.use(express.json());
-        lifecycleHttpApp.use("/api/v1", createOrderLifecycleV2Router({
-            auth: (request, _response, next) => {
-                (request as V2AuthenticatedRequest).v2AccessContext = manager;
-                next();
-            },
-            confirmation,
-            cancellation,
-        }));
         await db.query(`INSERT INTO branches (store_id, code, name, address, type, pickup_enabled, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout branch', 'Test', 'branch', TRUE, statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`OC-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Checkout category', ?, statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`, `checkout-category-${suffix}`] });
@@ -111,7 +92,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM outbox_events WHERE aggregate_type = 'order' AND aggregate_id = ?", [first.orderId])).n)).toBe(1);
         const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        expect(await confirmation.confirm(manager, first.orderId)).toEqual({ kind: "payment_not_settled" });
+        expect(await lifecycle.confirm(manager, first.orderId)).toBe("PAYMENT_NOT_SETTLED");
         expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [first.orderId])).status).toBe("pending");
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Test prepaid', TRUE, statement_timestamp(), statement_timestamp())",
             { replacements: [`OC-PAY-${suffix.toUpperCase()}`] });
@@ -123,8 +104,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         await db.query(`UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 SECOND'
             WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id = ?)`,
         { replacements: [first.orderId] });
-        expect(await confirmation.confirm(manager, first.orderId)).toEqual({ kind: "confirmed", orderId: first.orderId });
-        expect(await confirmation.confirm(manager, first.orderId)).toEqual({ kind: "replayed", orderId: first.orderId });
+        expect(await lifecycle.confirm(manager, first.orderId)).toBe("confirmed/preparing");
+        expect(await lifecycle.confirm(manager, first.orderId)).toBe("confirmed/preparing");
         expect((await one<{ status: string }>("SELECT status FROM voucher_redemptions WHERE order_id = ?", [first.orderId])).status).toBe("redeemed");
         const hold = await one<{ confirmedAt: Date | null; expiresAt: Date | null }>(
             `SELECT confirmed_at AS "confirmedAt", expires_at AS "expiresAt" FROM inventory_reservations
@@ -332,14 +313,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount,
             status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '90.0000', 'processing',
             statement_timestamp(), statement_timestamp())`, { replacements: [checkout.orderId, methodId, `OC-CANCEL-${suffix.toUpperCase()}`] });
-        expect(await cancellation.cancel(manager, checkout.orderId, "Khách yêu cầu"))
-            .toEqual({ kind: "payment_unresolved" });
+        expect(await lifecycle.cancel(manager, checkout.orderId, "Khách yêu cầu"))
+            .toBe("PAYMENT_UNRESOLVED");
         expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [checkout.orderId])).status).toBe("pending");
         await db.query("UPDATE payments SET status = 'failed' WHERE merchant_reference = ?", { replacements: [`OC-CANCEL-${suffix.toUpperCase()}`] });
-        expect(await cancellation.cancel(manager, checkout.orderId, "Khách yêu cầu"))
-            .toEqual({ kind: "cancelled", orderId: checkout.orderId });
-        expect(await cancellation.cancel(manager, checkout.orderId, "Khách yêu cầu"))
-            .toEqual({ kind: "replayed", orderId: checkout.orderId });
+        expect(await lifecycle.cancel(manager, checkout.orderId, "Khách yêu cầu"))
+            .toBe("cancelled/cancelled");
+        expect(await lifecycle.cancel(manager, checkout.orderId, "Khách yêu cầu"))
+            .toBe("cancelled/cancelled");
         const order = await one<{ status: string; fulfillmentStatus: string }>(
             "SELECT status, fulfillment_status AS \"fulfillmentStatus\" FROM orders WHERE id = ?", [checkout.orderId]);
         expect(order).toEqual({ status: "cancelled", fulfillmentStatus: "cancelled" });
@@ -370,12 +351,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             (SELECT id FROM order_items WHERE order_id = ?)`, [checkout.orderId])).id;
         await db.query("UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [holdId] });
-        const expiry = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(db));
+        const expiry = new SequelizeOrderExpiryRepository(createSalesV2Persistence(db));
         expect(await expiry.expireCandidate(happyshop, serializeEntityId(holdId))).toEqual({ kind: "expired" });
         const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        expect(await cancellation.cancel(manager, checkout.orderId, "Giữ hàng quá hạn"))
-            .toEqual({ kind: "cancelled", orderId: checkout.orderId });
+        expect(await lifecycle.cancel(manager, checkout.orderId, "Giữ hàng quá hạn"))
+            .toBe("cancelled/cancelled");
         expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [checkout.orderId])).status).toBe("cancelled");
         expect((await one<{ status: string }>("SELECT status FROM voucher_redemptions WHERE order_id = ?", [checkout.orderId])).status).toBe("released");
         expect((await one<{ status: string }>("SELECT status FROM inventory_reservations WHERE id = ?", [holdId])).status).toBe("expired");
@@ -399,50 +380,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
                 status === "cancelled" ? "cancelled" : "unfulfilled", status] });
             const orderId = (await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [code])).id;
             if (status === "cancelled") {
-                expect(await cancellation.cancel(manager, orderId, "Test unsupported type"))
-                    .toEqual({ kind: "order_not_cancellable" });
+                expect(await lifecycle.cancel(manager, orderId, "Test unsupported type"))
+                    .toBe("ORDER_STATE_CHANGED");
             } else {
-                expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "order_not_pending" });
+                expect(await lifecycle.confirm(manager, orderId)).toBe("ORDER_STATE_CHANGED");
             }
         }
-    });
-
-    it("confirms paid pickup and cancels unpaid pickup through the V2 HTTP lifecycle transaction", async () => {
-        const optionKey = `OC-LIFE-${suffix.toUpperCase()}`;
-        const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
-        const sku = `OC-LIFE-${suffix.toUpperCase()}`;
-        await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, optionKey, sku] });
-        const lifecycleVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`,
-            { replacements: [branchId, lifecycleVariantId] });
-        const paid = await service.order(actor, { checkoutKey: `checkout-lifecycle-paid-${suffix}`,
-            branchId, recipientName: "Nguyen Lifecycle", recipientPhone: "0901234567", voucherCode: null,
-            items: [{ variantId: lifecycleVariantId, quantity: 1 }] });
-        expect(paid.kind).toBe("created");
-        if (!("orderId" in paid)) throw new Error("Paid lifecycle checkout fixture failed.");
-        const paymentCode = `OC-LIFE-PAY-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Lifecycle payment', TRUE, statement_timestamp(), statement_timestamp())",
-            { replacements: [paymentCode] });
-        const paymentMethodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = ?", [paymentCode])).id;
-        await db.query(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount,
-            status, paid_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'completed',
-            statement_timestamp(), statement_timestamp(), statement_timestamp())`,
-        { replacements: [paid.orderId, paymentMethodId, `OC-LIFE-PAY-${suffix.toUpperCase()}`] });
-        await request(lifecycleHttpApp).post(`/api/v1/order/${paid.orderId}/confirm`).expect(200)
-            .expect({ EM: "Update order status successfully", EC: "0", DT: { orderId: paid.orderId } });
-        expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [paid.orderId]))).toEqual({ status: "confirmed" });
-
-        const unpaid = await service.order(actor, { checkoutKey: `checkout-lifecycle-unpaid-${suffix}`,
-            branchId, recipientName: "Nguyen Lifecycle", recipientPhone: "0901234567", voucherCode: null,
-            items: [{ variantId: lifecycleVariantId, quantity: 1 }] });
-        expect(unpaid.kind).toBe("created");
-        if (!("orderId" in unpaid)) throw new Error("Unpaid lifecycle checkout fixture failed.");
-        await request(lifecycleHttpApp).post(`/api/v1/order/${unpaid.orderId}/cancel`)
-            .send({ reason: "Customer requested cancellation" }).expect(200)
-            .expect({ EM: "Update order status successfully", EC: "0", DT: { orderId: unpaid.orderId } });
-        expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [unpaid.orderId]))).toEqual({ status: "cancelled" });
-        expect((await one<{ status: string }>(`SELECT status FROM inventory_reservations WHERE order_item_id IN
-            (SELECT id FROM order_items WHERE order_id = ?)`, [unpaid.orderId]))).toEqual({ status: "released" });
     });
 });
