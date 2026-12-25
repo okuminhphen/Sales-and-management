@@ -14,7 +14,7 @@ Header `Idempotency-Key`. Body `{name, slug, industryCode}`, không nhận trư�
 
 | Mã | Khi nào |
 | --- | --- |
-| 400 `INVALID_STUDIO_INPUT` | Tên, địa chỉ, giải pháp hoặc khóa sai |
+| 400 `INVALID_INPUT` | Tên, địa chỉ, giải pháp hoặc khóa sai |
 | 403 `VERIFIED_ACCOUNT_REQUIRED`, `STORE_SUSPENDED` | Tài khoản chưa xác minh, hoặc gửi lại cho shop đang tạm ngưng |
 | 409 `SLUG_TAKEN`, `IDEMPOTENCY_CONFLICT`, `SOLUTION_UNAVAILABLE` | Địa chỉ đã có chủ, cùng khóa khác nội dung, giải pháp ngừng nhận shop mới |
 

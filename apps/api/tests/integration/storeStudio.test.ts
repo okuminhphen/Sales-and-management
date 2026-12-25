@@ -107,7 +107,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store dra
         const shop = sample(), createKey = randomUUID();
         const { body: { data } } = await create(a, shop, createKey).expect(201);
         const config = (await read(a, data.storeId)).body.data.config;
-        const edit = { expectedVersion: "1", config: { ...config, headline: "Hàng mới" } };
+        const edit = { expectedVersion: "1", config: { ...config, home: [{ type: "hero", style: "plain", title: "Hàng mới" }] } };
         await save(a, data.storeId, { ...edit, config: { ...config, script: "invalid" } }).expect(400);
         const key = randomUUID();
         const first = await save(a, data.storeId, edit, key).expect(200);

@@ -22,6 +22,7 @@ import { createBehaviorV2Router } from "./behavior-v2.js";
 import { env } from "../config/env.js";
 import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-store.js";
 import { createShopRouter } from "../modules/stores/interfaces/http/shop.routes.js";
+import { createPlatformRouter } from "../modules/stores/interfaces/http/platform.routes.js";
 import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
 import { createStoreAdminRouter } from "../modules/stores/interfaces/http/store-admin.routes.js";
 import { createManagedShopFinder, createOpenShopFinder, createShopPageReader } from "../modules/stores/persistence/open-shop.repository.js";
@@ -41,7 +42,9 @@ export const createApiV2Router = (dependencies: {
     const { persistence, audit } = dependencies;
     const router = Router();
     const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
-    if (env.V2_STORE_STUDIO_ENABLED) router.use(createStudioRouter(auth, new StudioRepository(persistence)));
+    const studio = new StudioRepository(persistence);
+    if (env.V2_STORE_STUDIO_ENABLED) router.use(createStudioRouter(auth, studio));
+    router.use(createPlatformRouter(auth, studio));
     /** One set of routes, reached by the public address of a shop, by its back-office address or, for happyshop, without a shop. */
     const api = Router();
     api.use(createIdentityV2Router({ persistence, audit }));
