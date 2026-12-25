@@ -30,9 +30,30 @@ describe("organization capability command contracts", () => {
     } } });
   });
 
-  it.each([accountId, null])("links or unlinks account %s through the admin client", async (linkedAccount) => {
-    await command("linkEmployeeAccount")(employeeId, linkedAccount);
-    expect(clients.admin.put).toHaveBeenCalledWith(`/employee/${employeeId}/account`, { accountId: linkedAccount });
+  it.each([
+    ["an@example.test", { email: "an@example.test" }], [null, { accountId: null }],
+  ])("links or unlinks account %s through the admin client", async (email, body) => {
+    await command("linkEmployeeAccount")(employeeId, email);
+    expect(clients.admin.put).toHaveBeenCalledWith(`/employee/${employeeId}/account`, body);
+    expect(clients.customer.put).not.toHaveBeenCalled();
+  });
+
+  it("reads and replaces the role of one employee through the admin client", async () => {
+    const roles = [{ code: "SALES_STAFF", name: "Nhân viên bán hàng", description: null }];
+    const access = { employeeId, branchId, accountId, grants: [{ roleCode: "SALES_STAFF", branchId }], roles };
+    clients.admin.get.mockResolvedValue({ data: { EC: 0, EM: "OK", DT: access } });
+    clients.admin.put.mockResolvedValue({ data: { EC: 0, EM: "OK", DT: { ...access, grants: [] } } });
+    expect(await command("fetchStaffAccess")(employeeId)).toEqual(access);
+    expect(clients.admin.get).toHaveBeenCalledWith(`/staff/${employeeId}/grants`);
+    expect(await command("replaceStaffRole")(employeeId, { roleCode: "SALES_STAFF", branchId })).toEqual({ ...access, grants: [] });
+    expect(clients.admin.put).toHaveBeenLastCalledWith(`/staff/${employeeId}/grants`, { grants: [{ roleCode: "SALES_STAFF", branchId }] });
+    await command("replaceStaffRole")(employeeId, null);
+    expect(clients.admin.put).toHaveBeenLastCalledWith(`/staff/${employeeId}/grants`, { grants: [] });
+    for (const broken of [{ ...access, branchId: 5 }, { ...access, grants: null }, { ...access, grants: [{ roleCode: "", branchId }] },
+      { ...access, roles: [{ code: "SALES_STAFF" }] }, null]) {
+      clients.admin.get.mockResolvedValue({ data: { EC: 0, EM: "OK", DT: broken } });
+      await expect(command("fetchStaffAccess")(employeeId)).rejects.toThrow();
+    }
     expect(clients.customer.put).not.toHaveBeenCalled();
   });
 

@@ -14,7 +14,9 @@ import {
   FaUserShield,
 } from "react-icons/fa";
 
-export type AdminRole = "SUPER_ADMIN" | "STORE_OWNER" | "BRANCH_MANAGER";
+import { ADMIN_ROLES, isShopWideRole, SHOP_WIDE_ROLES as SHOP, type AdminRole } from "../../config/adminRoles";
+
+export { isAdminRole, isShopWideRole, type AdminRole } from "../../config/adminRoles";
 export type AdminTab =
   | "dashboard"
   | "products"
@@ -39,21 +41,20 @@ export type AdminNavigationItem = {
   roles: readonly AdminRole[];
 };
 
-const ALL: readonly AdminRole[] = ["SUPER_ADMIN", "STORE_OWNER", "BRANCH_MANAGER"];
-/** Operations on the whole shop. */
-const SHOP: readonly AdminRole[] = ["SUPER_ADMIN", "STORE_OWNER"];
 /** Dictionaries shared by every shop. */
 const SUPER: readonly AdminRole[] = ["SUPER_ADMIN"];
-const BRANCH: readonly AdminRole[] = ["BRANCH_MANAGER"];
+/** Work at one branch. The API gives these roles the same rights, see STAFF_ROLE_PERMISSIONS there. */
+const SALES: readonly AdminRole[] = ["BRANCH_MANAGER", "SALES_STAFF"];
+const STOCK: readonly AdminRole[] = ["BRANCH_MANAGER", "INVENTORY_STAFF"];
 
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
-  { id: "dashboard", label: "Tổng quan", icon: FaHome, roles: ALL },
+  { id: "dashboard", label: "Tổng quan", icon: FaHome, roles: [...SHOP, ...SALES] },
   { id: "products", label: "Sản phẩm", icon: FaBoxes, roles: SHOP },
-  { id: "inventory", label: "Tồn kho", icon: FaWarehouse, roles: ALL },
-  { id: "stock-request", label: "Yêu cầu tồn kho", icon: FaClipboardCheck, roles: BRANCH },
+  { id: "inventory", label: "Tồn kho", icon: FaWarehouse, roles: ADMIN_ROLES },
+  { id: "stock-request", label: "Yêu cầu tồn kho", icon: FaClipboardCheck, roles: STOCK },
   { id: "stock-request-admin", label: "Duyệt yêu cầu kho", icon: FaClipboardCheck, roles: SHOP },
-  { id: "transfer-receipt", label: "Phiếu chuyển kho", icon: FaExchangeAlt, roles: ALL },
-  { id: "orders", label: "Đơn hàng", icon: FaShoppingCart, roles: ALL },
+  { id: "transfer-receipt", label: "Phiếu chuyển kho", icon: FaExchangeAlt, roles: [...SHOP, ...STOCK] },
+  { id: "orders", label: "Đơn hàng", icon: FaShoppingCart, roles: [...SHOP, ...SALES] },
   { id: "banners", label: "Banner", icon: FaImages, roles: SHOP },
   { id: "vouchers", label: "Voucher", icon: FaTicketAlt, roles: SHOP },
   { id: "branch-manager", label: "Chi nhánh", icon: FaBuilding, roles: SHOP },
@@ -65,13 +66,8 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
 export const getAdminNavigation = (role: AdminRole): AdminNavigationItem[] =>
   ADMIN_NAVIGATION.filter((item) => item.roles.includes(role));
 
-export const isAdminRole = (value: string): value is AdminRole => (ALL as readonly string[]).includes(value);
-
-/** True when the role runs the whole shop instead of one branch. */
-export const isShopWideRole = (value: string): boolean => (SHOP as readonly string[]).includes(value);
-
 export const isAdminTabAllowed = (tab: AdminTab, role: AdminRole): boolean => {
   if (tab === "branch-detail") return isShopWideRole(role);
-  if (tab === "stock-request-create") return role === "BRANCH_MANAGER";
+  if (tab === "stock-request-create") return STOCK.includes(role);
   return getAdminNavigation(role).some((item) => item.id === tab);
 };

@@ -7,6 +7,7 @@ import { logoutAdmin } from "../../store/slices/adminSlice";
 import type { AdminSession } from "../../types/auth";
 import "./AdminTopNavbar.scss";
 import NotificationInbox from "../NotificationInbox/NotificationInbox";
+import { ADMIN_ROLE_LABELS, isAdminRole } from "../../config/adminRoles";
 
 type AdminTopNavbarProps = {
   adminInfo: AdminSession;
@@ -16,17 +17,12 @@ type AdminTopNavbarProps = {
   theme: "light" | "dark";
 };
 
-const ROLE_LABELS: Readonly<Record<string, string>> = {
-  SUPER_ADMIN: "Quản trị hệ thống",
-  STORE_OWNER: "Chủ shop",
-};
-
 const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, theme }: AdminTopNavbarProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { name, isHappyshop, storefront } = useShop();
   const displayName = adminInfo.username || adminInfo.email || "Admin";
-  const roleLabel = ROLE_LABELS[adminInfo.role] ?? "Quản lý chi nhánh";
+  const roleLabel = isAdminRole(adminInfo.role) ? ADMIN_ROLE_LABELS[adminInfo.role] : adminInfo.role;
 
   const handleLogout = () => {
     dispatch(logoutAdmin());

@@ -30,6 +30,7 @@ Dự án chỉ chạy local và chưa có dữ liệu thật, nên gộp phần 
 
 - **Chủ shop tách khỏi quản trị nền tảng.** `STORE_OWNER` được suy từ `stores.owner_account_id` ở mỗi yêu cầu, không lưu trong `account_roles` và không cần hồ sơ nhân viên. Bộ quyền nằm trong [access-context.ts](../../apps/api/src/modules/identity-access/application/access-context.ts). Chủ shop không có quyền với tài khoản, vai trò, bảng cỡ dùng chung và audit.
 - **Một context, một shop.** `findActiveByAccountId(accountId, storeId?)` chỉ lấy hồ sơ và quyền của shop được hỏi. Shop lấy từ `/shops/:slug` hoặc `/stores/:storeId`. Không nêu shop thì là `happyshop`, vì đường dẫn cũ và `/admin` phục vụ shop này.
+- **Chủ shop cấp quyền nhân viên (T06b, 2026-12-24).** Ba vai trò cố định với bộ quyền nằm trong mã nguồn, seed chép sang database. Chủ shop không tự tạo vai trò, vì bảng vai trò dùng chung mọi shop. Mỗi nhân viên một vai trò tại một chi nhánh. Lựa chọn khác nằm ở [research](../../specs/010-staff-grants/research.md).
 - **Quyền global chỉ chạy ở `happyshop`.** `SUPER_ADMIN` không có quyền gì trong shop khác. Trong `happyshop` vai trò này vẫn vận hành như cũ, rộng hơn bảng vai trò của [store-access](../platform/specs/store-access.md). Siết lại khi có trang quản trị nền tảng.
 - **Ghi chú cho T07.** Hàm kiểm quyền toàn shop không biết chi nhánh hay sản phẩm trong URL có thuộc shop đó không. Hiện chưa shop nào khác có dữ liệu bán hàng. Phải lọc theo shop trong repository trước khi mở shop thứ hai.
 

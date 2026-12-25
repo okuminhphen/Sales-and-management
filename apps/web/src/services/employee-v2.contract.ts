@@ -1,5 +1,6 @@
 import { parseV2EntityId, parseV2Money, parseV2OffsetPagination } from "./database-v2.contract";
 import type { V2Employee, V2EmployeePage } from "../types/employee-v2";
+import type { StaffAccessDto } from "../types/organization";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -14,10 +15,12 @@ const parseText = (value: unknown, maximum: number): string | null =>
 const parseNullableText = (value: unknown, maximum: number): string | null | undefined =>
   value === null ? null : parseText(value, maximum) ?? undefined;
 
+export const isEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
 const parseNullableEmail = (value: unknown): string | null | undefined => {
   if (value === null) return null;
   const email = parseText(value, 255);
-  return email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined;
+  return email && isEmail(email) ? email : undefined;
 };
 
 const parseNullableEntityId = (value: unknown) =>
@@ -50,6 +53,23 @@ const parseEmployee = (value: unknown): V2Employee | null => {
       position === undefined || phone === undefined || email === undefined || salary === undefined ||
       hiredAt === undefined || !status) return null;
   return { id, accountId, branchId, code, fullName, position, phone, email, salary, status, hiredAt };
+};
+
+const isEntityIdOrNull = (value: unknown): value is string | null => value === null || parseV2EntityId(value) !== null;
+
+/** A role shown wrongly would mislead the owner, so an answer with any unexpected part is refused as a whole. */
+export const parseStaffAccessResponse = (value: unknown): StaffAccessDto | null => {
+  if (!isRecord(value) || value.EC !== 0 || !isRecord(value.DT)) return null;
+  const { accountId, grants, roles } = value.DT;
+  const employeeId = parseV2EntityId(value.DT.employeeId);
+  const branchId = parseV2EntityId(value.DT.branchId);
+  if (!employeeId || !branchId || !isEntityIdOrNull(accountId) || !Array.isArray(grants) || !Array.isArray(roles)) return null;
+  const held = grants.flatMap((grant) => isRecord(grant) && parseText(grant.roleCode, 100) && isEntityIdOrNull(grant.branchId)
+    ? [{ roleCode: grant.roleCode as string, branchId: grant.branchId }] : []);
+  const offered = roles.flatMap((role) => isRecord(role) && parseText(role.code, 100) && parseText(role.name, 150)
+    && parseNullableText(role.description, 500) !== undefined
+    ? [{ code: role.code as string, name: role.name as string, description: role.description as string | null }] : []);
+  return held.length === grants.length && offered.length === roles.length ? { employeeId, branchId, accountId, grants: held, roles: offered } : null;
 };
 
 /** Validates a bounded Employee V2 directory before Web state can consume it. */

@@ -128,10 +128,10 @@ Runner yêu cầu `SUPER_ADMIN_EMAIL` hợp lệ và `SUPER_ADMIN_PASSWORD` dài
 Giá trị thật chỉ đặt trong `.env`/secret store, không commit. Nếu email đã tồn tại, seed không
 đổi mật khẩu, trạng thái hay dữ liệu tài khoản hiện có; nó chỉ bảo đảm role `SUPER_ADMIN` global
 của email cấu hình. Seed tạo/cập nhật 6 role chuẩn, permission catalog, ba payment method
-`CASH`, `COD` và `VNPAY`; toàn bộ permission nền chỉ được gán cho `SUPER_ADMIN`. `CASH` chỉ
-dành cho tiền đã thu tại quầy POS, không đồng nghĩa với `COD` (thu tiền khi giao hàng). Các role nghiệp vụ
-không được cấp quyền ngầm, vì mapping least-privilege và scope branch sẽ được áp dụng cùng
-authorization V2 ở T23.
+`CASH`, `COD` và `VNPAY`; toàn bộ permission nền được gán cho `SUPER_ADMIN`. `CASH` chỉ
+dành cho tiền đã thu tại quầy POS, không đồng nghĩa với `COD` (thu tiền khi giao hàng). `BRANCH_MANAGER`,
+`SALES_STAFF` và `INVENTORY_STAFF` nhận đúng bộ quyền trong
+[roles-and-permissions](../product/roles-and-permissions.md#quyền-nhân-viên-đang-có), quyền thừa bị gỡ. Các role khác không được cấp quyền ngầm.
 
 ## Cutover local có guard
 
@@ -225,7 +225,8 @@ và chuyển branch không nhận từ patch thường vì chúng ảnh hưởng
 100) để không trả PII không giới hạn. HTTP V2 riêng có `/employee/read/:branchId`,
 `/employee/create`, `/employee/update/:employeeId`, `/employee/delete/:employeeId` (deactivate),
 `/employee/:employeeId/account` và `/employee/:employeeId/transfer`. Liên kết account chỉ cho
-global HR manager, từ chối account đã có role nội bộ cần xét lại; thao tác không tự cấp role.
+global HR manager, từ chối account đã có role nội bộ cần xét lại; thao tác không tự cấp role. Gỡ hoặc
+đổi account thu hồi role của account cũ trong shop. Role của nhân viên đổi qua `/staff/:employeeId/grants`.
 Chuyển branch thu hồi grant gắn với branch nguồn trong cùng transaction, không tự cấp grant mới.
 Deactivation và transfer xóa manager pointer cũ nếu employee đang làm manager. Test MySQL có cả
 trường hợp account trùng, manager sai branch và quyền cũ sau transfer; route chưa mount runtime.

@@ -91,8 +91,8 @@ Cloudinary (ảnh), Gemini (LLM + embedding), Qdrant (vector), RabbitMQ, Redis, 
 
 ## 6. Câu hỏi mở / quyết định cần PO
 
-1. **Ma trận quyền mặc định**: seed chỉ cấp quyền cho `SUPER_ADMIN`. Năm vai trò còn lại
-   chưa có quyền mặc định; cần chốt bảng trong [roles-and-permissions](roles-and-permissions.md#ma-trận-đề-xuất-cần-chốt).
+1. **Ma trận quyền mặc định**: quản lý chi nhánh, nhân viên bán hàng và nhân viên kho đã có quyền tối thiểu.
+   Chăm sóc khách hàng và các quyền còn lại chưa cấp; cần chốt bảng trong [roles-and-permissions](roles-and-permissions.md#ma-trận-đề-xuất-cần-chốt).
 2. **Giao hàng tận nơi (C-11)** có phải P0 cho bản phát hành đầu không? Hiện khách chỉ đặt nhận tại cửa hàng.
 3. **Khách tự hủy (C-15)**: cho phép khi `pending` và chưa thanh toán?
 4. **Phiên đăng nhập 15 phút không có refresh token**: chấp nhận hay cần refresh/sliding session?

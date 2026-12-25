@@ -27,7 +27,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 - [x] **T04** · DB. Migration 0008 gắn `store_id` cho 43 bảng, FK ghép, unique theo shop. Checksum, registry và startup gate theo revision 5. Bỏ phụ thuộc T03 vì chưa có dữ liệu thật ([ADR-0003](../adr/0003-multi-store-platform.md)).
 - [x] **T05 ← 04** · DB. Dữ liệu và quyền chi nhánh cũ thuộc `happyshop`. Đã thử nâng cấp từ 6 và 7 migration có dữ liệu, chạy lại không đổi gì. [Test hai shop](../../apps/api/tests/integration/multiStoreSchema.test.ts) từ chối FK chéo.
 - [x] **T06 ← 05** · API identity-access. Lệnh `db:claim-store` gán chủ riêng cho `happyshop`. Hồ sơ và quyền phân giải theo từng shop. [Test S2](../../apps/api/tests/integration/storeAccess.test.ts) với người mua, chủ shop và nhân viên bị thu hồi quyền. Phần ngắt realtime của S2 đã xong ở T08c.
-- [ ] **T06b ← 06** · API. `PUT /stores/:storeId/staff/:employeeId/grants` để chủ shop cấp quyền nhân viên. Hiện chưa có route nào cấp quyền chi nhánh.
+- [x] **T06b ← 06** · API và khu quản trị. `PUT /stores/:storeId/staff/:employeeId/grants` để chủ shop cấp một trong ba vai trò cho nhân viên, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. [Spec](../../specs/010-staff-grants/spec.md), test hai shop [trên API](../../apps/api/tests/integration/staffGrants.test.ts) và test [màn hình](../../apps/web/tests/unit/admin-operations/staffAccess.test.tsx).
 
 **Sau T06** · Chặn mọi đường thiếu shop trước khi bật fixture bán hàng thứ hai trên môi trường dùng chung.
 

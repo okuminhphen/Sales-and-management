@@ -164,11 +164,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         const an = await openTestBuyer(persistence, passwordHash);
         const [{ id: warehouse }] = await rows<{ id: string }>(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at)
             VALUES (?, 'KHO', 'Kho', '2 Lê Lợi', statement_timestamp(), statement_timestamp()) RETURNING id`, [a.owner.storeId]) as [{ id: string }];
-        // The seeded staff roles hold no permission until the platform admin gives them some.
-        const roleCode = `KEEPER_${randomUUID().slice(0, 8).toUpperCase()}`;
-        await run("INSERT INTO roles (code, name, created_at, updated_at) VALUES (?, ?, statement_timestamp(), statement_timestamp())", [roleCode, roleCode]);
-        await run(`INSERT INTO role_permissions (role_id, permission_id, created_at)
-            SELECT r.id, p.id, statement_timestamp() FROM roles r, permissions p WHERE r.code = ? AND p.code = 'inventory.read.branch'`, [roleCode]);
+        const roleCode = "INVENTORY_STAFF";
         await hireTestStaff(persistence, an, { storeId: a.owner.storeId, branchId: a.shop.outlet, roleCode });
         const email = await emailOf(an);
         const session = (await signIn(at(a.owner.storeId), email).expect(200)).body.DT;

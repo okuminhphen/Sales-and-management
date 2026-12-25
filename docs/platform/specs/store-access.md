@@ -1,6 +1,6 @@
 # Spec · Tài khoản và cửa hàng
 
-Cập nhật 2026-12-18 · Đề xuất P0 · PL-01, PL-02 · Module `store-access` · [Quy ước API](../architecture.md)
+Cập nhật 2026-12-24 · Đề xuất P0 · PL-01, PL-02 · Module `store-access` · [Quy ước API](../architecture.md)
 
 ## Mục tiêu và hành trình
 
@@ -27,7 +27,7 @@ Là người bán, tôi muốn dùng cùng tài khoản đã xác minh để m�
 
 ## HTTP và UI
 
-Dưới `/api/v1`, `POST /stores` nhận `{name, slug, industryCode}` với `Idempotency-Key`. Trả 201 gồm `storeId, slug, draftRevisionId, version`. `GET /me/stores` liệt kê shop có quyền vận hành kèm nhãn vai trò. `PUT /stores/:storeId/staff/:employeeId/grants` thay tập quyền hợp lệ của nhân viên đã gắn tài khoản, chỉ owner. `POST /platform/stores/:storeId/suspend|resume` là hai lệnh riêng cho quản trị nền tảng.
+Dưới `/api/v1`, `POST /stores` nhận `{name, slug, industryCode}` với `Idempotency-Key`. Trả 201 gồm `storeId, slug, draftRevisionId, version`. `GET /me/stores` liệt kê shop có quyền vận hành kèm nhãn vai trò. `PUT /stores/:storeId/staff/:employeeId/grants` thay tập quyền hợp lệ của nhân viên đã gắn tài khoản, chỉ owner. Đã có từ T06b, mỗi nhân viên tối đa một vai trò tại chi nhánh đang làm ([spec](../../../specs/010-staff-grants/spec.md)). `POST /platform/stores/:storeId/suspend|resume` là hai lệnh riêng cho quản trị nền tảng.
 
 Trang chọn shop có trạng thái chưa có shop, đang tải, quyền bị thu hồi và tạo lại sau lỗi. Hiển thị tên và slug ở đầu mọi trang quản trị. Không chọn mặc định shop đầu tiên khi URL sai.
 

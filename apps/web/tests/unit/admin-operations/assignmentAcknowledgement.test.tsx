@@ -5,7 +5,7 @@ import { linkEmployeeAccount } from "../../../src/services/employeeService";
 import { assignBranchManager, getAllBranches, getBranchById } from "../../../src/services/branchService";
 import type { EmployeeDto } from "../../../src/types/organization";
 
-vi.mock("../../../src/services/employeeService", () => ({ linkEmployeeAccount: vi.fn(), transferEmployee: vi.fn() }));
+vi.mock("../../../src/services/employeeService", () => ({ linkEmployeeAccount: vi.fn(), transferEmployee: vi.fn(), fetchStaffAccess: vi.fn(), replaceStaffRole: vi.fn() }));
 vi.mock("../../../src/services/branchService", () => ({ assignBranchManager: vi.fn(), getBranchById: vi.fn(), getAllBranches: vi.fn() }));
 const employee: EmployeeDto = {
   id: "5", branchId: "1", fullName: "Nhân viên Alpha", code: "EMP-5", accountId: null,
@@ -21,7 +21,7 @@ describe("ORG02 assignment acknowledgement", () => {
       .mockResolvedValue(undefined);
     render(<EmployeeAssignments employee={employee} onChanged={onChanged} />);
     fireEvent.click(screen.getByRole("button", { name: "Liên kết tài khoản" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Mã tài khoản đang hoạt động" }), { target: { value: "16" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Email tài khoản/ }), { target: { value: "alpha@example.test" } });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận cập nhật" }));
     await screen.findByText(/Danh sách nhân viên chưa tải được/);
@@ -37,7 +37,7 @@ describe("ORG02 assignment acknowledgement", () => {
     vi.mocked(getAllBranches).mockResolvedValue({ data: { EC: 0, DT: [{ id: "2", code: "B", name: "Chi nhánh Beta" }] } } as never);
     render(<EmployeeAssignments employee={employee} onChanged={vi.fn().mockResolvedValue(undefined)} />);
     fireEvent.click(screen.getByRole("button", { name: "Liên kết tài khoản" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Mã tài khoản đang hoạt động" }), { target: { value: "16" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Email tài khoản/ }), { target: { value: "alpha@example.test" } });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận cập nhật" }));
     fireEvent.click(screen.getByRole("button", { name: "Điều chuyển nhân viên" }));

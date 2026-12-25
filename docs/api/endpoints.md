@@ -129,6 +129,8 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/role/permissions` | Đăng nhập |
 | GET | `/role/read` | Đăng nhập |
 | PUT | `/role/update/:roleId` | Đăng nhập |
+| GET | `/staff/:employeeId/grants` | Đăng nhập |
+| PUT | `/staff/:employeeId/grants` | Đăng nhập |
 | GET | `/user/:id` | Đăng nhập |
 | PUT | `/user/update-password/:userId` | Đăng nhập |
 | PUT | `/user/update/:userId` | Đăng nhập |

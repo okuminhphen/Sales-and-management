@@ -9,6 +9,7 @@ import {
   getOrdersByUserId,
   updateOrderStatus,
 } from "../../services/orderService";
+import { isAdminRole, isShopWideRole } from "../../config/adminRoles";
 import type { UserSession } from "../../types/auth";
 import type { ApiEnvelope, EntityId } from "../../types/http";
 import type {
@@ -50,17 +51,17 @@ export const fetchOrdersThunk = createAsyncThunk<
   OrderThunkConfig
 >("order/fetchOrders", async ({ role, branchId }, { rejectWithValue }) => {
   try {
-    if (role !== "SUPER_ADMIN" && role !== "STORE_OWNER" && role !== "BRANCH_MANAGER") {
+    if (!isAdminRole(role)) {
       return rejectWithValue("Role không hợp lệ!");
     }
-    if (role === "BRANCH_MANAGER" && !branchId) {
+    if (!isShopWideRole(role) && !branchId) {
       return rejectWithValue("Không xác định được chi nhánh!");
     }
 
     const response =
-      role === "BRANCH_MANAGER"
-        ? await fetchOrdersByBranch(branchId as string)
-        : await fetchAllOrders();
+      isShopWideRole(role)
+        ? await fetchAllOrders()
+        : await fetchOrdersByBranch(branchId as string);
     if (Number(response.data.EC) !== 0) {
       return rejectWithValue(response.data.EM);
     }
@@ -223,7 +224,7 @@ const orderSlice = createSlice({
       .addCase(fetchOrdersThunk.pending, (state, action) => {
         state.detailRequestId = null;
         state.listRequestId = action.meta.requestId;
-        const branchScope = action.meta.arg.role === "BRANCH_MANAGER" ? action.meta.arg.branchId ?? null : null;
+        const branchScope = isShopWideRole(action.meta.arg.role) ? null : action.meta.arg.branchId ?? null;
         if (state.cacheScope !== "admin" || state.branchScope !== branchScope) state.orders = [];
         state.cacheScope = "admin";
         state.branchScope = branchScope;

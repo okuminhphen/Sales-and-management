@@ -40,6 +40,15 @@ export interface EmployeeDto {
   hiredAt: string | null;
 }
 
+/** What the account of one employee may do in this shop, and the roles that can be given. */
+export interface StaffAccessDto {
+  employeeId: string;
+  branchId: string;
+  accountId: string | null;
+  grants: readonly { roleCode: string; branchId: string | null }[];
+  roles: readonly { code: string; name: string; description: string | null }[];
+}
+
 export type CreateEmployeeInput = Omit<EmployeeDto, "id" | "status" | "salary" | "hiredAt"> & Partial<Pick<EmployeeDto, "salary" | "hiredAt">>;
 export type UpdateEmployeeInput = Partial<Pick<
   EmployeeDto,

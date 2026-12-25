@@ -1,9 +1,11 @@
 import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
-import { Op, QueryTypes, UniqueConstraintError } from "sequelize";
+import { Op, QueryTypes, UniqueConstraintError, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
-import type { EmployeeAssignmentResult, EmployeeAssignmentV2Repository } from "../application/employee-assignment-v2.service.js";
+import { STAFF_ROLES } from "../application/access-context.js";
+import type { AccountLink, EmployeeAssignmentResult, EmployeeAssignmentV2Repository, StaffAccess, StaffGrant,
+    StaffGrantsResult } from "../application/employee-assignment-v2.service.js";
 import type { EmployeeProfile } from "../application/employee-v2.service.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { AccountAttributes, AccountRoleAttributes, BranchAttributes,
@@ -35,21 +37,27 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
         this.accountRole = getIdentityAccessModel<AccountRoleAttributes>(persistence, "AccountRole");
     }
 
-    async linkAccount(scope: StoreScope, employeeId: EntityId, accountId: EntityId | null): Promise<EmployeeAssignmentResult> {
+    async linkAccount(scope: StoreScope, employeeId: EntityId, link: AccountLink): Promise<EmployeeAssignmentResult> {
         try {
             return await retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
                 const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId },
                     transaction, lock: transaction.LOCK.UPDATE });
                 if (!employee) return { kind: "employee_not_found" };
                 if (employee.dataValues.status !== "active") return { kind: "employee_not_active" };
-                if (employee.dataValues.accountId === accountId) {
-                    return { kind: "updated", employee: profile(employee.dataValues) };
-                }
-                if (accountId !== null) {
-                    const account = await this.account.findByPk(accountId, { transaction, lock: transaction.LOCK.UPDATE });
+                const previous = employee.dataValues.accountId === null ? null : serializeDatabaseEntityId(employee.dataValues.accountId);
+                let accountId: EntityId | null = null;
+                if ("email" in link || link.accountId !== null) {
+                    // Nobody proved to own an unverified email, so it must not lead a role to whoever typed it at sign-up.
+                    const account = await this.account.findOne({ where: "email" in link
+                        ? { email: link.email, emailVerifiedAt: { [Op.ne]: null } } : { id: link.accountId as EntityId },
+                        transaction, lock: transaction.LOCK.UPDATE });
                     if (!account || account.dataValues.status !== "active") {
                         return { kind: "account_not_active_or_not_found" };
                     }
+                    accountId = serializeDatabaseEntityId(account.dataValues.id);
+                }
+                if (previous === accountId) return { kind: "updated", employee: profile(employee.dataValues) };
+                if (accountId !== null) {
                     // Linking must not activate stale backoffice grants that were
                     // assigned while the account lacked an employee profile. Grants of other shops stay inert here.
                     const roles = await this.persistence.sequelize.query<{ id: string }>(
@@ -57,6 +65,8 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
                         { replacements: [accountId, scope.storeId], transaction, type: QueryTypes.SELECT });
                     if (roles.length) return { kind: "account_roles_require_review" };
                 }
+                // Without a staff file no route could reach these roles again, and they would block the next link of this account.
+                if (previous !== null) await this.accountRole.destroy({ where: { accountId: previous, storeId: scope.storeId }, transaction });
                 await employee.update({ accountId, updatedAt: new Date() }, { transaction });
                 return { kind: "updated", employee: profile(employee.dataValues) };
             }));
@@ -111,5 +121,68 @@ export class SequelizeEmployeeAssignmentV2Repository implements EmployeeAssignme
             }
         }
         throw new EmployeeBranchChanged();
+    }
+
+    async readGrants(scope: StoreScope, employeeId: EntityId): Promise<StaffGrantsResult> {
+        const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId } });
+        return employee ? { kind: "grants", access: await this.accessOf(scope, employee.dataValues) } : { kind: "employee_not_found" };
+    }
+
+    async replaceGrants(scope: StoreScope, employeeId: EntityId, grant: StaffGrant | null, actorAccountId: EntityId): Promise<StaffGrantsResult> {
+        return retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
+            // Branch before employee, like transfer. The new role refers to the branch, so it would lock it later anyway.
+            if (grant) await this.branch.findOne({ where: { id: grant.branchId, storeId: scope.storeId },
+                transaction, lock: transaction.LOCK.KEY_SHARE });
+            const employee = await this.employee.findOne({ where: { id: employeeId, storeId: scope.storeId },
+                transaction, lock: transaction.LOCK.UPDATE });
+            if (!employee) return { kind: "employee_not_found" };
+            if (employee.dataValues.status !== "active") return { kind: "employee_not_active" };
+            if (employee.dataValues.accountId === null) return { kind: "account_not_linked" };
+            const accountId = serializeDatabaseEntityId(employee.dataValues.accountId);
+            let role: { id: number } | undefined;
+            if (grant) {
+                const account = await this.account.findByPk(accountId, { transaction });
+                if (account?.dataValues.status !== "active") return { kind: "account_not_active" };
+                // A branch of another shop gets this answer too.
+                if (serializeDatabaseEntityId(employee.dataValues.branchId) !== grant.branchId) return { kind: "employee_branch_changed" };
+                role = (await this.staffRoles(transaction)).find(({ code }) => code === grant.roleCode);
+                if (!role) return { kind: "role_not_ready" };
+            }
+            const current = await this.accountRole.findAll({ where: { accountId, storeId: scope.storeId },
+                transaction, lock: transaction.LOCK.UPDATE });
+            const scopeKey = grant && `BRANCH:${grant.branchId}`;
+            const kept = current.find(({ dataValues }) => dataValues.roleId === role?.id && dataValues.scopeKey === scopeKey);
+            const removed = current.filter((assignment) => assignment !== kept).map(({ dataValues }) => dataValues.id);
+            if (removed.length) await this.accountRole.destroy({ where: { id: { [Op.in]: removed } }, transaction });
+            if (grant && role && scopeKey && !kept) {
+                await this.accountRole.create({ storeId: scope.storeId, accountId, roleId: role.id, scopeType: "branch", scopeKey,
+                    branchId: grant.branchId, assignedByAccountId: actorAccountId, assignedAt: new Date() }, { transaction });
+            }
+            return { kind: "grants", access: await this.accessOf(scope, employee.dataValues, transaction) };
+        }));
+    }
+
+    private async accessOf(scope: StoreScope, employee: EmployeeAttributes, transaction?: Transaction): Promise<StaffAccess> {
+        const accountId = employee.accountId === null ? null : serializeDatabaseEntityId(employee.accountId);
+        const grants = accountId === null ? [] : await this.persistence.sequelize.query<{ roleCode: string; branchId: string | null }>(
+            `SELECT r.code AS "roleCode", ar.branch_id AS "branchId" FROM account_roles ar JOIN roles r ON r.id = ar.role_id
+             WHERE ar.account_id = ? AND ar.store_id = ? ORDER BY ar.id`,
+            { replacements: [accountId, scope.storeId], transaction, type: QueryTypes.SELECT });
+        return {
+            employeeId: serializeDatabaseEntityId(employee.id),
+            branchId: serializeDatabaseEntityId(employee.branchId),
+            accountId,
+            grants: grants.map(({ roleCode, branchId }) => ({ roleCode, branchId: branchId === null ? null : serializeDatabaseEntityId(branchId) })),
+            roles: (await this.staffRoles(transaction)).map(({ code, name, description }) => ({ code, name, description })),
+        };
+    }
+
+    /** The staff roles that the seed has given their permissions to, in the order of the policy. */
+    private async staffRoles(transaction?: Transaction) {
+        const roles = await this.persistence.sequelize.query<{ id: number; code: string; name: string; description: string | null }>(
+            `SELECT id, code, name, description FROM roles r WHERE code IN (:codes)
+             AND EXISTS (SELECT 1 FROM role_permissions rp WHERE rp.role_id = r.id)`,
+            { replacements: { codes: STAFF_ROLES }, transaction, type: QueryTypes.SELECT });
+        return STAFF_ROLES.flatMap((code) => roles.filter((role) => role.code === code));
     }
 }

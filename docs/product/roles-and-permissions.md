@@ -1,6 +1,6 @@
 # Vai trò và phân quyền
 
-Cập nhật: 2026-12-22. Nguồn: `apps/api/src/database/v2/seed.ts`,
+Cập nhật: 2026-12-24. Nguồn: `apps/api/src/database/v2/seed.ts`,
 `modules/identity-access/application/access-context.ts`.
 
 ## Mô hình
@@ -39,29 +39,46 @@ Cập nhật: 2026-12-22. Nguồn: `apps/api/src/database/v2/seed.ts`,
 | Giao tiếp | `conversation.read.own`, `conversation.manage.branch`, `notification.read.own` |
 | Phân tích, audit | `behavior.read.global`, `audit.read.global` |
 
+## Quyền nhân viên đang có
+
+`db:seed` đặt đúng bộ quyền này cho ba vai trò, theo `STAFF_ROLE_PERMISSIONS` trong `access-context.ts`. Vai trò hệ thống không
+sửa được ở màn hình Vai trò, nên muốn đổi thì sửa danh sách đó và chạy lại seed. Chỉ gồm quyền mà API đang kiểm tra.
+Chủ dự án duyệt ngày 2026-12-24.
+
+| Permission | BRANCH_MANAGER | SALES_STAFF | INVENTORY_STAFF |
+| --- | :-: | :-: | :-: |
+| `branch.read`, `inventory.read.branch` | ✓ | ✓ | ✓ |
+| `order.read.branch`, `order.manage.branch` | ✓ | ✓ |  |
+| `inventory.manage.branch` | ✓ |  | ✓ |
+| `stock_request.read.branch`, `stock_request.manage.branch` | ✓ |  | ✓ |
+| `transfer.read.branch`, `transfer.manage.branch` | ✓ |  | ✓ |
+
+Chủ shop cấp vai trò trong hồ sơ nhân viên ở khu quản trị. Mỗi nhân viên có tối đa một vai trò trong một shop, tại chi nhánh đang làm.
+Quyền mất ngay khi thu hồi, gỡ hoặc đổi tài khoản, chuyển chi nhánh hoặc ngừng hoạt động hồ sơ.
+[Spec](../../specs/010-staff-grants/spec.md), [lý do chọn](../../specs/010-staff-grants/research.md).
+
 ## Ma trận đề xuất (cần chốt)
 
-Hiện seed **không** cấp permission cho các vai trò ngoài `SUPER_ADMIN`; quản trị phải gán
-thủ công qua màn hình Vai trò. Bảng dưới là đề xuất để đưa vào seed sau khi PO duyệt.
+Các dòng dưới đây chưa được cấp. Mỗi dòng cần PO duyệt, và phần lớn cần thêm API hoặc màn hình trước.
 
 | Permission | BRANCH_MANAGER | SALES_STAFF | INVENTORY_STAFF | CUSTOMER_SUPPORT | CUSTOMER |
 | --- | :-: | :-: | :-: | :-: | :-: |
-| `branch.read`, `catalog.read`, `voucher.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `catalog.read`, `voucher.read` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `branch.read` | đã cấp | đã cấp | đã cấp | ✓ | ✓ |
 | `employee.read.branch` | ✓ |  |  |  |  |
 | `employee.manage.branch` | ✓ |  |  |  |  |
-| `inventory.read.branch` | ✓ | ✓ | ✓ |  |  |
-| `inventory.manage.branch` | ✓ |  | ✓ |  |  |
-| `stock_request.read.branch` / `.manage.branch` | ✓ / ✓ |  | ✓ / ✓ |  |  |
-| `transfer.read.branch` / `.manage.branch` | ✓ / ✓ |  | ✓ / ✓ |  |  |
-| `order.read.branch` / `.manage.branch` | ✓ / ✓ | ✓ / ✓ |  | ✓ / – |  |
+| `order.read.branch` | đã cấp | đã cấp |  | ✓ |  |
 | `shipment.manage.branch` | ✓ | ✓ |  |  |  |
 | `return.manage.branch` | ✓ |  |  | ✓ |  |
 | `payment.read.branch` | ✓ | ✓ |  | ✓ |  |
 | `conversation.manage.branch` | ✓ |  |  | ✓ |  |
 | `cart.manage.own`, `order.read.own`, `payment.read.own`, `conversation.read.own`, `notification.read.own` |  |  |  |  | ✓ |
 
+`employee.read.branch` và `employee.manage.branch` chưa cấp vì hồ sơ nhân viên có lương và quản lý chi nhánh chưa có màn hình cho việc này.
+
 ## Quy tắc khi thêm quyền mới
 
 1. Thêm permission vào seed **và** migration dữ liệu nếu môi trường đã chạy.
 2. Kiểm tra quyền ở tầng application (service), không chỉ ở route.
 3. Viết test cho cả trường hợp bị từ chối (`forbidden`) và sai chi nhánh.
+4. Nếu nhân viên cần quyền đó, thêm vào `STAFF_ROLE_PERMISSIONS` và menu của vai trò trong `adminNavigation.ts` cùng một PR.

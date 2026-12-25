@@ -51,8 +51,10 @@ const AdminPage = () => {
   const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("admin_theme") === "dark" ? "dark" : "light");
 
   const role: AdminRole | null = adminInfo && isAdminRole(adminInfo.role) ? adminInfo.role : null;
+  /** The first screen of the role. A stock keeper has no dashboard, which is made of orders. */
+  const home: AdminTab = role ? getAdminNavigation(role)[0].id : "dashboard";
   const requestedTab = searchParams.get("tab");
-  const activeTab: AdminTab = role && isAdminTab(requestedTab) && isAdminTabAllowed(requestedTab, role) ? requestedTab : "dashboard";
+  const activeTab: AdminTab = role && isAdminTab(requestedTab) && isAdminTabAllowed(requestedTab, role) ? requestedTab : home;
   const pageTitle = role ? getAdminNavigation(role).find((item) => item.id === activeTab)?.label ?? "Chi tiết vận hành" : "Quản trị";
 
   useEffect(() => {
@@ -68,7 +70,7 @@ const AdminPage = () => {
   }, [theme]);
 
   const metrics = useMemo(() => buildDashboardMetrics(orders, products.length), [orders, products.length]);
-  const setActiveTab = (tab: AdminTab) => setSearchParams(tab === "dashboard" ? {} : { tab });
+  const setActiveTab = (tab: AdminTab) => setSearchParams(tab === home ? {} : { tab });
   const toggleSidebar = () => {
     if (window.matchMedia("(max-width: 900px)").matches) setIsMobileOpen((open) => !open);
     else setIsSidebarCollapsed((collapsed) => !collapsed);
@@ -80,7 +82,7 @@ const AdminPage = () => {
 
   const renderTab = () => {
     if (!isAdminTabAllowed(activeTab, role)) {
-      return <FeedbackState action={<Button onClick={() => setActiveTab("dashboard")}>Về tổng quan</Button>} state="error" title="Không có quyền truy cập" message="Tài khoản của bạn không được cấp quyền cho chức năng này." />;
+      return <FeedbackState action={<Button onClick={() => setActiveTab(home)}>Về trang đầu</Button>} state="error" title="Không có quyền truy cập" message="Tài khoản của bạn không được cấp quyền cho chức năng này." />;
     }
     switch (activeTab) {
       case "dashboard":
