@@ -11,7 +11,7 @@
 .hs-admin-page.is-collapsed .hs-admin-page__workspace { margin-inline-start: 4.75rem; }
 .hs-admin-page__content { padding: clamp(var(--hs-space-4), 3vw, var(--hs-space-7)); }
 [data-admin-theme="dark"] {
-  .hs-admin-page { --hs-color-canvas: #121212; --hs-color-surface: #1c1917; --hs-color-surface-muted: #292524; --hs-color-ink: #fafaf9; --hs-color-ink-muted: #a8a29e; --hs-color-border: #3f3f46; --hs-color-border-strong: #57534e; }
+  .hs-admin-page { --hs-color-canvas: #121212; --hs-color-surface: #1c1917; --hs-color-surface-muted: #292524; --hs-color-ink: #fafaf9; --hs-color-ink-muted: #a8a29e; --hs-color-border: #3f3f46; --hs-color-border-strong: #57534e; --hs-color-canvas-subtle: #292524; --hs-color-brand-subtle: #3a2c16; --hs-color-info-subtle: #0c2a3a; --hs-color-info-border: #075985; --hs-color-danger-text: #fca5a5; }
 }
 @media (max-width: 900px) {
   .hs-admin-page__workspace,

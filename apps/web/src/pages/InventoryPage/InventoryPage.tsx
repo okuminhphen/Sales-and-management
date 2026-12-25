@@ -7,7 +7,9 @@ import {
   AdminToolbar,
   DataTableShell,
 } from "../../components/admin/AdminOperations";
-import { StatusBadge, Surface } from "../../components/ui";
+import { StockDialog } from "../../components/ManageProducts/StockDialog";
+import { Button, StatusBadge, Surface } from "../../components/ui";
+import { canChangeStock } from "../../config/adminRoles";
 import { formatV2Money } from "../../services/database-v2.contract";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchBranches } from "../../store/slices/branchSlice";
@@ -26,6 +28,7 @@ export type InventoryRow = {
   stock: number;
   reservedStock: number;
   availableStock: number;
+  variantId: string;
   variantKey: string;
 };
 
@@ -93,6 +96,7 @@ export const mapInventoryRows = (items: readonly unknown[]): InventoryRow[] =>
         stock: Number.isFinite(numericStock) ? numericStock : 0,
         reservedStock: Number(size.reserved ?? 0),
         availableStock: Number(size.available ?? numericStock),
+        variantId: text(size.productSizeId),
         variantKey: `${productId}-${text(size.productSizeId ?? size.sizeId ?? size.id, String(sizeIndex))}`,
       };
     });
@@ -115,6 +119,8 @@ const InventoryPage = () => {
   const scopedBranchId = adminInfo?.branchId ?? null;
   const [selectedBranchId, setSelectedBranchId] = useState(scopedBranchId ?? "");
   const [search, setSearch] = useState("");
+  const [changing, setChanging] = useState<InventoryRow | null>(null);
+  const mayChange = canChangeStock(adminInfo?.role ?? "");
 
   useEffect(() => {
     if (scopedBranchId) setSelectedBranchId(scopedBranchId);
@@ -140,7 +146,7 @@ const InventoryPage = () => {
   return (
     <section className="hs-inventory-page">
       <AdminPageHeader
-        description="Theo dõi số lượng khả dụng theo sản phẩm, kích thước và phạm vi chi nhánh được cấp quyền."
+        description="Theo dõi số lượng khả dụng của từng SKU theo chi nhánh bạn được cấp quyền."
         eyebrow="Vận hành kho"
         title="Quản lý tồn kho"
       />
@@ -149,7 +155,7 @@ const InventoryPage = () => {
         onClear={() => setSearch("")}
         onSearchChange={setSearch}
         resultCount={rows.length}
-        searchPlaceholder="Sản phẩm, mã hoặc kích thước"
+        searchPlaceholder="Sản phẩm, mã hoặc phân loại"
         searchValue={search}
       >
         {!scopedBranchId && (
@@ -166,7 +172,7 @@ const InventoryPage = () => {
 
       {selectedBranchId && (
         <div className="hs-inventory-page__metrics">
-          <Surface><FaLayerGroup aria-hidden="true" /><div><span>Mẫu kích thước</span><strong>{allRows.length}</strong></div></Surface>
+          <Surface><FaLayerGroup aria-hidden="true" /><div><span>Số SKU</span><strong>{allRows.length}</strong></div></Surface>
           <Surface><FaBoxOpen aria-hidden="true" /><div><span>Tổng tồn khả dụng</span><strong>{totalStock}</strong></div></Surface>
         </div>
       )}
@@ -178,14 +184,14 @@ const InventoryPage = () => {
         </Surface>
       ) : (
         <DataTableShell
-          caption="Tồn kho theo sản phẩm và kích thước"
+          caption="Tồn kho theo SKU"
           empty={rows.length === 0}
           emptyMessage={search ? "Không có sản phẩm khớp từ khóa." : "Chi nhánh chưa có dữ liệu tồn kho."}
           error={error}
           loading={status === "loading"}
           onRetry={() => void dispatch(fetchInventoryByBranch(selectedBranchId))}
         >
-          <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Mô tả</th><th scope="col">Giá</th><th scope="col">Kích thước</th><th scope="col">Tồn thực tế</th><th scope="col">Đang giữ</th><th scope="col">Có thể bán</th></tr></thead>
+          <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Mô tả</th><th scope="col">Giá</th><th scope="col">Phân loại</th><th scope="col">Tồn thực tế</th><th scope="col">Đang giữ</th><th scope="col">Có thể bán</th>{mayChange && <th scope="col"><span className="visually-hidden">Thao tác</span></th>}</tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.variantKey}>
@@ -194,11 +200,14 @@ const InventoryPage = () => {
                 <td>{formatV2Money(row.price) ? `${formatV2Money(row.price)} ₫` : "—"}</td>
                 <td><strong>{row.sizeName}</strong></td>
                 <td>{row.stock}</td><td>{row.reservedStock}</td><td><StatusBadge status={row.availableStock === 0 ? "danger" : row.availableStock <= 5 ? "warning" : "success"}>{`${row.availableStock} sản phẩm`}</StatusBadge></td>
+                {mayChange && <td>{row.variantId && <Button aria-label={`Sửa tồn ${row.productName} ${row.sizeName}`} onClick={() => setChanging(row)} size="sm" variant="secondary">Sửa tồn</Button>}</td>}
               </tr>
             ))}
           </tbody>
         </DataTableShell>
       )}
+      {changing && <StockDialog branchId={selectedBranchId} onClose={() => setChanging(null)} title={`${changing.productName} · ${changing.sizeName}`} variantId={changing.variantId}
+        onDone={() => { setChanging(null); void dispatch(fetchInventoryByBranch(selectedBranchId)); }} />}
     </section>
   );
 };

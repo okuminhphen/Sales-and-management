@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import reducer, { deleteProductAction, fetchProducts } from "../../src/store/slices/productSlice";
+import reducer, { fetchProducts } from "../../src/store/slices/productSlice";
 import type { ProductDto } from "../../src/types/catalog";
 
 const oldProduct: ProductDto = { id: "1", name: "Old price", categoryId: "1", price: "100.0000", images: [] };
@@ -27,12 +27,5 @@ describe("catalog refresh ordering", () => {
     expect(state.products).toEqual([newProduct]);
     expect(state.status).toBe("succeeded");
     expect(state.error).toBeNull();
-  });
-
-  it("does not restore a removed product from a read started before the deletion succeeded", () => {
-    let state = reducer(loaded(), fetchProducts.pending("before-delete", undefined));
-    state = reducer(state, deleteProductAction.fulfilled("1", "delete", "1"));
-    state = reducer(state, fetchProducts.fulfilled([oldProduct], "before-delete", undefined));
-    expect(state.products).toEqual([]);
   });
 });

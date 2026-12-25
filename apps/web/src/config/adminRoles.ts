@@ -12,4 +12,6 @@ export const ADMIN_ROLES = Object.keys(ADMIN_ROLE_LABELS) as AdminRole[];
 export const SHOP_WIDE_ROLES: readonly AdminRole[] = ["SUPER_ADMIN", "STORE_OWNER"];
 
 export const isAdminRole = (value: string): value is AdminRole => (ADMIN_ROLES as readonly string[]).includes(value);
+/** Mirrors `inventory.manage.branch` of the API: a seller reads stock and cannot change it. */
+export const canChangeStock = (value: string): boolean => isAdminRole(value) && value !== "SALES_STAFF";
 export const isShopWideRole = (value: string): boolean => (SHOP_WIDE_ROLES as readonly string[]).includes(value);

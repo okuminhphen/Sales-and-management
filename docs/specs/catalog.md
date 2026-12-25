@@ -1,6 +1,6 @@
 # Spec: Catalog
 
-Cập nhật: 2026-12-17 · Trạng thái: Đã triển khai · PRD: C-05…C-07, A-03, A-04
+Cập nhật: 2026-12-25 · Trạng thái: Đã triển khai · PRD: C-05…C-07, A-03, A-04
 Code: `modules/catalog`, `infrastructure` (Cloudinary), web `ProductsPage`, `ProductDetails`, `ManageProducts`
 
 ## 1. Mục tiêu
@@ -21,7 +21,10 @@ Khách tìm đúng sản phẩm và size nhanh; quản trị duy trì sản ph�
 - **BR-6** Tồn kho theo chi nhánh của sản phẩm: `GET /product/:productId/availability`.
 - **BR-7** Shop mới có sẵn danh mục của giải pháp ([T10](../../specs/012-store-create/spec.md)). Mỗi danh mục gắn một hồ sơ hàng.
   Danh mục con theo hồ sơ của danh mục cha, danh mục gốc tự thêm theo giải pháp của shop. Đổi tên hoặc đổi cha
-  không đổi hồ sơ. API chưa trả hồ sơ cho tới T12.
+  không đổi hồ sơ.
+- **BR-8** Khu quản trị lưu cả sản phẩm một lần theo hồ sơ hàng: thông tin, lựa chọn và SKU ([hợp đồng](../../specs/016-product-options/contracts/product-api.md)).
+  Lưu nháp được khi còn thiếu, đăng bán thì phải đủ. Phiên bản cũ bị từ chối thay vì ghi đè.
+- **BR-9** Sửa tồn cần chi nhánh, số lượng và lý do. Nhân viên bán hàng không sửa được tồn.
 
 ## 3. API
 
@@ -35,6 +38,9 @@ Ghi: `POST /product/create`, `PUT /product/update/:id`, `DELETE /product/delete`
 
 Listing có search/filter/sort/pagination và giữ state trên URL; chi tiết có gallery, chọn size,
 số lượng, đánh giá, sản phẩm tương tự; mọi màn hình có loading/empty/error.
+
+Khu quản trị: form dựng từ hồ sơ của loại hàng, SKU tự lập từ lựa chọn, sửa tồn ngay tại dòng SKU. Nội dung chưa lưu được giữ trong tab
+([spec 018](../../specs/018-product-form/spec.md)). Trang mua hàng còn đọc sản phẩm theo cỡ cho tới T13b.
 
 ## 5. Tiêu chí chấp nhận
 

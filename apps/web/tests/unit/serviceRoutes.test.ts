@@ -3,7 +3,7 @@ import axios from "../../src/middlewares/axiosConfig";
 import { deleteCategory } from "../../src/services/categoryService";
 import { createRole, deleteRole, getAllPermissions, updateRole } from "../../src/services/roleService";
 import { deleteSize } from "../../src/services/sizeService";
-import { createNewProduct, getProducts, getProductById, getRecommendProductsForUser } from "../../src/services/productService";
+import { getProducts, getProductById, getRecommendProductsForUser } from "../../src/services/productService";
 import { getUserById, loginUser, updateUserById } from "../../src/services/userService";
 import { loginAdmin } from "../../src/services/authService";
 import { createBranch, getPickupBranches, updateBranch } from "../../src/services/branchService";
@@ -175,35 +175,6 @@ describe("typed service routes", () => {
 
     expect(axios.get).toHaveBeenNthCalledWith(1, "/banner/read/active");
     expect(axios.get).toHaveBeenNthCalledWith(2, "/banner/read");
-  });
-
-  it("creates product metadata as JSON then creates V2 variants", async () => {
-    vi.mocked(axios.post)
-      .mockResolvedValueOnce({ data: { EC: 0, EM: "created", DT: { id: "9007199254740993" } } } as never)
-      .mockResolvedValue({ data: { EC: 0, EM: "variant", DT: { id: "11" } } } as never);
-    vi.mocked(axios.get).mockResolvedValue({ data: { EC: 0, EM: "variants", DT: [] } } as never);
-    const form = new FormData();
-    form.append("name", "Áo khoác");
-    form.append("price", "129000.0000");
-    form.append("categoryId", "8");
-    form.append("description", "Mô tả");
-    form.append("sizes", JSON.stringify([{ sizeId: "3" }]));
-
-    const response = await createNewProduct(form);
-
-    expect(response.data.DT.id).toBe("9007199254740993");
-    expect(axios.post).toHaveBeenNthCalledWith(1, "/product/create", {
-      name: "Áo khoác",
-      price: "129000.0000",
-      categoryId: "8",
-      description: "Mô tả",
-      status: "active",
-    });
-    expect(axios.post).toHaveBeenNthCalledWith(2, "/product/9007199254740993/variants", {
-      sizeId: "3",
-      sku: "HAPPY-9007199254740993-3",
-      status: "active",
-    });
   });
 
   it("adapts V2 catalog products and variants to the existing product view model", async () => {

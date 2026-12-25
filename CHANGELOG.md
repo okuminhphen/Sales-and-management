@@ -17,7 +17,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
 - Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
 - Hợp đồng cho trình dựng cửa hàng: biểu mẫu của 18 loại hàng, cấu hình trang phiên bản 2 với tám loại khối, 12 bố cục dựng sẵn và bốn shop mẫu. Chưa có màn hình hoặc API nào dùng.
-- API sản phẩm theo ngành: đọc và lưu cả sản phẩm một lần, nhập tồn, danh sách và chi tiết công khai với bộ lọc theo nhóm hàng. Giao diện dùng API này ở bước sau. [Hợp đồng](specs/016-product-options/contracts/product-api.md).
+- API sản phẩm theo ngành: đọc và lưu cả sản phẩm một lần, nhập tồn, danh sách và chi tiết công khai với bộ lọc theo nhóm hàng. [Hợp đồng](specs/016-product-options/contracts/product-api.md).
+- Form sản phẩm theo ngành trong khu quản trị: chọn loại hàng, nhập lựa chọn, SKU tự lập, sửa tồn ngay tại dòng SKU. Nội dung chưa lưu được giữ khi rời màn hình hoặc phải đăng nhập lại. Sản phẩm có lựa chọn khác cỡ chưa mua được ở trang khách.
 - Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
 - Form tạo shop dùng thẻ ngành, báo lỗi tại từng ô và giữ nội dung khi phải đăng nhập lại.
 - Shop mới có sẵn danh mục của giải pháp đã chọn, chủ shop sửa hoặc xóa được. **Cửa hàng của tôi** hiện cả shop bạn làm nhân viên, kèm vai trò.
@@ -46,6 +47,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Khu quản trị, đơn hàng và thanh toán có lại khoảng cách lề. Trước đây trình duyệt bỏ các dòng CSS dùng token chưa khai báo.
+- Nền tối của khu quản trị: chữ báo lỗi và nút phụ đọc được. Ô tìm kiếm không còn cao bất thường trên điện thoại.
 - Gỡ hoặc đổi tài khoản của nhân viên thu hồi luôn quyền của tài khoản cũ. Trước đây quyền nằm lại và chặn việc liên kết lại.
 - Chủ `happyshop` do `db:claim-store` tạo đăng nhập được ở trang khách nên vào được **Cửa hàng của tôi**. Nếu đã chạy bản cũ của lệnh thì chạy lại một lần.
 - Ba nhóm test Web chạy lúc được lúc không.
