@@ -61,6 +61,8 @@ export const PERMISSION_SEEDS: readonly Omit<SeedRecord, "name">[] = [
     { code: "shipment.manage.branch", description: "Xử lý giao hàng trong chi nhánh được cấp quyền." },
     { code: "return.manage.branch", description: "Xử lý trả hàng trong chi nhánh được cấp quyền." },
     { code: "refund.approve.global", description: "Phê duyệt hoàn tiền trên toàn hệ thống." },
+    { code: "report.read.branch", description: "Xem báo cáo bán hàng của chi nhánh được cấp quyền." },
+    { code: "report.read.global", description: "Xem báo cáo bán hàng của cả cửa hàng." },
     { code: "conversation.read.own", description: "Xem hội thoại của chính mình." },
     { code: "conversation.manage.branch", description: "Xử lý hội thoại trong chi nhánh được cấp quyền." },
     { code: "notification.read.own", description: "Xem thông báo của chính mình." },

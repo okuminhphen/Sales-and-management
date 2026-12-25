@@ -126,13 +126,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
         const work = by(an.account, a.owner.storeId);
         await work.get("/branch/read").expect(200);
         await work.get(`/inventory/${a.shop.outlet}`).expect(200);
-        await work.get(`/order/branch/${a.shop.outlet}`).expect(orders ? 200 : 403);
+        await work.get(`/orders?branchId=${a.shop.outlet}`).expect(orders ? 200 : 403);
         await work.post(`/orders/${unknown}/confirm`).expect(orders ? 404 : 403);
         await work.get(`/stock-requests/my/${a.shop.outlet}`).expect(moves ? 200 : 403);
         await work.get("/transfer-receipts").expect(moves ? 200 : 403);
 
-        for (const path of [`/inventory/${a.warehouse}`, `/order/branch/${a.warehouse}`, `/stock-requests/my/${a.warehouse}`,
-            "/order/read", "/admin/stock-requests/pending", "/role/read", `/employee/read/${a.shop.outlet}`, `/staff/${an.employee}/grants`]) {
+        for (const path of [`/inventory/${a.warehouse}`, `/orders?branchId=${a.warehouse}`, `/stock-requests/my/${a.warehouse}`,
+            "/admin/stock-requests/pending", "/role/read", `/employee/read/${a.shop.outlet}`, `/staff/${an.employee}/grants`]) {
             await work.get(path).expect(403);
         }
         for (const [path, body] of [["/category/create", { name: "Bàn" }],
@@ -155,9 +155,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
         expect(await stored(an.account)).toEqual([customer, first]);
 
         const work = by(an.account, a.owner.storeId);
-        await work.get(`/order/branch/${a.shop.outlet}`).expect(200);
+        await work.get(`/orders?branchId=${a.shop.outlet}`).expect(200);
         await grant(a, an.employee, "INVENTORY_STAFF").expect(200);
-        await work.get(`/order/branch/${a.shop.outlet}`).expect(403);
+        await work.get(`/orders?branchId=${a.shop.outlet}`).expect(403);
         await work.get("/transfer-receipts").expect(200);
         expect((await stored(an.account)).map(({ role }) => role)).toEqual(["CUSTOMER", "INVENTORY_STAFF"]);
     });
@@ -210,11 +210,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
             await employ(b, an).then(({ employee }) => grant(b, employee, "SALES_STAFF").expect(200));
             await grant(a, an.employee, "BRANCH_MANAGER").expect(200);
             const here = by(an.account, a.owner.storeId);
-            await here.get(`/order/branch/${a.shop.outlet}`).expect(200);
+            await here.get(`/orders?branchId=${a.shop.outlet}`).expect(200);
             await revoke(an).expect(200);
-            expect((await here.get(`/order/branch/${a.shop.outlet}`)).status, way).toBe(401);
+            expect((await here.get(`/orders?branchId=${a.shop.outlet}`)).status, way).toBe(401);
             await signIn(a.owner.storeId, an.email).expect(401);
-            await by(an.account, b.owner.storeId).get(`/order/branch/${b.shop.outlet}`).expect(200);
+            await by(an.account, b.owner.storeId).get(`/orders?branchId=${b.shop.outlet}`).expect(200);
         }
     }, 30_000);
 

@@ -16,42 +16,24 @@ import { Line } from "react-chartjs-2";
 
 import { FeedbackState, Surface } from "../ui";
 import { parseV2Money } from "../../services/database-v2.contract";
-import type { OrderDto } from "../../types/order";
-import { reportingMonth } from "../../utils/reportingMonth";
+import type { SalesPeriod } from "../../services/salesReportService";
+import { monthLabel } from "../../utils/vietnamDay";
 import "../AdminCharts.scss";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
-type RevenueChartProps = { orders: OrderDto[] };
+type RevenueChartProps = { periods: SalesPeriod[] };
 export type RevenuePoint = { label: string; value: number };
 const MONEY_SCALE = 10_000n;
 
-export const buildRevenueSeries = (orders: readonly OrderDto[], now = new Date()): RevenuePoint[] => {
-  const points: RevenuePoint[] = [];
-  const values = new Map<number, bigint>();
-  const current = reportingMonth(now);
-  if (current === null) return [];
-  for (let offset = 11; offset >= 0; offset -= 1) {
-    const key = current - offset;
-    values.set(key, 0n);
-    points.push({ label: `Tháng ${key % 12 + 1}/${Math.floor(key / 12)}`, value: 0 });
-  }
-  orders.filter((order) => order.status === "COMPLETED").forEach((order) => {
-    const date = new Date(order.orderDate);
-    const money = parseV2Money(order.totalPrice);
-    if (Number.isNaN(date.getTime()) || !money) return;
-    const key = reportingMonth(date);
-    if (key !== null && values.has(key)) values.set(key, (values.get(key) ?? 0n) + BigInt(money.replace(".", "")));
-  });
-  return points.map((point, index) => {
-    const key = [...values.keys()][index];
-    const wholeVnd = (values.get(key) ?? 0n) / MONEY_SCALE;
-    return { ...point, value: wholeVnd > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(wholeVnd) };
-  });
-};
+/** Whole dong, because the chart draws numbers. The exact sum stays in the report. */
+export const revenuePoints = (periods: readonly SalesPeriod[]): RevenuePoint[] => periods.map(({ start, sales }) => {
+  const whole = BigInt((parseV2Money(sales) ?? "0.0000").replace(".", "")) / MONEY_SCALE;
+  return { label: monthLabel(start), value: whole > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(whole) };
+});
 
-const RevenueChart = ({ orders }: RevenueChartProps) => {
-  const points = useMemo(() => buildRevenueSeries(orders), [orders]);
+const RevenueChart = ({ periods }: RevenueChartProps) => {
+  const points = useMemo(() => revenuePoints(periods), [periods]);
   const hasRevenue = points.some((point) => point.value > 0);
   const data = useMemo<ChartData<"line", number[], string>>(() => ({
     labels: points.map((point) => point.label),

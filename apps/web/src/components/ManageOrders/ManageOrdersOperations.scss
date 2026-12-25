@@ -1,6 +1,7 @@
 .hs-manage-orders { display: grid; gap: var(--hs-space-6); }
 .hs-manage-orders td small, .hs-manage-orders td span { display: block; }
 .hs-manage-orders td small { color: var(--hs-color-ink-muted); margin-block-start: var(--hs-space-1); }
+.hs-manage-orders td .hs-status-badge { inline-size: fit-content; }
 .hs-manage-orders__actions { display: flex; flex-wrap: wrap; gap: var(--hs-space-2); }
 .hs-manage-orders__error { background: var(--hs-color-danger-subtle); border: 1px solid var(--hs-color-danger-border); border-radius: var(--hs-radius-sm); color: var(--hs-color-danger); padding: var(--hs-space-3); }
 .hs-manage-orders__detail, .hs-manage-orders__step { display: grid; gap: var(--hs-space-4); }
@@ -25,3 +26,16 @@
 .hs-manage-orders__cash { align-items: baseline; background: var(--hs-color-surface-muted); border: 1px solid var(--hs-color-border); border-radius: var(--hs-radius-sm); display: flex; flex-wrap: wrap; gap: var(--hs-space-2) var(--hs-space-4); justify-content: space-between; margin: 0; padding: var(--hs-space-4); }
 .hs-manage-orders__cash dd { font-size: var(--hs-font-size-2xl); font-weight: var(--hs-font-weight-semibold); margin: 0; }
 @media (max-width: 640px) { .hs-manage-orders__detail-summary { grid-template-columns: 1fr; } }
+.hs-manage-orders__views { display: flex; flex-wrap: wrap; gap: var(--hs-space-2); }
+.hs-manage-orders__done { color: var(--hs-color-success); font-weight: var(--hs-font-weight-semibold); }
+.hs-manage-orders__done:empty { position: absolute; }
+.hs-manage-orders__pages { align-items: center; display: flex; gap: var(--hs-space-4); justify-content: center; }
+/* A phone shows each order as one block, so the reason and the button are in sight without scrolling sideways. */
+@media (max-width: 640px) {
+  .hs-manage-orders .hs-admin-table-shell table { display: block; min-inline-size: 0; }
+  .hs-manage-orders caption, .hs-manage-orders tbody { display: block; }
+  .hs-manage-orders thead { display: none; }
+  .hs-manage-orders tbody tr { border-block-start: 1px solid var(--hs-color-border); display: grid; gap: var(--hs-space-3); padding: var(--hs-space-4); }
+  .hs-manage-orders tbody td { border: 0; overflow-wrap: anywhere; padding: 0; }
+  .hs-manage-orders tbody td:nth-child(5) { order: -1; }
+}

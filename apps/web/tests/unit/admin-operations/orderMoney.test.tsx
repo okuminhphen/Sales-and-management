@@ -2,35 +2,39 @@ import { configureStore } from "@reduxjs/toolkit";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AxiosError, type AxiosResponse } from "axios";
 import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ManageOrders from "../../../src/components/ManageOrders/ManageOrders";
-import { fetchAllOrders, fetchOrdersByBranch, takeOrderStep } from "../../../src/services/orderService";
+import { readShopOrder, takeOrderStep } from "../../../src/services/orderService";
+import { shopOrders, type ShopOrder } from "../../../src/services/shopOrdersService";
 import { adminApi } from "../../../src/middlewares/axiosConfig";
-import orders from "../../../src/store/slices/orderSlice";
-import type { OrderDto } from "../../../src/types/order";
 
-vi.mock("../../../src/services/orderService", () => ({ fetchAllOrders: vi.fn(), fetchOrdersByBranch: vi.fn(), getOrder: vi.fn(), getOrdersByUserId: vi.fn(), takeOrderStep: vi.fn() }));
+vi.mock("../../../src/services/orderService", () => ({ getOrder: vi.fn(), getOrdersByUserId: vi.fn(), readShopOrder: vi.fn(), takeOrderStep: vi.fn() }));
+vi.mock("../../../src/services/shopOrdersService", async (original) => ({ ...await original<object>(), shopOrders: { list: vi.fn() } }));
 vi.mock("../../../src/middlewares/axiosConfig", () => ({ adminApi: { get: vi.fn(), post: vi.fn() } }));
 
-const order = (over: Partial<OrderDto> = {}) => ({
-  id: "1", code: "ORD-1", status: "PENDING", fulfillmentStatus: "unfulfilled", fulfillmentType: "store_pickup", orderDate: "2026-12-25T02:00:00Z",
+const order = (over: Partial<ShopOrder> = {}) => ({
+  need: null, id: "1", code: "ORD-1", status: "PENDING", fulfillmentStatus: "unfulfilled", fulfillmentType: "store_pickup", orderDate: "2026-12-25T02:00:00Z",
   branchId: "2", totalPrice: "300000.0000", subtotalAmount: "300000.0000", discountAmount: "0.0000", shippingFee: "0.0000",
   customerName: "Lan", customerPhone: "0900000000", customerEmail: null, paymentMode: "vnpay", pickupDueAt: null, shipment: null, ordersDetails: [], ...over,
-}) as unknown as OrderDto;
-const stopped = order({ fulfillmentStatus: "exception" });
+}) as unknown as ShopOrder;
+const stopped = order({ need: "exception", fulfillmentStatus: "exception" });
 const refund = (over: object = {}) => ({ id: "9", paymentId: "5", status: "pending", amount: "300000.0000", reason: "Hàng lỗi", reference: null, createdAt: "2026-12-25T03:00:00Z", completedAt: null, ...over });
 const payment = (over: object = {}) => ({ id: "5", provider: "vnpay", status: "completed", amount: "300000.0000", transactionId: "14000001", createdAt: "2026-12-25T02:00:00Z", paidAt: "2026-12-25T02:05:00Z", refunds: [], ...over });
 const answer = (...payments: object[]) => ({ data: { data: { payments } } });
 const refused = (code: string) => new AxiosError("refused", "ERR", undefined, undefined, { status: 409, data: { error: { code } } } as AxiosResponse);
 
-const open = async (current: OrderDto, payments: object[] | Error, role = "STORE_OWNER") => {
-  vi.mocked(fetchAllOrders).mockResolvedValue({ data: { EC: 0, DT: [current] } } as never);
-  vi.mocked(fetchOrdersByBranch).mockResolvedValue({ data: { EC: 0, DT: [current] } } as never);
+const now = (current: ShopOrder) => {
+  vi.mocked(shopOrders.list).mockResolvedValue({ orders: [current], page: 1, limit: 20, totalItems: 1, needs: { refund: 0, exception: 0, payment: 0, overdue: 0, confirm: 0, prepare: 0 } });
+  vi.mocked(readShopOrder).mockResolvedValue(current);
+};
+const open = async (current: ShopOrder, payments: object[] | Error, role = "STORE_OWNER") => {
+  now(current);
   if (payments instanceof Error) vi.mocked(adminApi.get).mockRejectedValue(payments);
   else vi.mocked(adminApi.get).mockResolvedValue(answer(...payments));
   const admin = { adminInfo: { role, branchId: "2" } };
-  render(<Provider store={configureStore({ reducer: { orders, admin: () => admin } })}><ManageOrders /></Provider>);
+  render(<Provider store={configureStore({ reducer: { admin: () => admin } })}><MemoryRouter><ManageOrders /></MemoryRouter></Provider>);
   fireEvent.click(await screen.findByRole("button", { name: "Xem ORD-1" }));
   await waitFor(() => expect(within(screen.getByRole("region", { name: "Tiền của đơn" })).queryByRole("status", { name: "" })?.textContent ?? "").not.toContain("Đang tải"));
 };
@@ -51,7 +55,7 @@ describe("the money of an order", () => {
     expect(adminApi.post).not.toHaveBeenCalled();
     fireEvent.change(money().getByRole("textbox"), { target: { value: "  Hàng lỗi " } });
     vi.mocked(adminApi.get).mockResolvedValue(answer(payment({ refunds: [refund()] })));
-    vi.mocked(fetchAllOrders).mockResolvedValue({ data: { EC: 0, DT: [stopped] } } as never);
+    now(stopped);
     click("Tạo khoản hoàn");
     expect(await money().findByText("Chờ chuyển tiền")).toBeVisible();
     expect(adminApi.post).toHaveBeenCalledWith("/payments/5/refunds", { reason: "Hàng lỗi" });
@@ -66,7 +70,7 @@ describe("the money of an order", () => {
     expect(money().getByText("Hãy nhập mã của lần chuyển tiền.")).toBeVisible();
     fireEvent.change(money().getByRole("textbox"), { target: { value: "FT123" } });
     vi.mocked(adminApi.get).mockResolvedValue(answer(payment({ refunds: [refund({ status: "completed", reference: "FT123" })] })));
-    vi.mocked(fetchAllOrders).mockResolvedValue({ data: { EC: 0, DT: [order({ status: "CANCELLED", fulfillmentStatus: "cancelled" })] } } as never);
+    now(order({ status: "CANCELLED", fulfillmentStatus: "cancelled" }));
     click("Xác nhận đã chuyển");
     expect(await money().findByText("Đã hoàn")).toBeVisible();
     expect(adminApi.post).toHaveBeenCalledWith("/refunds/9/complete", { reference: "FT123" });
@@ -110,7 +114,8 @@ describe("the money of an order", () => {
   it("lets the branch report a problem and leaves the money to the owner", async () => {
     await open(order({ status: "CONFIRMED", fulfillmentStatus: "preparing" }), [payment()], "SALES_STAFF");
     expect([has("Hoàn tiền"), has("Báo sự cố")]).toEqual([false, true]);
-    vi.mocked(takeOrderStep).mockResolvedValue({ data: { EC: 0, DT: order({ status: "CONFIRMED", fulfillmentStatus: "exception" }) } } as never);
+    vi.mocked(takeOrderStep).mockResolvedValue(undefined);
+    now(order({ status: "CONFIRMED", fulfillmentStatus: "exception" }));
     click("Báo sự cố");
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Báo sự cố" }));

@@ -15,7 +15,7 @@ const requireOrderId = (value: EntityId, label = "order ID"): string => {
   return id;
 };
 
-const toOrderDto = (order: V2Order): OrderDto => ({
+export const toOrderDto = (order: V2Order): OrderDto => ({
   ...order,
   ordersDetails: order.ordersDetails.map((item) => ({
     ...item,
@@ -47,11 +47,13 @@ const getOrderList = (path: string, client: AxiosInstance) =>
 export type OrderStep = { action: "confirm" } | { action: "ready" } | { action: "handover"; cashReceived: string | null } | { action: "exception" | "cancel"; reason: string };
 
 /** Safe to send again: a step that was already taken changes nothing. */
-const takeOrderStep = (orderId: EntityId, { action, ...details }: OrderStep) => {
-  const id = requireOrderId(orderId);
-  return adminApi.post(`/orders/${id}/${action}`, details)
-    .then(() => adminApi.get<ApiEnvelope<unknown>>(`/order/${id}`)).then(adaptOrderDetailResponse);
+const takeOrderStep = async (orderId: EntityId, { action, ...details }: OrderStep): Promise<void> => {
+  await adminApi.post(`/orders/${requireOrderId(orderId)}/${action}`, details);
 };
+
+/** One order as staff see it. */
+const readShopOrder = async (orderId: EntityId): Promise<OrderDto> =>
+  adaptOrderDetailResponse(await adminApi.get<ApiEnvelope<unknown>>(`/order/${requireOrderId(orderId)}`)).data.DT;
 
 const getOrder = (orderId: EntityId) => {
   const id = requireOrderId(orderId);
@@ -63,17 +65,9 @@ const getOrdersByUserId = (userId: EntityId) => {
   return getOrderList(`/order/read/${id}`, customerApi);
 };
 
-const fetchAllOrders = () => {
-  return getOrderList("/order/read", adminApi);
-};
-const fetchOrdersByBranch = (branchId: EntityId) => {
-  const id = requireOrderId(branchId, "order branch ID");
-  return getOrderList(`/order/branch/${id}`, adminApi);
-};
 export {
   getOrder,
+  readShopOrder,
   takeOrderStep,
   getOrdersByUserId,
-  fetchAllOrders,
-  fetchOrdersByBranch,
 };

@@ -32,9 +32,9 @@ describe("admin navigation", () => {
   });
 
   it.each([
-    ["SALES_STAFF", ["dashboard", "inventory", "orders"], false],
+    ["SALES_STAFF", ["orders", "inventory"], false],
     ["INVENTORY_STAFF", ["inventory", "stock-request", "transfer-receipt"], true],
-    ["BRANCH_MANAGER", ["dashboard", "inventory", "stock-request", "transfer-receipt", "orders"], true],
+    ["BRANCH_MANAGER", ["dashboard", "orders", "reports", "inventory", "stock-request", "transfer-receipt"], true],
   ] as const)("shows %s only what the role can open", (role, tabs, requestsStock) => {
     expect(getAdminNavigation(role).map((item) => item.id)).toEqual(tabs);
     expect(isAdminTabAllowed("stock-request-create", role)).toBe(requestsStock);

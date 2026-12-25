@@ -77,17 +77,17 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/cart/read/:userId` | Đăng nhập |
 | PUT | `/cart/items/:variantId` | Đăng nhập |
 | GET | `/order/:orderId` | Đăng nhập |
-| GET | `/order/branch/:branchId` | Đăng nhập |
-| GET | `/order/read` | Đăng nhập |
 | GET | `/order/read/:userId` | Đăng nhập |
 | GET | `/voucher/read` | Công khai |
 | POST | `/checkout/quotes` | Đăng nhập |
+| GET | `/orders` | Đăng nhập |
 | POST | `/orders` | Đăng nhập |
 | POST | `/orders/:orderId/cancel` | Đăng nhập |
 | POST | `/orders/:orderId/confirm` | Đăng nhập |
 | POST | `/orders/:orderId/exception` | Đăng nhập |
 | POST | `/orders/:orderId/handover` | Đăng nhập |
 | POST | `/orders/:orderId/ready` | Đăng nhập |
+| GET | `/reports/sales` | Đăng nhập |
 
 ### communication-ai
 

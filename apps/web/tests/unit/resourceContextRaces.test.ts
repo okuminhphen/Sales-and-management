@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import inventoryReducer, { clearInventoryState, fetchInventoryByBranch, setSelectedBranchId } from "../../src/store/slices/inventorySlice";
 import employeeReducer, { createEmployeeThunk, fetchEmployeesByBranchThunk } from "../../src/store/slices/employeeSlice";
-import orderReducer, { fetchOrderDetailThunk, fetchOrdersThunk, takeOrderStepThunk } from "../../src/store/slices/orderSlice";
 import transferReducer, { clearSelectedReceipt, fetchTransferReceiptDetail } from "../../src/store/slices/transferReceiptSlice";
 import stockReducer, { approveStockRequestThunk, fetchPendingStockRequests } from "../../src/store/slices/stockRequestSlice";
 import type { EmployeeDto } from "../../src/types/organization";
@@ -71,35 +70,6 @@ describe("resource context races in inventory, employees, orders and transfers",
     state = employeeReducer(state, fetchEmployeesByBranchThunk.fulfilled([employee("6", "3")], "B", "3"));
     state = employeeReducer(state, createEmployeeThunk.fulfilled(created, "create-A", input));
     expect(state.employees).toEqual([employee("6", "3")]);
-  });
-
-  it("AORD01 keeps the current branch order list after an earlier branch read completes", () => {
-    const a = { role: "BRANCH_MANAGER", branchId: "2" };
-    const b = { role: "BRANCH_MANAGER", branchId: "3" };
-    let state = orderReducer(undefined, fetchOrdersThunk.pending("A", a));
-    state = orderReducer(state, fetchOrdersThunk.pending("B", b));
-    state = orderReducer(state, fetchOrdersThunk.fulfilled([order("8", "PENDING", "3")], "B", b));
-    state = orderReducer(state, fetchOrdersThunk.fulfilled([order("7", "PENDING", "2")], "A", a));
-    expect(state.orders.map(value => value.id)).toEqual(["8"]);
-  });
-
-  it("AORD03 does not replace a confirmed order with a detail snapshot requested before confirmation", () => {
-    const update = { orderId: "7", step: { action: "confirm" as const } };
-    let state = orderReducer(undefined, fetchOrderDetailThunk.pending("detail-before-update", "7"));
-    state = orderReducer(state, takeOrderStepThunk.pending("update", update));
-    state = orderReducer(state, takeOrderStepThunk.fulfilled(order("7", "CONFIRMED"), "update", update));
-    state = orderReducer(state, fetchOrderDetailThunk.fulfilled(order("7", "PENDING"), "detail-before-update", "7"));
-    expect(state.orders.find(value => value.id === "7")?.status).toBe("CONFIRMED");
-  });
-
-  it("AORD03 does not resurrect a pending order from a list snapshot requested before its cancellation", () => {
-    const query = { role: "SUPER_ADMIN", branchId: null };
-    const update = { orderId: "7", step: { action: "cancel" as const, reason: "x" } };
-    let state = orderReducer(undefined, fetchOrdersThunk.pending("list-before-update", query));
-    state = orderReducer(state, takeOrderStepThunk.pending("cancel", update));
-    state = orderReducer(state, takeOrderStepThunk.fulfilled(order("7", "CANCELLED"), "cancel", update));
-    state = orderReducer(state, fetchOrdersThunk.fulfilled([order("7", "PENDING")], "list-before-update", query));
-    expect(state.orders.find(value => value.id === "7")?.status).toBe("CANCELLED");
   });
 
   it("TRF04 keeps detail B when a slower receipt A response arrives last", () => {

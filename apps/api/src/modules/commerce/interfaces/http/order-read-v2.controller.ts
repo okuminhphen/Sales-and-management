@@ -3,7 +3,7 @@ import type { OrderDetailV2Result, OrderListV2Result, OrderQueryV2Service, Order
 import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces/http/v2-auth.middleware.js";
 import type { OrderReadDtoV2 } from "./order-read-v2.dto.js";
 
-const displayOrder = (order: OrderSummary): OrderReadDtoV2 => ({
+export const displayOrder = (order: OrderSummary): OrderReadDtoV2 => ({
     id: order.id, code: order.code, customerId: order.customerId,
     branchId: order.fulfillmentBranchId, channel: order.channel,
     fulfillmentType: order.fulfillmentType, fulfillmentStatus: order.fulfillmentStatus,
@@ -49,7 +49,7 @@ const sendDetail = (response: Response, result: OrderDetailV2Result): void => {
 };
 
 export const createOrderReadV2Controller = (query: OrderQueryV2Service): {
-    own: RequestHandler; branch: RequestHandler; all: RequestHandler; detail: RequestHandler;
+    own: RequestHandler; detail: RequestHandler;
 } => {
     const contextOf = (request: Parameters<RequestHandler>[0]) =>
         (request as V2AuthenticatedRequest).v2AccessContext;
@@ -62,17 +62,6 @@ export const createOrderReadV2Controller = (query: OrderQueryV2Service): {
             if (!context) { unauthenticated(response); return; }
             // userId remains in the legacy path; ownership is derived from current DB context.
             sendList(response, await query.listOwn(context, Number(request.query.page), Number(request.query.limit)));
-        },
-        branch: async (request, response) => {
-            const context = contextOf(request);
-            if (!context) { unauthenticated(response); return; }
-            sendList(response, await query.listBranch(context, request.params.branchId,
-                Number(request.query.page), Number(request.query.limit)));
-        },
-        all: async (request, response) => {
-            const context = contextOf(request);
-            if (!context) { unauthenticated(response); return; }
-            sendList(response, await query.listAll(context, Number(request.query.page), Number(request.query.limit)));
         },
         detail: async (request, response) => {
             const context = contextOf(request);

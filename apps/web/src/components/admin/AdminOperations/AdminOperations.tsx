@@ -134,7 +134,7 @@ export type AdminFormFieldProps = {
   placeholder?: string;
   required?: boolean;
   rows?: number;
-  type?: "email" | "password" | "select" | "tel" | "text" | "textarea" | "number";
+  type?: "date" | "email" | "password" | "select" | "tel" | "text" | "textarea" | "number";
   value: string | null | undefined;
 };
 

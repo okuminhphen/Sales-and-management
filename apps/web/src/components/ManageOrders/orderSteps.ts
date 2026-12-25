@@ -31,6 +31,10 @@ export const stepText: Record<StepAction, { button: string; title: string }> = {
   cancel: { button: "Hủy", title: "Hủy đơn hàng" },
 };
 
+export const doneText: Record<StepAction, string> = {
+  confirm: "Đã xác nhận", ready: "Đã báo sẵn sàng", handover: "Đã bàn giao", exception: "Đã ghi sự cố của", cancel: "Đã hủy",
+};
+
 const refusals: Record<string, string> = {
   PAYMENT_NOT_SETTLED: "Khách chưa trả đủ, có giao dịch chưa rõ kết quả hoặc có khoản hoàn đang chờ. Hãy xem phần tiền trong chi tiết đơn.",
   HOLD_EXPIRED: "Hàng của đơn này không còn được giữ. Hãy hủy đơn và mời khách đặt lại.",

@@ -19,6 +19,19 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 
 - **BR-1** Khách xem đơn của mình (`order.read.own`); nhân viên xem theo chi nhánh
   (`order.read.branch`) hoặc toàn shop (`order.read.global`). Phân trang tối đa 100.
+- **BR-1a** Khu quản trị mở ra bằng danh sách **Cần xử lý**. Máy chủ cho mỗi đơn đúng một lý do, xét theo thứ tự gấp nhất:
+
+  | Lý do | Khi nào |
+  | --- | --- |
+  | `refund` Chờ hoàn tiền | Có khoản hoàn chưa chuyển, hoặc tiền VNPay tới sau khi đơn đã hủy |
+  | `exception` Có sự cố | Nhân viên đã báo sự cố |
+  | `payment` Tiền chưa rõ | VNPay chưa trả lời dứt khoát về khoản tiền |
+  | `overdue` Quá hạn lấy | Đã xác nhận nhưng quá 48 giờ khách chưa lấy |
+  | `confirm` Chờ xác nhận | Đơn mới, khách đã trả hoặc sẽ trả khi nhận |
+  | `prepare` Cần chuẩn bị | Đã xác nhận, chưa báo sẵn sàng |
+
+  Đơn VNPay khách chưa trả không nằm trong danh sách, vì shop chưa có gì để làm.
+- **BR-1b** Mã đơn gồm 8 ký tự ngẫu nhiên, bỏ các ký tự dễ đọc nhầm. Mã không cho biết shop có bao nhiêu đơn.
 - **BR-2** Đơn nhận tại cửa hàng đi qua năm lệnh của nhân viên, cần `order.manage.branch` đúng chi nhánh hoặc `order.manage.global`:
 
   | Lệnh | Từ | Đến | Điều kiện |
@@ -48,7 +61,7 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 
 ## 3. API
 
-`GET /order/read`, `/order/read/:userId`, `/order/branch/:branchId`, `/order/:orderId`,
+`GET /orders` (lọc theo lý do, trạng thái, chi nhánh, từ khóa, [hợp đồng](../../specs/031-orders-reports/plan.md)), `GET /order/read/:userId`, `/order/:orderId`,
 `POST /orders/:orderId/{confirm,ready,handover,exception,cancel}`, `GET /address/*`. [Hợp đồng](../../specs/028-pickup-handover/plan.md#hợp-đồng).
 
 ## 4. Tiêu chí chấp nhận
@@ -61,7 +74,6 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 
 ## 5. Việc còn lại
 
-0. Danh sách đơn quá hạn lấy, đơn có sự cố và khoản hoàn đang chờ: T32.
 1. Mở checkout `delivery`: chọn địa chỉ → phí GHN → COD/VNPay → tạo shipment sau xác nhận.
 2. Cho khách hủy đơn `pending` chưa thanh toán.
 3. API trả hàng sau khi đã giao, theo schema `returns` và quyền `return.manage.branch`.

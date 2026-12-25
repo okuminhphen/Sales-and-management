@@ -1,23 +1,25 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense } from "react";
 import { FaBox, FaClipboardList, FaDollarSign, FaHourglassHalf } from "react-icons/fa";
 
 import { formatV2Money } from "../../services/database-v2.contract";
+import type { SalesPeriod } from "../../services/salesReportService";
+import type { OrderNeeds } from "../../services/shopOrdersService";
 import type { OrderDto, OrderStatus } from "../../types/order";
+import { OrderNeedsPanel } from "../../components/ManageOrders/OrderNeedsPanel";
 import { FeedbackState, StatusBadge, Surface, type UiStatus } from "../../components/ui";
 import type { DashboardMetrics } from "./dashboard-mappers";
 import "./DashboardView.scss";
 
 const RevenueChart = lazy(() => import("../../components/RevenueChart/RevenueChart"));
-const OrderStatusChart = lazy(() => import("../../components/OrderStatusChart/OrderStatusChart"));
 
 const STATUS: Record<OrderStatus, { label: string; status: UiStatus }> = {
-  PENDING: { label: "Chờ xử lý", status: "warning" },
+  PENDING: { label: "Chờ xác nhận", status: "warning" },
   CONFIRMED: { label: "Đã xác nhận", status: "info" },
   COMPLETED: { label: "Hoàn thành", status: "success" },
   CANCELLED: { label: "Đã hủy", status: "danger" },
 };
 
-type DashboardViewProps = { metrics: DashboardMetrics; orders: OrderDto[] };
+type DashboardViewProps = { metrics: DashboardMetrics; needs: OrderNeeds; orders: OrderDto[]; periods: SalesPeriod[] };
 
 const changeText = (value: number | null): string => {
   if (value === null) return "Chưa có dữ liệu tháng trước để so sánh";
@@ -30,24 +32,19 @@ const money = (value: unknown): string => {
   return formatted ? `${formatted} ₫` : "—";
 };
 
-const DashboardView = ({ metrics, orders }: DashboardViewProps) => {
-  const recentOrders = useMemo(
-    () => [...orders].sort((a, b) => Date.parse(b.orderDate) - Date.parse(a.orderDate)).slice(0, 5),
-    [orders],
-  );
-
+const DashboardView = ({ metrics, needs, orders, periods }: DashboardViewProps) => {
   const cards = [
     { label: "Doanh thu tháng", value: money(metrics.revenue), comparison: changeText(metrics.revenueChange), icon: FaDollarSign },
     { label: "Sản phẩm đang bán", value: String(metrics.productsCount), comparison: "Khách đang xem được", icon: FaBox },
-    { label: "Đơn trong tháng", value: String(metrics.ordersCount), comparison: changeText(metrics.ordersChange), icon: FaClipboardList },
-    { label: "Đơn chờ xử lý", value: String(metrics.pendingCount), comparison: metrics.pendingCount ? "Cần ưu tiên xử lý" : "Không có đơn tồn đọng", icon: FaHourglassHalf },
+    { label: "Đơn đã giao tháng này", value: String(metrics.ordersCount), comparison: changeText(metrics.ordersChange), icon: FaClipboardList },
+    { label: "Đơn cần xử lý", value: String(metrics.pendingCount), comparison: metrics.pendingCount ? "Xem danh sách Cần xử lý" : "Không có đơn tồn đọng", icon: FaHourglassHalf },
   ];
 
   return (
     <div className="hs-admin-dashboard">
       <header className="hs-admin-dashboard__intro">
         <div><p>Operations overview</p><h2>Tình hình kinh doanh</h2></div>
-        <span>Dữ liệu tổng hợp từ đơn hàng và danh mục hiện tại</span>
+        <span>Doanh thu tính theo ngày khách nhận hàng, giờ Việt Nam</span>
       </header>
 
       <section aria-label="Chỉ số chính" className="hs-admin-dashboard__kpis">
@@ -61,19 +58,19 @@ const DashboardView = ({ metrics, orders }: DashboardViewProps) => {
 
       <Suspense fallback={<FeedbackState state="loading" title="Đang tải biểu đồ" message="Dữ liệu trực quan đang được chuẩn bị." />}>
         <section aria-label="Biểu đồ vận hành" className="hs-admin-dashboard__charts">
-          <RevenueChart orders={orders} />
-          <OrderStatusChart orders={orders} />
+          <RevenueChart periods={periods} />
+          <OrderNeedsPanel needs={needs} />
         </section>
       </Suspense>
 
       <Surface as="section" className="hs-admin-dashboard__orders" elevation="raised">
-        <div className="hs-admin-dashboard__section-title"><div><p>Đơn hàng</p><h2>Gần đây</h2></div><span>{recentOrders.length} bản ghi mới nhất</span></div>
-        {recentOrders.length === 0 ? (
+        <div className="hs-admin-dashboard__section-title"><div><p>Đơn hàng</p><h2>Gần đây</h2></div><span>{orders.length} bản ghi mới nhất</span></div>
+        {orders.length === 0 ? (
           <FeedbackState state="empty" title="Chưa có đơn hàng gần đây" message="Các đơn mới sẽ xuất hiện tại đây." headingLevel={3} />
         ) : (
           <div aria-label="Bảng đơn hàng gần đây" className="hs-admin-dashboard__table" role="region" tabIndex={0}>
             <table><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
-              <tbody>{recentOrders.map((order) => { const status = STATUS[order.status]; return (
+              <tbody>{orders.map((order) => { const status = STATUS[order.status]; return (
                 <tr key={order.id}><td>{order.code}</td><td>{order.customerName || "Khách hàng"}</td><td>{formatDate(order.orderDate)}</td><td>{money(order.totalPrice)}</td><td><StatusBadge status={status.status}>{status.label}</StatusBadge></td></tr>
               ); })}</tbody></table>
           </div>

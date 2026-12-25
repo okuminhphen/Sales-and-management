@@ -4,9 +4,10 @@ import {
     serializeDatabaseEntityId, serializeMoney, type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
 import type {
-    OrderPage, OrderQueryV2Repository, OrderSummary, OrderVisibility, ShipmentSummary,
+    OrderNeed, OrderPage, OrderQueryV2Repository, OrderSummary, OrderVisibility, ShipmentSummary, ShopOrderPage, ShopOrdersQuery,
 } from "../application/order-query-v2.service.js";
 import type { VariantChoice } from "../../catalog/application/variant-choices.js";
+import { NEEDS_BY_URGENCY, orderNeedSql, waitingOrdersSql } from "./order-needs.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = {
@@ -56,6 +57,36 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         return { orders: await this.attachItems(scope, rows), page, limit, totalItems };
     }
 
+    async search(scope: StoreScope, branchIds: readonly EntityId[] | null, query: ShopOrdersQuery): Promise<ShopOrderPage> {
+        const seen = this.filter(scope, { customerId: null, branchIds });
+        const waiting = waitingOrdersSql(seen.clause), waitingValues = [...seen.values, ...seen.values];
+        const counted = await this.persistence.sequelize.query<{ need: OrderNeed; total: string }>(
+            `SELECT w.need, count(*) AS total FROM ${waiting} w WHERE w.need IS NOT NULL GROUP BY w.need`,
+            { replacements: waitingValues, type: QueryTypes.SELECT });
+        const needs = Object.fromEntries(NEEDS_BY_URGENCY.map((need) => [need, Number(counted.find((row) => row.need === need)?.total ?? 0)])) as Record<OrderNeed, number>;
+
+        const clauses = [seen.clause], values: string[] = [...seen.values];
+        const narrow = (clause: string, ...more: string[]) => { clauses.push(clause); values.push(...more); };
+        if (query.need === "any") narrow("w.need IS NOT NULL");
+        else if (query.need) narrow("w.need = ?", query.need);
+        if (query.status) narrow("o.status = ?", query.status);
+        if (query.search) {
+            const pattern = `%${query.search.replace(/[\\%_]/g, "\\$&")}%`;
+            narrow("(o.code ILIKE ? OR o.customer_name ILIKE ? OR o.customer_phone ILIKE ? OR o.customer_email ILIKE ?)", pattern, pattern, pattern, pattern);
+        }
+        const source = query.need ? `${waiting} w JOIN orders o ON o.id = w.id` : "orders o";
+        const before = query.need ? waitingValues : [];
+        const where = clauses.join(" AND ");
+        const [count] = await this.persistence.sequelize.query<{ total: string }>(`SELECT count(*) AS total FROM ${source} WHERE ${where}`,
+            { replacements: [...before, ...values], type: QueryTypes.SELECT });
+        const urgency = NEEDS_BY_URGENCY.map((need) => `'${need}'`).join(", ");
+        const rows = await this.orderRows<OrderRow & { need: OrderNeed | null }>(
+            `${where} ORDER BY ${query.need ? `array_position(ARRAY[${urgency}], w.need), o.placed_at, o.id` : "o.placed_at DESC, o.id DESC"} LIMIT ? OFFSET ?`,
+            [...before, ...values, query.limit, (query.page - 1) * query.limit], { source, more: `, ${query.need ? "w.need" : orderNeedSql} AS need` });
+        const orders = await this.attachItems(scope, rows);
+        return { orders: orders.map((order, index) => ({ ...order, need: rows[index]!.need })), needs, page: query.page, limit: query.limit, totalItems: Number(count!.total) };
+    }
+
     async detail(scope: StoreScope, id: EntityId, visible: OrderVisibility): Promise<OrderSummary | null> {
         const filter = this.filter(scope, visible);
         const rows = await this.orderRows(`o.id = ? AND ${filter.clause} LIMIT 1`, [id, ...filter.values]);
@@ -79,8 +110,8 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         return { clause: `${inShop} AND (${clauses.length > 0 ? clauses.join(" OR ") : "1 = 0"})`, values };
     }
 
-    private orderRows(whereAndTail: string, replacements: readonly unknown[]): Promise<OrderRow[]> {
-        return this.persistence.sequelize.query<OrderRow>(
+    private orderRows<T extends OrderRow = OrderRow>(whereAndTail: string, replacements: readonly unknown[], { source = "orders o", more = "" } = {}): Promise<T[]> {
+        return this.persistence.sequelize.query<T>(
             `SELECT o.id, o.code, o.customer_id AS "customerId",
                     o.fulfillment_branch_id AS "fulfillmentBranchId", o.channel,
                     o.fulfillment_type AS "fulfillmentType",
@@ -89,8 +120,8 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
                     o.shipping_fee AS "shippingFee", o.total_amount AS "totalAmount",
                     o.customer_name AS "customerName", o.customer_email AS "customerEmail",
                     o.customer_phone AS "customerPhone", o.placed_at AS "placedAt",
-                    o.payment_mode AS "paymentMode", o.pickup_due_at AS "pickupDueAt"
-             FROM orders o WHERE ${whereAndTail}`,
+                    o.payment_mode AS "paymentMode", o.pickup_due_at AS "pickupDueAt"${more}
+             FROM ${source} WHERE ${whereAndTail}`,
             { replacements: [...replacements], type: QueryTypes.SELECT },
         );
     }
