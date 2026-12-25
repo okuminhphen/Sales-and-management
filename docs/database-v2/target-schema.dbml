@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 7 - every business row belongs to one shop, every write names that shop (ADR-0003) and every category names its product form. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 8 - every business row belongs to one shop, every write names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One common product price across online/offline. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -416,7 +416,7 @@ Table products {
     (store_id, id) [unique, name: 'uq_products_store']
     (store_id, slug) [unique, name: 'uq_products_slug']
     category_id [name: 'idx_products_category']
-    (status, created_at) [name: 'idx_products_status_created']
+    (store_id, status, created_at, id) [name: 'idx_products_store_status_created', note: 'Public product list, newest first']
   }
 }
 
@@ -542,9 +542,9 @@ Table orders {
     (store_id, id) [unique, name: 'uq_orders_store']
     (store_id, code) [unique, name: 'uq_orders_code']
     (store_id, checkout_key) [unique, name: 'uq_orders_checkout_key']
-    (customer_id, created_at) [name: 'idx_orders_customer_created']
-    (fulfillment_branch_id, status, created_at) [name: 'idx_orders_branch_status_created']
-    (status, created_at) [name: 'idx_orders_status_created']
+    (store_id, placed_at, id) [name: 'idx_orders_store_placed', note: 'Order list of a shop, newest first']
+    (store_id, fulfillment_branch_id, placed_at, id) [name: 'idx_orders_branch_placed']
+    (store_id, customer_id, placed_at, id) [name: 'idx_orders_customer_placed']
   }
 
   checks {

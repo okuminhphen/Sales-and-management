@@ -10,7 +10,8 @@ Cập nhật 2026-12-25 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | M1a | 55 / 117 | [Migration 0007](../../apps/api/src/database/v2/migrations/0007-store-studio.ts) thêm 6 bảng và 13 FK. Nay nằm trong chuỗi chính. |
 | V2 revision 5 | 55 / 160 | [Migration 0008](../../apps/api/src/database/v2/migrations/0008-store-scope.ts) gắn `store_id` cho 43 bảng, 70 FK ghép, unique theo shop và shop `happyshop`. |
 | V2 revision 6 | 55 / 160 | [Migration 0009](../../apps/api/src/database/v2/migrations/0009-store-scope-required.ts) bỏ mặc định của `store_id`. Lệnh ghi phải nêu shop. |
-| **V2 revision 7 (đang chạy)** | 55 / 161 | [Migration 0010](../../apps/api/src/database/v2/migrations/0010-category-profile.ts) thêm `categories.catalog_profile_id`. Danh mục cũ nhận hồ sơ của shop. |
+| V2 revision 7 | 55 / 161 | [Migration 0010](../../apps/api/src/database/v2/migrations/0010-category-profile.ts) thêm `categories.catalog_profile_id`. Danh mục cũ nhận hồ sơ của shop. |
+| **V2 revision 8 (đang chạy)** | 55 / 161 | [Migration 0011](../../apps/api/src/database/v2/migrations/0011-shop-list-indexes.ts) thay bốn index của `orders` và `products` để danh sách của một shop đọc đúng thứ tự. |
 | Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.
@@ -102,7 +103,7 @@ ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian
 4. **SKU.** Các giá trị `size=M` và `color=kem` được định danh bằng ID. Máy chủ sắp theo option ID rồi ghép `11=42|12=83`. Unique (store_id, product_id, option_key) chặn tổ hợp lặp. PK của variant_values giới hạn một giá trị mỗi trục. Dịch vụ kiểm đủ trục, đồng nhất product, code và numeric_value. Mặt hàng không lựa chọn có key `default`, không cần dòng giá trị.
 5. **JSON có giới hạn.** Dùng JSON cho manifest, config, attributes và snapshot. Zod kiểm schema, số đo, mã và quyền sở hữu ảnh trước ghi hoặc render. Tài nguyên được dùng bởi phiên bản còn giữ phải được bảo vệ khỏi cleanup. Cột công khai như `images` không chứa URL do agent sinh. Các trường hay lọc như widthCm có thể thêm generated column và index ghép shop sau khi đo EXPLAIN. Giá và tồn luôn ở cột có kiểu.
 6. **Giao dịch bán.** Kiểm biến thể khớp sản phẩm của dòng đơn, tồn khớp SKU và chi nhánh nhận, hoàn tiền khớp order và không vượt tiền đã thu. FK cùng shop chưa chứng minh các điều kiện này. Xử lý đơn, voucher, khoản thu và tồn theo [store-commerce](specs/store-commerce.md). Bảo toàn unique chống lặp và đối chiếu inventory_movements.
-7. **Chỉ mục.** Đường đọc chính gồm (store_id, status, created_at), (store_id, branch_id, product_variant_id), (store_id, customer_id, created_at), (store_id, status, fulfilled_at). Hàng đợi nền có index xuyên shop cho dispatch/expiry. Sau khi claim, mọi thao tác nghiệp vụ phải khôi phục đúng store_id. Kiểm tra hiệu năng ghi và index dư trước chốt DDL.
+7. **Chỉ mục.** Đã có ở revision 8: đơn theo (store_id, placed_at, id), (store_id, fulfillment_branch_id, placed_at, id), (store_id, customer_id, placed_at, id) và sản phẩm theo (store_id, status, created_at, id). [Số đo](../../specs/014-shop-lists/research.md). Còn lại (store_id, branch_id, product_variant_id), (store_id, status, fulfilled_at). Hàng đợi nền có index xuyên shop cho dispatch/expiry. Sau khi claim, mọi thao tác nghiệp vụ phải khôi phục đúng store_id. Kiểm tra hiệu năng ghi và index dư trước chốt DDL.
 
 ## 4. Kế hoạch chuyển dữ liệu từ V2
 

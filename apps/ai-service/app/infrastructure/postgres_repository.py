@@ -66,7 +66,7 @@ V2_USER_SIGNALS_SQL = text(
         SELECT item.product_id, 15 AS score
         FROM accounts AS a
         JOIN customers AS c ON c.account_id = a.id
-        JOIN orders AS o ON o.customer_id = c.id
+        JOIN orders AS o ON o.store_id = c.store_id AND o.customer_id = c.id
         JOIN order_items AS item ON item.order_id = o.id
         WHERE a.id = :account_id
           AND c.store_id = :store_id

@@ -53,6 +53,7 @@ const migrationNames = [
     "0008-store-scope",
     "0009-store-scope-required",
     "0010-category-profile",
+    "0011-shop-list-indexes",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -107,6 +108,24 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", ()
         );
         expect(actual).toHaveLength(expectedRelations.length);
         for (const expected of expectedRelations) expect(actual).toContainEqual(expected);
+    });
+
+    it("has every index the design names, on the designed columns in the designed order", async () => {
+        const designed = [...designSource.matchAll(/^Table (\w+) \{([\s\S]*?)^\}/gm)].flatMap(([, tableName, body]) =>
+            [...body.matchAll(/^ {4}(\([^)]*\)|\w+) \[[^\]]*name: '(\w+)'/gm)].map(([, columns, name]) =>
+                ({ tableName, name, columns: columnList(columns) })));
+        expect(designed.length).toBeGreaterThan(100);
+        const actual = await sequelize.query<(typeof designed)[number]>(
+            `SELECT x.indrelid::regclass::text AS "tableName", x.indexrelid::regclass::text AS name,
+                    (SELECT string_agg(pg_get_indexdef(x.indexrelid, k, true), ',' ORDER BY k) FROM generate_series(1, x.indnkeyatts) k) AS columns
+             FROM pg_index x JOIN pg_class c ON c.oid = x.indrelid WHERE c.relnamespace = current_schema()::regnamespace`,
+            { type: QueryTypes.SELECT },
+        );
+        // The design names the column of the case-insensitive SKU index, PostgreSQL reports its expression.
+        const line = (index: (typeof designed)[number]) =>
+            `${index.tableName}.${index.name} (${index.columns.replace("lower(sku::text)", "sku")})`;
+        const built = new Set(actual.map(line));
+        expect(designed.map(line).filter((index) => !built.has(index))).toEqual([]);
     });
 
     it("keeps all baseline CHECK constraints enforced, including every named design rule", async () => {

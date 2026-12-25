@@ -669,7 +669,7 @@ Table products {
     (store_id, category_id, status, id)
     (store_id, slug) [unique]
     (store_id, category_id) [name: 'idx_products_category']
-    (store_id, status, created_at) [name: 'idx_products_status_created']
+    (store_id, status, created_at, id) [name: 'idx_products_store_status_created']
   }
 }
 
@@ -796,9 +796,9 @@ Table orders {
     (store_id, status, pickup_due_at)
     (store_id, checkout_key) [unique]
     (store_id, code) [unique]
-    (store_id, customer_id, created_at) [name: 'idx_orders_customer_created']
-    (store_id, fulfillment_branch_id, status, created_at) [name: 'idx_orders_branch_status_created']
-    (store_id, status, created_at) [name: 'idx_orders_status_created']
+    (store_id, placed_at, id) [name: 'idx_orders_store_placed']
+    (store_id, fulfillment_branch_id, placed_at, id) [name: 'idx_orders_branch_placed']
+    (store_id, customer_id, placed_at, id) [name: 'idx_orders_customer_placed']
   }
 
   checks {
