@@ -4,7 +4,8 @@ import FormField from "../../components/storefront/FormField";
 import { Button } from "../../components/ui";
 import { storeAssistantEnabled, storeStudio, studioError, type Industry, type IntakeAnswer, type StoreInput } from "../../services/storeStudio";
 import { clearStoreCreate, readStoreCreate, saveStoreCreate, type StoreCreateForm } from "../../utils/storeCreateRecovery";
-import { examples, intake, preferences, type Preferences } from "./designGuide";
+import type { Start } from "./DraftEditor";
+import { examples, intake, preferences } from "./designGuide";
 
 type Field = keyof StoreInput;
 type Errors = Partial<Record<Field | "form", string>>;
@@ -26,7 +27,7 @@ const refusal = (cause: unknown): Errors => {
   return code === "SOLUTION_UNAVAILABLE" ? { industryCode: message } : { form: message };
 };
 
-type CreateStoreProps = { accountId?: string; industries: Industry[]; onSuggest?: (id: string, choice: Preferences) => void };
+type CreateStoreProps = { accountId?: string; industries: Industry[]; onSuggest?: (id: string, choice: Start) => void };
 
 /** Starts from the assistant or from a solution card. Both end at the same form, and only that form creates a shop. */
 export function CreateStore({ accountId, industries, onSuggest }: CreateStoreProps) {
@@ -133,7 +134,9 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
       const { storeId } = await storeStudio.create(input, sent.current.key, controller.signal);
       if (!controller.signal.aborted) {
         clearStoreCreate(accountId);
-        if (guide) onSuggest?.(storeId, preferences(brief));
+        // The example shops promise to stay on this device.
+        const toAssistant = storeAssistantEnabled && !Object.values(examples).includes(brief);
+        if (guide) onSuggest?.(storeId, { ...preferences(brief), ...(toAssistant && { description: brief.trim() }) });
         navigate("/studio/" + storeId);
       }
     } catch (cause) {

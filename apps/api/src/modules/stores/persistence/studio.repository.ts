@@ -149,7 +149,7 @@ export class StudioRepository {
     async preview(actor: string, storeId: string, revisionId: string) {
         const { industryCode: solution, name, slug } = await this.owned(actor, storeId);
         const { config } = await this.revision(storeId, revisionId);
-        return { revisionId, name, slug, page: readPage(solution, config) ?? plainPage(solution, name) };
+        return { revisionId, name, slug, industryCode: solution, page: readPage(solution, config) ?? plainPage(solution, name) };
     }
 
     private transaction<T extends object>(actor: string, work: (transaction: Transaction) => Promise<T>) {
@@ -194,7 +194,7 @@ export class StudioRepository {
      * Changes which page is the draft or the live one. The rights, the version and every condition are checked under a lock
      * on the shop, and a command that arrives twice answers what it did the first time.
      */
-    private change(actor: string, storeId: string, action: "save" | "publish" | "unpublish" | "restore", key: string,
+    private change(actor: string, storeId: string, action: "save" | "publish" | "unpublish" | "restore" | "design", key: string,
         input: { expectedVersion: string }, apply: (current: Draft, tx: Transaction) => Promise<Pointers>): Promise<Outcome> {
         const command = { actor, storeId, action, key, hash: hashOf(input) };
         return this.transaction(actor, async (tx) => {
@@ -212,7 +212,7 @@ export class StudioRepository {
         });
     }
 
-    private async addRevision(storeId: string, actor: string, revision: { templateId: string; parent: string; source: "manual" | "restore"; config: unknown }, tx: Transaction): Promise<string> {
+    private async addRevision(storeId: string, actor: string, revision: { templateId: string; parent: string; source: "manual" | "restore" | "agent"; config: unknown }, tx: Transaction): Promise<string> {
         await this.insert(`INSERT INTO storefront_revisions
             (store_id, industry_profile_id, template_version_id, parent_revision_id, source, config, created_by_account_id, created_at)
             SELECT id, industry_profile_id, ?, ?, ?, ?, ?, statement_timestamp() FROM stores WHERE id = ?`,
@@ -291,16 +291,33 @@ export class StudioRepository {
     }
 
     async save(actor: string, storeId: string, key: string, input: DraftEdit) {
-        const { revisionId, version } = await this.change(actor, storeId, "save", key, input, async (current, tx) => {
-            const page = storefrontConfig(current.industryCode).safeParse(input.config);
-            const inConfig = (details: readonly ProblemDetail[]) => invalidInput(details.map(({ path, code }) => ({ path: ["config", ...path], code })));
-            if (!page.success) throw inConfig(problemDetails(page.error));
-            const missing = await this.missing(storeId, pageReferences(page.data), tx);
-            if (missing.length > 0) throw inConfig(missing.map(({ path }) => ({ path, code: "not_in_shop" })));
-            const draft = await this.addRevision(storeId, actor, { templateId: current.templateId, parent: current.draftRevisionId, source: "manual", config: page.data }, tx);
+        const { revisionId, version } = await this.change(actor, storeId, "save", key, input, async (current, tx) =>
+            ({ draft: await this.write(actor, storeId, current, "manual", input.config, tx), live: current.liveRevisionId }));
+        return { storeId, draftRevisionId: revisionId, version };
+    }
+
+    /**
+     * Makes a page of the store assistant the draft, as saving by hand does. `design` finds that page and closes its session
+     * in the same transaction.
+     */
+    async adopt(actor: string, storeId: string, key: string, input: { expectedVersion: string; candidateId: string; sessionId: string }, design: {
+        find: (tx: Transaction) => Promise<unknown>; close: (revisionId: string, tx: Transaction) => Promise<void>;
+    }) {
+        const { revisionId, version } = await this.change(actor, storeId, "design", key, input, async (current, tx) => {
+            const draft = await this.write(actor, storeId, current, "agent", await design.find(tx), tx);
+            await design.close(draft, tx);
             return { draft, live: current.liveRevisionId };
         });
         return { storeId, draftRevisionId: revisionId, version };
+    }
+
+    private async write(actor: string, storeId: string, current: Draft, source: "manual" | "agent", config: unknown, tx: Transaction): Promise<string> {
+        const page = storefrontConfig(current.industryCode).safeParse(config);
+        const inConfig = (details: readonly ProblemDetail[]) => invalidInput(details.map(({ path, code }) => ({ path: ["config", ...path], code })));
+        if (!page.success) throw inConfig(problemDetails(page.error));
+        const missing = await this.missing(storeId, pageReferences(page.data), tx);
+        if (missing.length > 0) throw inConfig(missing.map(({ path }) => ({ path, code: "not_in_shop" })));
+        return this.addRevision(storeId, actor, { templateId: current.templateId, parent: current.draftRevisionId, source, config: page.data }, tx);
     }
 
     async publish(actor: string, storeId: string, key: string, input: RevisionChoice) {

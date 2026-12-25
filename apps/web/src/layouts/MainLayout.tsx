@@ -9,7 +9,7 @@ interface MainLayoutProps {
 }
 
 const MainLayout = ({ children }: MainLayoutProps) => {
-  const { preview } = useShop();
+  const { preview, samples } = useShop();
   return (
     <div className="hs-store-shell">
       <a className="hs-store-shell__skip-link" href="#main-content">
@@ -17,7 +17,7 @@ const MainLayout = ({ children }: MainLayoutProps) => {
       </a>
       <header className="app-header hs-store-shell__header">
         <p className="hs-store-shell__announcement">
-          {preview ? "Xem thử · Khách chưa thấy trang này và chưa thể đặt hàng" : "Đặt hàng trực tuyến · Nhận tại cửa hàng"}
+          {samples ? "Xem thử · Hàng minh họa, không phải hàng của bạn" : preview ? "Xem thử · Khách chưa thấy trang này và chưa thể đặt hàng" : "Đặt hàng trực tuyến · Nhận tại cửa hàng"}
         </p>
         <Nav />
       </header>

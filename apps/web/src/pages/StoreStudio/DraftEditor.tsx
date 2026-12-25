@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, FeedbackState } from "../../components/ui";
-import { storeStudio, studioError, studioProblem, type StoreDraft } from "../../services/storeStudio";
+import { designs, storeAssistantEnabled, storeStudio, studioError, studioProblem, type DesignSession, type StoreDraft } from "../../services/storeStudio";
 import { isStorefrontPage, type StorefrontPage } from "../../services/storefrontPage";
 import { unsavedForm } from "../../utils/unsavedForm";
 import { BlockEditor } from "./BlockEditor";
@@ -9,19 +9,26 @@ import { DesignAssistant } from "./DesignAssistant";
 import { pageOfChoice, problemsOf, serverProblems, tidy, type Problem } from "./pageEditing";
 import { PreviewFrame } from "./PreviewFrame";
 import { PublishPanel, type Asked } from "./PublishPanel";
-import type { Preferences } from "./designGuide";
+import { preferences, type Preferences } from "./designGuide";
+import { StoreAssistant } from "./StoreAssistant";
 import "./StudioEditor.scss";
 
 type Unsaved = { version: string; page: StorefrontPage };
-type Command = Asked | { do: "save"; page: StorefrontPage };
-const done = { save: "Đã lưu bản nháp.", publish: "Đã mở bán. Khách thấy trang này từ bây giờ.", unpublish: "Đã ngừng bán.", restore: "Đã đưa bản cũ vào bản nháp." };
+type Command = Asked | { do: "save"; page: StorefrontPage } | { do: "design"; sessionId: string; candidateId: string };
+/** What the assistant starts with. A description is answered by the AI service, the rest by the samples on this device. */
+export type Start = Preferences & { description?: string };
+const done = { save: "Đã lưu bản nháp.", publish: "Đã mở bán. Khách thấy trang này từ bây giờ.", unpublish: "Đã ngừng bán.", restore: "Đã đưa bản cũ vào bản nháp.",
+  design: "Đã dùng phương án làm bản nháp. Khách chỉ thấy khi bạn mở bán." };
 const same = (one: StorefrontPage, other: StorefrontPage) => JSON.stringify(tidy(one)) === JSON.stringify(tidy(other));
 
-type Props = { storeId: string; accountId?: string; start?: Preferences };
+type Props = { storeId: string; accountId?: string; start?: Start };
 
 /** The page of one shop: what is saved, what is being edited and what customers see. */
 export function DraftEditor({ storeId, accountId, start }: Props) {
   const [suggestions, setSuggestions] = useState(start);
+  const [samples, setSamples] = useState(!storeAssistantEnabled || Boolean(start && !start.description));
+  /** Proposals that were still open when this page was opened. */
+  const [opened, setOpened] = useState<DesignSession>();
   const [draft, setDraft] = useState<StoreDraft>();
   const [page, setPage] = useState<StorefrontPage>();
   /** The saved version the edits started from. */
@@ -43,7 +50,9 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
     setDraft(undefined);
     setError(undefined);
     setMessage("");
-    storeStudio.read(storeId, controller.signal).then((result) => {
+    // The assistant is an extra. The draft opens without it.
+    const proposals = storeAssistantEnabled && !start ? designs.latest(storeId, controller.signal).catch(() => null) : null;
+    Promise.all([storeStudio.read(storeId, controller.signal), proposals]).then(([result, session]) => {
       if (controller.signal.aborted) return;
       const kept = unsaved.read();
       const edited = kept && !same(kept.page, result.config) ? kept : null;
@@ -52,6 +61,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
       setBase(edited?.version ?? result.version);
       if (edited && edited.version !== result.version) setError(studioProblem("STALE_DRAFT"));
       else if (edited) setMessage("Đã giữ lại phần bạn sửa mà chưa lưu.");
+      else if (session?.run && session.baseVersion === result.version) { setOpened(session); setSuggestions({}); }
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted) setError(studioError(cause));
     });
@@ -94,6 +104,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
         case "save": await storeStudio.save(storeId, { config: command.page, expectedVersion }, key, signal); break;
         case "publish": await storeStudio.publish(storeId, { expectedVersion, revisionId: draftRevisionId }, key, signal); break;
         case "unpublish": await storeStudio.unpublish(storeId, { expectedVersion }, key, signal); break;
+        case "design": await designs.apply(storeId, command.sessionId, { expectedVersion, candidateId: command.candidateId }, key, signal); break;
         case "restore": await storeStudio.restore(storeId, { expectedVersion, revisionId: command.revisionId }, key, signal); break;
       }
       const next = await storeStudio.read(storeId, signal);
@@ -101,13 +112,18 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
       setDraft(next);
       setBase(next.version);
       if (command.do !== "unpublish") setPage(next.config);
-      setSuggestions(undefined);
+      closeAssistant();
       setViewing(null);
       setChecking(false);
       setMessage(done[command.do]);
     } catch (cause) {
       if (signal.aborted) return;
       const problem = studioError(cause);
+      if (command.do === "design" && problem.code === "INVALID_INPUT") {
+        // The places named belong to the proposal and not to the page being edited.
+        setError({ ...problem, message: "Phương án này dẫn tới nhóm hàng hoặc sản phẩm không còn trong cửa hàng. Hãy chọn phương án khác hoặc xin bộ mới." });
+        return;
+      }
       const places = serverProblems(problem.details);
       setError(problem);
       setRefused(places);
@@ -118,6 +134,12 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
       if (!signal.aborted) setBusy(false);
       working.current = null;
     }
+  }
+
+  function closeAssistant() {
+    setSuggestions(undefined);
+    setOpened(undefined);
+    setSamples(!storeAssistantEnabled);
   }
 
   function save(next: StorefrontPage) {
@@ -132,7 +154,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
 
   const reload = <Button variant="secondary" onClick={() => {
     unsaved.clear();
-    setSuggestions(undefined);
+    closeAssistant();
     setAttempt(attempt + 1);
   }}>Tải bản mới nhất</Button>;
   // The server does not tell a shop of someone else from one that does not exist, and neither does this page.
@@ -165,8 +187,11 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
   const problems = [...(checking ? problemsOf(page) : []), ...refused];
   return <>
     <h1>{draft.name}</h1>
-    {suggestions ? <DesignAssistant draft={draft} page={page} start={suggestions} busy={busy} stale={stale}
-      feedback={feedback} onApply={(choice) => save(pageOfChoice(draft, choice))} onClose={() => setSuggestions(undefined)} />
+    {suggestions && !samples ? <StoreAssistant busy={busy} description={suggestions.description} dirty={dirty} draft={draft} feedback={feedback}
+      onApply={(sessionId, candidateId) => void run({ do: "design", sessionId, candidateId })} onClose={closeAssistant}
+      onSamples={(description) => { setSuggestions(preferences(description)); setSamples(true); }} opened={opened} page={page} stale={stale} />
+    : suggestions ? <DesignAssistant draft={draft} page={page} start={suggestions} busy={busy} stale={stale}
+      feedback={feedback} onApply={(choice) => save(pageOfChoice(draft, choice))} onClose={closeAssistant} />
     : <div className="hs-studio__grid hs-studio__grid--editor">
       <div className="studio-column">
         <PublishPanel busy={busy} dirty={dirty} draft={draft} onCommand={(asked) => void run(asked)} onFix={setOpen} onView={setViewing} stale={stale} viewing={viewing} />

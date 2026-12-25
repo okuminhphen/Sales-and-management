@@ -17,14 +17,18 @@ const chair = { id: "5", name: "Ghế mây", slug: "ghe-may", productKind: null,
 const chairPage = { ...chair, description: null, category: { id: "1", name: "Ghế", slug: "ghe" }, kind: null, images: [], sizeGuide: null, options: [], variants: [{ id: "6", choices: {}, price, inStock: true }] };
 const calls: { url: string; token: unknown }[] = [];
 let refused = false;
+let empty = false;
+const groups = [{ id: "31", name: "Sofa", parentId: null }, { id: "32", name: "Bàn ghế", parentId: null }];
 const adapter: AxiosAdapter = async (config) => {
   const url = `${config.baseURL}${config.url}`;
   calls.push({ url, token: config.headers.get("Authorization") });
   const reply = (data: unknown, status = 200) => ({ config, data, status, statusText: "", headers: {} });
   if (refused) throw new AxiosError("Refused", "ERR_BAD_REQUEST", config, undefined, reply({ error: { code: "UNAUTHENTICATED" } }, 401));
   if (url === "/api/v1/stores/42/storefront") return reply({ data: draftOf() });
-  if (url === "/api/v1/stores/42/storefront/revisions/7/preview") return reply({ data: { revisionId: "7", name: "Nếp", slug: "nep", page: pageWith([{ type: "hero", style: "plain", title: "Bản cũ" }]) } });
+  if (url === "/api/v1/stores/42/storefront/revisions/7/preview") return reply({ data: { revisionId: "7", name: "Nếp", slug: "nep", industryCode: "furniture", page: pageWith([{ type: "hero", style: "plain", title: "Bản cũ" }]) } });
   if (url.endsWith("/products/5")) return reply({ data: chairPage });
+  if (empty && url.endsWith("/category/read")) return reply({ EC: 0, DT: groups, pagination: { page: 1, limit: 100, totalItems: 2, totalPages: 1 } });
+  if (empty && url.endsWith("/products")) return reply({ data: { page: 1, limit: 1, totalItems: 0, items: [] } });
   if (url.endsWith("/products")) return reply({ data: { page: 1, limit: 12, totalItems: 1, items: [chair] } });
   if (url.endsWith("/catalog/filters")) return reply({ data: { categories: [{ id: "1", count: 1 }], minPrice: price, maxPrice: price, filters: [] } });
   return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
@@ -38,7 +42,7 @@ const heading = (name: string) => screen.findByRole("heading", { level: 1, name 
 describe("the preview of a shop", () => {
   beforeEach(() => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-    calls.length = 0; refused = false; sessionStorage.setItem("token", "mine");
+    calls.length = 0; refused = false; empty = false; sessionStorage.setItem("token", "mine");
     for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = adapter;
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
@@ -63,6 +67,28 @@ describe("the preview of a shop", () => {
     visit(path);
     await heading("Góc của bạn");
     expect(window.location.pathname).toBe("/stores/42/preview");
+  });
+
+  it("shows labelled examples on every page of a shop without goods, and writes nothing", async () => {
+    empty = true;
+    visit();
+    await heading("Góc của bạn");
+    expect(screen.getByText(/Hàng minh họa, không phải hàng của bạn/)).toBeVisible();
+    fireEvent.click(await screen.findByRole("link", { name: /Sofa hai chỗ/ }));
+    await heading("Sofa hai chỗ");
+    expect(screen.getByText("160 × 82 × 75 cm (rộng × sâu × cao)")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Kem" }));
+    expect(await screen.findByText(/Tối đa 5 sản phẩm/)).toBeVisible();
+    expect(screen.getByText("Đây là trang xem thử nên chưa thể đặt hàng.")).toBeVisible();
+    // One question told that the shop is empty. After that nothing asks the server about goods.
+    expect(calls.filter(({ url }) => /products|catalog|recommend|availability/.test(url)).map(({ url }) => url)).toEqual(["/api/v1/stores/42/products"]);
+  });
+
+  it("filters the examples as it filters real goods", async () => {
+    empty = true;
+    visit("/products?widthCm=100");
+    expect(await screen.findByRole("link", { name: /Bàn trà tròn/ })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Sofa/ })).toBeNull();
   });
 
   it("shows one saved page", async () => {

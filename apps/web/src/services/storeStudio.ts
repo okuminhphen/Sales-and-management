@@ -21,6 +21,20 @@ export type StoreInput = { name: string; slug: string; industryCode: string };
 export type IntakeAnswer =
   | { outcome: "suggestion"; industryCode: string; name: string | null; reason: string }
   | { outcome: "question"; question: string; choices: { label: string; industryCode: string }[] };
+export type PagePart = "palette" | "fontPair" | "home" | "listing" | "detail";
+export type DesignCandidate = {
+  candidateId: string; runId: string; parentId: string | null; title: string; recommended: boolean; reason: string;
+  tradeoff: string | null; changed: PagePart[]; config: StorefrontPage;
+};
+export type DesignRun = {
+  runId: string; kind: "options" | "refine"; status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  errorCode: string | null; question: string | null;
+};
+export type DesignSession = {
+  sessionId: string; status: "open" | "applied" | "discarded"; baseVersion: string; expiresAt: string; runsLeft: number;
+  run: DesignRun | null; candidates: DesignCandidate[];
+};
+export type DesignRequest = { kind: "options"; description: string } | { kind: "refine"; candidateId: string; instruction: string; locked: PagePart[] };
 type Store = StoreInput & { storeId: string; status: "active" | "suspended" };
 /** A shop the account owns or works in. `role` is STORE_OWNER or the code of a staff role. */
 export type MyStore = Store & { role: string };
@@ -99,11 +113,47 @@ export const storeStudio = {
   },
 };
 
+const sessions = (id: string, rest = "") => `/stores/${encodeURIComponent(id)}/design-sessions${rest}`;
+const one = (sessionId: string, rest = "") => `/${encodeURIComponent(sessionId)}${rest}`;
+/** Pages the assistant proposes for one shop. Only `apply` changes the draft, and nothing here changes what customers see. */
+export const designs = {
+  /** The session that was left open last, or null. */
+  async latest(id: string, signal: AbortSignal) {
+    return (await customerApi.get<Result<DesignSession | null>>(sessions(id), { signal })).data.data;
+  },
+  async read(id: string, sessionId: string, signal: AbortSignal) {
+    return (await customerApi.get<Result<DesignSession>>(sessions(id, one(sessionId)), { signal })).data.data;
+  },
+  async open(id: string, body: { expectedVersion: string; description: string }, key: string, signal: AbortSignal) {
+    return (await customerApi.post<Result<{ sessionId: string }>>(sessions(id), body, command(key, signal))).data.data.sessionId;
+  },
+  async ask(id: string, sessionId: string, body: DesignRequest, key: string, signal: AbortSignal) {
+    return (await customerApi.post<Result<{ sessionId: string }>>(sessions(id, one(sessionId, "/runs")), body, command(key, signal))).data.data.sessionId;
+  },
+  async cancel(id: string, sessionId: string, runId: string, signal: AbortSignal) {
+    return (await customerApi.post<Result<DesignSession>>(sessions(id, one(sessionId, `/runs/${encodeURIComponent(runId)}/cancel`)), {}, { signal })).data.data;
+  },
+  async discard(id: string, sessionId: string, signal: AbortSignal) {
+    await customerApi.post(sessions(id, one(sessionId, "/discard")), {}, { signal });
+  },
+  async apply(id: string, sessionId: string, body: { expectedVersion: string; candidateId: string }, key: string, signal: AbortSignal) {
+    ofShop(id, await customerApi.post<Result<Changed>>(sessions(id, one(sessionId, "/apply")), body, command(key, signal)));
+  },
+};
+
 const messages: Record<string, string> = {
   SLUG_TAKEN: "Địa chỉ này đã được sử dụng. Hãy chọn địa chỉ khác.",
   SOLUTION_UNAVAILABLE: "Giải pháp này tạm ngừng nhận cửa hàng mới. Hãy chọn giải pháp khác.",
   UNSUPPORTED_INDUSTRY: "HappyShop chưa hỗ trợ mặt hàng này. Hãy sửa mô tả hoặc chọn một trong bốn giải pháp.",
   RATE_LIMITED: "Bạn đã hết lượt hỏi trợ lý trong giờ này.",
+  QUOTA_EXCEEDED: "Cửa hàng đã dùng hết lượt hỏi trợ lý trong 24 giờ qua.",
+  RUN_IN_PROGRESS: "Trợ lý đang làm một yêu cầu khác của cửa hàng này. Hãy chờ xong rồi gửi lại.",
+  SESSION_CLOSED: "Bộ phương án này đã được dùng hoặc đã bỏ. Hãy xin bộ mới.",
+  SESSION_NOT_FOUND: "Bộ phương án này đã hết hạn. Hãy xin bộ mới.",
+  CANDIDATE_NOT_FOUND: "Không tìm thấy phương án này. Hãy chọn phương án khác.",
+  ASSISTANT_UNAVAILABLE: "Trợ lý chưa trả lời được. Hãy thử lại sau hoặc dùng mẫu có sẵn.",
+  TIMEOUT: "Trợ lý làm quá lâu nên đã dừng. Hãy thử lại.",
+  INVALID_PROPOSAL: "Trợ lý chưa soạn được trang dùng được. Hãy mô tả cụ thể hơn rồi thử lại.",
   INVALID_INPUT: "Kiểm tra lại nội dung và thử lại.",
   STORE_NOT_FOUND: "Không tìm thấy cửa hàng trong tài khoản này.",
   STORE_SUSPENDED: "Cửa hàng đang tạm ngưng.",

@@ -7,7 +7,7 @@ import { useShop } from "../../providers/ShopProvider";
 import { addViewAPI, getLikeStatusAPI, setLikeAPI } from "../../services/behaviorService";
 import { formatV2Money } from "../../services/database-v2.contract";
 import { getProductAvailability, getRecommendProducts, type VariantAvailability } from "../../services/productService";
-import { shopProblem, shopProducts, type ShopProduct } from "../../services/shopProductService";
+import { shopProblem, shopProducts, standInAvailability, type ShopProduct } from "../../services/shopProductService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { addToCartAsync } from "../../store/slices/cartSlice";
 import { choiceText } from "../../utils/choices";
@@ -78,7 +78,7 @@ const ProductDetails = () => {
   const loadAvailability = useCallback(async () => {
     setStockStatus("loading");
     try {
-      const rows = await getProductAvailability(id);
+      const rows = await (standInAvailability(id) ?? getProductAvailability(id));
       if (active.current) { setAvailability(rows); setStockStatus("ready"); }
     } catch { if (active.current) { setAvailability(null); setStockStatus("error"); } }
   }, [id]);
@@ -106,6 +106,7 @@ const ProductDetails = () => {
   useEffect(() => { void loadProduct(); void loadAvailability(); }, [loadProduct, loadAvailability]);
   useEffect(() => { if (currentUser) void addViewAPI(id).catch(() => undefined); void loadLike(); }, [loadLike]);
   useEffect(() => {
+    if (shop.samples) return;
     void getRecommendProducts(id).then(({ data }) => {
       if (active.current && Array.isArray(data?.DT)) setRecommendations(data.DT.slice(0, 4).map((item) => ({ id: item.product_id, name: item.name, price: item.price, images: item.images })));
     }).catch(() => undefined);

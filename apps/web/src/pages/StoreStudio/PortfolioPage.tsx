@@ -6,11 +6,11 @@ import { ADMIN_ROLE_LABELS, isAdminRole } from "../../config/adminRoles";
 import { backOffice } from "../../config/shop";
 import { storeStudio, studioError, type Industry, type MyStore } from "../../services/storeStudio";
 import { CreateStore } from "./CreateStore";
-import type { Preferences } from "./designGuide";
+import type { Start } from "./DraftEditor";
 
 const roleLabel = (role: string) => isAdminRole(role) ? ADMIN_ROLE_LABELS[role] : "Nhân viên";
 
-type PortfolioProps = { accountId?: string; onSuggest?: (id: string, choice: Preferences) => void };
+type PortfolioProps = { accountId?: string; onSuggest?: (id: string, choice: Start) => void };
 
 /** The one place to choose, open and create a shop. */
 export function PortfolioPage({ accountId, onSuggest }: PortfolioProps) {

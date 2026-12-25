@@ -23,12 +23,12 @@ export const getShop = async (signal: AbortSignal): Promise<VisitedShop | null> 
 };
 
 /** Reads the draft of a shop, or one of its saved pages, for its owner. The base URL already names the shop. */
-export const getPreviewShop = async (revision: string | null, signal: AbortSignal): Promise<{ name: string; page: StorefrontPage }> => {
-  const { data } = await customerApi.get<{ data?: { name?: unknown; config?: unknown; page?: unknown } }>(
+export const getPreviewShop = async (revision: string | null, signal: AbortSignal): Promise<{ name: string; industryCode: string; page: StorefrontPage }> => {
+  const { data } = await customerApi.get<{ data?: { name?: unknown; industryCode?: unknown; config?: unknown; page?: unknown } }>(
     revision === null ? "/storefront" : `/storefront/revisions/${encodeURIComponent(revision)}/preview`, { signal });
-  const { name, config, page = config } = data.data ?? {};
-  if (typeof name !== "string" || !name.trim() || !isStorefrontPage(page)) throw new TypeError("Invalid preview");
-  return { name: name.trim(), page };
+  const { name, industryCode, config, page = config } = data.data ?? {};
+  if (typeof name !== "string" || !name.trim() || typeof industryCode !== "string" || !isStorefrontPage(page)) throw new TypeError("Invalid preview");
+  return { name: name.trim(), industryCode, page };
 };
 
 export interface ManagedShopProfile extends ShopProfile { slug: string; open: boolean }

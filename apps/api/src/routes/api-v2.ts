@@ -51,7 +51,7 @@ export const createApiV2Router = (dependencies: {
         router.use(createStudioRouter(auth, studio));
         const designer = env.STORE_ASSISTANT_ENABLED ? new HttpStoreDesigner({ url: env.AI_SERVICE_URL, token: env.AI_INTERNAL_TOKEN }) : null;
         // Every question to the model costs money, so without Redis nobody may ask.
-        router.use(createStoreAssistantRouter(auth, new DesignRepository(persistence), designer,
+        router.use(createStoreAssistantRouter(auth, new DesignRepository(persistence, studio), designer,
             rateLimit({ keyPrefix: "rate-limit:store-intake", maxRequests: 5, windowSeconds: 3_600, failClosed: true, keyGenerator: actorOf })));
     }
     router.use(createPlatformRouter(auth, studio));

@@ -8,7 +8,8 @@ import type { StorefrontConfig } from "../../stores/application/storefront-confi
 import { plainPage, readPage } from "../../stores/application/storefront-page.js";
 import { contractVersion, type PagePart } from "../application/assistant.contract.js";
 import type { ClaimedRun, DesignRuns, RunOutcome } from "../application/store-assistant.worker.js";
-import type { OpenSession, StartRun } from "../interfaces/http/store-assistant.routes.js";
+import type { StudioRepository } from "../../stores/persistence/studio.repository.js";
+import type { Application, OpenSession, StartRun } from "../interfaces/http/store-assistant.routes.js";
 
 const runsPerDay = 10;
 type Shop = { name: string; status: string; version: string; draftRevisionId: string };
@@ -28,7 +29,7 @@ const working = "statement_timestamp() + interval '45 seconds'";
 
 /** The sessions of the store assistant. The runs in it are the queue of its workers. */
 export class DesignRepository implements DesignRuns {
-    constructor(private readonly persistence: V2Persistence) {}
+    constructor(private readonly persistence: V2Persistence, private readonly studio: StudioRepository) {}
 
     private select<T extends object>(sql: string, replacements: unknown[], transaction?: Transaction): Promise<T[]> {
         return this.persistence.sequelize.query<T>(sql, { type: QueryTypes.SELECT, replacements, transaction });
@@ -174,6 +175,33 @@ export class DesignRepository implements DesignRuns {
             await this.run(`UPDATE design_candidates SET title = '', reason = '', tradeoff = NULL, config = '{}', changed = '[]'
                 WHERE store_id = ? AND session_id = ?`, [storeId, sessionId], tx);
             return { sessionId, status: "discarded" as const };
+        });
+    }
+
+    /** The session the owner left open last, so closing the tab loses nothing. */
+    async latest(actor: string, storeId: string) {
+        await this.shop(actor, storeId);
+        const [session] = await this.select<{ id: string }>(`SELECT id FROM design_sessions WHERE store_id = ? AND owner_account_id = ? AND status = 'open'
+            AND expires_at > statement_timestamp() ORDER BY id DESC LIMIT 1`, [storeId, actor]);
+        return session ? this.read(actor, storeId, session.id) : null;
+    }
+
+    /** Only this turns a proposal into the draft of the shop. Nothing here can publish it. */
+    apply(actor: string, storeId: string, sessionId: string, key: string, input: Application) {
+        return this.studio.adopt(actor, storeId, key, { sessionId, ...input }, {
+            find: async (tx) => {
+                const session = await this.session(actor, storeId, sessionId, tx);
+                if (session.status !== "open") throw new RequestProblem(409, "SESSION_CLOSED");
+                if (session.baseVersion !== input.expectedVersion) throw new RequestProblem(409, "STALE_DRAFT");
+                const [candidate] = await this.select<{ config: unknown }>("SELECT config FROM design_candidates WHERE store_id = ? AND session_id = ? AND id = ?",
+                    [storeId, sessionId, input.candidateId], tx);
+                if (!candidate) throw new RequestProblem(404, "CANDIDATE_NOT_FOUND");
+                return candidate.config;
+            },
+            close: async (revisionId, tx) => {
+                await this.stop(storeId, sessionId, tx);
+                await this.run("UPDATE design_sessions SET status = 'applied', applied_revision_id = ? WHERE store_id = ? AND id = ?", [revisionId, storeId, sessionId], tx);
+            },
         });
     }
 
