@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryTypes, Sequelize } from "sequelize";
 import { env } from "../../src/config/env.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
@@ -168,7 +168,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 voucher claim on PostgreSQL", 
         });
         expect(await claim(orderId, code)).toEqual({ kind: "voucher_not_eligible" });
         const eligibleOrder = await createOrder();
+        const statements = vi.spyOn(sequelize, "query");
         expect((await claim(eligibleOrder, code)).kind).toBe("claimed");
+        // The key of this table starts with the shop, so a lookup without it would read every assignment of every shop.
+        const lookups = statements.mock.calls.map(([sql]) => String(sql)).filter((sql) => sql.includes("FROM voucher_branches"));
+        statements.mockRestore();
+        expect(lookups).toEqual([expect.stringContaining("store_id = ?")]);
         const posOrder = await createOrder({ channel: "in_store" });
         expect(await claim(posOrder, code)).toEqual({ kind: "voucher_not_eligible" });
     });

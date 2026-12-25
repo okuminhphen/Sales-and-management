@@ -48,7 +48,13 @@ export type V2Persistence = {
 
 /** Owning shop of a business row. Neither the model nor the database guesses it, so every writer names it. */
 export const shopScope = () => ({
-    storeId: { type: DataTypes.BIGINT, allowNull: false, field: "store_id" },
+    storeId: { type: DataTypes.BIGINT, primaryKey: true, allowNull: false, field: "store_id" },
+});
+
+/** Key of a business row, so saving a loaded row also names its shop. Sequelize joins on the first key column: keep `id` there. */
+export const shopKey = () => ({
+    id: { type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false },
+    ...shopScope(),
 });
 
 const tableNamePattern = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;

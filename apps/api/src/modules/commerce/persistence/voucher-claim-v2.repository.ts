@@ -83,8 +83,8 @@ export class SequelizeVoucherClaimV2Repository {
         }
         if (voucher.branchScope === "selected") {
             const assignments = await sql.query<{ branchId: unknown }>(
-                "SELECT branch_id AS \"branchId\" FROM voucher_branches WHERE voucher_id = ? AND branch_id = ?",
-                { replacements: [voucherId, order.branchId], transaction: this.transaction, type: QueryTypes.SELECT },
+                "SELECT branch_id AS \"branchId\" FROM voucher_branches WHERE store_id = ? AND voucher_id = ? AND branch_id = ?",
+                { replacements: [scope.storeId, voucherId, order.branchId], transaction: this.transaction, type: QueryTypes.SELECT },
             );
             if (assignments.length === 0) return { kind: "voucher_not_eligible" };
         } else if (voucher.branchScope !== "all") return { kind: "voucher_not_eligible" };

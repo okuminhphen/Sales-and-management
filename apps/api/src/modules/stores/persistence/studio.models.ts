@@ -3,6 +3,7 @@ import { v2ModelOptions, type V2PersistenceModule } from "../../../database/v2/p
 
 const id = () => ({ type: DataTypes.BIGINT, allowNull: false, autoIncrement: true, primaryKey: true });
 const big = (allowNull = false) => ({ type: DataTypes.BIGINT, allowNull });
+const shopId = () => ({ ...big(), primaryKey: true });
 const text = (length: number, allowNull = false) => ({ type: DataTypes.STRING(length), allowNull });
 const timestamp = () => ({ type: DataTypes.DATE(3), allowNull: false });
 const integer = () => ({ type: DataTypes.INTEGER, allowNull: false });
@@ -27,16 +28,16 @@ export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule =>
             created_at: timestamp(), updated_at: timestamp(),
         }, v2ModelOptions("stores")),
         sequelize.define("StorefrontRevision", {
-            id: id(), store_id: big(), industry_profile_id: big(), template_version_id: big(),
+            id: id(), store_id: shopId(), industry_profile_id: big(), template_version_id: big(),
             parent_revision_id: big(true), source: text(16), config: json(), created_by_account_id: big(),
             created_at: timestamp(),
         }, v2ModelOptions("storefront_revisions")),
         sequelize.define("Storefront", {
-            store_id: { ...big(), primaryKey: true }, draft_revision_id: big(), live_revision_id: big(true),
+            store_id: shopId(), draft_revision_id: big(), live_revision_id: big(true),
             version: big(), updated_at: timestamp(),
         }, v2ModelOptions("storefronts")),
         sequelize.define("StoreCommand", {
-            id: id(), store_id: big(), actor_account_id: big(), action: text(60), command_key: text(120),
+            id: id(), store_id: shopId(), actor_account_id: big(), action: text(60), command_key: text(120),
             request_hash: digest(), revision_id: big(true), version_after: big(true), result_ref: text(100, true),
             reason_code: text(60, true), created_at: timestamp(),
         }, v2ModelOptions("store_commands")),

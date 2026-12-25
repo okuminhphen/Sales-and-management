@@ -5,6 +5,7 @@ import {
     type Sequelize,
 } from "sequelize";
 import {
+    shopKey,
     shopScope,
     v2ModelOptions,
     type V2PersistenceModule,
@@ -68,7 +69,6 @@ export type OutboxEventAttributes = Timestamps & { storeId: BigIntId;
 };
 
 type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
-const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const timestamps = {
     createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     updatedAt: { type: DataTypes.DATE, allowNull: false, field: "updated_at" },
@@ -80,8 +80,7 @@ const assistantRunStatus = () => DataTypes.ENUM("queued", "generating", "complet
 
 export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2PersistenceModule => {
     const Conversation = sequelize.define<Model<ConversationAttributes, New<ConversationAttributes>>>("Conversation", {
-        ...shopScope(),
-        id: bigintId(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
+        ...shopKey(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
         branchId: { type: DataTypes.BIGINT, allowNull: true, field: "branch_id" },
         assignedAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "assigned_account_id" },
         subject: { type: DataTypes.STRING(255), allowNull: true }, status: { type: conversationStatus(), allowNull: false },
@@ -95,8 +94,7 @@ export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2
         closedAt: { type: DataTypes.DATE, allowNull: true, field: "closed_at" }, ...timestamps,
     }, v2ModelOptions("conversations"));
     const Message = sequelize.define<Model<MessageAttributes, New<MessageAttributes>>>("Message", {
-        ...shopScope(),
-        id: bigintId(), conversationId: { type: DataTypes.BIGINT, allowNull: false, field: "conversation_id" },
+        ...shopKey(), conversationId: { type: DataTypes.BIGINT, allowNull: false, field: "conversation_id" },
         seq: { type: DataTypes.BIGINT, allowNull: false }, senderAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "sender_account_id" },
         senderType: { type: messageSenderType(), allowNull: false, field: "sender_type" },
         messageType: { type: DataTypes.ENUM("text", "system_notice"), allowNull: false, field: "message_type" },
@@ -107,8 +105,7 @@ export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("messages"));
     const ConversationEvent = sequelize.define<Model<ConversationEventAttributes, New<ConversationEventAttributes>>>("ConversationEvent", {
-        ...shopScope(),
-        id: bigintId(), conversationId: { type: DataTypes.BIGINT, allowNull: false, field: "conversation_id" },
+        ...shopKey(), conversationId: { type: DataTypes.BIGINT, allowNull: false, field: "conversation_id" },
         eventType: { type: DataTypes.ENUM("created", "handoff_requested", "claimed", "assigned", "routed", "mode_changed", "closed", "reopened", "assignee_released"), allowNull: false, field: "event_type" },
         actorAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "actor_account_id" },
         fromMode: { type: replyMode(), allowNull: true, field: "from_mode" }, toMode: { type: replyMode(), allowNull: false, field: "to_mode" },
@@ -125,15 +122,14 @@ export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("conversation_events"));
     const ConversationReadState = sequelize.define<Model<ConversationReadStateAttributes, Optional<ConversationReadStateAttributes, "storeId">>>("ConversationReadState", {
-        ...shopScope(),
         conversationId: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, field: "conversation_id" },
         accountId: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, field: "account_id" },
+        ...shopScope(),
         lastReadSeq: { type: DataTypes.BIGINT, allowNull: false, field: "last_read_seq" },
         readAt: { type: DataTypes.DATE, allowNull: false, field: "read_at" },
     }, v2ModelOptions("conversation_read_states"));
     const AssistantRun = sequelize.define<Model<AssistantRunAttributes, New<AssistantRunAttributes>>>("AssistantRun", {
-        ...shopScope(),
-        id: bigintId(), conversationId: { type: DataTypes.BIGINT, allowNull: false, field: "conversation_id" },
+        ...shopKey(), conversationId: { type: DataTypes.BIGINT, allowNull: false, field: "conversation_id" },
         triggerMessageId: { type: DataTypes.BIGINT, allowNull: false, field: "trigger_message_id" },
         expectedVersion: { type: DataTypes.BIGINT, allowNull: false, field: "expected_version" },
         contextLastSeq: { type: DataTypes.BIGINT, allowNull: false, field: "context_last_seq" },
@@ -149,8 +145,7 @@ export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2
         completedAt: { type: DataTypes.DATE, allowNull: true, field: "completed_at" },
     }, v2ModelOptions("assistant_runs"));
     const Notification = sequelize.define<Model<NotificationAttributes, New<NotificationAttributes>>>("Notification", {
-        ...shopScope(),
-        id: bigintId(), recipientAccountId: { type: DataTypes.BIGINT, allowNull: false, field: "recipient_account_id" },
+        ...shopKey(), recipientAccountId: { type: DataTypes.BIGINT, allowNull: false, field: "recipient_account_id" },
         type: { type: DataTypes.ENUM("order_new", "order_updated", "low_stock", "stock_request", "transfer_receipt", "system"), allowNull: false },
         title: { type: DataTypes.STRING(255), allowNull: false }, content: { type: DataTypes.STRING(1000), allowNull: false },
         data: { type: DataTypes.JSON, allowNull: true }, readAt: { type: DataTypes.DATE, allowNull: true, field: "read_at" },
@@ -185,8 +180,7 @@ export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2
 
 export const createPersonalizationPersistenceModule = (sequelize: Sequelize): V2PersistenceModule => {
     const BehaviorEvent = sequelize.define<Model<BehaviorEventAttributes, New<BehaviorEventAttributes>>>("BehaviorEvent", {
-        ...shopScope(),
-        id: bigintId(), customerId: { type: DataTypes.BIGINT, allowNull: true, field: "customer_id" },
+        ...shopKey(), customerId: { type: DataTypes.BIGINT, allowNull: true, field: "customer_id" },
         anonymousSessionId: { type: DataTypes.STRING(100), allowNull: true, field: "anonymous_session_id" },
         productId: { type: DataTypes.BIGINT, allowNull: false, field: "product_id" },
         eventType: { type: DataTypes.ENUM("product_view", "product_like", "product_unlike", "add_to_cart", "purchase"), allowNull: false, field: "event_type" },
@@ -195,8 +189,7 @@ export const createPersonalizationPersistenceModule = (sequelize: Sequelize): V2
         createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     }, v2ModelOptions("behavior_events"));
     const CustomerProductStat = sequelize.define<Model<CustomerProductStatAttributes, New<CustomerProductStatAttributes>>>("CustomerProductStat", {
-        ...shopScope(),
-        id: bigintId(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
+        ...shopKey(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
         productId: { type: DataTypes.BIGINT, allowNull: false, field: "product_id" },
         viewCount: { type: DataTypes.INTEGER, allowNull: false, field: "view_count" },
         isLiked: { type: DataTypes.BOOLEAN, allowNull: false, field: "is_liked" },
@@ -211,8 +204,7 @@ export const createPersonalizationPersistenceModule = (sequelize: Sequelize): V2
 
 export const createOutboxPersistenceModule = (sequelize: Sequelize): V2PersistenceModule => {
     const OutboxEvent = sequelize.define<Model<OutboxEventAttributes, New<OutboxEventAttributes>>>("OutboxEvent", {
-        ...shopScope(),
-        id: bigintId(), eventId: { type: DataTypes.CHAR(36), allowNull: false, field: "event_id" },
+        ...shopKey(), eventId: { type: DataTypes.CHAR(36), allowNull: false, field: "event_id" },
         eventType: { type: DataTypes.STRING(100), allowNull: false, field: "event_type" },
         aggregateType: { type: DataTypes.STRING(100), allowNull: false, field: "aggregate_type" },
         aggregateId: { type: DataTypes.STRING(100), allowNull: false, field: "aggregate_id" },

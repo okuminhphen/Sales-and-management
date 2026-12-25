@@ -4,9 +4,9 @@ Ngày cập nhật: 2026-12-25.
 
 ## Trạng thái hiện tại
 
-Database V2 revision 8 là schema và persistence runtime duy nhất, gồm đúng **55 bảng
+Database V2 revision 9 là schema và persistence runtime duy nhất, gồm đúng **55 bảng
 nghiệp vụ**, **161 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
-lý. Mười một migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
+lý. Mười hai migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
 và 32 model legacy đã bị xóa khỏi source runtime sau cutover.
 
 Tên database development mặc định là `sale_and_managements_db`. Integration test chỉ được
@@ -15,18 +15,20 @@ từ chối chạy test destructive vào database chính.
 
 Source of truth:
 
-- [DBML revision 8](database-v2/target-schema.dbml)
+- [DBML revision 9](database-v2/target-schema.dbml)
 - [Schema manifest](database-v2/schema-manifest.json)
 - [Migration manifest](database-v2/migration-manifest.json)
 - [Hướng dẫn Database V2](database-v2/README.md)
 - [ADR cutover](adr/0002-database-v2-fresh-cutover.md)
 - [ADR tách shop](adr/0003-multi-store-platform.md)
+- [ADR khóa chính theo shop](adr/0005-shop-primary-keys.md)
 
 ## Quy ước dữ liệu
 
 - Timestamp là `TIMESTAMPTZ` theo UTC, tên bảng/cột `snake_case`. So khớp chữ phân biệt hoa/thường, nên email và slug
   lưu chữ thường, mã voucher, chi nhánh và nhân viên lưu chữ hoa ([ADR-0004](adr/0004-postgresql.md)).
-- Mỗi bảng nghiệp vụ có `store_id`. FK giữa hai bảng cùng shop là `(store_id, x_id) → (store_id, id)`.
+- Mỗi bảng nghiệp vụ có `store_id`. Khóa chính là `(store_id, id)`, FK giữa hai bảng cùng shop là `(store_id, x_id) → (store_id, id)`.
+  Riêng `account_roles` giữ khóa `id` ([ADR-0005](adr/0005-shop-primary-keys.md)). Model của bảng thuộc shop dùng `shopKey()`.
   Mã nghiệp vụ như SKU, slug, mã đơn chỉ duy nhất trong một shop. Code mới phải truyền và lọc theo
   `store_id`. Cột này không có mặc định, nên lệnh ghi thiếu shop bị từ chối.
 - Primary/foreign key dùng `BIGINT`; HTTP không ép ID lớn thành JavaScript `number`.

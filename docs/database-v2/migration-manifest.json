@@ -1,5 +1,5 @@
 {
-  "schemaRevision": 8,
+  "schemaRevision": 9,
   "hashAlgorithm": "sha256-lf",
   "migrations": {
     "0001-identity-access": "40772abbf4156b1656f7ac6182f44ebc850c6d98ea96d6cd28a3b904a779dc61",
@@ -12,6 +12,7 @@
     "0008-store-scope": "76f43aa2f94a168d0941659289120e2e78b4944d7792589ba6416a3a4f799394",
     "0009-store-scope-required": "3d82fb1298aa42a6bfd9d2d23dab6e246b8e45a33c5fc5b4c74a912aaedf5d53",
     "0010-category-profile": "790449ec33f82425d1d77d3a3dd9081ec8a7123c431fb4ac3b700d2765ac7349",
-    "0011-shop-list-indexes": "d33f43186b92ef489e2ccf13b7385934f548302ffb66493809f7211294217d50"
+    "0011-shop-list-indexes": "d33f43186b92ef489e2ccf13b7385934f548302ffb66493809f7211294217d50",
+    "0012-shop-primary-keys": "cb2eade3b73c014aed254f86327ce0ac85623672f35e30c8680ed27ed07f7298"
   }
 }

@@ -5,7 +5,7 @@ import {
     type Sequelize,
 } from "sequelize";
 import {
-    shopScope,
+    shopKey,
     v2ModelOptions,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
@@ -91,16 +91,14 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
         assignedAt: { type: DataTypes.DATE, allowNull: false, field: "assigned_at" },
     }, v2ModelOptions("account_roles"));
     const Customer = sequelize.define<Model<CustomerAttributes, New<CustomerAttributes>>>("Customer", {
-        ...shopScope(),
-        id: bigintId(), accountId: { type: DataTypes.BIGINT, allowNull: true, field: "account_id" },
+        ...shopKey(), accountId: { type: DataTypes.BIGINT, allowNull: true, field: "account_id" },
         fullName: { type: DataTypes.STRING(255), allowNull: true, field: "full_name" },
         phone: { type: DataTypes.STRING(30), allowNull: true },
         status: { type: DataTypes.ENUM("active", "inactive", "anonymized"), allowNull: false },
         loyaltyPoints: { type: DataTypes.INTEGER, allowNull: false, field: "loyalty_points" }, ...timestamps,
     }, v2ModelOptions("customers"));
     const CustomerAddress = sequelize.define<Model<CustomerAddressAttributes, New<CustomerAddressAttributes>>>("CustomerAddress", {
-        ...shopScope(),
-        id: bigintId(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
+        ...shopKey(), customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
         recipientName: { type: DataTypes.STRING(255), allowNull: false, field: "recipient_name" },
         recipientPhone: { type: DataTypes.STRING(30), allowNull: false, field: "recipient_phone" },
         addressLine: { type: DataTypes.STRING(500), allowNull: false, field: "address_line" },
@@ -110,16 +108,14 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
         isDefault: { type: DataTypes.BOOLEAN, allowNull: false, field: "is_default" }, ...timestamps,
     }, v2ModelOptions("customer_addresses"));
     const Branch = sequelize.define<Model<BranchAttributes, New<BranchAttributes>>>("Branch", {
-        ...shopScope(),
-        id: bigintId(), code: { type: DataTypes.STRING(50), allowNull: false },
+        ...shopKey(), code: { type: DataTypes.STRING(50), allowNull: false },
         name: { type: DataTypes.STRING(255), allowNull: false }, address: { type: DataTypes.STRING(500), allowNull: false },
         phone: { type: DataTypes.STRING(30), allowNull: true }, email: { type: DataTypes.STRING(255), allowNull: true },
         type: { type: DataTypes.ENUM("central", "branch"), allowNull: false },
         managerEmployeeId: { type: DataTypes.BIGINT, allowNull: true, field: "manager_employee_id" }, ...timestamps,
     }, v2ModelOptions("branches"));
     const Employee = sequelize.define<Model<EmployeeAttributes, New<EmployeeAttributes>>>("Employee", {
-        ...shopScope(),
-        id: bigintId(), accountId: { type: DataTypes.BIGINT, allowNull: true, field: "account_id" },
+        ...shopKey(), accountId: { type: DataTypes.BIGINT, allowNull: true, field: "account_id" },
         branchId: { type: DataTypes.BIGINT, allowNull: false, field: "branch_id" }, code: { type: DataTypes.STRING(50), allowNull: false },
         fullName: { type: DataTypes.STRING(255), allowNull: false, field: "full_name" },
         position: { type: DataTypes.STRING(150), allowNull: true }, phone: { type: DataTypes.STRING(30), allowNull: true },

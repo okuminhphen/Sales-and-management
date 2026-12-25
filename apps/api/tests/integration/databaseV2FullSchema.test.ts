@@ -54,6 +54,7 @@ const migrationNames = [
     "0009-store-scope-required",
     "0010-category-profile",
     "0011-shop-list-indexes",
+    "0012-shop-primary-keys",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -108,6 +109,23 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", ()
         );
         expect(actual).toHaveLength(expectedRelations.length);
         for (const expected of expectedRelations) expect(actual).toContainEqual(expected);
+    });
+
+    it("has the primary key of the design on every table", async () => {
+        const designed = [...designSource.matchAll(/^Table (\w+) \{([\s\S]*?)^\}/gm)].map(([, tableName, body]) => {
+            const key = /^ {4}(\([^)]*\)|\w+) \[pk\]/m.exec(body) ?? /^ {2}(\w+) \w+(?:\([^)]*\))? \[pk\b/m.exec(body);
+            return `${tableName} (${columnList(key?.[1] ?? "none")})`;
+        });
+        expect(designed).toHaveLength(manifest.tableCount);
+        const actual = await sequelize.query<{ key: string }>(
+            `SELECT c.conrelid::regclass || ' (' || (SELECT string_agg(a.attname, ',' ORDER BY k.position)
+                 FROM unnest(c.conkey) WITH ORDINALITY k(attnum, position)
+                 JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum) || ')' AS key
+             FROM pg_constraint c
+             WHERE c.contype = 'p' AND c.connamespace = current_schema()::regnamespace AND c.conrelid <> 'database_v2_migrations'::regclass`,
+            { type: QueryTypes.SELECT },
+        );
+        expect(actual.map((row) => row.key).sort()).toEqual(designed.sort());
     });
 
     it("has every index the design names, on the designed columns in the designed order", async () => {

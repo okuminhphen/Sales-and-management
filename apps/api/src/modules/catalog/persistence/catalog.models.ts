@@ -5,7 +5,7 @@ import {
     type Sequelize,
 } from "sequelize";
 import {
-    shopScope,
+    shopKey,
     v2ModelOptions,
     type V2PersistenceModule,
 } from "../../../database/v2/persistence.js";
@@ -47,8 +47,7 @@ const productStatus = () => DataTypes.ENUM("draft", "active", "inactive");
 
 export const createCatalogPersistenceModule = (sequelize: Sequelize): V2PersistenceModule => {
     const Category = sequelize.define<Model<CategoryAttributes, New<CategoryAttributes>>>("Category", {
-        ...shopScope(),
-        id: bigintId(),
+        ...shopKey(),
         parentId: { type: DataTypes.BIGINT, allowNull: true, field: "parent_id" },
         catalogProfileId: { type: DataTypes.BIGINT, allowNull: false, field: "catalog_profile_id" },
         code: { type: DataTypes.STRING(50), allowNull: false },
@@ -58,8 +57,7 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         ...timestamps,
     }, v2ModelOptions("categories"));
     const Product = sequelize.define<Model<ProductAttributes, New<ProductAttributes>>>("Product", {
-        ...shopScope(),
-        id: bigintId(),
+        ...shopKey(),
         categoryId: { type: DataTypes.BIGINT, allowNull: false, field: "category_id" },
         name: { type: DataTypes.STRING(255), allowNull: false },
         slug: { type: DataTypes.STRING(255), allowNull: false },
@@ -73,8 +71,7 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         id: bigintId(), name: { type: DataTypes.STRING(100), allowNull: false }, ...timestamps,
     }, v2ModelOptions("sizes"));
     const ProductVariant = sequelize.define<Model<ProductVariantAttributes, New<ProductVariantAttributes>>>("ProductVariant", {
-        ...shopScope(),
-        id: bigintId(),
+        ...shopKey(),
         productId: { type: DataTypes.BIGINT, allowNull: false, field: "product_id" },
         sizeId: { type: DataTypes.BIGINT, allowNull: false, field: "size_id" },
         sku: { type: DataTypes.STRING(100), allowNull: false },
@@ -82,8 +79,7 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         ...timestamps,
     }, v2ModelOptions("product_variants"));
     const Review = sequelize.define<Model<ReviewAttributes, New<ReviewAttributes>>>("Review", {
-        ...shopScope(),
-        id: bigintId(),
+        ...shopKey(),
         customerId: { type: DataTypes.BIGINT, allowNull: false, field: "customer_id" },
         productId: { type: DataTypes.BIGINT, allowNull: false, field: "product_id" },
         orderItemId: { type: DataTypes.BIGINT, allowNull: true, field: "order_item_id" },
@@ -92,8 +88,7 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         ...timestamps,
     }, v2ModelOptions("reviews"));
     const Banner = sequelize.define<Model<BannerAttributes, New<BannerAttributes>>>("Banner", {
-        ...shopScope(),
-        id: bigintId(), name: { type: DataTypes.STRING(255), allowNull: false },
+        ...shopKey(), name: { type: DataTypes.STRING(255), allowNull: false },
         image: { type: DataTypes.JSON, allowNull: true },
         targetUrl: { type: DataTypes.STRING(1000), allowNull: true, field: "target_url" },
         status: { type: productStatus(), allowNull: false },
