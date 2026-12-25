@@ -17,6 +17,7 @@ import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchOrdersThunk } from "../../store/slices/orderSlice";
 import type { OrderDto, OrderStatus } from "../../types/order";
 import { canCancel, nextStep, stepText, type StepAction } from "./orderSteps";
+import { OrderMoney } from "./OrderMoney";
 import { OrderStepDialog } from "./OrderStepDialog";
 import "./ManageOrdersOperations.scss";
 
@@ -47,7 +48,9 @@ const ManageOrders = () => {
   const { orders, status, error } = useAppSelector((state) => state.orders);
   const [filter, setFilter] = useState<OrderFilter>("ALL");
   const [search, setSearch] = useState("");
-  const [detailOrder, setDetailOrder] = useState<OrderDto | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  // The order as it is now, because giving money back moves it.
+  const detailOrder = orders.find(({ id }) => id === detailId) ?? null;
   const [step, setStep] = useState<{ order: OrderDto; action: StepAction } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -97,19 +100,22 @@ const ManageOrders = () => {
             <td>{fulfillmentLabel(order)}</td>
             <td><strong>{formatMoney(order.totalPrice)}</strong>{order.paymentMode && <small>{paymentModeText[order.paymentMode].label}</small>}</td>
             <td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge>
-              {order.status === "CONFIRMED" && <small>{fulfillmentStatusText[order.fulfillmentStatus]}</small>}
+              {order.fulfillmentStatus === "exception" ? <StatusBadge status="danger">{fulfillmentStatusText.exception}</StatusBadge>
+                : order.status === "CONFIRMED" && <small>{fulfillmentStatusText[order.fulfillmentStatus]}</small>}
               {order.status === "CONFIRMED" && order.pickupDueAt && <small>Giữ đến {formatDate(order.pickupDueAt)}</small>}</td>
             <td><div className="hs-manage-orders__actions">
               {next && <Button aria-label={`${stepText[next].button} ${order.code}`} onClick={() => openStep(order, next)} size="sm">{stepText[next].button}</Button>}
-              <Button aria-label={`Xem ${order.code}`} onClick={() => setDetailOrder(order)} size="sm" variant="secondary"><FaEye /></Button>
+              <Button aria-label={`Xem ${order.code}`} onClick={() => setDetailId(order.id)} size="sm" variant="secondary"><FaEye /></Button>
               {canCancel(order) && <Button aria-label={`Hủy ${order.code}`} onClick={() => openStep(order, "cancel")} size="sm" variant="danger"><FaTimes /></Button>}
             </div></td>
           </tr>;
         })}</tbody>
       </DataTableShell>
 
-      <AdminDialog onClose={() => setDetailOrder(null)} open={Boolean(detailOrder)} title={detailOrder ? `Chi tiết ${detailOrder.code}` : "Chi tiết đơn hàng"}>
-        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge></div>{detailOrder.paymentMode && <div><span>Cách trả tiền</span><strong>{paymentModeText[detailOrder.paymentMode].label}</strong></div>}{detailOrder.pickupDueAt && <div><span>Hạn đến lấy</span><strong>{formatDate(detailOrder.pickupDueAt)}</strong></div>}</div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.choices.length > 0 && `${choiceText(item.choices)} · `}{item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface></div>}
+      <AdminDialog onClose={() => setDetailId(null)} open={Boolean(detailOrder)} title={detailOrder ? `Chi tiết ${detailOrder.code}` : "Chi tiết đơn hàng"}>
+        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge>{detailOrder.fulfillmentStatus === "exception" && <StatusBadge status="danger">{fulfillmentStatusText.exception}</StatusBadge>}</div>{detailOrder.paymentMode && <div><span>Cách trả tiền</span><strong>{paymentModeText[detailOrder.paymentMode].label}</strong></div>}{detailOrder.pickupDueAt && <div><span>Hạn đến lấy</span><strong>{formatDate(detailOrder.pickupDueAt)}</strong></div>}</div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.choices.length > 0 && `${choiceText(item.choices)} · `}{item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface>
+          <OrderMoney canRefund={Boolean(adminInfo && isShopWideRole(adminInfo.role))} key={detailOrder.id} onChanged={refresh}
+            onReport={() => { setDetailId(null); openStep(detailOrder, "exception"); }} order={detailOrder} /></div>}
       </AdminDialog>
 
       {step && <OrderStepDialog action={step.action} key={`${step.order.id}:${step.action}`} onClose={() => setStep(null)} onStale={showStale} order={step.order} />}

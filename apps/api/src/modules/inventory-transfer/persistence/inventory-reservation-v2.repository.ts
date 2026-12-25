@@ -155,15 +155,17 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         const order = orders[0];
         if (!order) throw new Error("Reservation order disappeared.");
         if (order.status !== "cancelled" || order.fulfillmentStatus !== "cancelled") return { kind: "order_not_cancelled" };
-        const payments = await this.persistence.sequelize.query<{ status: string; provider: string; definitiveFailure: unknown }>(
+        const payments = await this.persistence.sequelize.query<{ status: string; provider: string; definitiveFailure: unknown; givenBack: boolean }>(
             `SELECT status, provider,
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.store_id = payments.store_id AND e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
-                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
+                        AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure",
+                    status = 'completed' AND amount = (SELECT SUM(r.amount) FROM refunds r WHERE r.store_id = payments.store_id
+                        AND r.payment_id = payments.id AND r.status = 'completed') AS "givenBack"
              FROM payments WHERE payments.store_id = ? AND order_id = ? ORDER BY id ASC FOR UPDATE`,
             { replacements: [scope.storeId, orderId], transaction, type: QueryTypes.SELECT },
         );
-        if (payments.some((payment) => !["failed", "cancelled"].includes(payment.status)
+        if (payments.some((payment) => payment.givenBack !== true && !["failed", "cancelled"].includes(payment.status)
             || hasUnresolvedVnPayFailure(payment))) {
             return { kind: "payment_unresolved" };
         }

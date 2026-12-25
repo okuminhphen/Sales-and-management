@@ -105,7 +105,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 **Mốc 5b** · Đối chiếu order, payment, hold và movement sau cả thành công lẫn lỗi.
 
-- [ ] **T31 ← 29,30** · API payment. Cấu hình VNPay riêng từng shop, kiểm IPN cũ, callback khác merchant, đối soát trễ và hoàn thủ công. Thử O4 với event lặp. Đã xong tài khoản riêng của từng shop: schema revision 15, [spec](../../specs/029-shop-vnpay/spec.md), test [hai shop hai tài khoản](../../apps/api/tests/integration/shopVnPay.test.ts). Còn hoàn tiền, đơn có sự cố và đối soát.
+- [x] **T31 ← 29,30** · API payment. Cấu hình VNPay riêng từng shop, kiểm IPN cũ, callback khác merchant, đối soát trễ và hoàn thủ công. Thử O4 với event lặp. Tài khoản riêng của từng shop: schema revision 15, [spec](../../specs/029-shop-vnpay/spec.md), test [hai shop hai tài khoản](../../apps/api/tests/integration/shopVnPay.test.ts). Hoàn tiền, đơn có sự cố và đối soát: schema revision 16, [spec](../../specs/030-refund-reconcile/spec.md), test [hoàn và đối soát](../../apps/api/tests/integration/refunds.test.ts). Chưa thử với tài khoản VNPay thật.
 - [ ] **T32 ← 31** · Web admin. Danh sách cần xử lý, bàn giao và hoàn. Kiểm đúng quyền từng chi nhánh.
 - [ ] **T33 ← 27,32,18** · Reports và Web. Tổng hợp theo fulfilled_at, so sánh với dữ liệu mẫu ở biên ngày. Chạy bài D.
 

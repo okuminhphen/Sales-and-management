@@ -77,4 +77,11 @@ describe("OrderDetailsPage", () => {
     expect(screen.getByText(/Cửa hàng sẽ xem và xác nhận đơn này\. Bạn trả .* tại quầy/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Kiểm tra thanh toán" })).not.toBeInTheDocument();
   });
+
+  it("does not call a customer to the shop while the order has a problem", () => {
+    Object.assign(order, { paymentMode: "vnpay", status: "CONFIRMED", fulfillmentStatus: "exception", fulfillmentType: "store_pickup", channel: "online", pickupDueAt: "2026-12-28T02:00:00Z" });
+    render(<OrderDetailsPage />);
+    expect(screen.getByText(/bạn chưa thể đến lấy hàng/)).toBeVisible();
+    expect(screen.queryByText("Đến lấy trước")).not.toBeInTheDocument();
+  });
 });

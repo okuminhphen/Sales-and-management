@@ -28,9 +28,11 @@ function fixture(payments: Payment[]) {
       }
       return [];
     }
-    if (sql.includes("FROM voucher_redemptions") || sql.includes("FROM refunds")) return [];
+    if (sql.includes("FROM voucher_redemptions")) return [];
     if (sql.includes("FROM orders")) return [order];
+    // Before refunds, because reading the payments also looks at what was given back.
     if (sql.includes("FROM payments")) return payments;
+    if (sql.includes("FROM refunds")) return [];
     if (sql.includes("JOIN order_items")) return sql.includes("WHERE r.id =")
       ? [{ orderId, orderItemId: "2", inventoryId: "3" }] : [hold];
     if (sql.includes("FROM order_items")) return [{ id: "2", variantId: "5", quantity: 1 }];

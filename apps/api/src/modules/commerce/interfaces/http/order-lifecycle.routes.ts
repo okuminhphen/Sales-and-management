@@ -8,11 +8,13 @@ import type { LifecycleCommand, OrderLifecycleService } from "../../application/
 
 const params = z.object({ orderId: entityId });
 const nothing = z.object({}).strict().default({});
+const why = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 const bodies: Record<LifecycleCommand["action"], z.ZodType<object>> = {
     confirm: nothing,
     ready: nothing,
     handover: z.object({ cashReceived: z.string().regex(/^\d{1,15}(\.\d{1,4})?$/).nullable() }).strict(),
-    cancel: z.object({ reason: z.string().trim().min(1).max(500) }).strict(),
+    exception: why,
+    cancel: why,
 };
 
 /** The steps of a pickup order, for the people of the shop. Safe to send again. */

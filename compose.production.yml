@@ -147,6 +147,25 @@ services:
       LOG_LEVEL: "${LOG_LEVEL:-info}"
     networks: [application]
 
+  payment-reconciliation:
+    image: "${API_IMAGE:?Set API_IMAGE to an immutable image tag}"
+    restart: unless-stopped
+    command: ["node", "dist/workers/run-payment-reconciliation.js"]
+    environment:
+      NODE_ENV: production
+      PAYMENT_RECONCILE_ENABLED: "true"
+      VNP_TMN_CODE: "${VNP_TMN_CODE:-}"
+      VNP_HASH_SECRET: "${VNP_HASH_SECRET:-}"
+      VNP_API_URL: "${VNP_API_URL:?Set VNP_API_URL}"
+      PAYMENT_CONFIG_KEY: "${PAYMENT_CONFIG_KEY:?Set PAYMENT_CONFIG_KEY}"
+      DATABASE_HOST: "${DATABASE_HOST:?Set DATABASE_HOST}"
+      DATABASE_PORT: "${DATABASE_PORT:-5432}"
+      DATABASE_NAME: "${DATABASE_NAME:?Set DATABASE_NAME}"
+      DATABASE_USER: "${DATABASE_USER:?Set DATABASE_USER}"
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    networks: [application]
+
   store-assistant:
     image: "${API_IMAGE:?Set API_IMAGE to an immutable image tag}"
     restart: unless-stopped

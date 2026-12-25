@@ -3,7 +3,7 @@ import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney } from "../../../shared/contracts/database-scalars.js";
 import type { ApplyVnPayCallback, VnPayPaymentCallbackResult, VnPayPaymentCallbackV2Repository } from "../application/vnpay-payment-callback-v2.service.js";
-import { VNPAY_DEFINITIVE_FAILURE_EVENT, vnPayOutcome } from "../application/vnpay-payment-outcome.js";
+import { VNPAY_DEFINITIVE_FAILURE_EVENT } from "../application/vnpay-payment-outcome.js";
 
 type PaymentLocatorRow = { orderId: unknown; storeId: string };
 type OrderRow = { id: unknown; currency: string };
@@ -93,7 +93,7 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
             `INSERT INTO payment_events (store_id, payment_id, provider, event_key, event_type, verified_at, processed_at, created_at)
              VALUES (?, ?, 'vnpay', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             { replacements: [locator.storeId, paymentId, callback.eventKey,
-                callback.outcome === "failed" && vnPayOutcome(callback.responseCode, callback.transactionStatus) === "failed"
+                callback.outcome === "failed"
                     ? VNPAY_DEFINITIVE_FAILURE_EVENT : `vnpay.payment.${callback.outcome}`], transaction },
         );
         return { kind: "processed", paymentId, status: callback.outcome };

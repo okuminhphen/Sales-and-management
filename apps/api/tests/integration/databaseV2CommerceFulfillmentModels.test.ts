@@ -20,7 +20,7 @@ const expectedColumns = {
     VoucherBranch: ["store_id", "voucher_id", "branch_id"],
     VoucherRedemption: ["store_id", "id", "voucher_id", "order_id", "customer_id", "voucher_code_snapshot", "discount_amount", "status", "reserved_at", "redeemed_at", "released_at"],
     PaymentMethod: ["id", "code", "name", "description", "is_active", "created_at", "updated_at"],
-    Payment: ["store_id", "id", "order_id", "payment_method_id", "collected_by_account_id", "provider", "merchant_reference", "provider_transaction_id", "amount", "status", "paid_at", "payment_config_id", "created_at", "updated_at"],
+    Payment: ["store_id", "id", "order_id", "payment_method_id", "collected_by_account_id", "provider", "merchant_reference", "provider_transaction_id", "amount", "status", "paid_at", "payment_config_id", "next_check_at", "created_at", "updated_at"],
     StorePaymentConfig: ["store_id", "id", "tmn_code", "secret_ciphertext", "is_active", "created_by_account_id", "verified_at", "retired_at", "created_at", "updated_at"],
     PaymentEvent: ["store_id", "id", "payment_id", "provider", "event_key", "event_type", "verified_at", "processed_at", "created_at"],
     Shipment: ["store_id", "id", "order_id", "provider", "provider_request_key", "provider_order_id", "tracking_number", "recipient_name", "recipient_phone", "shipping_address", "province_id", "district_id", "ward_code", "status", "carrier_fee", "cod_amount", "shipped_at", "delivered_at", "returned_at", "created_at", "updated_at"],

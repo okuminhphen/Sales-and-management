@@ -44,6 +44,21 @@ for (const file of ["compose.yml", "compose.production.yml"]) {
     assert.match(expiry, /DATABASE_PORT:/);
   });
 
+  test(`${file} asks VNPay about payments without a result by default, with the merchants of the API`, () => {
+    const source = read(file);
+    const reconcile = serviceBlock(source, "payment-reconciliation");
+    assert.deepEqual(compiledCommand(reconcile), ["node", "dist/workers/run-payment-reconciliation.js"]);
+    assert.match(reconcile, /PAYMENT_RECONCILE_ENABLED:\s*["']?true["']?\s*(?:\r?\n|$)/);
+    assert.doesNotMatch(reconcile, /^\s*profiles:/m);
+    if (file === "compose.production.yml") {
+      const setting = (name, field) => serviceBlock(source, name).match(new RegExp(`^\\s*${field}:.*$`, "m"))?.[0].trim();
+      for (const field of ["PAYMENT_CONFIG_KEY", "VNP_API_URL", "VNP_TMN_CODE", "VNP_HASH_SECRET"]) {
+        assert.ok(setting("api", field), `the API needs ${field}`);
+        assert.equal(setting("payment-reconciliation", field), setting("api", field));
+      }
+    }
+  });
+
   test(`${file} starts the store assistant only on request, with the token the AI service checks`, () => {
     const source = read(file);
     const assistant = serviceBlock(source, "store-assistant");

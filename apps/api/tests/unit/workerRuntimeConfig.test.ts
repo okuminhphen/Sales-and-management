@@ -14,6 +14,9 @@ const productionWorkerEnv = (): NodeJS.ProcessEnv => ({
     V2_INVENTORY_RESERVATION_EXPIRY_ENABLED: "true",
     STORE_ASSISTANT_ENABLED: "true",
     AI_SERVICE_URL: "http://ai.internal:8000",
+    PAYMENT_RECONCILE_ENABLED: "true",
+    PAYMENT_CONFIG_KEY: Buffer.alloc(32, 7).toString("base64"),
+    VNP_API_URL: "https://vnpay.internal/query",
     AI_INTERNAL_TOKEN: "fixture-service-token-of-32-chars-or-more",
 });
 
@@ -21,12 +24,12 @@ const productionWorkerEnv = (): NodeJS.ProcessEnv => ({
 const loadParser = async () => {
     const modulePath = "../../src/config/worker-env.js";
     return await import(modulePath) as {
-        parseWorkerEnv: (source: NodeJS.ProcessEnv, kind: "outbox" | "expiry" | "assistant") => Record<string, unknown>;
+        parseWorkerEnv: (source: NodeJS.ProcessEnv, kind: "outbox" | "expiry" | "assistant" | "reconcile") => Record<string, unknown>;
     };
 };
 
 describe("independently deployable worker environment", () => {
-    it.each(["outbox", "expiry", "assistant"] as const)("accepts minimal production %s config without HTTP secrets", async (kind) => {
+    it.each(["outbox", "expiry", "assistant", "reconcile"] as const)("accepts minimal production %s config without HTTP secrets", async (kind) => {
         const { parseWorkerEnv } = await loadParser();
         const result = parseWorkerEnv(productionWorkerEnv(), kind);
         expect(result).toMatchObject({
@@ -44,6 +47,7 @@ describe("independently deployable worker environment", () => {
         ["outbox", "V2_OUTBOX_PUBLISHER_ENABLED"],
         ["expiry", "V2_INVENTORY_RESERVATION_EXPIRY_ENABLED"],
         ["assistant", "STORE_ASSISTANT_ENABLED"],
+        ["reconcile", "PAYMENT_RECONCILE_ENABLED"],
     ] as const)("fails closed unless the %s worker has its own explicit opt-in", async (kind, flag) => {
         const { parseWorkerEnv } = await loadParser();
         for (const value of [undefined, "false", "yes"]) {
@@ -77,6 +81,16 @@ describe("independently deployable worker environment", () => {
             expect(() => parseWorkerEnv(source, "expiry")).not.toThrow();
         }
         expect(() => parseWorkerEnv({ ...productionWorkerEnv(), AI_INTERNAL_TOKEN: "short" }, "assistant")).toThrow("AI_INTERNAL_TOKEN");
+    });
+
+    it("requires the key of the shops and a safe address only for the reconciliation of payments", async () => {
+        const { parseWorkerEnv } = await loadParser();
+        for (const [field, value] of [["PAYMENT_CONFIG_KEY", undefined], ["PAYMENT_CONFIG_KEY", " "], ["VNP_API_URL", undefined], ["VNP_API_URL", "http://vnpay.internal/query"]] as const) {
+            const source = { ...productionWorkerEnv(), [field]: value };
+            expect(() => parseWorkerEnv(source, "reconcile"), `${field}=${value}`).toThrow(field);
+        }
+        expect(() => parseWorkerEnv({ ...productionWorkerEnv(), PAYMENT_CONFIG_KEY: undefined }, "expiry")).not.toThrow();
+        expect(() => parseWorkerEnv({ ...productionWorkerEnv(), PAYMENT_CONFIG_KEY: "short" }, "reconcile")).toThrow("PAYMENT_CONFIG_KEY");
     });
 
     it("coerces and bounds the outbox batch size and DB port", async () => {

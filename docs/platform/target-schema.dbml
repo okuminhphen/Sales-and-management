@@ -941,6 +941,7 @@ Table payments {
   provider varchar(50) [not null, note: 'Example: vnpay, cash, cod; COD is completed only when collection is verified']
   merchant_reference varchar(191) [not null, unique]
   payment_config_id bigint [note: 'The merchant that signed it, in store_payment_configs: migration 0018 and ADR-0007']
+  next_check_at timestamp [note: 'When the worker asks VNPay next: migration 0019']
   provider_transaction_id varchar(191)
   amount decimal(19,4) [not null, check: `amount > 0`]
   status payment_status [not null, default: 'pending']
@@ -953,6 +954,7 @@ Table payments {
     (store_id, provider, provider_transaction_id) [unique, name: 'uq_payment_provider_transaction']
     (store_id, order_id, created_at) [name: 'idx_payments_order_created']
     (store_id, status, created_at) [name: 'idx_payments_status_created']
+    next_check_at [name: 'idx_payments_next_check', note: 'Only pending and processing payments']
   }
   checks {
     `status <> 'completed' OR paid_at IS NOT NULL` [name: 'chk_payment_completion_time']
@@ -1102,7 +1104,7 @@ Table refunds {
   indexes {
     (store_id, id) [pk]
     (store_id, idempotency_key) [unique]
-    (store_id, payment_id, provider_refund_id) [unique, name: 'uq_refund_payment_provider_reference']
+    (store_id, provider_refund_id) [unique, name: 'uq_refund_store_reference']
     (store_id, payment_id, status) [name: 'idx_refunds_payment_status']
     (store_id, return_id) [name: 'idx_refunds_return']
   }

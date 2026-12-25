@@ -7,7 +7,8 @@ import type { StoreScope } from "../../stores/application/store-scope.js";
 export type LifecycleCommand =
     | { action: "confirm" } | { action: "ready" }
     | { action: "handover"; cashReceived: string | null }
-    | { action: "cancel"; reason: string };
+    /** `exception` is for an order that was paid and cannot be handed over. */
+    | { action: "exception" | "cancel"; reason: string };
 export type OrderProgress = { id: EntityId; status: string; fulfillmentStatus: string; pickupDueAt: string | null };
 export type OrderTarget = { orderId: EntityId; branchId: EntityId; actorAccountId: EntityId };
 

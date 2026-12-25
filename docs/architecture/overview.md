@@ -87,7 +87,7 @@ trong tests, không trong domain. HTTP/OpenAPI và các JSON Schema AG01 giữ n
 
 ## Ranh giới deploy và scale
 
-Web, API, AI HTTP, outbox publisher, inventory-expiry worker và AI catalog indexer là các
+Web, API, AI HTTP, outbox publisher, inventory-expiry worker, payment-reconciliation worker và AI catalog indexer là các
 process độc lập. Có thể chạy chung bằng Compose để rehearsal, nhưng production scale/release
 từng process. Staff realtime handoff chỉ được bật khi policy/authorization tương ứng hoàn tất;
 không nới quyền bằng room membership hoặc payload do client tự khai.

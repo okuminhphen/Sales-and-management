@@ -19,17 +19,20 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 
 - **BR-1** Khách xem đơn của mình (`order.read.own`); nhân viên xem theo chi nhánh
   (`order.read.branch`) hoặc toàn shop (`order.read.global`). Phân trang tối đa 100.
-- **BR-2** Đơn nhận tại cửa hàng đi qua bốn lệnh của nhân viên, cần `order.manage.branch` đúng chi nhánh hoặc `order.manage.global`:
+- **BR-2** Đơn nhận tại cửa hàng đi qua năm lệnh của nhân viên, cần `order.manage.branch` đúng chi nhánh hoặc `order.manage.global`:
 
   | Lệnh | Từ | Đến | Điều kiện |
   | --- | --- | --- | --- |
-  | `confirm` | `pending/unfulfilled` | `confirmed/preparing` | Hàng còn được giữ. Đơn VNPay hoặc đơn cũ đã trả đủ thì được xác nhận muộn |
-  | `ready` | `confirmed/preparing`, đơn cũ `confirmed/unfulfilled` | `confirmed/ready_for_pickup` | Hàng còn được giữ và đã xác nhận |
+  | `confirm` | `pending/unfulfilled`, `pending/exception` | `confirmed/preparing` | Hàng còn được giữ. Đơn VNPay hoặc đơn cũ đã trả đủ thì được xác nhận muộn |
+  | `ready` | `confirmed/preparing`, `confirmed/exception`, đơn cũ `confirmed/unfulfilled` | `confirmed/ready_for_pickup` | Hàng còn được giữ và đã xác nhận |
   | `handover` | `confirmed/ready_for_pickup` | `completed/fulfilled` | Tiền mặt nhận đúng bằng tổng đơn. Đơn khác phải gửi `null` |
+  | `exception` | mọi bước trước bàn giao | giữ `status`, đổi thành `exception` | Có lý do, shop đang giữ tiền của khách |
   | `cancel` | mọi bước trước bàn giao | `cancelled/cancelled` | Có lý do, shop không giữ tiền của khách |
 
   Ba lệnh đầu cần tiền rõ ràng: không có giao dịch hoặc khoản hoàn đang chờ, và đã trả đủ nếu không phải đơn tiền mặt.
   Lệnh đã làm rồi thì gửi lại vẫn trả 200 và không đổi gì.
+- **BR-2a** Đơn đã trả mà không giao được thì báo sự cố, rồi chủ shop hoàn tiền ([BR-14](payment-vnpay.md)). Hoàn xong thì đơn tự hủy.
+  Đơn có sự cố không bàn giao được. Xử lý xong thì xác nhận hoặc báo sẵn sàng tiếp từ chỗ cũ.
 - **BR-3** Bàn giao ghi khoản thu tiền mặt kèm người thu, trừ kho từng dòng, voucher `redeemed` và lịch sử trong một transaction.
   Một đơn không thể có hai khoản thu tiền mặt. Voucher của đơn VNPay được dùng từ lúc xác nhận.
   Xác nhận xong khách có 48 giờ để đến lấy. Quá hạn thì đơn giữ nguyên để nhân viên gọi khách.
@@ -46,7 +49,7 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 ## 3. API
 
 `GET /order/read`, `/order/read/:userId`, `/order/branch/:branchId`, `/order/:orderId`,
-`POST /orders/:orderId/{confirm,ready,handover,cancel}`, `GET /address/*`. [Hợp đồng](../../specs/028-pickup-handover/plan.md#hợp-đồng).
+`POST /orders/:orderId/{confirm,ready,handover,exception,cancel}`, `GET /address/*`. [Hợp đồng](../../specs/028-pickup-handover/plan.md#hợp-đồng).
 
 ## 4. Tiêu chí chấp nhận
 
@@ -58,7 +61,7 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 
 ## 5. Việc còn lại
 
-0. Đơn đã trả mà không giao được, hoàn tiền thủ công và đối soát: T31. Danh sách đơn quá hạn lấy: T32.
+0. Danh sách đơn quá hạn lấy, đơn có sự cố và khoản hoàn đang chờ: T32.
 1. Mở checkout `delivery`: chọn địa chỉ → phí GHN → COD/VNPay → tạo shipment sau xác nhận.
 2. Cho khách hủy đơn `pending` chưa thanh toán.
-3. API trả hàng/hoàn tiền theo schema `returns` và quyền `return.manage.branch`, `refund.approve.global`.
+3. API trả hàng sau khi đã giao, theo schema `returns` và quyền `return.manage.branch`.

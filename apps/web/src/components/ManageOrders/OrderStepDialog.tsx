@@ -30,11 +30,12 @@ export const OrderStepDialog = ({ action, onClose, onStale, order }: OrderStepDi
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const cash = cashDue(order);
+  const needsReason = action === "cancel" || action === "exception";
 
   const submit = async () => {
     if (busy.current) return;
-    if (action === "cancel" && !reason.trim()) { setReasonMissing(true); return; }
-    const step: OrderStep = action === "cancel" ? { action, reason: reason.trim() } : action === "handover" ? { action, cashReceived: cash } : { action };
+    if (needsReason && !reason.trim()) { setReasonMissing(true); return; }
+    const step: OrderStep = action === "cancel" || action === "exception" ? { action, reason: reason.trim() } : action === "handover" ? { action, cashReceived: cash } : { action };
     busy.current = true;
     setSaving(true);
     setError(null);
@@ -50,6 +51,7 @@ export const OrderStepDialog = ({ action, onClose, onStale, order }: OrderStepDi
     confirm: "Xác nhận đơn",
     ready: "Hàng đã sẵn sàng",
     handover: cash ? `Đã nhận ${formatMoney(cash)} và giao hàng` : "Đã giao hàng",
+    exception: "Báo sự cố",
     cancel: "Hủy đơn hàng",
   }[action];
 
@@ -67,9 +69,11 @@ export const OrderStepDialog = ({ action, onClose, onStale, order }: OrderStepDi
         {action === "handover" && (cash
           ? <dl className="hs-manage-orders__cash"><dt>Thu của khách</dt><dd>{formatMoney(cash)}</dd></dl>
           : <p>{paidNote(order)}</p>)}
-        {action === "cancel" && <>
-          <p>Hàng và voucher của đơn được trả lại ngay. Đơn đã hủy không mở lại được.</p>
-          <AdminFormField error={reasonMissing ? "Hãy ghi lý do hủy." : undefined} helperText="Lý do được lưu trong lịch sử của đơn." label="Lý do hủy" name="reason"
+        {needsReason && <>
+          <p>{action === "cancel" ? "Hàng và voucher của đơn được trả lại ngay. Đơn đã hủy không mở lại được."
+            : "Đơn dừng lại và chưa thể bàn giao. Khi xử lý xong, hãy đưa đơn đi tiếp hoặc nhờ chủ shop hoàn tiền."}</p>
+          <AdminFormField error={reasonMissing ? (action === "cancel" ? "Hãy ghi lý do hủy." : "Hãy ghi điều đã xảy ra.") : undefined}
+            helperText="Lý do được lưu trong lịch sử của đơn." label={action === "cancel" ? "Lý do hủy" : "Điều đã xảy ra"} name="reason"
             onChange={(event) => { setReason(event.target.value.slice(0, 500)); setReasonMissing(false); }} required rows={2} type="textarea" value={reason} />
         </>}
         {error && <div className="hs-manage-orders__error" role="alert">{error}</div>}

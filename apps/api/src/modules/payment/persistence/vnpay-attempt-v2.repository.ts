@@ -111,8 +111,8 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         const amount = moneyFromScaled(remaining);
         const id = insertedId(await sql.query(
             `INSERT INTO payments (store_id, order_id, payment_method_id, collected_by_account_id,
-                provider, merchant_reference, amount, payment_config_id, status, created_at, updated_at)
-             VALUES (?, ?, ?, NULL, 'vnpay', ?, ?, ?, 'pending', statement_timestamp(), statement_timestamp()) RETURNING id`,
+                provider, merchant_reference, amount, payment_config_id, status, next_check_at, created_at, updated_at)
+             VALUES (?, ?, ?, NULL, 'vnpay', ?, ?, ?, 'pending', statement_timestamp() + INTERVAL '17 MINUTE', statement_timestamp(), statement_timestamp()) RETURNING id`,
             { replacements: [scope.storeId, input.orderId, methodId, merchantReference, amount, input.merchant.configId],
                 transaction, type: QueryTypes.INSERT },
         ));

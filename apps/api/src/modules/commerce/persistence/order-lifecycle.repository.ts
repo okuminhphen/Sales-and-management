@@ -23,7 +23,7 @@ const total = (rows: readonly { amount: string; status: string }[]) =>
     rows.reduce((sum, { amount, status }) => sum + (status === "completed" ? units(amount) : 0n), 0n);
 const PICKUP_HOURS = 48;
 const EVENTS = { confirm: "commerce.order.confirmed", ready: "commerce.order.ready",
-    handover: "commerce.order.completed", cancel: "commerce.order.cancelled" } as const;
+    handover: "commerce.order.completed", cancel: "commerce.order.cancelled", exception: "commerce.order.exception" } as const;
 
 /**
  * One order with everything that decides what may happen to it. It is locked as order -> voucher -> payments -> refunds,
@@ -70,6 +70,8 @@ export class LockedOrder {
     private get kept(): bigint { return total(this.payments) - total(this.refunds); }
 
     get keepsNoMoney(): boolean { return !this.unclear && this.kept === 0n; }
+    /** Money of the customer is here and nothing about it is open, so stopping the order makes sense. */
+    get holdsMoney(): boolean { return !this.unclear && this.kept > 0n; }
     /** No payment ever went through, so nothing has to be looked at or given back. */
     get neverPaid(): boolean { return !this.unclear && total(this.payments) === 0n; }
     /** Paid as agreed for a step before the handover. Cash is only paid at the handover itself. */
@@ -137,6 +139,12 @@ export class LockedOrder {
             { extra: `pickup_due_at = COALESCE(pickup_due_at, statement_timestamp() + INTERVAL '${PICKUP_HOURS} HOUR'),` });
     }
 
+    /** The goods cannot be handed over, and the money has to go back or somebody has to find a way. `status` says where it stopped. */
+    async stop(actor: EntityId, reason: string): Promise<void> {
+        if (this.row.fulfillmentStatus === "exception" || this.row.status === "cancelled") return;
+        await this.move("exception", this.row.status, "exception", actor, { note: reason });
+    }
+
     async handOver(actor: EntityId): Promise<void> {
         const cash = this.cashDue;
         await this.move("handover", "completed", "fulfilled", actor, { extra: "fulfilled_at = statement_timestamp()," });
@@ -174,7 +182,7 @@ export class LockedOrder {
 const steps: { [A in LifecycleCommand["action"]]: { done: string[]; from: string[];
     take: (order: LockedOrder, actor: EntityId, command: Extract<LifecycleCommand, { action: A }>) => Promise<void> } } = {
     confirm: {
-        done: ["confirmed/preparing", "confirmed/unfulfilled"], from: ["pending/unfulfilled"],
+        done: ["confirmed/preparing", "confirmed/unfulfilled"], from: ["pending/unfulfilled", "pending/exception"],
         take: async (order, actor) => {
             if (!order.settled) throw refuse("PAYMENT_NOT_SETTLED");
             // Money that came in time keeps the goods. Without money the deadline is the deadline.
@@ -184,7 +192,7 @@ const steps: { [A in LifecycleCommand["action"]]: { done: string[]; from: string
         },
     },
     ready: {
-        done: ["confirmed/ready_for_pickup"], from: ["confirmed/preparing", "confirmed/unfulfilled"],
+        done: ["confirmed/ready_for_pickup"], from: ["confirmed/preparing", "confirmed/unfulfilled", "confirmed/exception"],
         take: async (order, actor) => {
             if (!order.settled) throw refuse("PAYMENT_NOT_SETTLED");
             if (!order.holdsAre(({ status, confirmed }) => status === "active" && confirmed)) throw refuse("HOLD_EXPIRED");
@@ -200,9 +208,17 @@ const steps: { [A in LifecycleCommand["action"]]: { done: string[]; from: string
             await order.handOver(actor);
         },
     },
+    exception: {
+        done: ["pending/exception", "confirmed/exception"],
+        from: ["pending/unfulfilled", "confirmed/unfulfilled", "confirmed/preparing", "confirmed/ready_for_pickup"],
+        take: async (order, actor, { reason }) => {
+            if (!order.holdsMoney) throw refuse(order.neverPaid ? "ORDER_NOT_PAID" : "PAYMENT_UNRESOLVED");
+            await order.stop(actor, reason);
+        },
+    },
     cancel: {
         done: ["cancelled/cancelled"],
-        from: ["pending/unfulfilled", "confirmed/unfulfilled", "confirmed/preparing", "confirmed/ready_for_pickup", "confirmed/exception"],
+        from: ["pending/unfulfilled", "pending/exception", "confirmed/unfulfilled", "confirmed/preparing", "confirmed/ready_for_pickup", "confirmed/exception"],
         take: async (order, actor, { reason }) => {
             if (!order.keepsNoMoney) throw refuse("PAYMENT_UNRESOLVED");
             await order.cancel(actor, reason, "released");

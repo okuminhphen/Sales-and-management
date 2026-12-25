@@ -85,6 +85,7 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | POST | `/orders` | Đăng nhập |
 | POST | `/orders/:orderId/cancel` | Đăng nhập |
 | POST | `/orders/:orderId/confirm` | Đăng nhập |
+| POST | `/orders/:orderId/exception` | Đăng nhập |
 | POST | `/orders/:orderId/handover` | Đăng nhập |
 | POST | `/orders/:orderId/ready` | Đăng nhập |
 
@@ -172,6 +173,10 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/payment-config/vnpay` | Đăng nhập |
 | PUT | `/payment-config/vnpay` | Đăng nhập |
 | DELETE | `/payment-config/vnpay` | Đăng nhập |
+| GET | `/orders/:orderId/payments` | Đăng nhập |
+| POST | `/payments/:paymentId/refunds` | Đăng nhập |
+| POST | `/refunds/:refundId/complete` | Đăng nhập |
+| POST | `/refunds/:refundId/cancel` | Đăng nhập |
 | GET | `/vnpay/ipn` | Công khai |
 
 ### review

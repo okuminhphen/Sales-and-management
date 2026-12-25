@@ -10,11 +10,18 @@
 .hs-manage-orders__detail .hs-surface { padding: var(--hs-space-4); }
 .hs-manage-orders__detail ul { display: grid; gap: var(--hs-space-3); list-style: none; margin: 0; padding: 0; }
 .hs-manage-orders__detail li { align-items: flex-start; border-block-end: 1px solid var(--hs-color-border); display: flex; gap: var(--hs-space-4); justify-content: space-between; padding-block-end: var(--hs-space-3); }
-.hs-manage-orders__detail li span { color: var(--hs-color-ink-muted); display: block; font-size: var(--hs-font-size-sm); margin-block-start: var(--hs-space-1); }
+.hs-manage-orders__detail .hs-surface li span, .hs-manage-orders__money-row > div > span { color: var(--hs-color-ink-muted); display: block; font-size: var(--hs-font-size-sm); margin-block-start: var(--hs-space-1); }
 .hs-manage-orders__detail dl { border-block-start: 1px solid var(--hs-color-border); display: grid; gap: var(--hs-space-2); margin: var(--hs-space-4) 0 0; padding-block-start: var(--hs-space-4); }
 .hs-manage-orders__detail dl > div { display: flex; justify-content: space-between; }
 .hs-manage-orders__detail dd { font-weight: var(--hs-font-weight-semibold); margin: 0; }
-.hs-manage-orders__step p { margin: 0; }
+.hs-manage-orders__money { display: grid; gap: var(--hs-space-3); }
+.hs-manage-orders__money h3 { font-size: var(--hs-font-size-lg); margin: 0; }
+.hs-manage-orders__detail .hs-manage-orders__money li { display: grid; gap: var(--hs-space-3); justify-content: stretch; }
+.hs-manage-orders__money-row { align-items: flex-start; display: flex; flex-wrap: wrap; gap: var(--hs-space-2) var(--hs-space-4); justify-content: space-between; }
+.hs-manage-orders__money-row > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.hs-manage-orders__refund { border-inline-start: 2px solid var(--hs-color-border); display: grid; gap: var(--hs-space-3); padding-inline-start: var(--hs-space-4); }
+.hs-manage-orders__money-form { display: grid; gap: var(--hs-space-3); }
+.hs-manage-orders__step p, .hs-manage-orders__money p { margin: 0; }
 .hs-manage-orders__cash { align-items: baseline; background: var(--hs-color-surface-muted); border: 1px solid var(--hs-color-border); border-radius: var(--hs-radius-sm); display: flex; flex-wrap: wrap; gap: var(--hs-space-2) var(--hs-space-4); justify-content: space-between; margin: 0; padding: var(--hs-space-4); }
 .hs-manage-orders__cash dd { font-size: var(--hs-font-size-2xl); font-weight: var(--hs-font-weight-semibold); margin: 0; }
 @media (max-width: 640px) { .hs-manage-orders__detail-summary { grid-template-columns: 1fr; } }

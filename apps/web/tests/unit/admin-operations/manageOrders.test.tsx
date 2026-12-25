@@ -39,7 +39,9 @@ describe("the next step of an order", () => {
     // Orders that were confirmed before there was a preparing step.
     expect(step("CONFIRMED", "unfulfilled")).toEqual(["ready", true]);
     expect(step("CONFIRMED", "ready_for_pickup")).toEqual(["handover", true]);
-    expect(step("CONFIRMED", "exception")).toEqual([null, true]);
+    // After a problem the order goes on from where it stopped.
+    expect(step("PENDING", "exception")).toEqual(["confirm", true]);
+    expect(step("CONFIRMED", "exception")).toEqual(["ready", true]);
     expect(step("COMPLETED", "fulfilled")).toEqual([null, false]);
     expect(step("CANCELLED", "cancelled")).toEqual([null, false]);
     expect(step("PENDING", "unfulfilled", "delivery")).toEqual([null, false]);
