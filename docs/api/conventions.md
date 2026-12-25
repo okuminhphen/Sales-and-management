@@ -6,7 +6,7 @@ Cập nhật: 2026-12-24. Danh mục endpoint: [endpoints.md](endpoints.md).
 
 - Base path: `/api/v1`. Health: `GET /health/live` (ngoài base path).
 - Shop nằm trong đường dẫn: `/api/v1/shops/{slug}/…` nhận mọi route dưới `/api/v1/…` và chạy trong shop đó. Không nêu shop là
-  `happyshop`. Shop chưa mở bán trả 404 `STORE_NOT_FOUND`. Xem [hợp đồng địa chỉ](../../specs/007-store-scope-web/contracts/shop-address.md).
+  `happyshop`. Shop chưa mở bán trả 404 `STORE_NOT_FOUND`, shop đã đóng trả 404 `STORE_CLOSED` ở mọi đường trừ đăng nhập và đọc đơn. Xem [hợp đồng địa chỉ](../../specs/007-store-scope-web/contracts/shop-address.md).
 - `/api/v1/stores/{storeId}/…` cũng nhận mọi route đó, nhưng chỉ cho chủ và nhân viên của shop, kể cả khi shop còn là bản nháp. Chỉ
   `POST /admin/login` không cần phiên. Người khác nhận 401, giống hệt khi shop không tồn tại. Xem
   [hợp đồng khu quản trị](../../specs/008-store-scope-admin/contracts/admin-address.md).

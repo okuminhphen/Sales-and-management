@@ -3,6 +3,7 @@ import { FiAlertTriangle, FiCheckCircle, FiClock } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { shopKey } from "../../config/shop";
+import { useShop } from "../../providers/ShopProvider";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
 import { getOrderPaymentStatus, getPaymentCapabilities, type OrderPaymentStatus } from "../../services/paymentService";
 import { continueOrderPayment, newPaymentRequestKey, paymentFailureCode, paymentFailureMessage } from "../../services/orderPaymentFlow";
@@ -30,6 +31,7 @@ const getPresentation = (payment: OrderPaymentStatus | null, loading: boolean, e
 const PaymentStatus = () => {
   const { search } = useLocation();
   const navigate = useNavigate();
+  const { closed } = useShop();
   const orderId = parseV2EntityId(new URLSearchParams(search).get("orderId"));
   const [payment, setPayment] = useState<OrderPaymentStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -56,6 +58,7 @@ const PaymentStatus = () => {
         clearCheckoutRecovery(customerId);
       }
       if (["pay", "resume"].includes(response.data.DT.recovery?.action ?? "")) {
+        if (closed) { setPaymentError("Cửa hàng đang tạm đóng nên không nhận thanh toán. Nếu đã bị trừ tiền, hãy bấm Kiểm tra lại sau ít phút."); return; }
         try {
           const capabilities = await getPaymentCapabilities();
           if (active) {
@@ -67,7 +70,7 @@ const PaymentStatus = () => {
     })
       .catch(() => { if (active) setError(true); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; ++operation.current; };
-  }, [orderId, refresh]);
+  }, [orderId, refresh, closed]);
   const continuePayment = async () => {
     if (!orderId || busy.current || !providerReady || loading) return;
     const version = operation.current;
@@ -106,7 +109,7 @@ const PaymentStatus = () => {
 
         <div className="hs-payment-result__actions">
           {paymentError && <p role="alert">{paymentError}</p>}
-          {["pay", "resume"].includes(payment?.recovery?.action ?? "") && <Button disabled={loading || !providerReady} loading={paying} onClick={() => void continuePayment()}>Tiếp tục thanh toán</Button>}
+          {!closed && ["pay", "resume"].includes(payment?.recovery?.action ?? "") && <Button disabled={loading || !providerReady} loading={paying} onClick={() => void continuePayment()}>Tiếp tục thanh toán</Button>}
           {orderId && <Button onClick={() => navigate(`/orders/details/${orderId}`)}>Xem đơn hàng</Button>}
           {orderId && <Button disabled={loading || paying} onClick={() => setRefresh(value => value + 1)} variant="secondary">Kiểm tra lại</Button>}
           <Button onClick={() => navigate(presentation.status === "danger" ? "/cart" : "/")} variant="secondary">

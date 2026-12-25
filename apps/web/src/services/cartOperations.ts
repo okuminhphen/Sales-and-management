@@ -1,5 +1,5 @@
 import { shopKey } from "../config/shop";
-import { addItemToCart } from "./cartService";
+import { setCartLine } from "./cartService";
 import { readCompleteCart } from "./cartRead";
 import type { NewCartItem } from "../utils/localStorageCart";
 
@@ -14,41 +14,46 @@ export function cartSessionGuard() {
   const token = sessionStorage.getItem(shopKey("token"));
   return () => { if (sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Phiên đăng nhập đã thay đổi. Hãy tải lại giỏ hàng."); };
 }
-export async function addCartWithReconciliation(customerId: string, item: NewCartItem, assertOwner: () => void) {
-  const key = `cart-add:${customerId}:${item.productVariantId}`;
-  const saved = sessionStorage.getItem(key);
-  const rows = await readCompleteCart(customerId); assertOwner();
-  const current = rows.find(row => row.productVariantId === item.productVariantId);
-  if (saved) {
-    const intent = JSON.parse(saved) as { target: number; acknowledged: boolean };
-    if (!Number.isSafeInteger(intent.target) || intent.target < 1 || intent.target > 2_147_483_647 || typeof intent.acknowledged !== "boolean") throw new Error("Dữ liệu đối soát giỏ hàng không hợp lệ.");
-    if (intent.acknowledged || (current?.quantity ?? 0) >= intent.target) {
-      sessionStorage.removeItem(key);
-      return rows;
+export const responseStatus = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status;
+
+/**
+ * Adds to the cart on the server. What the cart should hold is saved under `key` before it is sent, so trying again
+ * after a lost answer, even on a reloaded page, never adds twice. The caller removes the key once it has used the result.
+ */
+export async function addToServerCart(customerId: string, item: Pick<NewCartItem, "productVariantId" | "quantity">, key: string, assertOwner: () => void): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    const rows = await readCompleteCart(customerId); assertOwner();
+    const from = rows.find(row => row.productVariantId === item.productVariantId)?.quantity ?? 0;
+    const sent = Number(sessionStorage.getItem(key));
+    if (sent > 0 && from >= sent) return;
+    const quantity = from + item.quantity;
+    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || quantity > 2_147_483_647) throw new Error("Số lượng không hợp lệ.");
+    sessionStorage.setItem(key, String(quantity));
+    try { await setCartLine({ variantId: item.productVariantId, quantity, from }); assertOwner(); return; }
+    catch (error) {
+      assertOwner();
+      const status = responseStatus(error);
+      // The server refused, so nothing was written. Any other failure leaves the answer unknown and the key in place.
+      if (status && status >= 400 && status < 500 && status !== 408) sessionStorage.removeItem(key);
+      if (status !== 409 || attempt === 3) throw error;
     }
-    throw new Error("Lần thêm trước chưa rõ kết quả. Chưa gửi thêm để tránh cộng trùng. Hãy tải lại giỏ và kiểm tra trước khi thử lại.");
   }
-  const target = (current?.quantity ?? 0) + item.quantity;
-  if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || !Number.isSafeInteger(target) || target > 2_147_483_647) throw new Error("Số lượng không hợp lệ.");
-  // Persist before the increment: navigation/reload must not forget an uncertain write.
-  sessionStorage.setItem(key, JSON.stringify({ target, acknowledged: false }));
-  try {
-    const response = await addItemToCart({ productVariantId: item.productVariantId, quantity: item.quantity });
+}
+
+export async function addToCustomerCart(customerId: string, item: NewCartItem, assertOwner: () => void) {
+  const key = `cart-add:${customerId}:${item.productVariantId}`;
+  try { await addToServerCart(customerId, item, key, assertOwner); }
+  catch (error) {
     assertOwner();
-    if (Number(response.data.EC) !== 0) { sessionStorage.removeItem(key); throw new Error("Máy chủ từ chối thêm giỏ hàng."); }
-    sessionStorage.setItem(key, JSON.stringify({ target, acknowledged: true }));
-  } catch (error) {
-    assertOwner();
-    const status = (error as { response?: { status?: number } })?.response?.status;
-    if (status && status >= 400 && status < 500) sessionStorage.removeItem(key);
-    else if (sessionStorage.getItem(key)) throw new Error("Lần thêm trước chưa xác nhận được kết quả. Hãy kiểm tra giỏ trước khi thử lại; hệ thống sẽ đối soát để tránh cộng trùng.");
-    throw error;
+    if (responseStatus(error) === 404) throw new Error("Sản phẩm này hiện không bán.");
+    if (sessionStorage.getItem(key)) throw new Error("Chưa nhận được xác nhận từ máy chủ. Hãy thêm lại, hệ thống không cộng hai lần.");
+    throw new Error("Chưa thêm được vào giỏ. Vui lòng thử lại.");
   }
   try {
-    const refreshed = await readCompleteCart(customerId); assertOwner();
+    const rows = await readCompleteCart(customerId); assertOwner();
     sessionStorage.removeItem(key);
-    return refreshed;
+    return rows;
   } catch {
-    throw new Error("Đã thêm sản phẩm nhưng chưa tải lại được giỏ. Hãy tải lại hoặc thử lại để đối soát; hệ thống không cộng thêm lần nữa.");
+    throw new Error("Đã thêm sản phẩm nhưng chưa tải lại được giỏ. Hãy tải lại trang hoặc thêm lại, hệ thống không cộng hai lần.");
   }
 }

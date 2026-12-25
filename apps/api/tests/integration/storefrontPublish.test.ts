@@ -244,6 +244,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
         await platform("suspend", {}).expect(400);
         expect((await platform("suspend").expect(200)).body.data).toEqual({ storeId: owner.storeId, status: "suspended", version: "3" });
         await visit().expect(404);
+        // Whoever bought here before still finds the shop, closed, to read their orders.
+        await joinTestShop(persistence, other.accountId, owner.storeId);
+        const { name } = (await rows<{ name: string }>("SELECT name FROM stores WHERE id = ?", [owner.storeId]))[0]!;
+        expect((await visit().expect(200)).body.data).toEqual({ storeId: owner.storeId, slug, name, open: false, page: null });
+        await run("DELETE FROM customers WHERE store_id = ?", [owner.storeId]);
         await request(app).get(at()).set("Authorization", bearer(owner.accountId)).expect(403);
         await send("/publish", { expectedVersion: "3", revisionId: "1" }).expect(403);
         // Asking again changes nothing.

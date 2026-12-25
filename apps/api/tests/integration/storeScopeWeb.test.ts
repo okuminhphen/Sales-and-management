@@ -95,25 +95,42 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
 
     it("opens an address only while its shop is published and active", async () => {
         const paths = ["", "/products", `/products/${a.shop.product}`, "/voucher/read", "/profile", "/payment-return", "/not-a-route"];
-        const closed = async (slug: string) => {
+        const unknown = async (slug: string) => {
             for (const path of paths) expect((await as(lan, request(app).get(at({ slug }, path))).expect(404)).body).toEqual(missing);
             expect((await signIn({ slug }, lanEmail).expect(404)).body).toEqual(missing);
         };
         expect((await request(app).get(at(a)).expect(200)).body)
-            .toEqual({ data: { storeId: a.owner.storeId, slug: a.slug, name: "Nếp", page: expect.any(Object) } });
+            .toEqual({ data: { storeId: a.owner.storeId, slug: a.slug, name: "Nếp", open: true, page: expect.any(Object) } });
         // Happyshop was open before anyone could design a page, and says so.
         expect((await request(app).get(at({ slug: "happyshop" })).expect(200)).body)
-            .toMatchObject({ data: { storeId: happyshop.storeId, slug: "happyshop", page: null } });
+            .toMatchObject({ data: { storeId: happyshop.storeId, slug: "happyshop", open: true, page: null } });
 
+        const stranger = await openTestBuyer(persistence, passwordHash);
+        const [{ email: strangerEmail }] = await rows<{ email: string }>("SELECT email FROM accounts WHERE id = ?", [stranger]) as [{ email: string }];
+        // Lan bought here, so she keeps a way to her orders. Nobody else gets in, and nothing is sold.
+        const closed = async () => {
+            expect((await request(app).get(at(a)).expect(200)).body).toEqual({ data: { storeId: a.owner.storeId, slug: a.slug, name: "Nếp", open: false, page: null } });
+            const { token, customerId } = (await signIn(a, lanEmail).expect(200)).body.DT;
+            const own = (path: string) => request(app).get(at(a, path)).set("Authorization", `Bearer ${token}`);
+            expect(customerId).toBe(lanInA.customerId);
+            await own("/profile").expect(200);
+            await own(`/order/read/${customerId}`).expect(200);
+            for (const path of ["/products", `/products/${a.shop.product}`, "/voucher/read", `/cart/read/${customerId}`, "/not-a-route"]) {
+                expect((await own(path).expect(404)).body.error.code).toBe("STORE_CLOSED");
+            }
+            await signIn(a, strangerEmail).expect(401);
+            await as(stranger, request(app).get(at(a, "/order/read/1"))).expect((response) => expect(response.status).toBeGreaterThanOrEqual(401));
+            expect(await rows("SELECT id FROM customers WHERE account_id = ? AND store_id = ?", [stranger, a.owner.storeId])).toEqual([]);
+        };
         const live = "UPDATE storefronts SET live_revision_id = ? WHERE store_id = ?";
         const [{ revision }] = await rows<{ revision: string }>(
             "SELECT live_revision_id AS revision FROM storefronts WHERE store_id = ?", [a.owner.storeId]) as [{ revision: string }];
         await run(live, [null, a.owner.storeId]);
-        await closed(a.slug);
+        await closed();
         await run(live, [revision, a.owner.storeId]);
         await run("UPDATE stores SET status = 'suspended' WHERE id = ?", [a.owner.storeId]);
-        await closed(a.slug);
-        for (const slug of [`none-${randomUUID().slice(0, 8)}`, b.slug.toUpperCase(), "-", "a%00b", b.owner.storeId]) await closed(slug);
+        await closed();
+        for (const slug of [`none-${randomUUID().slice(0, 8)}`, b.slug.toUpperCase(), "-", "a%00b", b.owner.storeId]) await unknown(slug);
         await request(app).get(at(b, "/products")).expect(200);
     });
 
@@ -176,8 +193,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             await as(lan, request(app).get(at(side, `/user/${self.customerId}`))).expect(200);
             await as(lan, request(app).get(at(side, `/user/${other.customerId}`))).expect(403);
         }
-        const add = (side: Side, productVariantId: string) => as(lan, request(app).post(at(side, "/cart/add")))
-            .send({ productVariantId, quantity: 2 });
+        const add = (side: Side, variantId: string) => as(lan, request(app).put(at(side, `/cart/items/${variantId}`)))
+            .send({ quantity: 2, from: 0 });
         await add(a, a.shop.variant).expect(200);
         await add(b, a.shop.variant).expect(404);
         expect((await as(lan, request(app).get(at(a, `/cart/read/${lanInA.customerId}`))).expect(200)).body.DT).toHaveLength(1);

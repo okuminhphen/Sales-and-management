@@ -130,21 +130,25 @@ export const clearLocalStorageCart = (): void => {
   localStorage.removeItem(CART_STORAGE_KEY);
 };
 
-/**
- * Merge localStorage cart with server cart when user logs in
- */
+/** Moves every item with `add`, which resolves once the server has it. What could not be moved stays, and the first failure is thrown. */
 export const mergeLocalStorageCartWithServer = async (
   localCartItems: readonly CartItem[],
-  addItemToCartAPI: (payload: { productVariantId: string; quantity: number }) => Promise<unknown>,
+  add: (item: CartItem) => Promise<unknown>,
   onAcknowledged?: (item: CartItem) => void,
 ): Promise<void> => {
-    for (const item of localCartItems) {
-      const response = await addItemToCartAPI({ productVariantId: item.productVariantId, quantity: item.quantity });
-      const data = (response as { data?: { EC?: number | string } })?.data;
-      if (!data || Number(data.EC) !== 0) throw new Error("Guest cart item was not acknowledged");
-      // Persist each acknowledgement before sending the next item; failures retain the remainder.
-      removeFromLocalStorageCart(item.id);
-      if (getLocalStorageCart().some(value => value.id === item.id)) throw new Error("Cannot persist guest cart acknowledgement");
-      onAcknowledged?.(item);
+  let offSale: unknown;
+  for (const item of localCartItems) {
+    try { await add(item); }
+    catch (error) {
+      // A product that is no longer sold must not hold back the ones after it.
+      if ((error as { response?: { status?: number } } | null)?.response?.status !== 404) throw error;
+      offSale ??= error;
+      continue;
     }
+    // Persist each acknowledgement before sending the next item; failures retain the remainder.
+    removeFromLocalStorageCart(item.id);
+    if (getLocalStorageCart().some(value => value.id === item.id)) throw new Error("Cannot persist guest cart acknowledgement");
+    onAcknowledged?.(item);
+  }
+  if (offSale) throw offSale;
 };

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLocalStorageCart, saveLocalStorageCart, type CartItem } from "../../src/utils/localStorageCart";
 
-const cartApi = vi.hoisted(() => ({ getCart: vi.fn(), addItemToCart: vi.fn(), updateItemInCart: vi.fn() }));
+const cartApi = vi.hoisted(() => ({ getCart: vi.fn(), setCartLine: vi.fn() }));
 vi.mock("../../src/services/cartService", () => cartApi);
 
 // Discover the new service without a static missing-module collection failure in RED.
@@ -27,13 +27,25 @@ const cartResponse = (items: ServerLine[]) => ({
     pagination: { page: 1, limit: 100, totalItems: items.length, totalPages: items.length ? 1 : 0 },
   },
 });
-const acknowledged = () => ({ data: { EC: 0, EM: "OK" } });
 
 describe("guest cart session merge avoids duplicate increments", () => {
+  let server: ServerLine[];
+  /** Compares and sets the way the server does. */
+  const set = async ({ variantId, quantity, from }: { variantId: string; quantity: number; from: number }) => {
+    const line = server.find((item) => item.productVariantId === variantId);
+    if ((line?.quantity ?? 0) === quantity) return;
+    if ((line?.quantity ?? 0) !== from) throw { response: { status: 409 } };
+    if (line) line.quantity = quantity;
+    else server.push(row(`5${variantId}`, variantId.slice(0, 2), variantId, quantity));
+  };
+  const quantities = () => server.map((line) => [line.productVariantId, line.quantity]);
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     vi.resetAllMocks();
+    server = [];
+    cartApi.getCart.mockImplementation(async () => cartResponse(server));
+    cartApi.setCartLine.mockImplementation(set);
     saveLocalStorageCart([guest]);
   });
   afterEach(() => {
@@ -42,98 +54,51 @@ describe("guest cart session merge avoids duplicate increments", () => {
     vi.restoreAllMocks();
   });
 
-  it("reconciles a lost POST acknowledgement after refresh without adding the quantity twice", async () => {
-    let server: ServerLine[] = [];
-    let markerWasDurableBeforePost = false;
-    cartApi.getCart.mockImplementation(async () => cartResponse(server));
-    const timeout = new Error("POST acknowledgement was lost");
-    cartApi.addItemToCart.mockImplementation(async () => {
-      markerWasDurableBeforePost = sessionStorage.length > 0;
-      throw timeout;
+  it.each([true, false])("finishes after a lost answer without adding twice (command arrived: %s)", async (arrived) => {
+    server = [row("511", "11", "111", 3), row("512", "12", "112", 7)];
+    let durable = false;
+    cartApi.setCartLine.mockImplementationOnce(async (input) => {
+      durable = sessionStorage.length > 0;
+      if (arrived) await set(input);
+      throw new Error("The answer was lost");
     });
-
-    await merge("21").catch(() => undefined);
-
-    expect(markerWasDurableBeforePost).toBe(true);
-    expect(getLocalStorageCart()).toEqual([guest]);
-    // The write committed, but was only visible to the next page visit.
-    server = [row("511", "11", "111", 2)];
-    vi.resetModules();
-    await merge("21");
-
-    expect(cartApi.addItemToCart).toHaveBeenCalledTimes(1);
-    expect(cartApi.updateItemInCart).not.toHaveBeenCalled();
-    expect(server[0].quantity).toBe(2);
-    expect(getLocalStorageCart()).toEqual([]);
-  });
-
-  it("keeps an uncertain POST pending when refresh still cannot find its line", async () => {
-    cartApi.getCart.mockResolvedValue(cartResponse([]));
-    cartApi.addItemToCart.mockRejectedValue(new Error("Unknown POST result"));
-    await merge("21").catch(() => undefined);
+    await expect(merge("21")).rejects.toThrow();
+    expect(durable).toBe(true);
     expect(getLocalStorageCart()).toEqual([guest]);
 
     vi.resetModules();
-    let rejected = false;
-    await merge("21").catch(() => { rejected = true; });
-
-    expect(rejected).toBe(true);
-    expect(cartApi.addItemToCart).toHaveBeenCalledTimes(1);
-    expect(cartApi.updateItemInCart).not.toHaveBeenCalled();
-    expect(getLocalStorageCart()).toEqual([guest]);
+    await merge("21");
+    expect(quantities()).toEqual([["111", 5], ["112", 7]]);
+    expect(getLocalStorageCart()).toEqual([]);
+    expect(sessionStorage).toHaveLength(0);
   });
 
-  it("retries a definitively rejected add after the variant becomes available", async () => {
-    cartApi.getCart.mockResolvedValue(cartResponse([]));
-    cartApi.addItemToCart.mockRejectedValueOnce({ response: { status: 409, data: { EC: 1 } } })
-      .mockResolvedValue(acknowledged());
+  it.each([408, 500, 502, 503, 504])("keeps the guest cart after a %s and finishes on the next try", async (status) => {
+    cartApi.setCartLine.mockRejectedValueOnce({ response: { status } });
     await expect(merge("21")).rejects.toBeDefined();
     expect(getLocalStorageCart()).toEqual([guest]);
     await merge("21");
-    expect(cartApi.addItemToCart).toHaveBeenCalledTimes(2);
-    expect(getLocalStorageCart()).toEqual([]);
+    expect(quantities()).toEqual([["111", 2]]);
   });
 
-  it.each([408, 500, 502, 503, 504])("keeps a %s outcome uncertain instead of risking another increment", async status => {
-    cartApi.getCart.mockResolvedValue(cartResponse([]));
-    cartApi.addItemToCart.mockRejectedValue({ response: { status, data: { EC: -1 } } });
-    await expect(merge("21")).rejects.toBeDefined();
-    await expect(merge("21")).rejects.toThrow("chưa rõ kết quả");
-    expect(cartApi.addItemToCart).toHaveBeenCalledTimes(1);
-    expect(getLocalStorageCart()).toEqual([guest]);
-  });
-
-  it("recalculates an absolute merge target after a definite update rejection", async () => {
-    let server = [row("511", "11", "111", 3)];
-    cartApi.getCart.mockImplementation(async () => cartResponse(server));
-    cartApi.updateItemInCart.mockRejectedValueOnce({ response: { status: 409, data: { EC: 1 } } })
-      .mockResolvedValue(acknowledged());
-    await expect(merge("21")).rejects.toBeDefined();
-    server = [row("511", "11", "111", 4)];
-    await merge("21");
-    expect(cartApi.updateItemInCart).toHaveBeenLastCalledWith({ cartItemId: "511", quantity: 6 });
-    expect(getLocalStorageCart()).toEqual([]);
-  });
-
-  it("sets an existing line to the recorded absolute target and preserves unrelated server lines", async () => {
-    const server = [row("511", "11", "111", 3), row("512", "12", "112", 7)];
-    const unrelated = { ...server[1] };
-    cartApi.getCart.mockImplementation(async () => cartResponse(server));
-    cartApi.updateItemInCart.mockImplementation(async (input: { cartItemId: string; quantity: number }) => {
-      const line = server.find((item) => item.id === input.cartItemId);
-      if (!line) throw new Error("Unknown server cart line");
-      line.quantity = input.quantity;
-      return acknowledged();
+  it("adds to what another tab wrote in the meantime", async () => {
+    cartApi.setCartLine.mockImplementationOnce(async (input) => {
+      server = [row("511", "11", "111", 4)];
+      return set(input);
     });
-
     await merge("21");
-
-    expect(cartApi.addItemToCart).not.toHaveBeenCalled();
-    expect(cartApi.updateItemInCart).toHaveBeenCalledWith({ cartItemId: "511", quantity: 5 });
-    expect(server[0].quantity).toBe(5);
-    expect(server[1]).toEqual(unrelated);
+    expect(quantities()).toEqual([["111", 6]]);
     expect(getLocalStorageCart()).toEqual([]);
   });
+
+  it("gives up when the cart keeps changing, and keeps the guest cart", async () => {
+    cartApi.setCartLine.mockRejectedValue({ response: { status: 409 } });
+    await expect(merge("21")).rejects.toBeDefined();
+    expect(cartApi.setCartLine).toHaveBeenCalledTimes(3);
+    expect(getLocalStorageCart()).toEqual([guest]);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
   it("stops a merge before writing when the customer token changed during its cart read", async () => {
     sessionStorage.setItem("token", "customer-21");
     cartApi.getCart.mockImplementation(async () => {
@@ -141,26 +106,22 @@ describe("guest cart session merge avoids duplicate increments", () => {
       return cartResponse([]);
     });
     await expect(merge("21")).rejects.toThrow();
-    expect(cartApi.addItemToCart).not.toHaveBeenCalled();
+    expect(cartApi.setCartLine).not.toHaveBeenCalled();
     expect(getLocalStorageCart()).toEqual([guest]);
   });
+
   it("does not reuse progress for an acknowledged line added again after another line fails", async () => {
     const other = { ...guest, id: "guest-12", productId: "12", productVariantId: "112" };
     saveLocalStorageCart([guest, other]);
-    const server: ServerLine[] = [];
-    cartApi.getCart.mockImplementation(async () => cartResponse(server));
-    cartApi.addItemToCart.mockImplementation(async (input: { productVariantId: string; quantity: number }) => {
-      if (input.productVariantId === "112") throw new Error("Other product unavailable");
-      server.push(row("511", "11", "111", input.quantity)); return acknowledged();
+    cartApi.setCartLine.mockImplementation(async (input) => {
+      if (input.variantId === "112") throw new Error("Other product unavailable");
+      return set(input);
     });
     await merge("21").catch(() => undefined);
     expect(getLocalStorageCart()).toEqual([other]);
     saveLocalStorageCart([guest, other]);
-    cartApi.updateItemInCart.mockImplementation(async (input: { quantity: number }) => {
-      server[0].quantity = input.quantity; return acknowledged();
-    });
     await merge("21").catch(() => undefined);
-    expect(server[0].quantity).toBe(4);
+    expect(quantities()).toEqual([["111", 4]]);
     expect(getLocalStorageCart()).toEqual([other]);
   });
 });

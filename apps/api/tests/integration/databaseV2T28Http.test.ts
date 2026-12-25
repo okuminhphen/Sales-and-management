@@ -186,16 +186,15 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
     });
 
     it("uses DB ownership for cart and review despite forged JWT hints and browser IDs", async () => {
-        await request(app).post("/api/v1/cart/add").set("Authorization", `Bearer ${ownerToken}`)
-            .send({ productVariantId: variantId, quantity: 2, userId: "999" }).expect(200);
+        const put = (token: string, quantity: number, from: number) => request(app).put(`/api/v1/cart/items/${variantId}`)
+            .set("Authorization", `Bearer ${token}`).send({ quantity, from });
+        await put(ownerToken, 2, 0).expect(200);
         const read = await request(app).get("/api/v1/cart/read/999").set("Authorization", `Bearer ${ownerToken}`).expect(200);
         expect(read.body.DT).toHaveLength(1);
         expect(read.body.DT[0]).toMatchObject({ price: "125000.0000", quantity: 2, productId });
         const itemId: string = read.body.DT[0].id;
-        await request(app).put("/api/v1/cart/update").set("Authorization", `Bearer ${otherToken}`)
-            .send({ cartItemId: itemId, quantity: 9 }).expect(404);
-        await request(app).put("/api/v1/cart/update").set("Authorization", `Bearer ${ownerToken}`)
-            .send({ cartItemId: itemId, quantity: 3 }).expect(200);
+        await put(otherToken, 9, 2).expect(409);
+        await put(ownerToken, 3, 2).expect(200);
         await request(app).delete(`/api/v1/cart/delete/${itemId}`).set("Authorization", `Bearer ${otherToken}`).expect(404);
         const review = await request(app).post("/api/v1/review/add").set("Authorization", `Bearer ${ownerToken}`)
             .send({ productId, rating: 5, comment: "Private review content", userId: "999" }).expect(201);
@@ -208,7 +207,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         expect(listed.body.DT[0]).not.toHaveProperty("customerId");
         await request(app).delete(`/api/v1/cart/delete/${itemId}`).set("Authorization", `Bearer ${ownerToken}`).expect(200);
         expect(audits).toContainEqual(expect.objectContaining({ action: "review.create", accountId: ownerId, resourceId: review.body.DT.id, outcome: "succeeded" }));
-        expect(audits).toContainEqual(expect.objectContaining({ action: "cart.update", accountId: ownerId, resourceId: itemId, outcome: "succeeded" }));
+        expect(audits).toContainEqual(expect.objectContaining({ action: "cart.set", accountId: ownerId, outcome: "succeeded" }));
         expect(JSON.stringify(audits)).not.toMatch(/Private review content|Bearer|password/);
     });
 
@@ -241,8 +240,8 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         await request(app).get("/api/v1/banner/read").set("Authorization", "Bearer invalid-token").expect(401);
         await sequelize.query("UPDATE accounts SET status = 'locked' WHERE id = ?", { replacements: [ownerId] });
         try {
-            await request(app).post("/api/v1/cart/add").set("Authorization", `Bearer ${ownerToken}`)
-                .send({ productVariantId: variantId, quantity: 1 }).expect(401);
+            await request(app).put(`/api/v1/cart/items/${variantId}`).set("Authorization", `Bearer ${ownerToken}`)
+                .send({ quantity: 1, from: 0 }).expect(401);
         } finally {
             await sequelize.query("UPDATE accounts SET status = 'active' WHERE id = ?", { replacements: [ownerId] });
         }

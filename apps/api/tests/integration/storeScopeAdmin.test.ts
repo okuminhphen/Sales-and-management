@@ -102,7 +102,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         const reads = ["", "/catalog/products", `/catalog/products/${a.shop.product}`, "/catalog/schema", "/category/read",
             `/product/${a.shop.product}/availability`, "/branch/read", "/branch/pickup/read", "/voucher/read", "/banner/read/active",
             `/review/product/${a.shop.product}`, "/payment-return", "/vnpay/ipn", "/profile", "/not-a-route"];
-        const writes = ["/login", "/register", "/logout", "/bot/chat", "/cart/add", "/category/create"];
+        const writes = ["/login", "/register", "/logout", "/bot/chat", "/category/create"];
         for (const storeId of [a.owner.storeId, unknownStore]) {
             for (const visitor of [null, lan, b.owner.accountId, adminId]) {
                 const send = (test: request.Test) => visitor ? as(visitor, test) : test;

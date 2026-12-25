@@ -2,7 +2,7 @@ import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { Solution } from "../../catalog/application/product-profiles.js";
-import type { ManagedShop, ManagedShopFinder, OpenShop, OpenShopFinder, ShopPageReader } from "../application/open-shop.js";
+import type { ManagedShop, ManagedShopFinder, OpenShopFinder, ShopPageReader } from "../application/open-shop.js";
 import { plainPage, readPage } from "../application/storefront-page.js";
 import { LEGACY_STORE_SLUG } from "./legacy-store.js";
 
@@ -13,9 +13,10 @@ const isOpen = "(s.status = 'active' AND (f.live_revision_id IS NOT NULL OR s.sl
 
 /** Reads the shop every time, so taking a shop offline works at once. */
 export const createOpenShopFinder = (persistence: V2Persistence): OpenShopFinder => async (slug) => {
-    const [shop] = await persistence.sequelize.query<OpenShop>(
-        `${shops} ${tables} WHERE s.slug = ? AND ${isOpen}`,
-        { replacements: [slug, LEGACY_STORE_SLUG], type: QueryTypes.SELECT },
+    // A customer profile can only be opened while the shop is, so a draft has none.
+    const [shop] = await persistence.sequelize.query<ManagedShop>(
+        `${shops}, ${isOpen} AS open ${tables} WHERE s.slug = ? AND (${isOpen} OR EXISTS (SELECT 1 FROM customers c WHERE c.store_id = s.id))`,
+        { replacements: [LEGACY_STORE_SLUG, slug, LEGACY_STORE_SLUG], type: QueryTypes.SELECT },
     );
     return shop ?? null;
 };

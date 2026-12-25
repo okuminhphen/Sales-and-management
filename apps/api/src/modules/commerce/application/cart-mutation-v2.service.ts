@@ -3,12 +3,13 @@ import type { V2AccessContext } from "../../identity-access/application/access-c
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
-export type AddCartItemInput = { productVariantId: unknown; quantity: unknown };
-export type AddCartItemOutcome =
-    | { kind: "added"; quantity: number }
-    | { kind: "variant_unavailable" }
-    | { kind: "quantity_limit_exceeded" };
-export type AddCartItemResult = AddCartItemOutcome
+/** `quantity` is what the customer wants to have, `from` what the customer was looking at. A line that does not exist counts as 0. */
+export type SetCartLineInput = { variantId: unknown; quantity: unknown; from: unknown };
+export type SetCartLineOutcome =
+    | { kind: "set"; quantity: number }
+    | { kind: "cart_changed" }
+    | { kind: "variant_unavailable" };
+export type SetCartLineResult = SetCartLineOutcome
     | { kind: "customer_profile_required" }
     | { kind: "invalid_cart_item" }
     | { kind: "cart_unavailable" };
@@ -18,45 +19,32 @@ export type RemoveCartItemResult = RemoveCartItemOutcome
     | { kind: "customer_profile_required" }
     | { kind: "invalid_cart_item" }
     | { kind: "cart_unavailable" };
-export type UpdateCartItemInput = { cartItemId: unknown; quantity: unknown };
-export type UpdateCartItemOutcome =
-    | { kind: "updated"; quantity: number }
-    | { kind: "item_not_found" }
-    | { kind: "variant_unavailable" };
-export type UpdateCartItemResult = UpdateCartItemOutcome
-    | { kind: "customer_profile_required" }
-    | { kind: "invalid_cart_item" }
-    | { kind: "cart_unavailable" };
-
 export interface CartMutationV2Repository {
-    add: (scope: StoreScope, customerId: EntityId, productVariantId: EntityId, quantity: number) => Promise<AddCartItemOutcome>;
+    set: (scope: StoreScope, customerId: EntityId, variantId: EntityId, quantity: number, from: number) => Promise<SetCartLineOutcome>;
     remove: (scope: StoreScope, customerId: EntityId, cartItemId: EntityId) => Promise<RemoveCartItemOutcome>;
-    update: (scope: StoreScope, customerId: EntityId, cartItemId: EntityId, quantity: number) => Promise<UpdateCartItemOutcome>;
 }
 
-const isValidQuantity = (quantity: unknown): quantity is number =>
+const isQuantity = (quantity: unknown, least: number): quantity is number =>
     typeof quantity === "number" && Number.isInteger(quantity)
-    && quantity > 0 && quantity <= 2_147_483_647;
+    && quantity >= least && quantity <= 2_147_483_647;
 
-/** Adds an active variant to a DB-derived customer's reusable cart. Stock is checked at checkout. */
+/** Changes the reusable cart of a DB-derived customer. Stock and price are checked at checkout. */
 export class CartMutationV2Service {
     constructor(private readonly dependencies: { repository: CartMutationV2Repository }) {}
 
-    async add(context: V2AccessContext, input: AddCartItemInput): Promise<AddCartItemResult> {
+    /** Safe to send again: a command that was already carried out answers the same and changes nothing. */
+    async set(context: V2AccessContext, input: SetCartLineInput): Promise<SetCartLineResult> {
         if (!context.customerId) return { kind: "customer_profile_required" };
-        if (!isValidQuantity(input.quantity)) {
-            return { kind: "invalid_cart_item" };
-        }
-        let productVariantId: EntityId;
+        const { quantity, from } = input;
+        if (!isQuantity(quantity, 1) || !isQuantity(from, 0)) return { kind: "invalid_cart_item" };
+        let variantId: EntityId;
         try {
-            productVariantId = serializeEntityId(input.productVariantId);
+            variantId = serializeEntityId(input.variantId);
         } catch {
             return { kind: "invalid_cart_item" };
         }
         try {
-            return await this.dependencies.repository.add(
-                context, serializeEntityId(context.customerId), productVariantId, input.quantity,
-            );
+            return await this.dependencies.repository.set(context, serializeEntityId(context.customerId), variantId, quantity, from);
         } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };
         }
@@ -73,24 +61,6 @@ export class CartMutationV2Service {
         try {
             return await this.dependencies.repository.remove(
                 context, serializeEntityId(context.customerId), cartItemId,
-            );
-        } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
-            return { kind: "cart_unavailable" };
-        }
-    }
-
-    async update(context: V2AccessContext, input: UpdateCartItemInput): Promise<UpdateCartItemResult> {
-        if (!context.customerId) return { kind: "customer_profile_required" };
-        if (!isValidQuantity(input.quantity)) return { kind: "invalid_cart_item" };
-        let cartItemId: EntityId;
-        try {
-            cartItemId = serializeEntityId(input.cartItemId);
-        } catch {
-            return { kind: "invalid_cart_item" };
-        }
-        try {
-            return await this.dependencies.repository.update(
-                context, serializeEntityId(context.customerId), cartItemId, input.quantity,
             );
         } catch (error) { reportDependencyFailure("commerce.cart-mutation", error);
             return { kind: "cart_unavailable" };

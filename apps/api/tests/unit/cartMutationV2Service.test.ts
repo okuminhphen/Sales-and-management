@@ -2,91 +2,41 @@ import { describe, expect, it, vi } from "vitest";
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
-const customer: V2AccessContext = {
-    accountId: "1", storeId: "1", customerId: "42", employeeId: null, grants: [],
+const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "3", employeeId: null, grants: [] };
+const setup = () => {
+    const repository = { set: vi.fn(async () => ({ kind: "set" as const, quantity: 2 })), remove: vi.fn(async () => ({ kind: "removed" as const })) };
+    return { repository, service: new CartMutationV2Service({ repository }) };
 };
 
 describe("CartMutationV2Service", () => {
-    it("uses the customer from the access context and canonical variant ID", async () => {
-        const add = vi.fn().mockResolvedValue({ kind: "added", quantity: 3 });
-        const service = new CartMutationV2Service({ repository: { add, remove: vi.fn(), update: vi.fn() } });
-
-        await expect(service.add(customer, { productVariantId: "0007", quantity: 3 }))
-            .resolves.toEqual({ kind: "added", quantity: 3 });
-        expect(add).toHaveBeenCalledWith(customer, "42", "7", 3);
+    it("asks for a customer profile before anything else", async () => {
+        const { repository, service } = setup();
+        const visitor = { ...context, customerId: null };
+        await expect(service.set(visitor, { variantId: "9", quantity: 1, from: 0 })).resolves.toEqual({ kind: "customer_profile_required" });
+        await expect(service.remove(visitor, { cartItemId: "9" })).resolves.toEqual({ kind: "customer_profile_required" });
+        expect(repository.set).not.toHaveBeenCalled();
+        expect(repository.remove).not.toHaveBeenCalled();
     });
 
-    it("rejects non-customer contexts and invalid IDs/quantities without a write", async () => {
-        const add = vi.fn();
-        const service = new CartMutationV2Service({ repository: { add, remove: vi.fn(), update: vi.fn() } });
-        await expect(service.add({ ...customer, customerId: null }, { productVariantId: "7", quantity: 1 }))
-            .resolves.toEqual({ kind: "customer_profile_required" });
-        for (const input of [
-            { productVariantId: 7, quantity: 1 },
-            { productVariantId: "0", quantity: 1 },
-            { productVariantId: "7", quantity: 0 },
-            { productVariantId: "7", quantity: 2_147_483_648 },
-            { productVariantId: "7", quantity: 1.5 },
-        ]) {
-            await expect(service.add(customer, input)).resolves.toEqual({ kind: "invalid_cart_item" });
+    it("refuses quantities and ids that cannot exist without asking the database", async () => {
+        const { repository, service } = setup();
+        for (const [variantId, quantity, from] of [["9", 0, 0], ["9", 1.5, 0], ["9", 2_147_483_648, 0], ["9", 1, -1], ["9", 1, undefined], ["0", 1, 0], ["9", "1", 0]]) {
+            await expect(service.set(context, { variantId, quantity, from })).resolves.toEqual({ kind: "invalid_cart_item" });
         }
-        expect(add).not.toHaveBeenCalled();
+        expect(repository.set).not.toHaveBeenCalled();
     });
 
-    it("maps unavailable catalog and quantity overflow as business results", async () => {
-        const add = vi.fn()
-            .mockResolvedValueOnce({ kind: "variant_unavailable" })
-            .mockResolvedValueOnce({ kind: "quantity_limit_exceeded" });
-        const service = new CartMutationV2Service({ repository: { add, remove: vi.fn(), update: vi.fn() } });
-        await expect(service.add(customer, { productVariantId: "7", quantity: 1 }))
-            .resolves.toEqual({ kind: "variant_unavailable" });
-        await expect(service.add(customer, { productVariantId: "7", quantity: 1 }))
-            .resolves.toEqual({ kind: "quantity_limit_exceeded" });
+    it("works in the shop and for the customer of the context", async () => {
+        const { repository, service } = setup();
+        await expect(service.set(context, { variantId: "9", quantity: 2, from: 1 })).resolves.toEqual({ kind: "set", quantity: 2 });
+        expect(repository.set).toHaveBeenCalledExactlyOnceWith(context, "3", "9", 2, 1);
     });
 
-    it("does not leak persistence errors", async () => {
-        const service = new CartMutationV2Service({
-            repository: { add: vi.fn().mockRejectedValue(new Error("SQL details")), remove: vi.fn(), update: vi.fn() },
-        });
-        await expect(service.add(customer, { productVariantId: "7", quantity: 1 }))
-            .resolves.toEqual({ kind: "cart_unavailable" });
-    });
-
-    it("removes only by DB-derived customer and rejects invalid item IDs", async () => {
-        const remove = vi.fn().mockResolvedValue({ kind: "removed" });
-        const service = new CartMutationV2Service({ repository: { add: vi.fn(), remove, update: vi.fn() } });
-        await expect(service.remove(customer, { cartItemId: "0009" }))
-            .resolves.toEqual({ kind: "removed" });
-        expect(remove).toHaveBeenCalledWith(customer, "42", "9");
-        await expect(service.remove(customer, { cartItemId: 9 }))
-            .resolves.toEqual({ kind: "invalid_cart_item" });
-        await expect(service.remove({ ...customer, customerId: null }, { cartItemId: "9" }))
-            .resolves.toEqual({ kind: "customer_profile_required" });
-        expect(remove).toHaveBeenCalledTimes(1);
-    });
-
-    it("does not reveal whether an item belongs to another customer", async () => {
-        const service = new CartMutationV2Service({
-            repository: { add: vi.fn(), remove: vi.fn().mockResolvedValue({ kind: "item_not_found" }), update: vi.fn() },
-        });
-        await expect(service.remove(customer, { cartItemId: "9" }))
-            .resolves.toEqual({ kind: "item_not_found" });
-    });
-
-    it("updates quantity only for the DB-derived owner", async () => {
-        const update = vi.fn().mockResolvedValue({ kind: "updated", quantity: 4 });
-        const service = new CartMutationV2Service({
-            repository: { add: vi.fn(), remove: vi.fn(), update },
-        });
-        await expect(service.update(customer, { cartItemId: "0009", quantity: 4 }))
-            .resolves.toEqual({ kind: "updated", quantity: 4 });
-        expect(update).toHaveBeenCalledWith(customer, "42", "9", 4);
-        await expect(service.update(customer, { cartItemId: 9, quantity: 4 }))
-            .resolves.toEqual({ kind: "invalid_cart_item" });
-        await expect(service.update(customer, { cartItemId: "9", quantity: 0 }))
-            .resolves.toEqual({ kind: "invalid_cart_item" });
-        await expect(service.update({ ...customer, customerId: null }, { cartItemId: "9", quantity: 4 }))
-            .resolves.toEqual({ kind: "customer_profile_required" });
-        expect(update).toHaveBeenCalledTimes(1);
+    it("says that the cart is unavailable when the database fails", async () => {
+        const { repository, service } = setup();
+        repository.set.mockRejectedValue(new Error("database details"));
+        repository.remove.mockRejectedValue(new Error("database details"));
+        await expect(service.set(context, { variantId: "9", quantity: 2, from: 1 })).resolves.toEqual({ kind: "cart_unavailable" });
+        await expect(service.remove(context, { cartItemId: "9" })).resolves.toEqual({ kind: "cart_unavailable" });
     });
 });

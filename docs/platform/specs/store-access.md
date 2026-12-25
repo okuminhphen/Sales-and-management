@@ -35,6 +35,6 @@ Trang chọn shop có trạng thái chưa có shop, đang tải, quyền bị th
 
 - **S1** Hai tài khoản giành cùng slug chuẩn hóa, đúng một shop được tạo. Tài khoản còn lại nhận 409 `SLUG_TAKEN`, giữ dữ liệu form. Gửi lại lệnh đã thành công cùng khóa và cùng nội dung trả đúng shop cũ.
 - **S2** Một người là owner A, nhân viên kho B, khách C. Tại B người đó không được chỉnh mẫu hoặc xem báo cáo A bằng cách đổi ID. Thu hồi quyền có hiệu lực từ yêu cầu tiếp theo và ngắt đăng ký realtime.
-- **S3** Khi tạm ngưng shop A đang có đơn, link công khai không còn truy cập được. Shop B bán bình thường. Callback của A tiếp tục đối soát đúng giao dịch A. Khôi phục không tự mở trang.
+- **S3** Khi tạm ngưng shop A đang có đơn, link công khai không còn bán hàng, khách cũ của A vẫn đăng nhập và xem được đơn. Shop B bán bình thường. Callback của A tiếp tục đối soát đúng giao dịch A. Khôi phục không tự mở trang.
 - **S4** Tạo shop lỗi khi khởi tạo nháp thì không còn shop dở dang hoặc slug bị chiếm.
 - **S5** Cùng owner có hai shop, một chuyên ngành, một tổng hợp. Mỗi shop có thể dùng cùng SKU và có danh sách khách, báo cáo, quyền và cấu hình thanh toán riêng. Thử truy vấn theo slug, ID và endpoint cũ bằng account của người khác phải bị từ chối với mọi dữ liệu quản trị.

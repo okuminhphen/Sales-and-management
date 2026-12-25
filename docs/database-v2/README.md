@@ -384,8 +384,8 @@ khi auth/consumer và rehearsal/cutover đạt checkpoint, không mount cả hai
 | `PUT /banner/update/:bannerId` | Global manager; metadata, ảnh hoặc cả hai; không nhận patch rỗng |
 | `DELETE /banner/delete/:bannerId` | Global manager; yêu cầu dọn ảnh cùng transaction xóa banner |
 | `GET /cart/read/:userId` | JWT V2; chỉ giỏ của customer từ DB, ID trong URL không quyết định ownership |
-| `POST /cart/add` | `productVariantId` của SKU đang bán trong shop; quantity nguyên dương |
-| `PUT /cart/update`, `DELETE /cart/delete/:cartItemId` | Chỉ customer sở hữu cart item |
+| `PUT /cart/items/:variantId` | SKU đang bán trong shop; `quantity` là số muốn có, `from` là số khách đang thấy, giỏ đã đổi thì 409 |
+| `DELETE /cart/delete/:cartItemId` | Chỉ customer sở hữu cart item |
 | `POST /review/add` | Customer từ DB; unique customer/product, duplicate trả 409 |
 | `GET /review/product/:productId` | Public; tên hiển thị/rating/comment, không trả account/customer ID |
 

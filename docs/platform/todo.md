@@ -16,7 +16,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Chốt thiết kế
 
-- [ ] **T01** · Product. Chốt chi tiết triển khai D1–D7, ngân sách, vòng đời đơn và quyền. Đọc lại PRD với hai chủ shop thử nghiệm. Đã chốt quyền nhân viên (2026-12-24), 18 loại hàng, chỉ bán hàng mới và 4 bảng màu (2026-12-25). Hạn mức AI lấy theo spec sản phẩm (2026-12-25), đổi sau khi đo chi phí thật. Còn vòng đời đơn (trước T25).
+- [x] **T01** · Product. Đã chốt quyền nhân viên (2026-12-24), 18 loại hàng, chỉ bán hàng mới, 4 bảng màu, hạn mức AI theo spec sản phẩm và [vòng đời đơn](../adr/0006-order-lifecycle.md) (2026-12-25). Việc đọc lại PRD với hai chủ shop thật chuyển sang T37, vì cần người thật.
 - [x] **T02 ← 01** · Contracts. Chốt cấu hình trang phiên bản 2, biểu mẫu 18 loại hàng và bốn shop mẫu. [Spec](../../specs/011-storefront-contract/spec.md), test mọi loại hàng [và mẫu sai](../../apps/api/tests/unit/productSpec.test.ts), mọi [loại khối](../../apps/api/tests/unit/storefrontConfig.test.ts).
 - [ ] **T03 ← 01** · DB. Chạy M0 trên bản sao, xác định chủ và quyền cũ. Đối chiếu trước/sau phục hồi.
 
@@ -93,7 +93,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Từ đặt đến nhận hàng
 
-- [ ] **T25 ← 15** · Web cart và API commerce. Gộp giỏ theo shop và variantId. Thử O1, đổi tab và timeout.
+- [x] **T25 ← 15** · Web cart và API commerce. Giỏ theo shop và SKU, gửi lại không cộng hai lần, hai tab không ghi đè nhau. Shop đã đóng còn cho khách cũ xem đơn. [Spec](../../specs/026-shop-cart/spec.md), test [giỏ trên PostgreSQL](../../apps/api/tests/integration/databaseV2CartMutation.test.ts), [gộp giỏ](../../apps/web/tests/unit/guestCartSessionMerge.test.ts), [shop đã đóng](../../apps/web/tests/unit/shop/closedShop.test.tsx).
 - [ ] **T26 ← 25** · API commerce. Báo giá và checkout theo chi nhánh, voucher, price_override và hold. Thử O2, O5, O6 với nhiều loại SKU cùng một shop.
 - [ ] **T27 ← 26** · Web checkout. Xử lý đổi giá, thiếu hàng, hết hạn và xác nhận lại. Kiểm không tạo đơn đôi.
 
@@ -119,7 +119,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 **Mốc 6a** · Không có lỗi cách ly dữ liệu, thất thoát tiền hoặc xuất bản trái ý.
 
-- [ ] **T37 ← 36** · Product. Thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
+- [ ] **T37 ← 36** · Product. Đọc lại PRD với hai chủ shop thật (chuyển từ T01), rồi thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
 - [ ] **T38 ← 37** · Vận hành. Chỉ sau khi duyệt phát hành, mở lần lượt từng shop trong danh sách pilot và kiểm tra lỗi.
 - [ ] **T39 ← 38** · Product và kỹ thuật. Review kết quả 14 ngày, chốt ưu tiên P1 và điều kiện M5.
 

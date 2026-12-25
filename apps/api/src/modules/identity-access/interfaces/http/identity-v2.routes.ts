@@ -78,7 +78,7 @@ export const createIdentityV2Routes = (dependencies: {
         async (request, response) => {
             const scope = await shop(request);
             if (!scope) { response.status(503).json(envelope("Authentication unavailable", -1, null)); return; }
-            const result = await dependencies.customerAuth.login(scope, request.body);
+            const result = await dependencies.customerAuth.login(scope, request.body, !request.shopClosed);
             if (result.kind === "invalid_credentials") {
                 response.status(401).json(envelope("Invalid credentials", 1, null)); return;
             }

@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { FeedbackState } from "../components/ui";
 import AdminLayout from "../layouts/AdminLayout";
 import AuthLayout from "../layouts/AuthLayout";
+import ClosedShopLayout from "../layouts/ClosedShopLayout";
 import MainLayout from "../layouts/MainLayout";
 import PrivateRoutes from "./PrivateRoutes";
 import RouteErrorBoundary from "./RouteErrorBoundary";
@@ -29,17 +30,33 @@ const AdminLoginPage = lazy(() => import("../pages/AdminLoginPage/AdminLoginPage
 const AboutPage = lazy(() => import("../pages/AboutPage/AboutPage"));
 const ContactPage = lazy(() => import("../pages/ContactPage/ContactPage"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage/NotFoundPage"));
+const ClosedShopPage = lazy(() => import("../pages/ClosedShopPage/ClosedShopPage"));
 const StoreStudio = lazy(() => import("../pages/StoreStudio/StoreStudio"));
 
 const StorePage = ({ children }: { children: ReactNode }) => <MainLayout>{children}</MainLayout>;
 
+/** All that is left of a shop that closed. */
+const ClosedShopRoutes = () => (
+  <Routes>
+    <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+    <Route element={<ClosedShopLayout />}>
+      <Route element={<PrivateRoutes />}>
+        <Route path="/orders/user/:userId" element={<OrdersPage />} />
+        <Route path="/orders/details/:orderId" element={<OrderDetailsPage />} />
+        <Route path="/payment-status" element={<PaymentStatus />} />
+      </Route>
+      <Route path="*" element={<ClosedShopPage />} />
+    </Route>
+  </Routes>
+);
+
 const AppRoutes = () => {
   // The studio and the story of happyshop have no address inside another shop.
-  const { isHappyshop, preview } = useShop();
+  const { isHappyshop, preview, closed } = useShop();
   return (
     <RouteErrorBoundary>
       <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
-        <Routes>
+        {closed ? <ClosedShopRoutes /> : <Routes>
           {(isHappyshop || managedStoreId !== null) && <>
             <Route path="/admin" element={<AdminLayout allowedRoles={ADMIN_ROLES}><AdminPage /></AdminLayout>} />
             <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
@@ -74,7 +91,7 @@ const AppRoutes = () => {
 
             <Route path="*" element={<StorePage><NotFoundPage /></StorePage>} />
           </>}
-        </Routes>
+        </Routes>}
       </Suspense>
     </RouteErrorBoundary>
   );

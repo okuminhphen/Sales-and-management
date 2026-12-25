@@ -1,9 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import {
-  deleteItemInCart,
-  updateItemInCart,
-  type UpdateCartItemInput,
-} from "../../services/cartService";
+import { deleteItemInCart, setCartLine } from "../../services/cartService";
 import {
   addToLocalStorageCart,
   clearLocalStorageCart,
@@ -17,7 +13,7 @@ import {
 import type { UserSession } from "../../types/auth";
 import { readCompleteCart } from "../../services/cartRead";
 import { parseV2EntityId } from "../../services/database-v2.contract";
-import { addCartWithReconciliation, cartSessionGuard, runCartOperation } from "../../services/cartOperations";
+import { addToCustomerCart, cartSessionGuard, responseStatus, runCartOperation } from "../../services/cartOperations";
 import { cartTotal } from "../../utils/cartMoney";
 
 interface CartState {
@@ -32,6 +28,7 @@ interface CartState {
 
 interface CartThunkState {
   user: { currentUser: UserSession | null };
+  cart: CartState;
 }
 
 interface CartThunkConfig {
@@ -103,7 +100,7 @@ export const addToCartAsync = createAsyncThunk<
     const assertOwner = cartSessionGuard();
     return await runCartOperation(async () => { assertOwner();
       if (!userId) return addToLocalStorageCart(cartItem);
-      return addCartWithReconciliation(userId, cartItem, assertOwner);
+      return addToCustomerCart(userId, cartItem, assertOwner);
     });
   } catch (error) {
     return rejectWithValue(error instanceof Error ? error.message : "Lỗi khi thêm vào giỏ hàng!");
@@ -112,22 +109,28 @@ export const addToCartAsync = createAsyncThunk<
 
 export const updateCartItemQuantityAsync = createAsyncThunk<
   CartItem[],
-  UpdateCartItemInput,
+  { cartItemId: string; quantity: number },
   CartThunkConfig
 >(
   "cart/updateQuantity",
-  async ({ cartItemId, quantity }, { getState, rejectWithValue }) => {
+  async ({ cartItemId, quantity }, { dispatch, getState, rejectWithValue }) => {
     try {
+      const line = getState().cart.cartItems.find(({ id }) => id === cartItemId);
       const userId = v2UserId(getState().user.currentUser);
       const assertOwner = cartSessionGuard();
       return await runCartOperation(async () => { assertOwner();
         if (!userId) return updateLocalStorageCartItem(cartItemId, quantity);
-        const response = await updateItemInCart({ cartItemId, quantity }); assertOwner();
-        if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
+        if (!line) throw new Error("Unknown cart line");
+        await setCartLine({ variantId: line.productVariantId, quantity, from: line.quantity }); assertOwner();
         const rows = await loadCart(userId); assertOwner(); return rows;
       });
-    } catch {
-      return rejectWithValue("Lỗi khi cập nhật số lượng!");
+    } catch (error) {
+      const status = responseStatus(error);
+      if (status === 409) {
+        await dispatch(fetchCart());
+        return rejectWithValue("Giỏ hàng đã được đổi ở nơi khác. Đây là số lượng mới nhất, hãy kiểm tra rồi đổi lại nếu cần.");
+      }
+      return rejectWithValue(status === 404 ? "Sản phẩm này đã ngừng bán. Hãy xóa khỏi giỏ để tiếp tục." : "Chưa cập nhật được số lượng. Vui lòng thử lại.");
     }
   },
 );
