@@ -338,7 +338,6 @@ Table stores {
   status store_status [not null, default: 'active']
   creation_key varchar(120) [not null]
   creation_hash char(64) [not null]
-  vnpay_binding_ref varchar(191) [unique, note: 'Opaque versioned reference specific to this shop, null until verified']
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {
@@ -941,7 +940,7 @@ Table payments {
   collected_by_account_id bigint
   provider varchar(50) [not null, note: 'Example: vnpay, cash, cod; COD is completed only when collection is verified']
   merchant_reference varchar(191) [not null, unique]
-  provider_binding_ref varchar(191) [note: 'Version fixed when creating an external attempt. Keep historical references resolvable.']
+  payment_config_id bigint [note: 'The merchant that signed it, in store_payment_configs: migration 0018 and ADR-0007']
   provider_transaction_id varchar(191)
   amount decimal(19,4) [not null, check: `amount > 0`]
   status payment_status [not null, default: 'pending']

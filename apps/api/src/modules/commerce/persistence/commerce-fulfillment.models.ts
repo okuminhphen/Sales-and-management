@@ -63,7 +63,11 @@ export type PaymentMethodAttributes = Timestamps & {
 export type PaymentAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; paymentMethodId: BigIntId; collectedByAccountId: BigIntId | null;
     provider: string; merchantReference: string; providerTransactionId: string | null; amount: Money;
-    status: PaymentStatus; paidAt: Date | null;
+    status: PaymentStatus; paidAt: Date | null; paymentConfigId: BigIntId | null;
+};
+export type StorePaymentConfigAttributes = Timestamps & { storeId: BigIntId;
+    id: BigIntId; tmnCode: string; secretCiphertext: string; isActive: boolean;
+    createdByAccountId: BigIntId; verifiedAt: Date; retiredAt: Date | null;
 };
 export type PaymentEventAttributes = { storeId: BigIntId;
     id: BigIntId; paymentId: BigIntId; provider: string; eventKey: string; eventType: string;
@@ -238,8 +242,17 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         merchantReference: { type: DataTypes.STRING(191), allowNull: false, field: "merchant_reference" },
         providerTransactionId: { type: DataTypes.STRING(191), allowNull: true, field: "provider_transaction_id" },
         amount: { type: money(), allowNull: false }, status: { type: paymentStatus(), allowNull: false },
-        paidAt: { type: DataTypes.DATE, allowNull: true, field: "paid_at" }, ...timestamps,
+        paidAt: { type: DataTypes.DATE, allowNull: true, field: "paid_at" },
+        paymentConfigId: { type: DataTypes.BIGINT, allowNull: true, field: "payment_config_id" }, ...timestamps,
     }, v2ModelOptions("payments"));
+    const StorePaymentConfig = sequelize.define<Model<StorePaymentConfigAttributes, New<StorePaymentConfigAttributes>>>("StorePaymentConfig", {
+        ...shopKey(), tmnCode: { type: DataTypes.STRING(20), allowNull: false, field: "tmn_code" },
+        secretCiphertext: { type: DataTypes.STRING(500), allowNull: false, field: "secret_ciphertext" },
+        isActive: { type: DataTypes.BOOLEAN, allowNull: false, field: "is_active" },
+        createdByAccountId: { type: DataTypes.BIGINT, allowNull: false, field: "created_by_account_id" },
+        verifiedAt: { type: DataTypes.DATE, allowNull: false, field: "verified_at" },
+        retiredAt: { type: DataTypes.DATE, allowNull: true, field: "retired_at" }, ...timestamps,
+    }, v2ModelOptions("store_payment_configs"));
     const PaymentEvent = sequelize.define<Model<PaymentEventAttributes, New<PaymentEventAttributes>>>("PaymentEvent", {
         ...shopKey(), paymentId: { type: DataTypes.BIGINT, allowNull: false, field: "payment_id" },
         provider: { type: DataTypes.STRING(50), allowNull: false }, eventKey: { type: DataTypes.STRING(191), allowNull: false, field: "event_key" },
@@ -314,6 +327,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         name: "payment-fulfillment",
         models: [
             { name: "PaymentMethod", model: PaymentMethod }, { name: "Payment", model: Payment },
+            { name: "StorePaymentConfig", model: StorePaymentConfig },
             { name: "PaymentEvent", model: PaymentEvent }, { name: "Shipment", model: Shipment },
             { name: "ShipmentEvent", model: ShipmentEvent }, { name: "Return", model: Return },
             { name: "ReturnItem", model: ReturnItem }, { name: "Refund", model: Refund },
@@ -321,6 +335,7 @@ export const createPaymentFulfillmentPersistenceModule = (sequelize: Sequelize):
         associate: () => {
             PaymentMethod.hasMany(Payment, { foreignKey: "paymentMethodId", as: "payments" });
             Payment.belongsTo(PaymentMethod, { foreignKey: "paymentMethodId", as: "paymentMethod" });
+            Payment.belongsTo(StorePaymentConfig, { foreignKey: "paymentConfigId", as: "paymentConfig" });
             Payment.hasMany(PaymentEvent, { foreignKey: "paymentId", as: "events" });
             PaymentEvent.belongsTo(Payment, { foreignKey: "paymentId", as: "payment" });
             Shipment.hasMany(ShipmentEvent, { foreignKey: "shipmentId", as: "events" });

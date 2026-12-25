@@ -4,9 +4,9 @@ Ngày cập nhật: 2026-12-25.
 
 ## Trạng thái hiện tại
 
-Database V2 revision 14 là schema và persistence runtime duy nhất, gồm đúng **60 bảng
-nghiệp vụ**, **177 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
-lý. Mười bảy migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
+Database V2 revision 15 là schema và persistence runtime duy nhất, gồm đúng **61 bảng
+nghiệp vụ**, **180 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
+lý. Mười tám migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
 và 32 model legacy đã bị xóa khỏi source runtime sau cutover.
 
 Tên database development mặc định là `sale_and_managements_db`. Integration test chỉ được
@@ -15,7 +15,7 @@ từ chối chạy test destructive vào database chính.
 
 Source of truth:
 
-- [DBML revision 14](database-v2/target-schema.dbml)
+- [DBML revision 15](database-v2/target-schema.dbml)
 - [Schema manifest](database-v2/schema-manifest.json)
 - [Migration manifest](database-v2/migration-manifest.json)
 - [Hướng dẫn Database V2](database-v2/README.md)

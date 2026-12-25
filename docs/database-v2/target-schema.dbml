@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 14 - an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 15 - every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -726,6 +726,30 @@ Table payment_methods {
   updated_at timestamp [not null]
 }
 
+Table store_payment_configs {
+  id bigint [not null, increment]
+  store_id bigint [not null]
+  tmn_code varchar(20) [not null]
+  secret_ciphertext varchar(500) [not null, note: 'v1.key.iv.tag.text, AES-256-GCM bound to the shop and tmn_code (ADR-0007)']
+  is_active boolean [not null]
+  created_by_account_id bigint [not null]
+  verified_at timestamptz(3) [not null, note: 'VNPay accepted the merchant at this moment. An unverified one is never stored.']
+  retired_at timestamptz(3)
+  created_at timestamptz(3) [not null]
+  updated_at timestamptz(3) [not null]
+
+  indexes {
+    (store_id, id) [pk]
+    store_id [unique, name: 'uq_payment_configs_active', note: 'WHERE is_active']
+    tmn_code [name: 'idx_payment_configs_code']
+    created_by_account_id [name: 'idx_payment_configs_author']
+  }
+  checks {
+    `is_active = (retired_at IS NULL)` [name: 'chk_payment_config_retired']
+  }
+  Note: 'Rows are never deleted: VNPay may report a payment that an old merchant signed.'
+}
+
 Table payments {
   store_id bigint [not null]
   id bigint [not null, increment]
@@ -738,17 +762,20 @@ Table payments {
   amount decimal(19,4) [not null, check: `amount > 0`]
   status payment_status [not null, default: 'pending']
   paid_at timestamp
+  payment_config_id bigint [note: 'The merchant that signed it. Null: cash, or the merchant in the environment']
   created_at timestamp [not null]
   updated_at timestamp [not null]
 
   indexes {
     (store_id, id) [pk]
+    (store_id, payment_config_id) [name: 'idx_payments_config']
     (store_id, provider, provider_transaction_id) [unique, name: 'uq_payment_provider_transaction']
     (order_id, created_at) [name: 'idx_payments_order_created']
     (status, created_at) [name: 'idx_payments_status_created']
   }
   checks {
     `status <> 'completed' OR paid_at IS NOT NULL` [name: 'chk_payment_completion_time']
+    `payment_config_id IS NULL OR provider = 'vnpay'` [name: 'chk_payment_config_provider']
   }
   Note: 'One row per collection attempt/portion. Completed collections remain completed after refunds; derive net paid from refunds.'
 }
@@ -1374,6 +1401,9 @@ Ref: voucher_redemptions.(store_id, order_id) > orders.(store_id, id) [delete: r
 Ref: voucher_redemptions.(store_id, customer_id) > customers.(store_id, id) [delete: restrict, update: restrict]
 Ref: payments.(store_id, order_id) > orders.(store_id, id) [delete: restrict, update: restrict]
 Ref: payments.payment_method_id > payment_methods.id [delete: restrict, update: restrict]
+Ref: payments.(store_id, payment_config_id) > store_payment_configs.(store_id, id) [delete: restrict, update: restrict]
+Ref: store_payment_configs.created_by_account_id > accounts.id [delete: restrict, update: restrict]
+Ref: store_payment_configs.store_id > stores.id [delete: restrict, update: restrict]
 Ref: payments.collected_by_account_id > accounts.id [delete: restrict, update: restrict]
 Ref: payment_events.(store_id, payment_id) > payments.(store_id, id) [delete: restrict, update: restrict]
 Ref: voucher_branches.(store_id, voucher_id) > vouchers.(store_id, id) [delete: restrict, update: restrict]
@@ -1492,7 +1522,6 @@ Table stores {
   status store_status [not null, default: 'active']
   creation_key varchar(120) [not null]
   creation_hash char(64) [not null]
-  vnpay_binding_ref varchar(191) [unique, note: 'Opaque versioned reference specific to this shop, null until verified']
   created_at timestamp [not null]
   updated_at timestamp [not null]
   indexes {

@@ -1,7 +1,7 @@
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { isIP } from "node:net";
 import type { V2AccessContext } from "../../identity-access/application/access-context.js";
-import type { VnPayGatewayPort } from "./vnpay-gateway.port.js";
+import type { ShopGateways } from "./shop-gateways.js";
 import type { VnPayAttemptV2CommandResult } from "./vnpay-attempt-v2.service.js";
 
 type VnPayAttemptReserver = {
@@ -26,7 +26,7 @@ export type VnPayPaymentRequestResult = {
 export class VnPayPaymentRequestV2Service {
     constructor(private readonly dependencies: {
         attempts: VnPayAttemptReserver;
-        gateway: Pick<VnPayGatewayPort, "createPaymentUrl">;
+        gateways: Pick<ShopGateways, "signerOf">;
         now?: () => Date;
     }) {}
 
@@ -53,7 +53,8 @@ export class VnPayPaymentRequestV2Service {
             const locale = input.locale === "vn" || input.locale === "en" ? input.locale : undefined;
             const bankCode = typeof input.bankCode === "string" ? input.bankCode : undefined;
             try {
-                const redirect = this.dependencies.gateway.createPaymentUrl({
+                const gateway = await this.dependencies.gateways.signerOf(context, attempt.configId);
+                const redirect = gateway.createPaymentUrl({
                     paymentId: attempt.paymentId,
                     amount: attempt.amount,
                     createdAt: attempt.createdAt,

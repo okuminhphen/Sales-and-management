@@ -26,6 +26,9 @@ describe("admin navigation", () => {
     expect(owner).toEqual(admin.filter((id) => id !== "roles"));
     expect(isAdminTabAllowed("branch-detail", "STORE_OWNER")).toBe(true);
     expect(isAdminTabAllowed("roles", "STORE_OWNER")).toBe(false);
+    // Where the money goes is the business of the owner, not of a branch.
+    expect(isAdminTabAllowed("payments", "STORE_OWNER")).toBe(true);
+    expect(isAdminTabAllowed("payments", "BRANCH_MANAGER")).toBe(false);
   });
 
   it.each([

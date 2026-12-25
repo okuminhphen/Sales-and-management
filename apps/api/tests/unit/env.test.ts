@@ -94,10 +94,17 @@ describe("parseEnv", () => {
         );
     });
 
-    it("rejects missing VNPay credentials in production", () => {
-        expect(() =>
-            parseEnv({ NODE_ENV: "production", JWT_SECRET: "a-secure-production-secret-of-32-plus-chars" })
-        ).toThrow(/VNPay credentials must be set in production/);
+    it("takes the VNPay merchant of the platform whole or not at all", () => {
+        for (const half of [{ VNP_TMN_CODE: "merchant" }, { VNP_HASH_SECRET: "payment-secret" }]) {
+            expect(() => parseEnv(half)).toThrow(/Set both VNP_TMN_CODE and VNP_HASH_SECRET, or neither/);
+        }
+        expect(parseEnv({}).VNP_TMN_CODE).toBe("");
+    });
+
+    it("stops at start when the key for the secrets of shops is broken", () => {
+        const key = Buffer.alloc(32, 7).toString("base64");
+        expect(parseEnv({ PAYMENT_CONFIG_KEY: `${key},${key}` }).PAYMENT_CONFIG_KEY).toBe(`${key},${key}`);
+        expect(() => parseEnv({ PAYMENT_CONFIG_KEY: "too-short" })).toThrow(/32 bytes/);
     });
 
     it("rejects an unsigned payment webhook configuration in production", () => {

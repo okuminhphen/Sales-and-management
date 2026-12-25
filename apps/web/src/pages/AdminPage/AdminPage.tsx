@@ -21,6 +21,7 @@ const DashboardView = lazy(() => import("./DashboardView"));
 const Products = lazy(() => import("../../components/ManageProducts/Products"));
 const ManageOrders = lazy(() => import("../../components/ManageOrders/ManageOrders"));
 const ManageBanners = lazy(() => import("../../components/ManageBanners/ManageBanners"));
+const PaymentSettings = lazy(() => import("../../components/PaymentSettings/PaymentSettings"));
 const Voucher = lazy(() => import("../VoucherPage/Voucher"));
 const BranchManager = lazy(() => import("../BranchManagerPage/BranchManager"));
 const BranchDetail = lazy(() => import("../BranchDetail/BranchDetail"));
@@ -35,7 +36,7 @@ const RolePage = lazy(() => import("../RolePage/Role"));
 const isAdminTab = (value: string | null): value is AdminTab => [
   "dashboard", "products", "inventory", "stock-request", "stock-request-create",
   "stock-request-admin", "transfer-receipt", "orders", "banners", "vouchers",
-  "branch-manager", "branch-detail", "categorys", "roles",
+  "branch-manager", "branch-detail", "categorys", "roles", "payments",
 ].includes(value ?? "");
 
 const AdminPage = () => {
@@ -105,6 +106,7 @@ const AdminPage = () => {
       case "inventory": return <InventoryPage />;
       case "orders": return <ManageOrders />;
       case "banners": return <ManageBanners />;
+      case "payments": return <PaymentSettings />;
       case "vouchers": return <Voucher />;
       case "branch-manager": return <BranchManager setSelectedBranchId={(id: string) => setSelectedBranchId(id)} setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
       case "branch-detail": return selectedBranchId ? <BranchDetail branchId={selectedBranchId} /> : <FeedbackState state="empty" title="Chưa chọn chi nhánh" message="Quay lại danh sách và chọn một chi nhánh để xem chi tiết." />;

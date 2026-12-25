@@ -17,6 +17,7 @@ import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/per
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -157,13 +158,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const persistence = createSalesV2Persistence(db);
         checkout = createTestCheckout(persistence);
         lifecycle = createTestLifecycle(persistence);
-        attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });
+        attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence), gateways: oneMerchant() });
         callbacks = new SequelizeVnPayPaymentCallbackV2Repository(persistence);
-        signedCallbacks = new VnPayPaymentCallbackV2Service({ repository: callbacks, gateway: new VnPayGatewayV2({
+        signedCallbacks = new VnPayPaymentCallbackV2Service({ repository: callbacks, gateways: oneMerchant(new VnPayGatewayV2({
             tmnCode: "AORD02TEST", hashSecret: "aord02-local-test-secret",
             paymentUrl: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
             returnUrl: "http://localhost/aord02-test-return",
-        }) });
+        })) });
         expiry = new SequelizeOrderExpiryRepository(persistence);
 
         const email = `paid-hold-${suffix}@example.test`;

@@ -5,9 +5,9 @@ import { serializeEntityId } from "../../src/shared/contracts/database-scalars.j
 
 const scope = { storeId: "1" };
 const createdAt = new Date("2026-10-23T00:00:00Z");
-const input = { orderId: serializeEntityId("9"), customerId: serializeEntityId("10"), requestKey: "old-key" };
+const input = { orderId: serializeEntityId("9"), customerId: serializeEntityId("10"), requestKey: "old-key", merchant: { configId: null } };
 const payment = { id: "42", methodId: "1", provider: "vnpay", merchantReference: "vnpay:9:old-key",
-    amount: "100000.0000", status: "pending", createdAt, definitiveFailure: 1 };
+    amount: "100000.0000", status: "pending", createdAt, configId: null, definitiveFailure: 1 };
 const setup = (options: { payments?: typeof payment[]; refunds?: { status: string }[]; total?: string;
     customerId?: string; hold?: "active" | "expired" | "missing"; activeMethod?: boolean } = {}) => {
     const transaction = {};

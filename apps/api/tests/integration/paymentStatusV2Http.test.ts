@@ -40,7 +40,8 @@ const setup = (result: ReadResult = paymentState("paid"), vnPayEnabled = false) 
     };
     const app = express();
     app.use(express.json());
-    app.use("/api/v1", createPaymentStatusV2Router({ auth, status: service, vnPayEnabled }));
+    app.use("/api/v1", createPaymentStatusV2Router({ auth, status: service,
+        store: async () => ({ storeId: "1" }), takesVnPay: async () => vnPayEnabled }));
     return { app, read };
 };
 

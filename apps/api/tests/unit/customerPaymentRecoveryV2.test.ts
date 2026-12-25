@@ -5,6 +5,7 @@ import { PaymentStatusV2Service } from "../../src/modules/payment/application/pa
 import type { OrderSummary } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "10", employeeId: null, grants: [] };
 const now = new Date("2026-10-23T00:10:00.000Z");
@@ -27,7 +28,7 @@ describe("customer payment recovery decisions", () => {
     it.each(["failed", "cancelled"] as const)("distinguishes a definitive %s attempt from uncertainty", async status => {
         const reserve = vi.fn().mockResolvedValue({ ...attempt, status });
         const createPaymentUrl = vi.fn();
-        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateway: { createPaymentUrl }, now: () => now });
+        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateways: oneMerchant({ createPaymentUrl }), now: () => now });
         expect(await service.create(context, { orderId: "9", requestKey: "original-key", clientIp: "127.0.0.1" }))
             .toEqual({ kind: "payment_attempt_failed" });
         expect(createPaymentUrl).not.toHaveBeenCalled();
@@ -35,14 +36,14 @@ describe("customer payment recovery decisions", () => {
 
     it.each(["pending", "processing", "completed"] as const)("does not convert %s into a retryable failure", async status => {
         const reserve = vi.fn().mockResolvedValue({ ...attempt, status });
-        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateway, now: () => now });
+        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateways: oneMerchant(gateway), now: () => now });
         expect(await service.create(context, { orderId: "9", requestKey: "original-key", clientIp: "127.0.0.1" }))
             .toMatchObject({ kind: status === "pending" ? "redirect" : "payment_in_progress" });
     });
 
     it.each(["2026-10-22T00:00:00.000Z", "2026-10-22T23:55:00.000Z"])("never returns a redirect expired at %s", async createdAt => {
         const reserve = vi.fn().mockResolvedValue({ ...attempt, createdAt: new Date(createdAt) });
-        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateway, now: () => now });
+        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateways: oneMerchant(gateway), now: () => now });
         expect(await service.create(context, { orderId: "9", requestKey: "original-key", clientIp: "127.0.0.1" }))
             .toEqual({ kind: "payment_redirect_expired" });
         expect(reserve).toHaveBeenCalledTimes(1);

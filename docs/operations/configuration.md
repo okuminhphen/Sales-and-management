@@ -1,6 +1,6 @@
 # Cấu hình và biến môi trường
 
-Cập nhật: 2026-12-25. Danh sách đầy đủ nằm trong `.env.example` và `.env.production.example`. API kiểm tra biến khi khởi động và dừng nếu thiếu biến bắt buộc.
+Cập nhật: 2026-12-26. Danh sách đầy đủ nằm trong `.env.example` và `.env.production.example`. API kiểm tra biến khi khởi động và dừng nếu thiếu biến bắt buộc.
 
 ## Quy tắc
 
@@ -40,6 +40,24 @@ Cập nhật: 2026-12-25. Danh sách đầy đủ nằm trong `.env.example` và
 `RECAPTCHA_ENABLED=false` và `VITE_RECAPTCHA_SITE_KEY=`. Khi đó đăng ký tạo tài khoản trực tiếp,
 không gửi email và không tạo OTP. Chế độ này chỉ hợp lệ ngoài production; production buộc bật lại
 xác minh email và reCAPTCHA ở API, đồng thời cấu hình các biến frontend tương ứng.
+
+## VNPay của các shop
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `PAYMENT_CONFIG_KEY` | Khóa để mã hóa chuỗi bí mật VNPay của mọi shop. 32 byte ngẫu nhiên, viết bằng base64. Trống thì chủ shop chưa kết nối được VNPay |
+| `VNP_API_URL` | Địa chỉ API truy vấn giao dịch của VNPay. Production phải là HTTPS |
+| `VNP_URL`, `VNP_RETURN_URL` | Trang thanh toán của VNPay, và địa chỉ VNPay đưa khách về. Địa chỉ IPN cho chủ shop lấy cùng gốc với `VNP_RETURN_URL` |
+| `VNP_TMN_CODE`, `VNP_HASH_SECRET` | Tài khoản riêng của HappyShop. Đặt cả hai hoặc để trống cả hai. Shop khác không dùng được |
+
+Tạo khóa:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+- **Sao lưu khóa này tách khỏi cơ sở dữ liệu.** Mất khóa thì mọi shop phải nhập lại, và khoản đang chờ phải đối soát tay ([ADR-0007](../adr/0007-shop-payment-secrets.md)).
+- Đổi khóa: đặt `khóa mới,khóa cũ` rồi khởi động lại. Chuỗi cũ vẫn đọc được, chuỗi mới dùng khóa mới. Chỉ bỏ khóa cũ khi không còn dòng nào của `store_payment_configs` dùng nó. Tên khóa là phần thứ hai của `secret_ciphertext`.
 
 ## Chatbot và log
 

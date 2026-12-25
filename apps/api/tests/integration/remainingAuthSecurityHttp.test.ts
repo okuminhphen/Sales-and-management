@@ -41,7 +41,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     }));
     const persistence = createSalesV2Persistence(db);
     instance.use("/api/v1", createInventoryV2Router(persistence));
-    instance.use("/api/v1", createOrderV2Router(persistence, { vnPayEnabled: true }));
+    instance.use("/api/v1", createOrderV2Router(persistence, { takesVnPay: async () => true }));
     instance.use("/api/v1", createInventoryTransferV2Router({ persistence }));
     return instance;
   };

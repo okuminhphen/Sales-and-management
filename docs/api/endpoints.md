@@ -169,6 +169,9 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/payment-capabilities` | Công khai |
 | GET | `/payment-methods` | Đăng nhập |
 | GET | `/payment-return` | Công khai |
+| GET | `/payment-config/vnpay` | Đăng nhập |
+| PUT | `/payment-config/vnpay` | Đăng nhập |
+| DELETE | `/payment-config/vnpay` | Đăng nhập |
 | GET | `/vnpay/ipn` | Công khai |
 
 ### review

@@ -12,11 +12,11 @@ import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
-import type { VnPayGatewayPort } from "../../src/modules/payment/application/vnpay-gateway.port.js";
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { createApiV2Router } from "../../src/routes/api-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { giveTestMerchant, testBox } from "./support/merchant.js";
 import { joinTestShop, makeTestProduct, openTestBuyer, openTestShop, publishTestShop, stockTestShop, type StockedShop } from "./support/testShop.js";
 
 vi.mock("../../src/middlewares/rateLimit.js", () => {
@@ -77,7 +77,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Quotes and orders
         await seedV2Database(db, { email: `quotes-${randomUUID()}@example.test`, password: "quotes-admin-password-123" });
         const mediaProvider = {} as CatalogMediaProvider;
         app = createApp({ apiRouter: createApiV2Router({ persistence, mediaProvider }) });
-        withVnPay = createApp({ apiRouter: createApiV2Router({ persistence, mediaProvider, paymentGateway: {} as VnPayGatewayPort }) });
+        withVnPay = createApp({ apiRouter: createApiV2Router({ persistence, mediaProvider, secretBox: testBox }) });
         other = await open("70000");
     }, 60_000);
     beforeEach(async () => {
@@ -183,6 +183,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Quotes and orders
     });
 
     it("offers cash everywhere, VNPay where it is set up, and no payment for a free order", async () => {
+        await giveTestMerchant(persistence, shop.owner);
         const [vnpay, free] = [await quoted({}, { on: withVnPay }), await quoted({ voucherCode: await addVoucher({ value: "150000" }) }, { on: withVnPay })];
         expect(vnpay.quote.paymentModes).toEqual(["cash_pickup", "vnpay"]);
         expect(free.quote).toMatchObject({ totalAmount: "0.0000", paymentModes: ["none"] });
@@ -198,7 +199,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Quotes and orders
 
         const [customer] = await rows<{ id: string }>("SELECT id FROM customers WHERE store_id = ? AND account_id = ?", [shop.id, buyer]);
         const pay = async (id: string) => (await new SequelizeVnPayAttemptV2Repository(persistence).reserve({ storeId: shop.id },
-            { orderId: serializeEntityId(id), customerId: serializeEntityId(customer!.id), requestKey: randomUUID() } as never)).kind;
+            { orderId: serializeEntityId(id), customerId: serializeEntityId(customer!.id), requestKey: randomUUID(), merchant: { configId: null } })).kind;
         expect([await pay(cash), await pay(gift), await pay(online)]).toEqual(["order_not_payable", "order_not_payable", "created"]);
         const status = async (id: string) => (await request(app).get(`/api/v1/shops/${shop.slug}/order/${id}/payment-status`)
             .set("Authorization", bearer(buyer)).expect(200)).body.DT.recovery.action;

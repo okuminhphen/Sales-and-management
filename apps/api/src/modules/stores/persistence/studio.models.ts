@@ -24,7 +24,7 @@ export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule =>
         sequelize.define("Store", {
             id: id(), owner_account_id: big(true), industry_profile_id: big(), slug: text(48), name: text(100),
             status: { type: DataTypes.ENUM("active", "suspended"), allowNull: false },
-            creation_key: text(120), creation_hash: digest(), vnpay_binding_ref: text(191, true),
+            creation_key: text(120), creation_hash: digest(),
             created_at: timestamp(), updated_at: timestamp(),
         }, v2ModelOptions("stores")),
         sequelize.define("StorefrontRevision", {

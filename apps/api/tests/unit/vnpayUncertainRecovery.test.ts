@@ -9,6 +9,7 @@ import { PaymentStatusV2Service } from "../../src/modules/payment/application/pa
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 const secret = "uncertainty-test-only-secret";
 const gateway = new VnPayGatewayV2({ tmnCode: "TEST", hashSecret: secret,
@@ -23,7 +24,7 @@ const payload = (responseCode: string, transactionStatus: string) => {
 function fixture(initialStatus = "pending") {
   const payment = { id: "42", orderId: "9", provider: "vnpay", merchantReference: "vnpay:9:old-key", methodId: "1",
     providerTransactionId: null as string | null, amount: "100000.0000", status: initialStatus,
-    createdAt: new Date("2026-10-23T00:00:00Z"), definitiveFailure: 0 };
+    createdAt: new Date("2026-10-23T00:00:00Z"), configId: null, definitiveFailure: 0 };
   const events = new Map<string, string>();
   const statements: string[] = [];
   const query = async (sql: string, options: { replacements?: unknown[] }) => {
@@ -49,7 +50,7 @@ function fixture(initialStatus = "pending") {
     throw new Error(`Unexpected mutation/query: ${sql}`);
   };
   const persistence = { sequelize: { query }, inTransaction: (work: (transaction: object) => unknown) => work({}) } as unknown as V2Persistence;
-  const callbacks = new VnPayPaymentCallbackV2Service({ gateway, repository: new SequelizeVnPayPaymentCallbackV2Repository(persistence) });
+  const callbacks = new VnPayPaymentCallbackV2Service({ gateways: oneMerchant(gateway), repository: new SequelizeVnPayPaymentCallbackV2Repository(persistence) });
   const attempts = new SequelizeVnPayAttemptV2Repository(persistence);
   const status = new PaymentStatusV2Service({ orders: { detail: async () => ({ kind: "order", order: {
     id: serializeEntityId("9"), customerId: serializeEntityId("10"), totalAmount: serializeMoney("100000"),
@@ -60,14 +61,14 @@ function fixture(initialStatus = "pending") {
 }
 
 const context = { accountId: "1", storeId: "1", customerId: "10", employeeId: null, grants: [] };
-const reserve = { orderId: serializeEntityId("9"), customerId: serializeEntityId("10"), requestKey: "new-key" };
+const reserve = { orderId: serializeEntityId("9"), customerId: serializeEntityId("10"), requestKey: "new-key", merchant: { configId: null } };
 
 describe("signed VNPay uncertainty cannot authorize another charge", () => {
   it.each([["07", "07"], ["00", "01"], ["24", "01"], ["24", "04"], ["99", "02"], ["00", "05"], ["00", "06"], ["00", "09"], ["88", "88"]])
   ("keeps signed %s/%s processing, blocks a new key, and later accepts success", async (code, state) => {
     const f = fixture();
     const uncertain = payload(code, state);
-    expect(new VnPayPaymentReturnV2Service({ gateway }).handle(uncertain)).toEqual({ kind: "awaiting_confirmation" });
+    expect(await new VnPayPaymentReturnV2Service({ gateways: oneMerchant(gateway) }).handle(uncertain)).toEqual({ kind: "awaiting_confirmation", paymentId: "42" });
     expect(await f.callbacks.handle(uncertain)).toMatchObject({ kind: "processed", status: "processing" });
     expect(await f.callbacks.handle(uncertain)).toMatchObject({ kind: "replayed", status: "processing" });
     expect(await f.status.read(context, "9")).toMatchObject({ status: { paymentStatus: "pending", recovery: { action: "wait" } } });
