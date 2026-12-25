@@ -9,7 +9,7 @@ describe("V2 transfer receipt discrepancy guard", () => {
             if (sql.includes("SELECT stock_request_id AS \"requestId\" FROM transfer_receipts")) {
                 return [{ requestId: null }];
             }
-            if (sql.includes("FROM transfer_receipts WHERE id = ? FOR UPDATE")) {
+            if (sql.includes("FROM transfer_receipts WHERE store_id = ? AND id = ? FOR UPDATE")) {
                 return [{ requestId: null, toBranchId: "2", status: "in_transit" }];
             }
             if (sql.includes("FROM transfer_receipt_items")) return [{ id: "10", quantity: 3 }];

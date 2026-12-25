@@ -27,6 +27,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- Schema revision 11: mọi câu truy vấn nêu shop của dữ liệu, và bớt một index ở 42 bảng nên ghi đơn, sản phẩm nhẹ hơn. API không đổi. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 10: sản phẩm có lựa chọn riêng như cỡ, màu, dung lượng. SKU có giá riêng, đơn giữ mọi lựa chọn lúc đặt. Khách chỉ nhận hàng ở chi nhánh bật nhận hàng, chi nhánh đang có giữ như cũ, kho mới mặc định tắt. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 9: khóa chính của dữ liệu bán hàng gồm cả shop, để sau này tách được dữ liệu theo shop. Tốc độ và API không đổi. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 8: danh sách đơn của shop, chi nhánh và khách, cùng danh sách sản phẩm, đọc nhanh cả khi shop có hàng trăm nghìn đơn. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.

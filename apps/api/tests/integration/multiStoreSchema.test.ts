@@ -125,20 +125,24 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
         expect(owned.filter((row) => row.key[0] !== "store_id")).toEqual([{ table: "account_roles", key: ["id"] }]);
     });
 
-    it("still finds a row by its id alone, and never gives two shops the same id", async () => {
-        // Newer tables are only ever read together with their shop, so they carry no second key.
-        const withShopOnly = ["product_options", "product_option_values"];
-        const slow = await rows<{ table: string }>(`SELECT a.attrelid::regclass::text AS "table" FROM pg_attribute a
+    it("keeps no key on the id alone, and still gives every row of a table its own id", async () => {
+        const alone = await rows<{ table: string }>(`SELECT i.indrelid::regclass::text AS "table" FROM pg_index i
+            JOIN pg_attribute id ON id.attrelid = i.indrelid AND id.attname = 'id' AND id.attnum = i.indkey[0]
+            JOIN pg_attribute shop ON shop.attrelid = i.indrelid AND shop.attname = 'store_id' AND NOT shop.attisdropped
+            JOIN pg_class t ON t.oid = i.indrelid AND t.relnamespace = current_schema()::regnamespace
+            WHERE i.indnkeyatts = 1`);
+        expect(alone).toEqual([{ table: "account_roles" }]);
+        // One counter per table hands out the ids, so two shops never share one.
+        const uncounted = await rows<{ table: string }>(`SELECT a.attrelid::regclass::text AS "table" FROM pg_attribute a
             JOIN pg_class t ON t.oid = a.attrelid AND t.relkind = 'r' AND t.relnamespace = current_schema()::regnamespace
-            WHERE a.attname = 'id' AND NOT a.attisdropped AND NOT EXISTS (SELECT 1 FROM pg_index i
-                WHERE i.indrelid = a.attrelid AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 1 AND i.indkey[0] = a.attnum)`);
-        expect(slow.map((row) => row.table).sort()).toEqual(withShopOnly.sort());
-        await inRollback(async (tx) => {
-            const { b, inA } = await twoShops(tx);
-            const reuse = () => insert(tx, "customers", { id: inA.customer, store_id: b, ...stamps })
-                .catch((error) => { throw new Error(error.parent?.constraint); });
-            await expectRejectsInSavepoint(tx, reuse, "uq_customers_id");
-        });
+            WHERE a.attname = 'id' AND a.attidentity = ''`);
+        expect(uncounted).toEqual([]);
+    });
+
+    it("finds the next event to publish without reading the ones nobody waits for", async () => {
+        const [index] = await rows<{ definition: string }>(
+            "SELECT pg_get_indexdef('idx_outbox_events_dispatch'::regclass) AS definition");
+        expect(index?.definition).toMatch(/\(event_type, id\) WHERE \(published_at IS NULL\)$/);
     });
 
     it("keeps no other index that only repeats the primary key", async () => {

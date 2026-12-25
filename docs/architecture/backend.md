@@ -87,8 +87,9 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
    Không có shop trong đường dẫn thì cả hai dùng `happyshop`. Dữ liệu của shop khác trả như không tồn tại. Mọi module bán hàng của API đã theo
    quy tắc này. Khi gọi AI service, API gửi `storeId` theo [hợp đồng nội bộ](../../specs/005-store-scope-ai/contracts/ai-internal-http.md).
    Mỗi kết nối Socket.IO thuộc một shop. Nơi phát tin truyền `StoreScope` để ra đúng phòng, theo [hợp đồng](../../specs/006-store-scope-realtime/contracts/socket.md).
-9. Chỉ câu đầu tiên tìm theo ID, mã nghiệp vụ hoặc khóa chống trùng do người gọi đưa vào mới cần lọc shop. Các câu
-   sau đi theo khóa ngoại ghép `(store_id, id)` từ bản ghi đó. Lý do ở [research R2](../../specs/001-store-scope-orders/research.md).
+9. Mọi câu SQL chạm bảng thuộc shop phải nêu shop cho từng bảng: `store_id = ?`, hoặc `b.store_id = a.store_id` khi nối. Thiếu thì
+   test tích hợp đỏ và báo file, dòng, bảng. Câu cố ý đọc mọi shop mở đầu bằng `/* every shop: <lý do> */`.
+   Lý do ở [research 017](../../specs/017-shop-in-every-query/research.md).
 10. Worker quét mọi shop, nhưng mỗi lượt xử lý mang theo shop của bản ghi và chạy trong phạm vi shop đó.
 11. Callback của nhà cung cấp không nêu shop. Repository tìm bản ghi theo mã tham chiếu đã xác thực chữ ký rồi dùng
     shop của bản ghi đó, không nhận shop từ URL hay nội dung. Mã gửi ra ngoài (mã khoản VNPay, mã yêu cầu gửi hãng
