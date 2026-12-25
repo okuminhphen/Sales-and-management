@@ -18,7 +18,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 - [x] **T01** · Product. Đã chốt quyền nhân viên (2026-12-24), 18 loại hàng, chỉ bán hàng mới, 4 bảng màu, hạn mức AI theo spec sản phẩm và [vòng đời đơn](../adr/0006-order-lifecycle.md) (2026-12-25). Việc đọc lại PRD với hai chủ shop thật chuyển sang T37, vì cần người thật.
 - [x] **T02 ← 01** · Contracts. Chốt cấu hình trang phiên bản 2, biểu mẫu 18 loại hàng và bốn shop mẫu. [Spec](../../specs/011-storefront-contract/spec.md), test mọi loại hàng [và mẫu sai](../../apps/api/tests/unit/productSpec.test.ts), mọi [loại khối](../../apps/api/tests/unit/storefrontConfig.test.ts).
-- [ ] **T03 ← 01** · DB. Chạy M0 trên bản sao, xác định chủ và quyền cũ. Đối chiếu trước/sau phục hồi.
+- [x] **T03 ← 01** · DB. Lệnh `db:rehearse` sao lưu, phục hồi và đối chiếu từng cột. Chưa có dữ liệu thật, nên thử với dữ liệu do test của bản cũ tạo ra. Khi có dữ liệu thật phải chạy lại. Cùng spec với T34.
 
 **Mốc 0** · Duyệt phạm vi, schema đề xuất và dữ liệu thử trước khi chuyển luồng bán hàng hiện tại sang nhiều shop.
 
@@ -113,7 +113,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Thử kín và phát hành
 
-- [ ] **T34 ← 24,33** · DB và vận hành. Diễn tập M0–M4, đối soát, thử rollback và bản build đúng revision.
+- [x] **T34 ← 24,33** · DB và vận hành. Diễn tập từ revision 4 tới 17 giữ nguyên mọi số tổng. Bản cũ chạy lại được trên bản sao lưu và bị chặn trên database đã nâng cấp. [Spec 032](../../specs/032-release-rehearsal/spec.md), [biên bản](evidence/release-rehearsal-2026-12-26.md), [test](../../apps/api/tests/integration/releaseRehearsal.test.ts).
 - [ ] **T35 ← 34** · QA. Chạy bài A–G, [ma trận tính năng](specs/online-retail.md), test hồi quy giao diện và các lệnh trong kế hoạch. Ghi lại skip và vấn đề còn mở.
 - [ ] **T36 ← 35** · Vận hành. Thử landing trên hạ tầng riêng khi ứng dụng chính dừng, thử tải, tắt riêng AI, cô lập một shop và cảnh báo giao dịch chưa rõ.
 

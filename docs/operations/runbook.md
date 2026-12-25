@@ -42,17 +42,57 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 | Chat chậm/timeout | `AI_SERVICE_TIMEOUT_MS`, quota Gemini | Giảm `RAG_PRODUCT_LIMIT`; bot vẫn chạy fallback |
 | Form địa chỉ lỗi 502 | Log `address.directory`; `GHN_TOKEN`, `GHN_BASE_URL` | Sửa cấu hình GHN; cache 12 giờ giúp giảm ảnh hưởng |
 
+## Diễn tập trước khi phát hành
+
+```powershell
+$env:PG_BIN = 'C:\Program Files\PostgreSQL\17\bin'
+npm run db:rehearse --workspace @sales/api -- --out D:\backup
+```
+
+Máy chỉ có Docker thì đặt `PG_TOOLS_CONTAINER` bằng tên container PostgreSQL thay cho `PG_BIN`. Công cụ phải cùng phiên bản chính với server.
+
+Lệnh chỉ đọc database trong `DATABASE_NAME`. Nó sao lưu vào thư mục đã chọn, phục hồi ra `<tên>_rehearsal`, so từng cột, nâng cấp bản sao
+rồi so lại số tổng. Bản sao được xóa khi xong, thêm `--keep` nếu muốn xem. Tài khoản database cần quyền tạo database.
+
+Đọc biên bản `.json` nằm cạnh file sao lưu:
+
+| Mục | Phải thấy |
+| --- | --- |
+| `passed` | `true` |
+| `restore.differences`, `upgrade.differences` | Rỗng. Có dòng nào thì không phát hành |
+| `upgrade.rewritten` | Chỉ những bảng, cột mà migration trong `upgrade.migrations` cố ý đổi |
+| `decisions` | Người phụ trách đã quyết định từng trường hợp khác 0. `open_orders` và `events_to_send` là việc đang làm dở, khác 0 là thường |
+| `backup.seconds`, `restore.seconds`, `upgrade.seconds` | Thời gian dừng dự kiến là sao lưu cộng nâng cấp. Quay lại mất thêm thời gian phục hồi |
+
+File sao lưu chứa dữ liệu khách hàng. Không để trong repository, không gửi qua chat.
+
 ## Rollback
 
 1. Image được pin theo tag/SHA: deploy lại tag trước đó.
 2. Migration database **chỉ tiến**. Nếu bản mới có migration, rollback app chỉ an toàn khi
-   migration tương thích ngược; nếu không, khôi phục từ backup theo [database.md](../database.md).
+   migration tương thích ngược; nếu không, khôi phục từ backup như dưới đây.
 3. Viết postmortem theo [mẫu](incident-response.md#mẫu-postmortem).
+
+API từ chối khởi động khi schema khác revision của nó, nên image cũ không chạy được trên database đã nâng cấp. Quay lại bằng bản sao lưu:
+
+1. Dừng API và mọi worker. Giữ nguyên database hiện tại để đối soát, không ghi đè.
+2. Tạo database mới và phục hồi:
+
+   ```powershell
+   createdb -h <host> -U <user> sales_before
+   pg_restore --exit-on-error --single-transaction --no-owner -h <host> -U <user> -d sales_before <file>.dump
+   ```
+
+3. Trỏ `DATABASE_NAME` sang `sales_before`, deploy lại image cũ, kiểm tra `/health/live`.
+4. Đơn và tiền phát sinh sau lúc sao lưu chỉ có ở database cũ. Đối soát và nhập lại có người duyệt trước khi mở bán.
+
+Khi đã có đơn mới, ưu tiên sửa tiến bằng một migration khác. Đã thử cách này ngày 2026-12-26 giữa revision 16 và 17,
+[biên bản](../platform/evidence/release-rehearsal-2026-12-26.md).
 
 ## Trước mỗi release
 
 - [ ] CI xanh (typecheck, unit, integration, build, ruff, mypy, pytest).
-- [ ] Backup DB và chạy thử migration trên bản sao.
+- [ ] [Diễn tập](#diễn-tập-trước-khi-phát-hành) đạt trên bản sao dữ liệu thật.
 - [ ] Biến môi trường production đủ (env schema tự chặn thiếu JWT/VNPay/reCAPTCHA/OTP).
 - [ ] Ba worker và indexer đã deploy cùng phiên bản API.
 - [ ] Kiểm tra [checklist bảo mật](../quality/security.md#checklist-release).

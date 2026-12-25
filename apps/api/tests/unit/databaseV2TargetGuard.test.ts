@@ -8,6 +8,7 @@ import {
     V2MigrationTargetError,
     assertApprovedLocalV2CutoverTarget,
     assertConfiguredV2MigrationTarget,
+    assertRehearsalCopy,
     assertV2MigrationTarget,
     type V2MigrationTarget,
 } from "../../src/database/v2/target-guard.js";
@@ -113,5 +114,11 @@ describe("Database V2 migration target guard", () => {
             configuredDatabase,
             confirmation,
         })).toThrow(V2MigrationTargetError);
+    });
+
+    it("lets a rehearsal upgrade its own copy and nothing else", () => {
+        expect(() => assertRehearsalCopy(createTarget({ targetDatabase: "sales_rehearsal" }))).not.toThrow();
+        for (const targetDatabase of ["sales", "sales_test", "sales_rehearsal_old"])
+            expect(() => assertRehearsalCopy(createTarget({ targetDatabase }))).toThrowError(V2MigrationTargetError);
     });
 });
