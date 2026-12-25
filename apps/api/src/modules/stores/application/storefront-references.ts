@@ -18,6 +18,7 @@ export const pageReferences = (page: StorefrontConfig): PageReference[] => page.
         case "products":
             if (block.source === "category") return at("category", block.categoryId, "categoryId");
             return block.source === "picked" ? block.productIds.flatMap((id, place) => at("product", id, "productIds", place)) : [];
+        case "finder": return at("category", block.categoryId, "categoryId");
         case "story": return at("asset", block.imageAssetId, "imageAssetId");
         default: return [];
     }

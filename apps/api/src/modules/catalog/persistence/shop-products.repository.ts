@@ -79,6 +79,7 @@ export class ShopProductsRepository {
         const add = (sql: string, ...more: unknown[]) => { conditions.push(sql); values.push(...more); };
         if (query.id) add("p.id IN (?)", query.id);
         if (categoryId) add(inGroup, scope.storeId, categoryId, scope.storeId);
+        if (query.productKind) add("p.product_kind = ?", query.productKind);
         for (const pattern of wordPatterns(query.q ?? "")) add(`${plainSql("p.name")} LIKE ?`, pattern);
         // Every condition below reads the same SKU, so one SKU has to meet all of them.
         for (const filter of query.filters) {
@@ -177,7 +178,7 @@ export class ShopProductsRepository {
         const { id, name, description, category } = product;
         return {
             id, name, slug: product.slug, description, category, images: toCatalogPublicImages(product.images),
-            kind: kind && { code: product.productKind, label: kind.label, comparable: kind.comparable ?? false },
+            kind: kind && { code: product.productKind, label: kind.label, comparable: kind.comparable ?? false, selfTransport: kind.selfTransport ?? false },
             specs: specsOf(product.productKind, product.attributes),
             sizeGuide: sizeGuide ?? null,
             minPrice: serializeMoney(prices[0]), maxPrice: serializeMoney(prices.at(-1)),

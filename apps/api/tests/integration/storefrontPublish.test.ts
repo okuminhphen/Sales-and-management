@@ -92,6 +92,24 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
         await send("/draft", { expectedVersion: "1", config: { schemaVersion: 1, palette: "rose", layout: "hero", headline: "Cũ" } }).expect(400);
     });
 
+    it.each(["fashion", "electronics", "furniture", "general"] as const)("opens a %s shop with each arrangement, without any AI (F1)", async (solution) => {
+        const shop = await openTestShop(persistence, solution);
+        await run(`INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, assigned_at)
+            SELECT ?, id, 'global', 'GLOBAL', statement_timestamp() FROM roles WHERE code = 'CUSTOMER'`, [shop.accountId]);
+        await joinTestShop(persistence, shop.accountId, "1");
+        await stockTestShop(persistence, shop, { price: "100.0000", suffix: randomUUID().slice(0, 8).toUpperCase() });
+        const command = (method: "put" | "post", path: string, body: object) => request(app)[method](at(path, shop))
+            .set("Authorization", bearer(shop.accountId)).set("Idempotency-Key", randomUUID()).send(body);
+        for (const layout of ["hero", "categories", "list"]) {
+            const { version, arrangements, slug: address } = await read(shop);
+            const config = { ...arrangements[layout], palette: "blue" };
+            const { version: next, draftRevisionId } = (await command("put", "/draft", { expectedVersion: version, config }).expect(200)).body.data;
+            expect((await read(shop)).todo).toEqual([]);
+            await command("post", "/publish", { expectedVersion: next, revisionId: draftRevisionId }).expect(200);
+            expect((await request(app).get(`/api/v1/shops/${address}`).expect(200)).body.data.page).toEqual(config);
+        }
+    });
+
     it("refuses to open a shop until customers can collect something, and names what is missing", async () => {
         const missing = (await publish()).body;
         expect(missing.error).toMatchObject({ code: "NOT_READY", details: [{ code: "PICKUP_BRANCH", path: [] }, { code: "STOCKED_PRODUCT", path: [] }] });
@@ -169,10 +187,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
             { type: "categories", title: "Nhóm", style: "chips", categoryIds: [ours, foreign] },
             { type: "products", title: "Một nhóm", source: "category", categoryId: foreign, limit: 4 },
             { type: "products", title: "Chọn", source: "picked", productIds: [mine.product, theirs.product] },
+            { type: "finder", title: "Theo phòng", field: "room", categoryId: foreign },
         ]).expect(400);
         expect(refused.body.error).toMatchObject({ code: "INVALID_INPUT", details: [
             { path: ["config", "home", 0, "action", "productId"], code: "not_in_shop" }, { path: ["config", "home", 1, "categoryIds", 1], code: "not_in_shop" },
-            { path: ["config", "home", 2, "categoryId"], code: "not_in_shop" }, { path: ["config", "home", 3, "productIds", 1], code: "not_in_shop" }] });
+            { path: ["config", "home", 2, "categoryId"], code: "not_in_shop" }, { path: ["config", "home", 3, "productIds", 1], code: "not_in_shop" },
+            { path: ["config", "home", 4, "categoryId"], code: "not_in_shop" }] });
         expect((await save([{ type: "hero", style: "photo", title: "Nếp", imageAssetId: "5" }]).expect(400)).body.error.details)
             .toEqual([{ path: ["config", "home", 0, "imageAssetId"], code: "not_in_shop" }]);
         expect((await save([{ type: "script", title: "Nếp" }]).expect(400)).body.error.details[0].path).toEqual(["config", "home", 0, "type"]);

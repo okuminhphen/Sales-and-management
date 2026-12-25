@@ -191,6 +191,22 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         const page = (await request(app).get(`/api/v1/shops/${furniture.slug}/products/${made.id}`).expect(200)).body.data;
         expect(page.specs).toEqual(expect.arrayContaining([{ code: "widthCm", label: "Rộng", value: "180 cm" }, { code: "room", label: "Phòng", value: "Phòng ăn" }]));
         expect(page.options).toEqual([]);
+        expect(page.kind).toEqual({ code: "table", label: "Bàn", comparable: false, selfTransport: true });
+    });
+
+    it("lists the products of one kind, and keeps a warranty of 0 months apart from one nobody declared", async () => {
+        const shop = await open("electronics");
+        const none = await create(shop, phone(shop, { name: "Máy A", attributes: { brand: "Nova", model: "A", warrantyMonths: 0 },
+            variants: [{ sku: "A-128", choices: { storageGb: 128 } }] }));
+        const unknown = await create(shop, phone(shop, { name: "Máy B", variants: [{ sku: "B-128", choices: { storageGb: 128 } }] }));
+        await create(shop, phone(shop, { name: "Máy tính", productKind: "laptop", variants: [{ sku: "L-128", choices: { storageGb: 128 } }] }));
+        expect(await names(shop, "?productKind=phone")).toEqual(["Máy A", "Máy B"]);
+        expect(await names(shop, "?productKind=watch")).toEqual([]);
+        expect(await code(request(app).get(`/api/v1/shops/${shop.slug}/products?productKind=car`), 400)).toBe("INVALID_INPUT");
+        const warranty = async ({ id }: Doc) => (await request(app).get(`/api/v1/shops/${shop.slug}/products/${id}`).expect(200)).body.data.specs
+            .filter((spec: { code: string }) => spec.code === "warrantyMonths");
+        expect(await warranty(none)).toEqual([{ code: "warrantyMonths", label: "Bảo hành", value: "0 tháng" }]);
+        expect(await warranty(unknown)).toEqual([]);
     });
 
     it("C3: keeps an order as it was sold when the product changes later", async () => {
@@ -264,6 +280,28 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         const cheap = (await find(general, "?sort=price_asc&limit=1")).items;
         expect(cheap.map(({ name }: { name: string }) => name)).toEqual(["Áo linen"]);
         expect(await find(general, "?sort=price_desc&limit=1&page=2")).toMatchObject({ page: 2, totalItems: 2, items: [{ name: "Áo linen" }] });
+    });
+
+    it("C7: keeps the same phone apart in a general shop and an electronics shop", async () => {
+        const [mixed, special] = [await open("general"), await open("electronics")];
+        const [here, there] = [await create(mixed, phone(mixed)), await create(special, phone(special))];
+        expect(here.variants.map(({ sku }) => sku)).toEqual(there.variants.map(({ sku }) => sku));
+        await stock(mixed, here.variants[0]!.id, 1).expect(200);
+        await stock(special, there.variants[0]!.id, 1).expect(200);
+        const buyer = await openTestBuyer(persistence);
+        await joinTestShop(persistence, buyer, mixed.id);
+        const buy = (shop: Shop, variantId: string) => call(buyer, "post", `/api/v1/shops/${shop.slug}/order/create`, { checkoutKey: randomUUID(),
+            branchId: shop.outlet, recipientName: "Lan", recipientPhone: testPhone(), voucherCode: null, items: [{ variantId, quantity: 1 }] });
+        await buy(mixed, here.variants[0]!.id).expect(200);
+        // The last one is sold here, and nothing moved in the other shop.
+        expect(await names(mixed, "?inStock=true")).toEqual([]);
+        expect(await names(special, "?inStock=true")).toEqual(["Máy Nova"]);
+        await change(mixed, here.id, phone(mixed, { version: "1", basePrice: "1000000" })).expect(200);
+        expect((await find(special)).items[0].minPrice).toBe("9000000.0000");
+        // Somebody who buys in one shop is not a customer of the other.
+        expect((await buy(special, there.variants[0]!.id)).status).toBeGreaterThanOrEqual(400);
+        expect((await buy(mixed, there.variants[0]!.id)).status).toBeGreaterThanOrEqual(400);
+        expect(await names(special, "?inStock=true")).toEqual(["Máy Nova"]);
     });
 
     it("finds a name by its words, with or without the accents, and sorts names", async () => {
