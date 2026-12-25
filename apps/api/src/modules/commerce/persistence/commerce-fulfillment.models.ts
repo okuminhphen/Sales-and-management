@@ -1,3 +1,4 @@
+import type { PaymentMode } from "../application/checkout.contract.js";
 import {
     DataTypes,
     Model,
@@ -31,6 +32,7 @@ export type OrderAttributes = Timestamps & { storeId: BigIntId;
     totalAmount: Money; customerName: string | null; customerEmail: string | null; customerPhone: string | null;
     customerMessage: string | null; cancelledAt: Date | null; cancelledByAccountId: BigIntId | null;
     cancellationReason: string | null; fulfilledAt: Date | null; placedAt: Date;
+    paymentMode: PaymentMode | null; pickupDueAt: Date | null;
 };
 export type OrderItemAttributes = { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; productId: BigIntId | null; productVariantId: BigIntId | null;
@@ -140,6 +142,8 @@ export const createCommercePersistenceModule = (sequelize: Sequelize): V2Persist
         cancelledByAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "cancelled_by_account_id" },
         cancellationReason: { type: DataTypes.STRING(500), allowNull: true, field: "cancellation_reason" },
         fulfilledAt: { type: DataTypes.DATE, allowNull: true, field: "fulfilled_at" },
+        paymentMode: { type: DataTypes.STRING(11), allowNull: true, field: "payment_mode" },
+        pickupDueAt: { type: DataTypes.DATE, allowNull: true, field: "pickup_due_at" },
         placedAt: { type: DataTypes.DATE, allowNull: false, field: "placed_at" }, ...timestamps,
     }, v2ModelOptions("orders"));
     const OrderItem = sequelize.define<Model<OrderItemAttributes, New<OrderItemAttributes>>>("OrderItem", {

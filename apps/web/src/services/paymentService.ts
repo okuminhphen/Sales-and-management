@@ -26,9 +26,8 @@ export const getOrderPaymentStatus = async (orderId: string) => {
   return response;
 };
 export const getPaymentCapabilities = async () => {
-  const response = await axios.get<ApiEnvelope<{ vnPayEnabled: boolean; payAtPickupEnabled: false }>>("/payment-capabilities");
-  if (+response.data.EC !== 0 || typeof response.data.DT?.vnPayEnabled !== "boolean"
-      || response.data.DT.payAtPickupEnabled !== false) throw new TypeError("Invalid payment capabilities");
+  const response = await axios.get<ApiEnvelope<{ vnPayEnabled: boolean }>>("/payment-capabilities");
+  if (+response.data.EC !== 0 || typeof response.data.DT?.vnPayEnabled !== "boolean") throw new TypeError("Invalid payment capabilities");
   return response.data.DT;
 };
 

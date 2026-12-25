@@ -94,8 +94,8 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 ## Từ đặt đến nhận hàng
 
 - [x] **T25 ← 15** · Web cart và API commerce. Giỏ theo shop và SKU, gửi lại không cộng hai lần, hai tab không ghi đè nhau. Shop đã đóng còn cho khách cũ xem đơn. [Spec](../../specs/026-shop-cart/spec.md), test [giỏ trên PostgreSQL](../../apps/api/tests/integration/databaseV2CartMutation.test.ts), [gộp giỏ](../../apps/web/tests/unit/guestCartSessionMerge.test.ts), [shop đã đóng](../../apps/web/tests/unit/shop/closedShop.test.tsx).
-- [ ] **T26 ← 25** · API commerce. Báo giá và checkout theo chi nhánh, voucher, price_override và hold. Thử O2, O5, O6 với nhiều loại SKU cùng một shop.
-- [ ] **T27 ← 26** · Web checkout. Xử lý đổi giá, thiếu hàng, hết hạn và xác nhận lại. Kiểm không tạo đơn đôi.
+- [x] **T26 ← 25** · API commerce. Báo giá và checkout theo chi nhánh, voucher, price_override và hold. Khách chọn trả tiền mặt khi nhận hoặc VNPay. Schema lên revision 14. [Spec](../../specs/027-quote-checkout/spec.md), test [báo giá và đặt hàng](../../apps/api/tests/integration/quoteCheckout.test.ts).
+- [x] **T27 ← 26** · Web checkout. Xử lý đổi giá, thiếu hàng, hết hạn và xác nhận lại. Kiểm không tạo đơn đôi. Test [trang đặt hàng](../../apps/web/tests/unit/commerce/checkoutPage.test.tsx).
 
 **Mốc 5a** · Một SKU cuối chỉ giữ cho một khách.
 

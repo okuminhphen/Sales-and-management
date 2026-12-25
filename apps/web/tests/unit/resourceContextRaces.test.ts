@@ -16,7 +16,7 @@ const order = (id: string, status: OrderDto["status"], branchId = "2"): OrderDto
   id, status, branchId, code: `ORD-${id}`, customerId: "4", channel: "online",
   fulfillmentType: "store_pickup", fulfillmentStatus: "unfulfilled", orderDate: "2026-10-19T00:00:00Z",
   totalPrice: "100.0000", subtotalAmount: "100.0000", discountAmount: "0.0000", shippingFee: "0.0000",
-  customerName: "Customer", customerEmail: null, customerPhone: null, shipment: null, ordersDetails: [{
+  customerName: "Customer", customerEmail: null, customerPhone: null, paymentMode: null, pickupDueAt: null, shipment: null, ordersDetails: [{
     id: "11", orderId: id, productId: "12", skuSnapshot: "SKU-12", productName: "Historical item", choices: [{ code: "size", label: "Cỡ", value: "M" }],
     productImage: null, quantity: 1, priceAtOrder: "100.0000", discountAmount: "0.0000", totalPrice: "100.0000",
   }],

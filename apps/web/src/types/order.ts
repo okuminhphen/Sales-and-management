@@ -10,26 +10,6 @@ export interface OrderDto extends Omit<V2Order, "ordersDetails"> {
   ordersDetails: OrderDetailDto[];
 }
 
-/** Receipt returned after a successful online-pickup checkout. */
-export interface CreatedOrderDto {
-  orderId: string;
-}
-
-export interface CheckoutItemInput {
-  variantId: string;
-  quantity: number;
-}
-
-/** Strict command accepted by POST /order/create. */
-export interface CreateOrderInput {
-  checkoutKey: string;
-  branchId: string;
-  recipientName: string;
-  recipientPhone: string;
-  voucherCode: string | null;
-  items: CheckoutItemInput[];
-}
-
 export interface FetchOrdersInput {
   role: string;
   branchId?: string | null;

@@ -20,7 +20,7 @@ const order = {
   status: "CONFIRMED",
   customerName: "Nguyễn An",
   customerEmail: null,
-  customerPhone: "0900000000",
+  customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
   shipment: null,
   ordersDetails: [],
 };

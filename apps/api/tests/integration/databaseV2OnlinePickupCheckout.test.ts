@@ -6,10 +6,8 @@ import { QueryTypes, Sequelize } from "sequelize";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
-import { OrderCheckoutV2Service } from "../../src/modules/commerce/application/order-checkout-v2.service.js";
-import { createOnlinePickupCheckoutV2Router } from "../../src/modules/commerce/interfaces/http/online-pickup-checkout-v2.routes.js";
 import { createOrderLifecycleV2Router } from "../../src/modules/commerce/interfaces/http/order-lifecycle-v2.routes.js";
-import { SequelizeOrderCheckoutV2Repository } from "../../src/modules/commerce/persistence/order-checkout-v2.repository.js";
+import { createTestCheckout, type TestCheckout } from "./support/checkout.js";
 import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
@@ -27,8 +25,7 @@ const happyshop = { storeId: "1" };
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup checkout on PostgreSQL", () => {
     let db: Sequelize;
-    let service: OrderCheckoutV2Service;
-    let httpApp: express.Express;
+    let service: TestCheckout;
     let lifecycleHttpApp: express.Express;
     let confirmation: OrderConfirmationV2Service;
     let cancellation: OrderCancellationV2Service;
@@ -51,8 +48,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
         });
         await db.authenticate();
-        service = new OrderCheckoutV2Service({ repository:
-            new SequelizeOrderCheckoutV2Repository(createSalesV2Persistence(db)) });
+        service = createTestCheckout(createSalesV2Persistence(db));
         confirmation = new OrderConfirmationV2Service({ repository:
             new SequelizeOrderConfirmationV2Repository(createSalesV2Persistence(db)) });
         cancellation = new OrderCancellationV2Service({ repository:
@@ -65,15 +61,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         actor = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
         manager = { accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        httpApp = express();
-        httpApp.use(express.json());
-        httpApp.use("/api/v1", createOnlinePickupCheckoutV2Router({
-            auth: (request, _response, next) => {
-                (request as V2AuthenticatedRequest).v2AccessContext = actor;
-                next();
-            },
-            checkout: service,
-        }));
         lifecycleHttpApp = express();
         lifecycleHttpApp.use(express.json());
         lifecycleHttpApp.use("/api/v1", createOrderLifecycleV2Router({
@@ -105,13 +92,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     it("atomically snapshots price, claims voucher, holds stock and records one outbox event", async () => {
         const input = { checkoutKey: `checkout-${suffix}`, branchId, items: [{ variantId, quantity: 1 }],
             recipientName: "Nguyen A", recipientPhone: "0900000000", voucherCode };
-        const first = await service.checkoutOnlinePickup(actor, input);
+        const first = await service.order(actor, input);
         expect(first.kind).toBe("created");
-        if (first.kind !== "created") throw new Error("Checkout must create an order.");
-        expect(await service.checkoutOnlinePickup(actor, input)).toEqual({ kind: "replayed", orderId: first.orderId });
-        expect(await service.checkoutOnlinePickup(actor, { ...input, items: [{ variantId, quantity: 2 }] }))
-            .toEqual({ kind: "idempotency_conflict" });
-        expect(await service.checkoutOnlinePickup(actor, { ...input, checkoutKey: input.checkoutKey.toUpperCase() }))
+        if (!("orderId" in first)) throw new Error("Checkout must create an order.");
+        expect(await service.order(actor, input)).toEqual({ kind: "replayed", orderId: first.orderId });
+        expect(await service.order(actor, { ...input, items: [{ variantId, quantity: 2 }] }))
+            .toEqual({ kind: "CHECKOUT_KEY_REUSED" });
+        expect(await service.order(actor, { ...input, checkoutKey: input.checkoutKey.toUpperCase() }))
             .toEqual({ kind: "replayed", orderId: first.orderId });
         const order = await one<{ subtotalAmount: string; discountAmount: string; totalAmount: string }>(
             "SELECT subtotal_amount AS \"subtotalAmount\", discount_amount AS \"discountAmount\", total_amount AS \"totalAmount\" FROM orders WHERE id = ?", [first.orderId]);
@@ -163,10 +150,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             { replacements: [product.id, "default", slug] });
         const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku=?", [slug]);
         await db.query(`INSERT INTO inventories (store_id, branch_id,product_variant_id,stock,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,2,statement_timestamp(),statement_timestamp())`, { replacements: [branchId, variant.id] });
-        const result = await service.checkoutOnlinePickup(actor, { checkoutKey: slug, branchId,
+        const result = await service.order(actor, { checkoutKey: slug, branchId,
             items: [{ variantId: variant.id, quantity: 1 }], recipientName: "Image test", recipientPhone: "0900000000", voucherCode: null });
         expect(result.kind).toBe("created");
-        if (result.kind !== "created") throw new Error("Image checkout failed.");
+        if (!("orderId" in result)) throw new Error("Image checkout failed.");
         await db.query("UPDATE products SET images='[]' WHERE id=?", { replacements: [product.id] });
         const snapshot = await one<{ json: string }>("SELECT CAST(image_snapshot AS TEXT) AS json FROM order_items WHERE order_id=?", [result.orderId]);
         expect(JSON.parse(snapshot.json)).toEqual(images);
@@ -174,10 +161,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
 
     it("rolls back order, voucher and event when stock is unavailable", async () => {
         const key = `checkout-no-stock-${suffix}`;
-        const result = await service.checkoutOnlinePickup(actor, { checkoutKey: key, branchId,
+        const result = await service.order(actor, { checkoutKey: key, branchId,
             items: [{ variantId, quantity: 2 }], recipientName: "Nguyen A",
             recipientPhone: "0900000000", voucherCode });
-        expect(result).toEqual({ kind: "insufficient_stock" });
+        expect(result).toEqual({ kind: "OUT_OF_STOCK" });
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM orders WHERE checkout_key = ?", [key])).n)).toBe(0);
     });
 
@@ -200,10 +187,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             replacements: [branchId, firstVariantId, branchId, secondVariantId],
         });
         const key = `checkout-partial-stock-${suffix}`;
-        const result = await service.checkoutOnlinePickup(actor, { checkoutKey: key, branchId,
+        const result = await service.order(actor, { checkoutKey: key, branchId,
             items: [{ variantId: firstVariantId, quantity: 1 }, { variantId: secondVariantId, quantity: 1 }],
             recipientName: "Nguyen A", recipientPhone: "0900000000", voucherCode });
-        expect(result).toEqual({ kind: "insufficient_stock" });
+        expect(result).toEqual({ kind: "OUT_OF_STOCK" });
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM orders WHERE checkout_key = ?", [key])).n)).toBe(0);
         expect(Number((await one<{ n: string }>(`SELECT COUNT(*) AS n FROM inventory_reservations r
             JOIN inventories i ON i.id = r.inventory_id WHERE i.product_variant_id IN (?, ?)`,
@@ -229,26 +216,26 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const input = { checkoutKey: `checkout-cart-${suffix}`, branchId,
             items: [{ variantId: cartVariantId, quantity: 2 }], recipientName: "Nguyen A",
             recipientPhone: "0900000000", voucherCode: null };
-        const created = await service.checkoutOnlinePickup(actor, input);
+        const created = await service.order(actor, input);
         expect(created.kind).toBe("created");
-        if (created.kind !== "created") throw new Error("Cart checkout fixture failed.");
+        if (!("orderId" in created)) throw new Error("Cart checkout fixture failed.");
         expect((await one<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
             [cartId, cartVariantId])).quantity).toBe(1);
         expect((await one<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
             [cartId, variantId])).quantity).toBe(7);
-        expect(await service.checkoutOnlinePickup(actor, input)).toEqual({ kind: "replayed", orderId: created.orderId });
+        expect(await service.order(actor, input)).toEqual({ kind: "replayed", orderId: created.orderId });
         expect((await one<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
             [cartId, cartVariantId])).quantity).toBe(1);
-        const failed = await service.checkoutOnlinePickup(actor, { ...input, checkoutKey: `checkout-cart-fail-${suffix}`,
+        const failed = await service.order(actor, { ...input, checkoutKey: `checkout-cart-fail-${suffix}`,
             items: [{ variantId: cartVariantId, quantity: 3 }] });
-        expect(failed).toEqual({ kind: "insufficient_stock" });
+        expect(failed).toEqual({ kind: "OUT_OF_STOCK" });
         expect((await one<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
             [cartId, cartVariantId])).quantity).toBe(1);
         const cartMutation = new CartMutationV2Service({ repository:
             new SequelizeCartMutationV2Repository(createSalesV2Persistence(db)) });
         const [change, concurrentCheckout] = await Promise.all([
             cartMutation.set(actor, { variantId: cartVariantId, quantity: 2, from: 1 }),
-            service.checkoutOnlinePickup(actor, { ...input, checkoutKey: `checkout-cart-race-${suffix}`,
+            service.order(actor, { ...input, checkoutKey: `checkout-cart-race-${suffix}`,
                 items: [{ variantId: cartVariantId, quantity: 1 }] }),
         ]);
         expect(concurrentCheckout.kind).toBe("created");
@@ -256,7 +243,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const left = await db.query<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
             { replacements: [cartId, cartVariantId], type: QueryTypes.SELECT });
         expect([change.kind, left]).toEqual(change.kind === "set" ? ["set", [{ quantity: 1 }]] : ["cart_changed", []]);
-        const consumeLast = await service.checkoutOnlinePickup(actor, { ...input,
+        const consumeLast = await service.order(actor, { ...input,
             checkoutKey: `checkout-cart-last-${suffix}`, items: [{ variantId: cartVariantId, quantity: 1 }] });
         expect(consumeLast.kind).toBe("created");
         expect(Number((await one<{ count: string }>("SELECT COUNT(*) AS count FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
@@ -265,27 +252,27 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             [cartId, variantId])).quantity).toBe(7);
     });
 
-    it("rolls back an already-inserted order when the voucher is ineligible at its locked claim", async () => {
+    it("leaves nothing behind when the voucher does not fit the order", async () => {
         const code = `OC-MIN-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
             applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
             VALUES (${HAPPYSHOP}, ?, 'fixed', '10.0000', '101.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`, { replacements: [code] });
         const key = `checkout-ineligible-${suffix}`;
-        expect(await service.checkoutOnlinePickup(actor, { checkoutKey: key, branchId,
+        expect(await service.order(actor, { checkoutKey: key, branchId,
             items: [{ variantId, quantity: 1 }], recipientName: "Nguyen A",
-            recipientPhone: "0900000000", voucherCode: code })).toEqual({ kind: "voucher_not_eligible" });
+            recipientPhone: "0900000000", voucherCode: code })).toEqual({ kind: "VOUCHER_NOT_ELIGIBLE" });
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM orders WHERE checkout_key = ?", [key])).n)).toBe(0);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM voucher_redemptions WHERE voucher_code_snapshot = ?", [code])).n)).toBe(0);
     });
 
     it("allows only one of two different checkout keys to claim the last available unit", async () => {
         const keys = [`race-a-${suffix}`, `race-b-${suffix}`];
-        const results = await Promise.all(keys.map((checkoutKey) => service.checkoutOnlinePickup(actor, {
+        const results = await Promise.all(keys.map((checkoutKey) => service.order(actor, {
             checkoutKey, branchId, items: [{ variantId, quantity: 1 }],
             recipientName: "Nguyen A", recipientPhone: "0900000000", voucherCode: null,
         })));
-        expect(results.map((result) => result.kind).sort()).toEqual(["created", "insufficient_stock"]);
+        expect(results.map((result) => result.kind).sort()).toEqual(["OUT_OF_STOCK", "created"]);
         const createdCount = await one<{ n: string }>("SELECT COUNT(*) AS n FROM orders WHERE checkout_key IN (?, ?)", keys);
         expect(Number(createdCount.n)).toBe(1);
     });
@@ -308,10 +295,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const input = { checkoutKey: `checkout-retry-${suffix}`, branchId,
             items: [{ variantId: retryVariantId, quantity: 1 }], recipientName: "Nguyen A",
             recipientPhone: "0900000000", voucherCode: null };
-        const results = await Promise.all([service.checkoutOnlinePickup(actor, input), service.checkoutOnlinePickup(actor, input)]);
-        expect(results.map((result) => result.kind).sort()).toEqual(["created", "replayed"]);
-        const orderId = results.find((result) => result.kind === "created");
-        if (!orderId || !('orderId' in orderId)) throw new Error("Concurrent checkout did not create an order.");
+        const results = await Promise.all([service.order(actor, input), service.order(actor, input)]);
+        const [orderId, other] = results;
+        if (!orderId || !("orderId" in orderId)) throw new Error("Concurrent checkout did not create an order.");
+        expect(other).toMatchObject({ orderId: orderId.orderId });
         expect(Number((await one<{ count: string }>("SELECT COUNT(*) AS count FROM orders WHERE checkout_key = ?", [input.checkoutKey])).count)).toBe(1);
         expect(Number((await one<{ count: string }>(`SELECT COUNT(*) AS count FROM inventory_reservations WHERE order_item_id IN
             (SELECT id FROM order_items WHERE order_id = ?)`, [orderId.orderId])).count)).toBe(1);
@@ -330,12 +317,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const cancelVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, cancelVariantId] });
-        const checkout = await service.checkoutOnlinePickup(actor, {
+        const checkout = await service.order(actor, {
             checkoutKey: `checkout-cancel-${suffix}`, branchId, items: [{ variantId: cancelVariantId, quantity: 1 }],
             recipientName: "Nguyen A", recipientPhone: "0900000000", voucherCode,
         });
         expect(checkout.kind).toBe("created");
-        if (checkout.kind !== "created") throw new Error("Cancellation fixture checkout failed.");
+        if (!("orderId" in checkout)) throw new Error("Cancellation fixture checkout failed.");
         const manager: V2AccessContext = { accountId: actor.accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
         const methodCode = `OC-CANCEL-PAY-${suffix.toUpperCase()}`;
@@ -374,11 +361,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const expiringVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, expiringVariantId] });
-        const checkout = await service.checkoutOnlinePickup(actor, { checkoutKey: `checkout-expire-${suffix}`, branchId,
+        const checkout = await service.order(actor, { checkoutKey: `checkout-expire-${suffix}`, branchId,
             items: [{ variantId: expiringVariantId, quantity: 1 }], recipientName: "Nguyen A",
             recipientPhone: "0900000000", voucherCode });
         expect(checkout.kind).toBe("created");
-        if (checkout.kind !== "created") throw new Error("Expiry checkout fixture failed.");
+        if (!("orderId" in checkout)) throw new Error("Expiry checkout fixture failed.");
         const holdId = (await one<{ id: string }>(`SELECT id FROM inventory_reservations WHERE order_item_id IN
             (SELECT id FROM order_items WHERE order_id = ?)`, [checkout.orderId])).id;
         await db.query("UPDATE inventory_reservations SET expires_at = statement_timestamp() - INTERVAL '1 SECOND' WHERE id = ?",
@@ -420,29 +407,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         }
     });
 
-    it("keeps the V2 HTTP envelope while executing the actual PostgreSQL checkout transaction", async () => {
-        const optionKey = `OC-HTTP-${suffix.toUpperCase()}`;
-        const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
-        const sku = `OC-HTTP-${suffix.toUpperCase()}`;
-        await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, optionKey, sku] });
-        const httpVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
-        await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
-            { replacements: [branchId, httpVariantId] });
-        const response = await request(httpApp).post("/api/v1/order/create").send({
-            checkoutKey: `checkout-http-${suffix}`, branchId, recipientName: "Nguyen HTTP",
-            recipientPhone: "0901234567", voucherCode: null, items: [{ variantId: httpVariantId, quantity: 1 }],
-        }).expect(200);
-        expect(response.body).toMatchObject({ EM: "Create order successfully", EC: "0",
-            DT: { orderId: expect.any(String) } });
-        const orderId = response.body.DT.orderId as string;
-        expect((await one<{ status: string; fulfillmentStatus: string }>(
-            "SELECT status, fulfillment_status AS \"fulfillmentStatus\" FROM orders WHERE id = ?", [orderId],
-        ))).toEqual({ status: "pending", fulfillmentStatus: "unfulfilled" });
-        expect((await one<{ status: string }>(`SELECT status FROM inventory_reservations WHERE order_item_id IN
-            (SELECT id FROM order_items WHERE order_id = ?)`, [orderId]))).toEqual({ status: "active" });
-    });
-
     it("confirms paid pickup and cancels unpaid pickup through the V2 HTTP lifecycle transaction", async () => {
         const optionKey = `OC-LIFE-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
@@ -452,11 +416,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const lifecycleVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, lifecycleVariantId] });
-        const paid = await service.checkoutOnlinePickup(actor, { checkoutKey: `checkout-lifecycle-paid-${suffix}`,
+        const paid = await service.order(actor, { checkoutKey: `checkout-lifecycle-paid-${suffix}`,
             branchId, recipientName: "Nguyen Lifecycle", recipientPhone: "0901234567", voucherCode: null,
             items: [{ variantId: lifecycleVariantId, quantity: 1 }] });
         expect(paid.kind).toBe("created");
-        if (paid.kind !== "created") throw new Error("Paid lifecycle checkout fixture failed.");
+        if (!("orderId" in paid)) throw new Error("Paid lifecycle checkout fixture failed.");
         const paymentCode = `OC-LIFE-PAY-${suffix.toUpperCase()}`;
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES (?, 'Lifecycle payment', TRUE, statement_timestamp(), statement_timestamp())",
             { replacements: [paymentCode] });
@@ -469,11 +433,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             .expect({ EM: "Update order status successfully", EC: "0", DT: { orderId: paid.orderId } });
         expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [paid.orderId]))).toEqual({ status: "confirmed" });
 
-        const unpaid = await service.checkoutOnlinePickup(actor, { checkoutKey: `checkout-lifecycle-unpaid-${suffix}`,
+        const unpaid = await service.order(actor, { checkoutKey: `checkout-lifecycle-unpaid-${suffix}`,
             branchId, recipientName: "Nguyen Lifecycle", recipientPhone: "0901234567", voucherCode: null,
             items: [{ variantId: lifecycleVariantId, quantity: 1 }] });
         expect(unpaid.kind).toBe("created");
-        if (unpaid.kind !== "created") throw new Error("Unpaid lifecycle checkout fixture failed.");
+        if (!("orderId" in unpaid)) throw new Error("Unpaid lifecycle checkout fixture failed.");
         await request(lifecycleHttpApp).post(`/api/v1/order/${unpaid.orderId}/cancel`)
             .send({ reason: "Customer requested cancellation" }).expect(200)
             .expect({ EM: "Update order status successfully", EC: "0", DT: { orderId: unpaid.orderId } });

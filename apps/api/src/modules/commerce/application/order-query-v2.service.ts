@@ -6,6 +6,7 @@ import {
     serializeEntityId, type EntityId, type Money,
 } from "../../../shared/contracts/database-scalars.js";
 import type { VariantChoice } from "../../catalog/application/variant-choices.js";
+import type { PaymentMode } from "./checkout.contract.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 /** Which orders of the shop the caller may see. Null branches mean the whole shop, never another one. */
@@ -22,6 +23,8 @@ export type OrderSummary = {
     fulfillmentStatus: string; status: string; subtotalAmount: Money; discountAmount: Money;
     shippingFee: Money; totalAmount: Money; customerName: string | null;
     customerEmail: string | null; customerPhone: string | null; placedAt: string;
+    /** Null for an order from before the payment was agreed when ordering. */
+    paymentMode: PaymentMode | null; pickupDueAt: string | null;
     shipment: ShipmentSummary | null;
     items: readonly { id: EntityId; productId: EntityId | null; skuSnapshot: string;
         productNameSnapshot: string; choices: readonly VariantChoice[]; imageSnapshot: unknown | null;

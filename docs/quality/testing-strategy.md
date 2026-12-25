@@ -42,5 +42,5 @@ Python: `ruff` → `mypy` → `pytest`. PR chỉ merge khi xanh.
 | --- | --- |
 | E2E trình duyệt cho luồng mua hàng | Playwright: đăng ký → thêm giỏ → checkout → VNPay sandbox mock → xem đơn |
 | Đo coverage | Bật `vitest --coverage`, đặt ngưỡng cho `application/` (≥ 80%) |
-| Test hiệu năng | k6 cho `/product/read`, `/order/create` đồng thời, `/bot/chat` |
+| Test hiệu năng | k6 cho `/product/read`, `/orders` đồng thời, `/bot/chat` |
 | Shop sai ở câu có nêu shop | Test hai shop bắt phần lớn. Việc bỏ thử từng điều kiện vẫn chạy tay |

@@ -7,7 +7,7 @@ const order = (id: string, orderDate: string, totalPrice: string): OrderDto => (
   id, code: `ORD-${id}`, customerId: "2", branchId: "3", channel: "online",
   fulfillmentType: "store_pickup", fulfillmentStatus: "completed", orderDate, totalPrice,
   subtotalAmount: totalPrice, discountAmount: "0.0000", shippingFee: "0.0000",
-  status: "COMPLETED", customerName: "Test", customerEmail: null, customerPhone: null,
+  status: "COMPLETED", customerName: "Test", customerEmail: null, customerPhone: null, paymentMode: null, pickupDueAt: null,
   shipment: null, ordersDetails: [],
 } as unknown as OrderDto);
 

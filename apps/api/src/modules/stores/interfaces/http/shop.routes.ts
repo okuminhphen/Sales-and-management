@@ -2,10 +2,13 @@ import { Router, type Response } from "express";
 import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
 import { shopSlug, type ManagedShop, type OpenShopFinder, type ShopPageReader } from "../../application/open-shop.js";
 
-/** All that a closed shop still answers: signing in and reading your own orders. A route that is not listed is closed. */
+/**
+ * All that a closed shop still answers: signing in and reading your own orders. A route that is not listed is closed.
+ * An order whose answer got lost may be sent again; the checkout itself refuses new ones.
+ */
 const openWhileClosed: Readonly<Record<string, readonly RegExp[]>> = {
     GET: [/^\/$/, /^\/profile$/, /^\/user\/\d+$/, /^\/order\/(read(\/\d+)?|\d+(\/payment-status)?)$/, /^\/branch\/pickup\/read$/, /^\/notifications\/(my|count)$/],
-    POST: [/^\/(login|logout)$/],
+    POST: [/^\/(login|logout|orders)$/],
 };
 
 /**

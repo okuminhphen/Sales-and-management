@@ -15,7 +15,7 @@ mỗi module có 3 tầng `application / interfaces / persistence`.
 | Composition root | Wiring tập trung ở `main.ts` và `routes/*-v2.ts` | ✅ Đạt |
 | Kết quả nghiệp vụ tường minh | Service trả discriminated union (`{ kind: "forbidden" }`), không ném lỗi cho luồng bình thường | ✅ Tốt |
 | **Tầng Domain (Entity/Value Object)** | Không có thư mục `domain/`; luật nằm rải rác trong service, hàm thuần (`order-pricing-v2.ts`, `voucher-pricing-v2.ts`) và SQL | ⚠️ Thiếu |
-| **Use case nằm ở application** | Với các luồng nhiều bước có khóa (checkout, xác nhận/hủy đơn, giữ hàng, IPN), phần điều phối thật nằm trong repository (`order-checkout-v2.repository.ts` 232 dòng so với service 71 dòng) | ⚠️ Lệch |
+| **Use case nằm ở application** | Với các luồng nhiều bước có khóa (checkout, xác nhận/hủy đơn, giữ hàng, IPN), phần điều phối thật nằm trong repository (ví dụ `checkout.repository.ts`) | ⚠️ Lệch |
 | Application không biết hạ tầng | 3 service `inventory-transfer` import `database/v2/transaction-retry` (mã lỗi PostgreSQL) | ⚠️ Lệch nhẹ |
 | Phân quyền ở application | Phần lớn kiểm tra trong service; riêng hồ sơ khách kiểm tra `params.userId === customerId` ở route | ⚠️ Lệch nhẹ |
 | Module độc lập | 35 import chéo vào `identity-access` (access context) là shared kernel chấp nhận được; `commerce` gọi thẳng repository của `inventory-transfer` | ⚠️ Cần ranh giới |

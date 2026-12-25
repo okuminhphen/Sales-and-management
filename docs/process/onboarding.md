@@ -21,7 +21,7 @@ Gặp lỗi thì xem [sự cố thường gặp](../operations/runbook.md#sự-c
 
 - [ ] [Kiến trúc tổng quan](../architecture/overview.md), rồi phần bạn làm: [backend](../architecture/backend.md), [frontend](../architecture/frontend.md) hoặc [AI service](../architecture/ai-service.md).
 - [ ] Bốn [ADR](../adr/). Đọc kỹ ADR-0003 về tách shop.
-- [ ] Lần theo một luồng từ đầu tới cuối: `POST /order/create` trong [spec checkout](../specs/cart-checkout.md) và `apps/api/src/modules/commerce/`.
+- [ ] Lần theo một luồng từ đầu tới cuối: `POST /checkout/quotes` rồi `POST /orders` trong [spec checkout](../specs/cart-checkout.md) và `apps/api/src/modules/commerce/`.
 
 Năm điều dễ sai nhất:
 

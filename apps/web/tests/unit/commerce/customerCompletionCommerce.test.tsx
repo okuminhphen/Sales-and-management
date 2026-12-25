@@ -24,7 +24,7 @@ const order = (status: OrderDto["status"]): OrderDto => ({
   channel: "online", fulfillmentType: "store_pickup", fulfillmentStatus: "preparing",
   orderDate: "2026-10-22T08:30:00.000Z", totalPrice: money("150000.0000"),
   subtotalAmount: money("150000.0000"), discountAmount: money("0.0000"), shippingFee: money("0.0000"),
-  status, customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000",
+  status, customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
   shipment: null, ordersDetails: [{
     id: entity("10"), orderId: entity("9"), productId: entity("11"), skuSnapshot: "SKU-11",
     productName: "Áo linen", choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: null, quantity: 1,

@@ -17,7 +17,7 @@ const order = {
   status: "CONFIRMED",
   customerName: "Nguyen A",
   customerEmail: null,
-  customerPhone: null,
+  customerPhone: null, paymentMode: null, pickupDueAt: null,
   shipment: {
     id: "9007199254740990",
     provider: "GHN",

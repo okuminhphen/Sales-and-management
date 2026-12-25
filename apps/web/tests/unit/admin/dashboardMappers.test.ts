@@ -9,7 +9,7 @@ const order = (overrides: Record<string, unknown>): OrderDto => ({
   orderDate: "2026-10-01T00:00:00.000Z", totalPrice: "100000.0000",
   subtotalAmount: "100000.0000", discountAmount: "0.0000", shippingFee: "0.0000",
   status: "COMPLETED", customerName: "An", customerEmail: null,
-  customerPhone: null, shipment: null, ordersDetails: [], ...overrides,
+  customerPhone: null, paymentMode: null, pickupDueAt: null, shipment: null, ordersDetails: [], ...overrides,
 } as unknown as OrderDto);
 
 describe("dashboard mappers", () => {

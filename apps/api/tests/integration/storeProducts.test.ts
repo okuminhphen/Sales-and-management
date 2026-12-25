@@ -17,6 +17,7 @@ import type { V2AccessContext } from "../../src/modules/identity-access/applicat
 import { createApiV2Router } from "../../src/routes/api-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
+import { buyOverHttp } from "./support/checkout.js";
 import { hireTestStaff, joinTestShop, openTestBuyer, openTestShop, publishTestShop, testPhone } from "./support/testShop.js";
 
 vi.mock("../../src/middlewares/rateLimit.js", () => {
@@ -59,6 +60,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
     const stock = (shop: Shop, variantId: string, quantityDelta: number, extra: object = {}, key: string = randomUUID()) =>
         office(shop, "post", "/stock-adjustments", { branchId: shop.outlet, variantId, quantityDelta, reason: "Kiểm kho", ...extra })
             .set("Idempotency-Key", key);
+
+    const buyFrom = (buyer: string, shop: Shop, variantId: string, branchId = shop.outlet) =>
+        buyOverHttp((path, body) => call(buyer, "post", `/api/v1/shops/${shop.slug}${path}`, body), { branchId, items: [{ variantId, quantity: 1 }] });
 
     const shirt = (shop: Shop, extra: object = {}) => ({
         name: "Áo linen", categoryId: shop.groups.fashion, status: "active", productKind: "apparel", basePrice: "490000",
@@ -215,11 +219,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         await stock(electronics, big.id, 3).expect(200);
         const buyer = await openTestBuyer(persistence);
         const customer = await joinTestShop(persistence, buyer, electronics.id);
-        const order = await call(buyer, "post", `/api/v1/shops/${electronics.slug}/order/create`, {
-            checkoutKey: randomUUID(), branchId: electronics.outlet, recipientName: "Lan", recipientPhone: testPhone(), voucherCode: null,
-            items: [{ variantId: big.id, quantity: 1 }] }).expect(200);
+        const order = await buyFrom(buyer, electronics, big.id);
+        expect(order.status).toBe(200);
         const line = async () => (await rows(`SELECT product_name_snapshot, unit_price, options_snapshot FROM order_items WHERE store_id = ? AND order_id = ?`,
-            [electronics.id, order.body.DT.orderId]))[0];
+            [electronics.id, order.body.data.id]))[0];
         const sold = { product_name_snapshot: "Máy Nova", unit_price: "10500000.0000",
             options_snapshot: [{ code: "storageGb", label: "Dung lượng", value: "256 GB" }] };
         expect(await line()).toEqual(sold);
@@ -290,9 +293,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         await stock(special, there.variants[0]!.id, 1).expect(200);
         const buyer = await openTestBuyer(persistence);
         await joinTestShop(persistence, buyer, mixed.id);
-        const buy = (shop: Shop, variantId: string) => call(buyer, "post", `/api/v1/shops/${shop.slug}/order/create`, { checkoutKey: randomUUID(),
-            branchId: shop.outlet, recipientName: "Lan", recipientPhone: testPhone(), voucherCode: null, items: [{ variantId, quantity: 1 }] });
-        await buy(mixed, here.variants[0]!.id).expect(200);
+        const buy = (shop: Shop, variantId: string) => buyFrom(buyer, shop, variantId);
+        expect((await buy(mixed, here.variants[0]!.id)).status).toBe(200);
         // The last one is sold here, and nothing moved in the other shop.
         expect(await names(mixed, "?inStock=true")).toEqual([]);
         expect(await names(special, "?inStock=true")).toEqual(["Máy Nova"]);
@@ -390,10 +392,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
             { productId: nova.id, productVariantId: big.id, choices: chosen, price: "10500000.0000", quantity: 2 }]);
 
         for (const variantId of [desk.variants[0]!.id, big.id]) await stock(shop, variantId, 5).expect(200);
-        const order = (await call(buyer, "post", `${at}/order/create`, { checkoutKey: randomUUID(), branchId: shop.outlet, recipientName: "Lan",
-            recipientPhone: testPhone(), voucherCode: null, items: [{ variantId: desk.variants[0]!.id, quantity: 1 }, { variantId: big.id, quantity: 2 }] })
-            .expect(200)).body.DT;
-        const placed = (await call(buyer, "get", `${at}/order/${order.orderId}`).expect(200)).body.DT;
+        const order = await buyOverHttp((path, body) => call(buyer, "post", `${at}${path}`, body), { branchId: shop.outlet,
+            items: [{ variantId: desk.variants[0]!.id, quantity: 1 }, { variantId: big.id, quantity: 2 }] });
+        const placed = (await call(buyer, "get", `${at}/order/${order.body.data.id}`).expect(200)).body.DT;
         expect(JSON.stringify(placed)).toContain(JSON.stringify(chosen));
         expect(JSON.stringify(placed)).toContain('"choices":[]');
     });
@@ -497,14 +498,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
             .map(({ id }: { id: string }) => id);
         const buyer = await openTestBuyer(persistence);
         await joinTestShop(persistence, buyer, shop.id);
-        const buy = (branchId: string) => call(buyer, "post", `/api/v1/shops/${shop.slug}/order/create`, { checkoutKey: randomUUID(), branchId,
-            recipientName: "Lan", recipientPhone: testPhone(), voucherCode: null, items: [{ variantId: made.variants[0]!.id, quantity: 1 }] });
+        const buy = async (branchId: string) => (await buyFrom(buyer, shop, made.variants[0]!.id, branchId)).status;
         expect(await pickups()).toEqual([shop.outlet]);
-        await buy(shop.warehouse).expect(409);
-        await buy(shop.outlet).expect(200);
+        expect(await buy(shop.warehouse)).toBe(409);
+        expect(await buy(shop.outlet)).toBe(200);
         await office(shop, "put", `/branch/update/${shop.outlet}`, { pickupEnabled: false }).expect(200);
         expect(await pickups()).toEqual([]);
-        await buy(shop.outlet).expect(409);
+        expect(await buy(shop.outlet)).toBe(409);
         expect(await names(shop, "?inStock=true")).toEqual([]);
         expect(await code(request(app).get(`/api/v1/shops/${shop.slug}/products?branchId=${shop.outlet}`), 404)).toBe("PICKUP_BRANCH_NOT_FOUND");
     });

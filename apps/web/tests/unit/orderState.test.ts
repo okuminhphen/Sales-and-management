@@ -1,34 +1,8 @@
 import { describe, expect, it } from "vitest";
-import reducer, {
-  createOrderThunk,
-  updateOrderStatusThunk,
-} from "../../src/store/slices/orderSlice";
+import reducer, { updateOrderStatusThunk } from "../../src/store/slices/orderSlice";
 import type { OrderDto } from "../../src/types/order";
 
 describe("order state", () => {
-  it("stores the create receipt separately instead of treating it as an order", () => {
-    const receipt = {
-      EC: "0",
-      EM: "created",
-      DT: { orderId: "9", code: "ORD-000009" },
-    };
-
-    const state = reducer(
-      undefined,
-      createOrderThunk.fulfilled(receipt, "request-id", {
-        checkoutKey: "checkout:online:1",
-        branchId: "2",
-        recipientName: "Nguyễn An",
-        recipientPhone: "0900000000",
-        voucherCode: null,
-        items: [{ variantId: "11", quantity: 1 }],
-      }),
-    );
-
-    expect(state.orders).toEqual([]);
-    expect(state.tempOrder).toEqual(receipt);
-  });
-
   it("upserts the complete order returned by a status change", () => {
     const order = {
       id: "9",
@@ -46,7 +20,7 @@ describe("order state", () => {
       status: "CANCELLED" as const,
       customerName: "Nguyễn An",
       customerEmail: null,
-      customerPhone: "0900000000",
+      customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
       shipment: null,
       ordersDetails: [{
         id: "10",

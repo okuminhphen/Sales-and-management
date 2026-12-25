@@ -8,7 +8,7 @@ const order = (id: number) => ({
   id: String(id), code: `ORD-${id}`, customerId: "3", branchId: "2", channel: "online",
   fulfillmentType: "store_pickup", fulfillmentStatus: "unfulfilled", orderDate: "2026-10-19T00:00:00.000Z",
   totalPrice: "100.0000", subtotalAmount: "100.0000", discountAmount: "0.0000", shippingFee: "0.0000",
-  status: id % 2 ? "PENDING" : "CONFIRMED", customerName: null, customerEmail: null, customerPhone: null,
+  status: id % 2 ? "PENDING" : "CONFIRMED", customerName: null, customerEmail: null, customerPhone: null, paymentMode: null, pickupDueAt: null,
   shipment: null, ordersDetails: [{
     id: String(id + 1000), orderId: String(id), productId: "11", skuSnapshot: "SKU-11",
     productName: "Historical item", choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: null, quantity: 1,

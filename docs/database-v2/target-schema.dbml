@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 13 - the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 14 - an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -583,6 +583,8 @@ Table orders {
   cancellation_reason varchar(500)
   fulfilled_at timestamp
   placed_at timestamp [not null]
+  payment_mode varchar(11) [note: 'Chosen when ordering; null for orders placed before revision 14']
+  pickup_due_at timestamp [note: 'Until when a confirmed order waits for its customer']
   created_at timestamp [not null]
   updated_at timestamp [not null]
 
@@ -602,6 +604,8 @@ Table orders {
     `fulfillment_type <> 'carry_out' OR channel = 'in_store'` [name: 'chk_carry_out_channel']
     `fulfillment_type = 'delivery' OR shipping_fee = 0` [name: 'chk_nondelivery_fee']
     `status <> 'completed' OR fulfillment_status = 'fulfilled'` [name: 'chk_completed_fulfilled']
+    `payment_mode IN ('cash_pickup', 'vnpay', 'none')` [name: 'chk_orders_payment_mode']
+    `payment_mode IS NULL OR (payment_mode = 'none') = (total_amount = 0)` [name: 'chk_orders_free']
   }
 }
 

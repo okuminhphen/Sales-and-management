@@ -17,7 +17,7 @@ import { createInventoryV2Router } from "./inventory-v2.js";
 import { createInventoryTransferV2Router } from "./inventory-transfer-v2.js";
 import { createNotificationV2Router } from "./notification-v2.js";
 import { createOrderV2Router } from "./order-v2.js";
-import { createPaymentV2Router } from "./payment-v2.js";
+import { configuredGateway, createPaymentV2Router } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
 import { rateLimit } from "../middlewares/rateLimit.js";
 import { env } from "../config/env.js";
@@ -61,10 +61,11 @@ export const createApiV2Router = (dependencies: {
     api.use(createCatalogV2Router({ persistence, audit, mediaProvider: dependencies.mediaProvider }));
     api.use(createCatalogCommerceV2Router({ persistence, audit,
         mediaProvider: dependencies.mediaProvider, cleanupLog: dependencies.cleanupLog }));
-    api.use(createOrderV2Router(persistence));
+    const gateway = dependencies.paymentGateway ?? configuredGateway();
+    api.use(createOrderV2Router(persistence, { vnPayEnabled: Boolean(gateway) }));
     api.use(createInventoryV2Router(persistence, audit));
     api.use(createInventoryTransferV2Router({ persistence, audit }));
-    api.use(createPaymentV2Router({ persistence, audit, gateway: dependencies.paymentGateway }));
+    api.use(createPaymentV2Router({ persistence, audit, gateway }));
     api.use(createBehaviorV2Router({ persistence, audit }));
     api.use(createNotificationV2Router({ persistence }));
     api.use(createConversationV2Router({ persistence }));

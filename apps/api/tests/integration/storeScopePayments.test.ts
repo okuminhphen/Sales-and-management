@@ -10,11 +10,10 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 import { DeliveryShipmentV2Service } from "../../src/modules/commerce/application/delivery-shipment-v2.service.js";
-import { OrderCheckoutV2Service } from "../../src/modules/commerce/application/order-checkout-v2.service.js";
 import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
 import { OrderQueryV2Service } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import { SequelizeDeliveryShipmentV2Repository } from "../../src/modules/commerce/persistence/delivery-shipment-v2.repository.js";
-import { SequelizeOrderCheckoutV2Repository } from "../../src/modules/commerce/persistence/order-checkout-v2.repository.js";
+import { createTestCheckout, type TestCheckout } from "./support/checkout.js";
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
@@ -46,7 +45,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
     let happyshop: V2AccessContext, platformAdmin: string;
     /** One buyer in two shops that share codes, SKUs and keys but not prices. */
     let a: Side, b: Side;
-    let checkout: OrderCheckoutV2Service, confirmation: OrderConfirmationV2Service, consume: InventoryReservationConsumeV2Service;
+    let checkout: TestCheckout, confirmation: OrderConfirmationV2Service, consume: InventoryReservationConsumeV2Service;
     let attempts: VnPayAttemptV2Service, callbacks: SequelizeVnPayPaymentCallbackV2Repository, status: PaymentStatusV2Service;
     let restock: SequelizeInventoryReturnRestockV2Repository, shipments: DeliveryShipmentV2Service;
 
@@ -60,7 +59,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
     const counts = async (storeId: string, ...names: string[]) => Promise.all(names.map(async (table) =>
         Number((await rows<{ n: string }>(`SELECT COUNT(*) AS n FROM ${table} WHERE store_id = ?`, [storeId]))[0]!.n)));
 
-    const placed = async ({ buyer, shop }: Side): Promise<string> => need(await checkout.checkoutOnlinePickup(buyer, {
+    const placed = async ({ buyer, shop }: Side): Promise<string> => need(await checkout.order(buyer, {
         checkoutKey: randomUUID(), branchId: shop.outlet, items: [{ variantId: shop.variant, quantity: 1 }],
         recipientName: "Lan", recipientPhone: "0900000000", voucherCode: null }), "orderId");
     const opened = async (side: Side, orderId: string, requestKey: string = randomUUID()): Promise<string> =>
@@ -116,7 +115,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
             employeeId: null, roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] })}`;
 
         const holds = new SequelizeInventoryReservationV2Repository(persistence);
-        checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
+        checkout = createTestCheckout(persistence);
         confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
         consume = new InventoryReservationConsumeV2Service({ repository: holds });
         attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });

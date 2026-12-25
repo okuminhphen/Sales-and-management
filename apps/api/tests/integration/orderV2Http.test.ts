@@ -18,7 +18,7 @@ const order: OrderSummary = { id: serializeEntityId("9223372036854775807"), code
     fulfillmentStatus: "unfulfilled", status: "pending", subtotalAmount: serializeMoney("100.0000"),
     discountAmount: serializeMoney("10.0000"), shippingFee: serializeMoney("0.0000"),
     totalAmount: serializeMoney("90.0000"),
-    customerName: "Nguyen A", customerEmail: null, customerPhone: "0900000000",
+    customerName: "Nguyen A", customerEmail: null, customerPhone: "0900000000", paymentMode: "cash_pickup", pickupDueAt: null,
     shipment: null,
     placedAt: "2026-09-25T00:00:00.000Z", items: [{ id: serializeEntityId("12"),
         productId: serializeEntityId("7"), skuSnapshot: "SKU-1", imageSnapshot: ["/snapshot.jpg"],

@@ -7,7 +7,7 @@ import type { PaymentStatusV2Service } from "../../application/payment-status-v2
 export const createPaymentStatusV2Router = (dependencies: { auth: RequestHandler; status: PaymentStatusV2Service; vnPayEnabled: boolean }): Router => {
     const router = Router();
     router.get("/payment-capabilities", (_request, response) => {
-        response.json({ EC: 0, EM: "OK", DT: { vnPayEnabled: dependencies.vnPayEnabled, payAtPickupEnabled: false } });
+        response.json({ EC: 0, EM: "OK", DT: { vnPayEnabled: dependencies.vnPayEnabled } });
     });
     router.get("/order/:orderId/payment-status", dependencies.auth,
         validateRequest({ params: orderReadDetailParamsV2 }), async (request, response) => {

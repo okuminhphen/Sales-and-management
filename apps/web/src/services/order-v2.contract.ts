@@ -1,4 +1,5 @@
 import { parseV2CatalogImage } from "./catalog-v2.contract";
+import { paymentModes } from "./checkoutService";
 import { parseV2EntityId, parseV2Money, parseV2OffsetPagination } from "./database-v2.contract";
 import { parseChoices } from "../utils/choices";
 import type { V2CatalogImage } from "../types/catalog-v2";
@@ -159,9 +160,12 @@ const parseOrder = (value: unknown): V2Order | null => {
   const customerEmail = parseNullableEmail(value.customerEmail);
   const customerPhone = parseNullableText(value.customerPhone, 30);
   const shipment = parseShipment(value.shipment);
+  const paymentMode = value.paymentMode === null ? null : paymentModes.find((mode) => mode === value.paymentMode);
+  const pickupDueAt = value.pickupDueAt === null ? null : parseUtcTimestamp(value.pickupDueAt) ?? undefined;
   if (!id || !code || customerId === undefined || !branchId || !channel || !fulfillmentType || !fulfillmentStatus ||
       !orderDate || !totalPrice || !subtotalAmount || !discountAmount || !shippingFee || !status ||
-      customerName === undefined || customerEmail === undefined || customerPhone === undefined || shipment === undefined || !Array.isArray(value.ordersDetails) ||
+      customerName === undefined || customerEmail === undefined || customerPhone === undefined || shipment === undefined ||
+      paymentMode === undefined || pickupDueAt === undefined || !Array.isArray(value.ordersDetails) ||
       value.ordersDetails.length === 0 || value.ordersDetails.length > MAX_ORDER_ITEMS) return null;
   if ((channel === "online" && customerId === null) || (fulfillmentType === "carry_out" && channel !== "in_store") ||
       (fulfillmentType !== "delivery" && moneyToMinorUnits(shippingFee) !== 0n) ||
@@ -181,7 +185,7 @@ const parseOrder = (value: unknown): V2Order | null => {
       itemTotal + shipping !== moneyToMinorUnits(totalPrice) || subtotal - discount + shipping !== moneyToMinorUnits(totalPrice)) return null;
   return { id, code, customerId, branchId, channel, fulfillmentType, fulfillmentStatus, orderDate,
     totalPrice, subtotalAmount, discountAmount, shippingFee, status, customerName, customerEmail,
-    customerPhone, shipment, ordersDetails: details };
+    customerPhone, paymentMode, pickupDueAt, shipment, ordersDetails: details };
 };
 
 const parseSuccessfulData = (value: unknown): unknown | null =>

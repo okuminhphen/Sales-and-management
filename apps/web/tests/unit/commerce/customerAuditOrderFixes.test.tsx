@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ navigate: vi.fn(), branches: vi.fn(), dispatch: vi.fn(), id: "9" }));
-const order = { id: "9", code: "ORD-9", branchId: "2", channel: "online", fulfillmentType: "store_pickup", fulfillmentStatus: "unfulfilled", orderDate: "2026-10-23T00:00:00Z", totalPrice: "100000.0000", subtotalAmount: "100000.0000", discountAmount: "0.0000", shippingFee: "0.0000", status: "PENDING", customerName: "Khách thử nghiệm", customerPhone: "0901234567", ordersDetails: [], shipment: null };
+const order = { id: "9", code: "ORD-9", branchId: "2", channel: "online", fulfillmentType: "store_pickup", fulfillmentStatus: "unfulfilled", orderDate: "2026-10-23T00:00:00Z", totalPrice: "100000.0000", subtotalAmount: "100000.0000", discountAmount: "0.0000", shippingFee: "0.0000", status: "PENDING", customerName: "Khách thử nghiệm", customerPhone: "0901234567", paymentMode: null, pickupDueAt: null, ordersDetails: [], shipment: null };
 vi.mock("react-router-dom", () => ({ useNavigate: () => api.navigate, useParams: () => ({ orderId: api.id }) }));
 vi.mock("../../../src/store/hooks", () => ({ useAppDispatch: () => api.dispatch, useAppSelector: (select: (value: unknown) => unknown) => select({ orders: { orders: [order], status: "succeeded", error: null, cacheScope: "customer" } }) }));
 vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: api.branches }));

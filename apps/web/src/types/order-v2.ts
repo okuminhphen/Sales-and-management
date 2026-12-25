@@ -1,3 +1,4 @@
+import type { PaymentMode } from "../services/checkoutService";
 import type { Choice } from "../utils/choices";
 import type { V2CatalogImage } from "./catalog-v2";
 import type { V2EntityId, V2Money, V2OffsetPagination } from "./database-v2";
@@ -66,6 +67,10 @@ export interface V2Order {
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
+  /** Null for an order from before the payment was agreed when ordering. */
+  paymentMode: PaymentMode | null;
+  /** Until when a confirmed order waits at the branch. */
+  pickupDueAt: string | null;
   shipment: V2OrderShipment | null;
   ordersDetails: readonly V2OrderItem[];
 }

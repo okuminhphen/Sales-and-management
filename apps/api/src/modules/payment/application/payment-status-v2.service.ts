@@ -21,7 +21,7 @@ const money = (amount: bigint) => serializeMoney(`${amount / 10000n}.${(amount %
 const recoveryFor = (context: V2AccessContext, order: OrderSummary, rows: PaymentStateRows,
     paid: bigint, now: Date): PaymentRecovery => {
     if (!context.customerId || context.customerId !== order.customerId || order.channel !== "online"
-        || order.status !== "pending" || order.fulfillmentStatus !== "unfulfilled") return { action: "none" };
+        || order.status !== "pending" || order.fulfillmentStatus !== "unfulfilled" || (order.paymentMode ?? "vnpay") !== "vnpay") return { action: "none" };
     if (rows.refunds.some(refund => refund.status === "completed")) return { action: "none" };
     if (rows.refunds.some(refund => !["failed", "cancelled"].includes(refund.status))) return { action: "wait" };
     if (rows.payments.some(hasUnresolvedVnPayFailure)) return { action: "wait" };

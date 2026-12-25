@@ -20,6 +20,7 @@ import type { VnPayGatewayPort } from "../../src/modules/payment/application/vnp
 import { createApiV2Router } from "../../src/routes/api-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
+import { buyOverHttp } from "./support/checkout.js";
 import { joinTestShop, openTestBuyer, openTestShop, publishTestShop, stockTestShop, type StockedShop } from "./support/testShop.js";
 
 // The login limit needs Redis and has its own tests.
@@ -200,13 +201,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         expect((await as(lan, request(app).get(at(a, `/cart/read/${lanInA.customerId}`))).expect(200)).body.DT).toHaveLength(1);
         expect((await as(lan, request(app).get(at(b, `/cart/read/${lanInB.customerId}`))).expect(200)).body.DT).toEqual([]);
 
-        const buy = (side: Side) => as(lan, request(app).post(at(side, "/order/create"))).send({ checkoutKey: randomUUID(),
-            branchId: a.shop.outlet, recipientName: "Lan", recipientPhone: "0900000000", voucherCode: null,
-            items: [{ variantId: a.shop.variant, quantity: 1 }] });
+        const buy = (side: Side) => buyOverHttp((path, body) => as(lan, request(app).post(at(side, path))).send(body),
+            { branchId: a.shop.outlet, items: [{ variantId: a.shop.variant, quantity: 1 }] });
         const refused = await buy(b);
         expect(refused.status).toBeGreaterThanOrEqual(400);
         expect(refused.status).toBeLessThan(500);
-        const orderId = (await buy(a).expect(200)).body.DT.orderId;
+        const orderId = (await buy(a)).body.data.id;
         await as(lan, request(app).get(at(a, `/order/${orderId}`))).expect(200);
         await as(lan, request(app).get(at(b, `/order/${orderId}`))).expect(404);
         // Without a shop the address means happyshop, where she has no profile.
@@ -277,9 +277,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         const back = async (path = "/api/v1/payment-return") =>
             (await request(app).get(path).query({ vnp_TxnRef: "x" }).expect(303)).headers.location!;
         const paidIn = async (path: string, shop: StockedShop) => {
-            const orderId = (await as(lan, request(app).post(path)).send({ checkoutKey: randomUUID(), branchId: shop.outlet,
-                recipientName: "Lan", recipientPhone: "0900000000", voucherCode: null,
-                items: [{ variantId: shop.variant, quantity: 1 }] }).expect(200)).body.DT.orderId;
+            const orderId = (await buyOverHttp((step, body) => as(lan, request(app).post(`${path}${step}`)).send(body),
+                { branchId: shop.outlet, items: [{ variantId: shop.variant, quantity: 1 }] })).body.data.id;
             const [payment] = await rows<{ id: string }>(`INSERT INTO payments (store_id, order_id, payment_method_id, provider,
                     merchant_reference, amount, status, created_at, updated_at)
                 SELECT store_id, id, (SELECT id FROM payment_methods WHERE code = 'VNPAY'), 'vnpay', ?, total_amount, 'pending',
@@ -288,13 +287,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
                 providerTransactionId: randomUUID(), outcome: "completed", responseCode: "00", transactionStatus: "00", eventKey: randomUUID() };
             return orderId;
         };
-        const sold = await paidIn(at(a, "/order/create"), a.shop);
+        const sold = await paidIn(at(a, ""), a.shop);
         expect(await back()).toBe(`${site}/s/${a.slug}/payment-status?orderId=${sold}`);
         // The order decides, not the address the browser used.
         expect(await back(at(b, "/payment-return"))).toBe(`${site}/s/${a.slug}/payment-status?orderId=${sold}`);
 
         await joinTestShop(persistence, lan, happyshop.storeId);
-        const own = await paidIn("/api/v1/order/create", await stockTestShop(persistence, happyshop,
+        const own = await paidIn("/api/v1", await stockTestShop(persistence, happyshop,
             { price: "300.0000", suffix: randomUUID().slice(0, 8).toUpperCase() }));
         expect(await back()).toBe(`${site}/payment-status?orderId=${own}`);
         verified = { ...verified, paymentId: serializeEntityId("9000000000000000000") } as typeof verified;

@@ -13,16 +13,17 @@ import type { OrderDto } from "../../../src/types/order";
 
 const boundary = vi.hoisted(() => ({
   readCart: vi.fn(), getOrder: vi.fn(), createOrder: vi.fn(), payment: vi.fn(),
-  branches: vi.fn(), capabilities: vi.fn(),
+  branches: vi.fn(),
 }));
 vi.mock("../../../src/services/cartRead", () => ({ readCompleteCart: boundary.readCart }));
 vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: boundary.branches }));
-vi.mock("../../../src/services/paymentService", () => ({
-  creatPayment: boundary.payment, getPaymentCapabilities: boundary.capabilities, getOrderPaymentStatus: vi.fn(),
+vi.mock("../../../src/services/paymentService", () => ({ creatPayment: boundary.payment, getOrderPaymentStatus: vi.fn() }));
+vi.mock("../../../src/services/checkoutService", async importOriginal => ({
+  ...await importOriginal<object>(), placeOrder: boundary.createOrder, readQuote: () => new Promise(() => undefined),
 }));
 vi.mock("../../../src/services/orderService", async importOriginal => ({
   ...await importOriginal<typeof import("../../../src/services/orderService")>(),
-  getOrder: boundary.getOrder, createOrder: boundary.createOrder,
+  getOrder: boundary.getOrder,
 }));
 
 const cartItem = {
@@ -36,7 +37,7 @@ const order: OrderDto = {
   channel: "online", fulfillmentType: "store_pickup", fulfillmentStatus: "preparing",
   orderDate: "2026-10-22T08:30:00.000Z", totalPrice: money("150000.0000"),
   subtotalAmount: money("150000.0000"), discountAmount: money("0.0000"), shippingFee: money("0.0000"),
-  status: "PENDING", customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000",
+  status: "PENDING", customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
   shipment: null, ordersDetails: [{
     id: entity("10"), orderId: entity("9"), productId: entity("11"), skuSnapshot: "SKU-11",
     productName: "Áo linen", choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: null, quantity: 1,
@@ -61,7 +62,6 @@ beforeEach(() => {
   vi.clearAllMocks(); sessionStorage.clear(); localStorage.clear();
   boundary.readCart.mockResolvedValue([cartItem]);
   boundary.branches.mockResolvedValue([{ id: "2", name: "Điểm nhận Quận 1", address: "1 Lê Lợi", type: "branch" }]);
-  boundary.capabilities.mockResolvedValue({ vnPayEnabled: true, payAtPickupEnabled: false });
   boundary.getOrder.mockResolvedValue({ data: { EC: 0, DT: order } });
 });
 
@@ -108,7 +108,7 @@ describe("customer checkout read recovery", () => {
   });
 
   it("keeps the existing order available even when the current cart is empty and its read failed", async () => {
-    const recovery = { intent: "intent", checkoutKey: "checkout:old", paymentKey: "payment:old", orderId: "9", createdAt: Date.now() };
+    const recovery = { checkoutKey: "checkout:old", paymentKey: "payment:old", orderId: "9", createdAt: Date.now() };
     saveCheckoutRecovery("7", recovery);
     const store = createStore(); failCart(store); open(store);
     expect(await screen.findByRole("button", { name: "Tiếp tục thanh toán đơn cũ" })).toBeEnabled();

@@ -10,7 +10,7 @@ import type {
 } from "../application/vnpay-attempt-v2.service.js";
 
 type OrderRow = { customerId: unknown | null; branchId: unknown; channel: string; status: string;
-    fulfillmentStatus: string; totalAmount: string };
+    fulfillmentStatus: string; totalAmount: string; paymentMode: string | null };
 type PaymentRow = { id: unknown; merchantReference: string; amount: string; status: string;
     provider: string; methodId: unknown; createdAt: Date | string; definitiveFailure?: unknown };
 const scaled = (value: string): bigint => BigInt(serializeMoney(value).replace(".", ""));
@@ -38,7 +38,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         const sql = this.persistence.sequelize;
         const order = (await sql.query<OrderRow>(
             `SELECT customer_id AS "customerId", fulfillment_branch_id AS "branchId", channel, status,
-                    fulfillment_status AS "fulfillmentStatus", total_amount AS "totalAmount"
+                    fulfillment_status AS "fulfillmentStatus", total_amount AS "totalAmount", payment_mode AS "paymentMode"
              FROM orders WHERE id = ? AND store_id = ? FOR UPDATE`,
             { replacements: [input.orderId, scope.storeId], transaction, type: QueryTypes.SELECT },
         ))[0];
@@ -46,7 +46,8 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
             || serializeDatabaseEntityId(order.customerId) !== input.customerId || order.channel !== "online") {
             return { kind: "forbidden" };
         }
-        if (order.status !== "pending" || order.fulfillmentStatus !== "unfulfilled") {
+        // Somebody who chose to pay at the counter cannot also pay here.
+        if (order.status !== "pending" || order.fulfillmentStatus !== "unfulfilled" || (order.paymentMode ?? "vnpay") !== "vnpay") {
             return { kind: "order_not_payable" };
         }
         const method = (await sql.query<{ id: unknown; isActive: boolean | number | string }>(

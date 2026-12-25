@@ -9,7 +9,6 @@ import { createBranch, getPickupBranches, updateBranch } from "../../src/service
 import { createEmployee, updateEmployee } from "../../src/services/employeeService";
 import { createStockRequest, updateStockRequestInfo } from "../../src/services/stockRequestService";
 import {
-  createOrder,
   fetchAllOrders,
   fetchOrdersByBranch,
   getOrder,
@@ -47,7 +46,7 @@ const v2Order = {
   status: "PENDING",
   customerName: "Nguyễn An",
   customerEmail: null,
-  customerPhone: "0900000000",
+  customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
   shipment: null,
   ordersDetails: [{
     id: "12",
@@ -266,27 +265,6 @@ describe("typed service routes", () => {
     expect(() => createStockRequest({
       fromBranchId: 2, toBranchId: "1", items: [{ productVariantId: "11", quantity: 1 }],
     } as never)).toThrow("Invalid stock request ID");
-  });
-
-  it("sends the exact V2 online pickup checkout command", () => {
-    createOrder({
-      checkoutKey: "checkout:online:1",
-      branchId: "2",
-      recipientName: "Nguyễn An",
-      recipientPhone: "0900000000",
-      voucherCode: null,
-      items: [{ variantId: "11", quantity: 2 }],
-    });
-
-    expect(axios.post).toHaveBeenNthCalledWith(1, "/order/create", {
-      checkoutKey: "checkout:online:1", branchId: "2", recipientName: "Nguyễn An",
-      recipientPhone: "0900000000", voucherCode: null, items: [{ variantId: "11", quantity: 2 }],
-    });
-    expect(axios.post).toHaveBeenCalledTimes(1);
-    expect(() => createOrder({
-      checkoutKey: "checkout:online:1", branchId: 2, recipientName: "Nguyễn An",
-      recipientPhone: "0900000000", voucherCode: null, items: [{ variantId: "11", quantity: 2 }],
-    } as never)).toThrow("Invalid checkout entity ID");
   });
 
   it("validates V2 order detail and list responses before returning them to Redux", async () => {

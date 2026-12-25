@@ -1,7 +1,6 @@
-import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
 import {
-  createOrder,
   deleteOrder,
   fetchAllOrders,
   fetchOrdersByBranch,
@@ -13,8 +12,6 @@ import { isAdminRole, isShopWideRole } from "../../config/adminRoles";
 import type { UserSession } from "../../types/auth";
 import type { ApiEnvelope, EntityId } from "../../types/http";
 import type {
-  CreatedOrderDto,
-  CreateOrderInput,
   FetchOrdersInput,
   OrderDto,
   UpdateOrderStatusInput,
@@ -22,7 +19,6 @@ import type {
 
 interface OrderState {
   orders: OrderDto[];
-  tempOrder: ApiEnvelope<CreatedOrderDto> | null;
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null;
   listRequestId: string | null;
@@ -144,31 +140,6 @@ export const fetchOrderDetailThunk = createAsyncThunk<
   }
 });
 
-export const createOrderThunk = createAsyncThunk<
-  ApiEnvelope<CreatedOrderDto>,
-  CreateOrderInput,
-  OrderThunkConfig
->("order/createOrder", async (orderData, { getState, rejectWithValue }) => {
-  try {
-    if (!getState().user.currentUser?.userId) {
-      return rejectWithValue("Người dùng chưa đăng nhập!");
-    }
-    const response = await createOrder(orderData);
-    if (Number(response.data.EC) !== 0) {
-      return rejectWithValue(response.data.EM);
-    }
-    return response.data;
-  } catch (error) {
-    if (isAxiosError<ApiEnvelope<unknown>>(error) && (error.response?.status === 400
-      || (error.response?.status === 409 && error.response.data.EM === "Checkout cannot be completed"))) {
-      const rejected = new Error(apiErrorMessage(error, "Checkout bị từ chối"));
-      rejected.name = "CheckoutRejected";
-      throw rejected;
-    }
-    return rejectWithValue(apiErrorMessage(error, "Lỗi khi tạo đơn hàng!"));
-  }
-});
-
 export const updateOrderStatusThunk = createAsyncThunk<
   OrderDto,
   UpdateOrderStatusInput,
@@ -192,7 +163,6 @@ export const updateOrderStatusThunk = createAsyncThunk<
 
 const initialState: OrderState = {
   orders: [],
-  tempOrder: null,
   status: "idle",
   error: null,
   listRequestId: null,
@@ -211,14 +181,7 @@ const upsertOrder = (state: OrderState, updatedOrder: OrderDto): void => {
 const orderSlice = createSlice({
   name: "orders",
   initialState,
-  reducers: {
-    addOrderTemp: (
-      state,
-      action: PayloadAction<ApiEnvelope<CreatedOrderDto> | null>,
-    ) => {
-      state.tempOrder = action.payload;
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchOrdersThunk.pending, (state, action) => {
@@ -285,10 +248,6 @@ const orderSlice = createSlice({
         state.status = "failed";
         state.error = action.payload ?? "Lỗi khi lấy chi tiết đơn hàng";
       })
-      .addCase(createOrderThunk.fulfilled, (state, action) => {
-        state.tempOrder = action.payload;
-        state.error = null;
-      })
       .addCase(updateAdminOrderStatusThunk.pending, (state) => {
         if (state.cacheScope === "customer") {
           state.orders = [];
@@ -325,7 +284,7 @@ const orderSlice = createSlice({
       })
       .addMatcher(
         (action): action is { type: string; payload?: string } =>
-          [createOrderThunk.rejected.type, updateOrderStatusThunk.rejected.type, updateAdminOrderStatusThunk.rejected.type, deleteAdminOrderThunk.rejected.type].includes(action.type),
+          [updateOrderStatusThunk.rejected.type, updateAdminOrderStatusThunk.rejected.type, deleteAdminOrderThunk.rejected.type].includes(action.type),
         (state, action) => {
           const adminMutation = action.type === updateAdminOrderStatusThunk.rejected.type || action.type === deleteAdminOrderThunk.rejected.type;
           if (adminMutation ? state.cacheScope !== "admin" : state.cacheScope === "admin") return;
@@ -335,5 +294,4 @@ const orderSlice = createSlice({
   },
 });
 
-export const { addOrderTemp } = orderSlice.actions;
 export default orderSlice.reducer;
