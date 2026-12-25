@@ -27,7 +27,7 @@ vi.mock("../../../src/services/orderService", async importOriginal => ({
 
 const cartItem = {
   id: "10", productId: "11", productVariantId: "22", quantity: 2,
-  price: "150000.0000", name: "Áo linen", images: [], size: "M", catalogActive: true,
+  price: "150000.0000", name: "Áo linen", images: [], choices: [{ code: "size", label: "Cỡ", value: "M" }], catalogActive: true,
 };
 const entity = (id: string) => parseV2EntityId(id)!;
 const money = (value: string) => parseV2Money(value)!;
@@ -39,7 +39,7 @@ const order: OrderDto = {
   status: "PENDING", customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000",
   shipment: null, ordersDetails: [{
     id: entity("10"), orderId: entity("9"), productId: entity("11"), skuSnapshot: "SKU-11",
-    productName: "Áo linen", productSize: "M", productImage: null, quantity: 1,
+    productName: "Áo linen", choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: null, quantity: 1,
     priceAtOrder: money("150000.0000"), discountAmount: money("0.0000"), totalPrice: money("150000.0000"),
   }],
 };

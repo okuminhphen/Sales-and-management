@@ -9,8 +9,7 @@ export interface UpdateCartItemInput {
 }
 
 export interface AddCartItemInput {
-  id: string;
-  sizeId: string;
+  productVariantId: string;
   quantity: number;
 }
 
@@ -20,9 +19,7 @@ const getCart = (userId: EntityId, page = 1) => {
   });
 };
 const addItemToCart = (cartItem: AddCartItemInput) => {
-  if (!parseV2EntityId(cartItem.id) || !parseV2EntityId(cartItem.sizeId)) {
-    throw new TypeError("Invalid cart entity ID");
-  }
+  if (!parseV2EntityId(cartItem.productVariantId)) throw new TypeError("Invalid cart entity ID");
   return axios.post<ApiEnvelope<null>>("/cart/add", cartItem);
 };
 const updateItemInCart = (cartItem: UpdateCartItemInput) => {

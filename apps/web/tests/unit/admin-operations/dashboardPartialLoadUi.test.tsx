@@ -6,16 +6,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminPage from "../../../src/pages/AdminPage/AdminPage";
 import adminReducer, { loginAdmin } from "../../../src/store/slices/adminSlice";
-import productReducer from "../../../src/store/slices/productSlice";
 import orderReducer from "../../../src/store/slices/orderSlice";
-import { getProducts } from "../../../src/services/productService";
+import { shopProducts } from "../../../src/services/shopProductService";
 import { fetchAllOrders } from "../../../src/services/orderService";
 
 vi.mock("../../../src/components/AdminLeftNavbar/AdminLeftNavbar", () => ({ default: () => null }));
 vi.mock("../../../src/components/AdminTopNavbar/AdminTopNavbar", () => ({ default: () => null }));
 vi.mock("../../../src/components/RevenueChart/RevenueChart", () => ({ default: () => null }));
 vi.mock("../../../src/components/OrderStatusChart/OrderStatusChart", () => ({ default: () => null }));
-vi.mock("../../../src/services/productService", () => ({ getProducts: vi.fn(), createNewProduct: vi.fn(), deleteProduct: vi.fn(), updateProductAPI: vi.fn() }));
+vi.mock("../../../src/services/shopProductService", () => ({ shopProducts: { list: vi.fn() } }));
 vi.mock("../../../src/services/orderService", () => ({
   fetchAllOrders: vi.fn(), fetchOrdersByBranch: vi.fn(), createOrder: vi.fn(), deleteOrder: vi.fn(), getOrder: vi.fn(), getOrdersByUserId: vi.fn(), updateOrderStatus: vi.fn(),
 }));
@@ -24,10 +23,10 @@ describe("dashboard partial-load recovery through real Redux (DASH02)", () => {
   beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); });
 
   it("shows an error for a failed order read and retries both resources before rendering KPIs", async () => {
-    vi.mocked(getProducts).mockResolvedValue({ data: { EC: 0, DT: [{ id: "73", name: "Áo", price: "100.0000" }] } } as never);
+    vi.mocked(shopProducts.list).mockResolvedValue({ page: 1, limit: 1, totalItems: 1204, items: [] });
     vi.mocked(fetchAllOrders).mockRejectedValueOnce(new Error("Unavailable"))
       .mockResolvedValueOnce({ data: { EC: 0, DT: [] } } as never);
-    const store = configureStore({ reducer: { admin: adminReducer, product: productReducer, orders: orderReducer } });
+    const store = configureStore({ reducer: { admin: adminReducer, orders: orderReducer } });
     store.dispatch(loginAdmin.fulfilled({ accountId: "1", userId: "1", token: "test", role: "SUPER_ADMIN", branchId: null } as never, "login", { username: "admin", password: "unused" }));
     render(<Provider store={store}><MemoryRouter><AdminPage /></MemoryRouter></Provider>);
     expect(await screen.findByText("Không tải được dashboard")).toBeVisible();
@@ -35,9 +34,9 @@ describe("dashboard partial-load recovery through real Redux (DASH02)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByRole("heading", { name: "Tình hình kinh doanh" })).toBeVisible();
     await waitFor(() => expect(store.getState().orders.status).toBe("succeeded"));
-    expect(store.getState().product.products).toHaveLength(1);
-    expect(store.getState().product.status).toBe("succeeded");
-    expect(getProducts).toHaveBeenCalledTimes(2);
+    // The number comes from the server. The catalogue itself is never loaded here.
+    expect(screen.getByText("1204")).toBeVisible();
+    expect(vi.mocked(shopProducts.list).mock.calls.map(([query]) => query)).toEqual([{ limit: 1 }, { limit: 1 }]);
     expect(fetchAllOrders).toHaveBeenCalledTimes(2);
   });
 });

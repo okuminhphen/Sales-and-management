@@ -69,7 +69,8 @@ const shopListQuery = z.object({
     minPrice: money.optional(),
     maxPrice: money.optional(),
     inStock: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
-    sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
+    q: z.string().trim().max(100).optional(),
+    sort: z.enum(["newest", "name_asc", "price_asc", "price_desc"]).default("newest"),
 });
 export type FieldFilter = { code: string; on: "attribute" | "choice"; how: "match" | "atMost"; numeric: boolean; values: (string | number)[] };
 export type ShopListQuery = z.infer<typeof shopListQuery> & { filters: FieldFilter[] };
@@ -82,13 +83,28 @@ const filterValue = (field: Field): z.ZodType<string | number> => {
     }
 };
 
+export type ShopGoods = { solution: Solution; profile: ProductProfile | null };
 /**
- * Reads what a customer filters by. A shop with one solution can filter by all of its fields. A general shop shows
+ * What a customer can filter by. A shop with one solution can filter by all of its fields. A general shop shows
  * the fields of the chosen group only, because a size means nothing between a shirt and a table.
  */
-export const readShopList = (query: Record<string, unknown>, shop: { solution: Solution; profile: ProductProfile | null }): ShopListQuery => {
-    const profiles = shop.profile ? [shop.profile] : shop.solution === "general" ? [] : solutionProfiles[shop.solution];
-    const known = filtersOf(profiles);
+export const shopFilters = ({ solution, profile }: ShopGoods) =>
+    filtersOf(profile ? [profile] : solution === "general" ? [] : solutionProfiles[solution]);
+
+const sizeOf = (label: string): number | null => {
+    const found = /^(\d*)(X*)([SML])$/i.exec(label);
+    if (!found) return null;
+    const step = 1 + (Number(found[1]) || found[2]!.length);
+    return { S: -step, M: 0, L: step }[found[3]!.toUpperCase() as "S" | "M" | "L"];
+};
+/** Numbers grow, letter sizes go from XS to 3XL, everything else is alphabetical. */
+export const byReading = (left: string, right: string): number => {
+    const [a, b] = [sizeOf(left), sizeOf(right)];
+    return a !== null && b !== null ? a - b : left.localeCompare(right, "vi", { numeric: true });
+};
+
+export const readShopList = (query: Record<string, unknown>, shop: ShopGoods): ShopListQuery => {
+    const known = shopFilters(shop);
     const base = shopListQuery.safeParse(query);
     const details: ProblemDetail[] = base.success ? [] : problemDetails(base.error);
     const filters: FieldFilter[] = [];

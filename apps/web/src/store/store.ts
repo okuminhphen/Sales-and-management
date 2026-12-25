@@ -1,6 +1,5 @@
 import { combineReducers, configureStore, type Middleware, type UnknownAction } from "@reduxjs/toolkit";
 import { forgetSession } from "../config/shop";
-import productReducer from "./slices/productSlice";
 import cartReducer from "./slices/cartSlice"; // Nếu bạn có giỏ hàng
 import userReducer, { logout } from "./slices/userSlice";
 import orderReducer from "./slices/orderSlice";
@@ -13,7 +12,6 @@ import stockRequestReducer from "./slices/stockRequestSlice";
 import transferReceiptReducer from "./slices/transferReceiptSlice";
 
 const reducers = combineReducers({
-    product: productReducer,
     cart: cartReducer, // Thêm nếu có giỏ hàng
     user: userReducer,
     orders: orderReducer,

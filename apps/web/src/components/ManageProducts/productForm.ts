@@ -1,4 +1,6 @@
 import type { FormField, KindForm, ProblemDetail, ProductChoice, ProductStatus, ProductWrite, StoreProduct } from "../../services/storeProductService";
+import { moneyText, readMoney } from "../../utils/money";
+import { sizeGuideMeasures } from "../../utils/sizeGuide";
 
 /** Everything the form holds is text as it was typed. It becomes numbers only on the way out. */
 export type SkuInput = { sku?: string; price: string; offered: boolean };
@@ -14,7 +16,6 @@ export type SkuRow = { key: string; label: string; sku: string; price: string; o
 export type Problems = Record<string, string>;
 
 export const emptyForm: ProductForm = { name: "", description: "", categoryId: "", kind: "", price: "", attributes: {}, sizeGuide: [], axes: {}, skus: {} };
-export const sizeGuideMeasures = { chestCm: "Ngực", waistCm: "Eo", hipCm: "Mông", lengthCm: "Dài", footLengthCm: "Dài chân" };
 
 const priceHint = "Nhập giá bằng số, ví dụ 490.000.";
 const tidy = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " ");
@@ -22,19 +23,6 @@ const typedNumber = (value: number | string) => String(value).replace(".", ",");
 const readNumber = (typed: string): number | null => {
   const text = typed.trim().replace(",", ".");
   return /^\d{1,9}(?:\.\d{1,4})?$/.test(text) ? Number(text) : null;
-};
-
-/** Reads 490000, 490.000 or 12,5 into what the server stores. Null when it is not a price. */
-export const readMoney = (typed: string): string | null => {
-  const text = typed.replace(/\s/g, "");
-  const plain = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,4})?$/.test(text) ? text.replaceAll(".", "") : text;
-  return /^\d{1,15}(?:[.,]\d{1,4})?$/.test(plain) ? plain.replace(",", ".") : null;
-};
-/** The way a person writes a stored price: 490.000 or 12,5. `readMoney` reads it back. */
-export const moneyText = (stored: string): string => {
-  const [whole, part = ""] = stored.split(".");
-  const decimals = part.replace(/0+$/, "");
-  return whole.replace(/\B(?=(\d{3})+$)/g, ".") + (decimals && `,${decimals}`);
 };
 
 /** The same combination has the same key whatever the order of its choices and the case of its letters. */

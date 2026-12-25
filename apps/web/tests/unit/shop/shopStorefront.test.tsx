@@ -18,7 +18,10 @@ import type { UserSession } from "../../../src/types/auth";
 // The pages load on demand, and the first load of each one is slow while other test files run beside this one.
 configure({ asyncUtilTimeout: 10_000 });
 
-const chair = { id: "5", categoryId: "1", name: "Ghế mây", slug: "ghe-may", description: null, basePrice: "100000.0000", images: [] };
+const price = "100000.0000";
+const chair = { id: "5", name: "Ghế mây", slug: "ghe-may", productKind: null, categoryId: "1", image: null, minPrice: price, maxPrice: price, inStock: true };
+const chairPage = { ...chair, description: null, category: { id: "1", name: "Ghế", slug: "ghe" }, kind: null, images: [], specs: [], sizeGuide: null, options: [],
+  variants: [{ id: "6", choices: {}, price, inStock: true }] };
 const customer = { userId: "21", accountId: "9", email: "lan@example.test", username: "lan", fullname: "Lan", phone: null };
 const page = { pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 } };
 const urls: string[] = [];
@@ -35,10 +38,11 @@ const adapter: AxiosAdapter = async (config) => {
       throw new AxiosError(code, "ERR_BAD_REQUEST", config, undefined, reply({ error: { code } }, status));
     }
   }
-  if (url.endsWith("/may-wear/product/5")) return reply({ EC: 0, DT: chair });
+  if (url.endsWith("/products/5")) return reply({ data: chairPage });
   if (/\/user\/21$/.test(url)) return reply({ EC: 0, DT: customer });
-  if (/\/product\/read$/.test(url)) return reply({ EC: 0, DT: [chair], ...page });
-  if (url.endsWith("/bot/chat")) return reply({ reply: "Mời bạn xem", products: [{ ...chair, price: chair.basePrice }] });
+  if (url.endsWith("/products")) return reply({ data: { page: 1, limit: 12, totalItems: 1, items: [chair] } });
+  if (url.endsWith("/catalog/filters")) return reply({ data: { categories: [{ id: "1", count: 1 }], minPrice: price, maxPrice: price, filters: [] } });
+  if (url.endsWith("/bot/chat")) return reply({ reply: "Mời bạn xem", products: [{ id: "5", name: "Ghế mây", price, images: [] }] });
   if (/\/review\/product\/5$/.test(url)) {
     return reply({ EC: 0, DT: [{ id: "1", rating: 5, reviewText: "Đẹp", createdAt: "2026-12-24T00:00:00.000Z", user: null }], ...page });
   }

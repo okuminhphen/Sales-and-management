@@ -11,7 +11,7 @@ export async function mergeGuestCart(customerId: string): Promise<void> {
   };
   const guest = getLocalStorageCart();
   await mergeLocalStorageCartWithServer(guest, async input => {
-    const item = guest.find(value => value.productId === input.id && value.sizeId === input.sizeId);
+    const item = guest.find(value => value.productVariantId === input.productVariantId);
     if (!item) throw new Error("Guest item unavailable");
     const key = `guest-merge:${customerId}:${item.id}`;
     const items = await readCompleteCart(customerId);

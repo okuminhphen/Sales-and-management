@@ -13,7 +13,7 @@ const cartItem = {
   price: "150000.0000",
   name: "Áo linen",
   images: [],
-  sizeName: "M",
+  choices: [{ code: "size", label: "Cỡ", value: "M" }],
 };
 
 vi.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }));

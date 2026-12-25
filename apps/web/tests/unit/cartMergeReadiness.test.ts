@@ -7,10 +7,10 @@ import {
 } from "../../src/utils/localStorageCart";
 
 const first: CartItem = {
-  id: "guest-first", productId: "11", productVariantId: "111", sizeId: "1", quantity: 2,
+  id: "guest-first", productId: "11", productVariantId: "111", quantity: 2,
 };
 const second: CartItem = {
-  id: "guest-second", productId: "12", productVariantId: "112", sizeId: "2", quantity: 1,
+  id: "guest-second", productId: "12", productVariantId: "112", quantity: 1,
 };
 const acknowledged = () => ({ data: { EC: 0, EM: "OK" } });
 
@@ -45,7 +45,7 @@ describe("guest cart merge recovery", () => {
     add.mockClear().mockResolvedValueOnce(acknowledged());
     await mergeLocalStorageCartWithServer(getLocalStorageCart(), add);
 
-    expect(add.mock.calls).toEqual([[{ id: "12", sizeId: "2", quantity: 1 }]]);
+    expect(add.mock.calls).toEqual([[{ productVariantId: "112", quantity: 1 }]]);
     expect(getLocalStorageCart()).toEqual([]);
   });
 
@@ -71,18 +71,4 @@ describe("guest cart merge recovery", () => {
     expect(outcome).toBe(timeout);
     expect(getLocalStorageCart()).toEqual([first]);
   });
-
-  it.each([undefined, "not-an-id"])(
-    "preserves a guest item with invalid size ID %s instead of dropping it",
-    async (sizeId) => {
-      const invalid: CartItem = { ...first, sizeId };
-      saveLocalStorageCart([invalid]);
-      const add = vi.fn().mockResolvedValue(acknowledged());
-
-      await mergeLocalStorageCartWithServer([invalid], add).catch(() => undefined);
-
-      expect(getLocalStorageCart()).toEqual([invalid]);
-      expect(add).not.toHaveBeenCalled();
-    },
-  );
 });

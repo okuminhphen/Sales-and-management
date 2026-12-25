@@ -164,7 +164,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         await db.query("UPDATE inventories SET stock = 0 WHERE store_id = ? AND product_variant_id = ?", { replacements: [fashion.id, blackM] });
         expect(await only("?size=M&inStock=true")).toEqual([]);
 
-        const page = (await request(app).get(`/api/v1/shops/${fashion.slug}/products/ao-linen`).expect(200)).body.data;
+        const page = (await request(app).get(`/api/v1/shops/${fashion.slug}/products/${made.id}`).expect(200)).body.data;
         expect(page).toMatchObject({ name: "Áo linen", minPrice: "490000.0000", maxPrice: "520000.0000",
             kind: { code: "apparel", label: "Quần áo" }, specs: [{ code: "material", label: "Chất liệu", value: "Linen" }],
             options: [{ code: "size", label: "Cỡ", values: [{ code: "m", label: "M" }, { code: "l", label: "L" }] },
@@ -173,6 +173,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
                 { id: blackM, choices: { size: "m", color: "đen" }, price: "490000.0000", inStock: false },
                 { id: creamL, choices: { size: "l", color: "kem" }, price: "520000.0000", inStock: true }] });
         expect(JSON.stringify(page)).not.toContain("AO-M-KEM");
+        expect(await code(request(app).get(`/api/v1/shops/${furniture.slug}/products/${made.id}`), 404)).toBe("PRODUCT_NOT_FOUND");
+        expect(await code(request(app).get(`/api/v1/shops/${fashion.slug}/products/ao-linen`), 404)).toBe("PRODUCT_NOT_FOUND");
     });
 
     it("C2: sells a table without any choice and compares its width as a number", async () => {
@@ -186,7 +188,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
                 attributes: { ...table(furniture).attributes, widthCm }, variants: [{ sku: "BAN-X", choices: {} }] })).expect(400);
             expect(body.error).toMatchObject({ code: "INVALID_INPUT", details: [{ path: ["attributes", "widthCm"] }] });
         }
-        const page = (await request(app).get(`/api/v1/shops/${furniture.slug}/products/ban-soi`).expect(200)).body.data;
+        const page = (await request(app).get(`/api/v1/shops/${furniture.slug}/products/${made.id}`).expect(200)).body.data;
         expect(page.specs).toEqual(expect.arrayContaining([{ code: "widthCm", label: "Rộng", value: "180 cm" }, { code: "room", label: "Phòng", value: "Phòng ăn" }]));
         expect(page.options).toEqual([]);
     });
@@ -264,6 +266,82 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         expect(await find(general, "?sort=price_desc&limit=1&page=2")).toMatchObject({ page: 2, totalItems: 2, items: [{ name: "Áo linen" }] });
     });
 
+    it("finds a name by its words, with or without the accents, and sorts names", async () => {
+        const shop = await open("general");
+        const goods = (name: string, sku: string) => ({ name, categoryId: shop.groups.general, status: "active", productKind: "other",
+            basePrice: "1000", attributes: {}, options: [], variants: [{ sku, choices: {} }] });
+        for (const [index, name] of ["Đèn bàn Đà Lạt", "Áo mưa 100% nhựa", "Bàn ủi"].entries()) await create(shop, goods(name, `T-${index}`));
+        const search = async (q: string) => names(shop, `?q=${encodeURIComponent(q)}`);
+        expect(await search("den da lat")).toEqual(["Đèn bàn Đà Lạt"]);
+        expect(await search("  LẠT   đèn ")).toEqual(["Đèn bàn Đà Lạt"]);
+        expect(await search("ban")).toEqual(["Bàn ủi", "Đèn bàn Đà Lạt"]);
+        // What people type is text, never a pattern.
+        expect(await search("100%")).toEqual(["Áo mưa 100% nhựa"]);
+        expect(await search("%_")).toEqual([]);
+        expect((await find(shop, "?sort=name_asc")).items.map(({ name }: { name: string }) => name)).toEqual(["Áo mưa 100% nhựa", "Bàn ủi", "Đèn bàn Đà Lạt"]);
+        const office_ = (await office(shop, "get", "/catalog/products?q=den%20ban").expect(200)).body.data.items;
+        expect(office_.map(({ name }: { name: string }) => name)).toEqual(["Đèn bàn Đà Lạt"]);
+    });
+
+    it("offers to filter only by what is on sale", async () => {
+        const shop = await open("general");
+        const filters = async (query = "") => (await request(app).get(`/api/v1/shops/${shop.slug}/catalog/filters${query}`).expect(200)).body.data;
+        expect(await filters()).toEqual({ categories: [], minPrice: null, maxPrice: null, filters: [] });
+        await create(shop, shirt(shop, { options: [{ axis: "size", values: ["XL", "M", "2XL", "S"] }, { axis: "color", values: ["Kem", "Đen"] }],
+            variants: ["XL", "M", "2XL", "S"].map((size) => ({ sku: `AO-${size}`, choices: { size, color: "Kem" } })) }));
+        await create(shop, phone(shop));
+        await create(shop, table(shop, { status: "inactive" }));
+        expect(await filters()).toEqual({ minPrice: "490000.0000", maxPrice: "10500000.0000", filters: [], categories: expect.arrayContaining([
+            { id: shop.groups.fashion, count: 1 }, { id: shop.groups.electronics, count: 1 }]) });
+
+        // Black is declared, but no SKU has it.
+        expect(await filters(`?categoryId=${shop.groups.fashion}`)).toMatchObject({ minPrice: "490000.0000", maxPrice: "490000.0000", filters: [
+            { code: "material", label: "Chất liệu", how: "match", values: [{ code: "linen", label: "Linen" }] },
+            { code: "size", label: "Cỡ", how: "match", values: [{ code: "s", label: "S" }, { code: "m", label: "M" }, { code: "xl", label: "XL" }, { code: "2xl", label: "2XL" }] },
+            { code: "color", label: "Màu", how: "match", values: [{ code: "kem", label: "Kem" }] }] });
+        const { filters: offered } = await filters(`?categoryId=${shop.groups.electronics}`);
+        expect(offered).toEqual([
+            { code: "brand", label: "Thương hiệu", how: "match", values: [{ code: "nova", label: "Nova" }] },
+            { code: "ramGb", label: "RAM", how: "match", values: [{ code: "8", label: "8 GB" }] },
+            { code: "storageGb", label: "Dung lượng", how: "match", values: [{ code: "128", label: "128 GB" }, { code: "256", label: "256 GB" }] }]);
+        // Every value offered is one the list accepts.
+        for (const { code: field, values } of offered) {
+            expect(await names(shop, `?categoryId=${shop.groups.electronics}&${field}=${values[0].code}`)).toEqual(["Máy Nova"]);
+        }
+
+        const rooms = (await request(app).get(`/api/v1/shops/${furniture.slug}/catalog/filters`).expect(200)).body.data.filters;
+        expect(rooms).toContainEqual({ code: "widthCm", label: "Rộng", how: "atMost", unit: "cm", min: 180, max: 180 });
+        expect(await code(request(app).get(`/api/v1/shops/${shop.slug}/catalog/filters?categoryId=${fashion.groups.fashion}`), 404)).toBe("CATEGORY_NOT_FOUND");
+    });
+
+    it("puts any SKU in the cart and shows what was chosen, down to the order", async () => {
+        const shop = await open("general");
+        const desk = await create(shop, table(shop)), nova = await create(shop, phone(shop));
+        const other = await create(fashion, shirt(fashion, { name: "Áo shop khác", variants: [{ sku: "KHAC-1", choices: { size: "M", color: "Kem" } }] }));
+        const buyer = await openTestBuyer(persistence);
+        await joinTestShop(persistence, buyer, shop.id);
+        const at = `/api/v1/shops/${shop.slug}`;
+        const add = (productVariantId: string, quantity = 1) => call(buyer, "post", `${at}/cart/add`, { productVariantId, quantity });
+        const [small, big] = nova.variants as [Variant, Variant];
+        await add(desk.variants[0]!.id).expect(200);
+        await add(big.id, 2).expect(200);
+        await add(other.variants[0]!.id).expect(404);
+        await call(buyer, "post", `${at}/cart/add`, { id: nova.id, sizeId: small.id, quantity: 1 }).expect(400);
+        const chosen = [{ code: "storageGb", label: "Dung lượng", value: "256 GB" }];
+        const cart = (await call(buyer, "get", `${at}/cart/read/1`).expect(200)).body.DT;
+        expect(cart).toMatchObject([
+            { productId: desk.id, productVariantId: desk.variants[0]!.id, choices: [], price: "4500000.0000", quantity: 1 },
+            { productId: nova.id, productVariantId: big.id, choices: chosen, price: "10500000.0000", quantity: 2 }]);
+
+        for (const variantId of [desk.variants[0]!.id, big.id]) await stock(shop, variantId, 5).expect(200);
+        const order = (await call(buyer, "post", `${at}/order/create`, { checkoutKey: randomUUID(), branchId: shop.outlet, recipientName: "Lan",
+            recipientPhone: testPhone(), voucherCode: null, items: [{ variantId: desk.variants[0]!.id, quantity: 1 }, { variantId: big.id, quantity: 2 }] })
+            .expect(200)).body.DT;
+        const placed = (await call(buyer, "get", `${at}/order/${order.orderId}`).expect(200)).body.DT;
+        expect(JSON.stringify(placed)).toContain(JSON.stringify(chosen));
+        expect(JSON.stringify(placed)).toContain('"choices":[]');
+    });
+
     it("saves an unfinished draft, and asks for the rest before it is sold", async () => {
         const draft = await create(furniture, { name: "Ghế nháp", categoryId: furniture.groups.furniture, status: "draft",
             productKind: "chair", attributes: {}, options: [{ axis: "color", values: ["Kem"] }], variants: [] });
@@ -281,7 +359,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         const { data } = (await change(furniture, draft.id, table(furniture, { name: "Ghế nháp", version: "2", status: "inactive",
             variants: [{ sku: "GHE-NHAP", choices: {} }] })).expect(200)).body;
         expect(data.status).toBe("inactive");
-        await request(app).get(`/api/v1/shops/${furniture.slug}/products/ghe-nhap`).expect(404);
+        await request(app).get(`/api/v1/shops/${furniture.slug}/products/${draft.id}`).expect(404);
     });
 
     it("stops the second of two people who edit the same version", async () => {

@@ -33,7 +33,7 @@ export async function addCartWithReconciliation(customerId: string, item: NewCar
   // Persist before the increment: navigation/reload must not forget an uncertain write.
   sessionStorage.setItem(key, JSON.stringify({ target, acknowledged: false }));
   try {
-    const response = await addItemToCart({ id: item.productId, sizeId: item.sizeId ?? "", quantity: item.quantity });
+    const response = await addItemToCart({ productVariantId: item.productVariantId, quantity: item.quantity });
     assertOwner();
     if (Number(response.data.EC) !== 0) { sessionStorage.removeItem(key); throw new Error("Máy chủ từ chối thêm giỏ hàng."); }
     sessionStorage.setItem(key, JSON.stringify({ target, acknowledged: true }));

@@ -14,11 +14,11 @@ async function merge(customerId: string) {
 }
 
 const guest: CartItem = {
-  id: "guest-11", productId: "11", productVariantId: "111", sizeId: "1", quantity: 2,
+  id: "guest-11", productId: "11", productVariantId: "111", quantity: 2,
 };
 const row = (id: string, productId: string, productVariantId: string, quantity: number) => ({
   id, productId, productVariantId, quantity, name: `Product ${productId}`,
-  price: "129000.0000", images: [], size: "M", catalogActive: true,
+  price: "129000.0000", images: [], choices: [{ code: "size", label: "Cỡ", value: "M" }], catalogActive: true,
 });
 type ServerLine = ReturnType<typeof row>;
 const cartResponse = (items: ServerLine[]) => ({
@@ -149,8 +149,8 @@ describe("guest cart session merge avoids duplicate increments", () => {
     saveLocalStorageCart([guest, other]);
     const server: ServerLine[] = [];
     cartApi.getCart.mockImplementation(async () => cartResponse(server));
-    cartApi.addItemToCart.mockImplementation(async (input: { id: string; quantity: number }) => {
-      if (input.id === "12") throw new Error("Other product unavailable");
+    cartApi.addItemToCart.mockImplementation(async (input: { productVariantId: string; quantity: number }) => {
+      if (input.productVariantId === "112") throw new Error("Other product unavailable");
       server.push(row("511", "11", "111", input.quantity)); return acknowledged();
     });
     await merge("21").catch(() => undefined);

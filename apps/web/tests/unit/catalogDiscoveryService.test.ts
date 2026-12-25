@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getProductCategories, getProducts } from "../../src/services/productService";
+import { getProductCategories } from "../../src/services/productService";
 
 const boundary = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock("../../src/middlewares/axiosConfig", () => ({
   default: boundary, customerApi: boundary, adminApi: boundary,
 }));
 
-const product = (id: number) => ({
-  id: String(id), categoryId: "1", name: `Product ${id}`, slug: `product-${id}`,
-  description: null, basePrice: "129000.0000", images: [],
-});
 const category = (id: number) => ({
   id: String(id), parentId: null, code: `CATEGORY-${id}`, name: `Category ${id}`,
   slug: `category-${id}`, description: null,
@@ -33,27 +29,6 @@ describe("product discovery catalog boundaries", () => {
   it("rejects a lossy category parent ID", async () => {
     boundary.get.mockResolvedValue(pageResponse([{ ...category(1), parentId: 9007199254740992 }], 1, 1));
     await expect(getProductCategories()).rejects.toThrow();
-  });
-
-  it("loads 10,000 products with bounded parallel requests and deterministic page order", async () => {
-    let active = 0;
-    let maximum = 0;
-    const started = performance.now();
-    boundary.get.mockImplementation(async (url: string, config: { params: { page: number; limit: number } }) => {
-      expect(url).toBe("/product/read");
-      active++; maximum = Math.max(maximum, active);
-      await new Promise(resolve => setTimeout(resolve, 2));
-      active--;
-      const page = config.params.page;
-      return pageResponse(Array.from({ length: 100 }, (_, index) => product((page - 1) * 100 + index + 1)), page, 10000);
-    });
-    const result = await getProducts();
-    expect(result.data.DT).toHaveLength(10000);
-    expect(result.data.DT.map(row => row.id)).toEqual(Array.from({ length: 10000 }, (_, index) => String(index + 1)));
-    expect(boundary.get).toHaveBeenCalledTimes(100);
-    expect(maximum).toBeGreaterThan(1);
-    expect(maximum).toBeLessThanOrEqual(4);
-    console.info("Catalog10k", { durationMs: Math.round(performance.now() - started), requests: boundary.get.mock.calls.length, maximum });
   });
 
   it("makes categories after the first API page available to the storefront", async () => {
@@ -100,21 +75,21 @@ describe("product discovery catalog boundaries", () => {
     await expect(getProductCategories()).rejects.toThrow();
   });
 
-  it("rejects a shifted product page with one duplicate and one missing ID despite an unchanged total", async () => {
-    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 100 }, (_, index) => product(index + 1)), 1, 105));
-    boundary.get.mockResolvedValueOnce(pageResponse([100, 102, 103, 104, 105].map(product), 2, 105));
-    await expect(getProducts()).rejects.toThrow();
+  it("rejects a shifted page with one duplicate and one missing ID despite an unchanged total", async () => {
+    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 100 }, (_, index) => category(index + 1)), 1, 105));
+    boundary.get.mockResolvedValueOnce(pageResponse([100, 102, 103, 104, 105].map(category), 2, 105));
+    await expect(getProductCategories()).rejects.toThrow();
   });
 
-  it("rejects a short nonfinal product page even if a longer last page restores the total count", async () => {
-    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 99 }, (_, index) => product(index + 1)), 1, 105));
-    boundary.get.mockResolvedValueOnce(pageResponse([100, 101, 102, 103, 104, 105].map(product), 2, 105));
-    await expect(getProducts()).rejects.toThrow();
+  it("rejects a short nonfinal page even if a longer last page restores the total count", async () => {
+    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 99 }, (_, index) => category(index + 1)), 1, 105));
+    boundary.get.mockResolvedValueOnce(pageResponse([100, 101, 102, 103, 104, 105].map(category), 2, 105));
+    await expect(getProductCategories()).rejects.toThrow();
   });
 
   it("rejects pagination metadata that uses a different limit than the requested page size", async () => {
-    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 50 }, (_, index) => product(index + 1)), 1, 100, 50));
-    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 50 }, (_, index) => product(index + 51)), 2, 100, 50));
-    await expect(getProducts()).rejects.toThrow();
+    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 50 }, (_, index) => category(index + 1)), 1, 100, 50));
+    boundary.get.mockResolvedValueOnce(pageResponse(Array.from({ length: 50 }, (_, index) => category(index + 51)), 2, 100, 50));
+    await expect(getProductCategories()).rejects.toThrow();
   });
 });

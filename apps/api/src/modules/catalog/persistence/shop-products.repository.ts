@@ -2,10 +2,11 @@ import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeMoney } from "../../../shared/contracts/database-scalars.js";
 import { RequestProblem } from "../../../shared/http/data-endpoint.js";
+import { plainSql, wordPatterns } from "../../../shared/persistence/plain-search.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import { toCatalogPublicImages } from "../application/catalog-public-media.js";
-import { kindByCode, type Fields, type ProductProfile, type Solution } from "../application/product-profiles.js";
-import type { FieldFilter, ShopListQuery } from "../application/store-product.contract.js";
+import { kindByCode, type Fields } from "../application/product-profiles.js";
+import { byReading, shopFilters, type FieldFilter, type ShopGoods, type ShopListQuery } from "../application/store-product.contract.js";
 import { displayValue } from "../application/variant-choices.js";
 
 const price = "COALESCE(v.price_override, p.base_price)";
@@ -15,6 +16,9 @@ const inStock = (variant: string, atBranch: boolean) => `EXISTS (
     WHERE i.store_id = ${variant}.store_id AND i.product_variant_id = ${variant}.id ${atBranch ? "AND i.branch_id = ?" : ""}
       AND i.stock > COALESCE((SELECT sum(r.quantity) FROM inventory_reservations r
           WHERE r.store_id = i.store_id AND r.inventory_id = i.id AND r.status = 'active'), 0))`;
+
+const inGroup = `p.category_id IN (WITH RECURSIVE tree AS (SELECT id FROM categories WHERE store_id = ? AND id = ?
+    UNION SELECT c.id FROM categories c JOIN tree ON c.parent_id = tree.id WHERE c.store_id = ?) SELECT id FROM tree)`;
 
 const condition = ({ code, on, how, numeric, values }: FieldFilter): { sql: string; values: unknown[] } => {
     if (on === "choice") return { values: [code, values], sql: `EXISTS (SELECT 1 FROM variant_values picked
@@ -28,9 +32,13 @@ const condition = ({ code, on, how, numeric, values }: FieldFilter): { sql: stri
 
 type ListRow = { id: string; name: string; slug: string; productKind: string | null; categoryId: string; images: unknown;
     minPrice: string; maxPrice: string; inStock: boolean; total: string };
-const order = { newest: "found.created_at DESC, found.id DESC", price_asc: `found."minPrice", found.id`, price_desc: `found."maxPrice" DESC, found.id` };
+const order = { newest: "found.created_at DESC, found.id DESC", name_asc: "found.plain_name, found.id", price_asc: `found."minPrice", found.id`, price_desc: `found."maxPrice" DESC, found.id` };
 
 /** Products as customers see them: on sale, with at least one SKU on sale, and without SKU codes or stock counts. */
+type ShopFilter = { code: string; label: string } & (
+    | { how: "match"; values: { code: string; label: string }[] }
+    | { how: "atMost"; unit: string; min: number; max: number });
+
 export class ShopProductsRepository {
     constructor(private readonly persistence: V2Persistence) {}
 
@@ -39,8 +47,8 @@ export class ShopProductsRepository {
     }
 
     /** What this shop sells, and the form of the chosen group. */
-    async shopOf(scope: StoreScope, categoryId?: string): Promise<{ solution: Solution; profile: ProductProfile | null }> {
-        const [shop] = await this.rows<{ solution: Solution; profile: ProductProfile | null }>(
+    async shopOf(scope: StoreScope, categoryId?: string): Promise<ShopGoods> {
+        const [shop] = await this.rows<ShopGoods>(
             `SELECT s.code AS solution, (SELECT p.code FROM categories c JOIN industry_profiles p ON p.id = c.catalog_profile_id
                 WHERE c.store_id = stores.id AND c.id = ?) AS profile
              FROM stores JOIN industry_profiles s ON s.id = stores.industry_profile_id WHERE stores.id = ?`,
@@ -61,9 +69,8 @@ export class ShopProductsRepository {
         await this.checkBranch(scope, branchId);
         const conditions = ["p.store_id = ?", "p.status = 'active'", "v.status = 'active'"], values: unknown[] = [scope.storeId];
         const add = (sql: string, ...more: unknown[]) => { conditions.push(sql); values.push(...more); };
-        if (categoryId) add(`p.category_id IN (WITH RECURSIVE tree AS (SELECT id FROM categories WHERE store_id = ? AND id = ?
-            UNION SELECT c.id FROM categories c JOIN tree ON c.parent_id = tree.id WHERE c.store_id = ?) SELECT id FROM tree)`,
-        scope.storeId, categoryId, scope.storeId);
+        if (categoryId) add(inGroup, scope.storeId, categoryId, scope.storeId);
+        for (const pattern of wordPatterns(query.q ?? "")) add(`${plainSql("p.name")} LIKE ?`, pattern);
         // Every condition below reads the same SKU, so one SKU has to meet all of them.
         for (const filter of query.filters) {
             const { sql, values: more } = condition(filter);
@@ -72,7 +79,7 @@ export class ShopProductsRepository {
         if (query.minPrice) add(`${price} >= CAST(? AS numeric)`, query.minPrice);
         if (query.maxPrice) add(`${price} <= CAST(? AS numeric)`, query.maxPrice);
         if (query.inStock) add(inStock("v", Boolean(branchId)), ...(branchId ? [branchId] : []));
-        const found = `SELECT p.store_id, p.id, p.created_at, min(${price}) AS "minPrice", max(${price}) AS "maxPrice", array_agg(v.id) AS skus
+        const found = `SELECT p.store_id, p.id, p.created_at, ${plainSql("p.name")} AS plain_name, min(${price}) AS "minPrice", max(${price}) AS "maxPrice", array_agg(v.id) AS skus
             FROM products p JOIN product_variants v ON v.store_id = p.store_id AND v.product_id = p.id
             WHERE ${conditions.join(" AND ")} GROUP BY p.store_id, p.id`;
         const items = await this.rows<ListRow>(
@@ -88,15 +95,56 @@ export class ShopProductsRepository {
             ...item, minPrice: serializeMoney(item.minPrice), maxPrice: serializeMoney(item.maxPrice), image: toCatalogPublicImages(images)[0] ?? null })) };
     }
 
-    async read(scope: StoreScope, slug: string, branchId?: string) {
+    /** What the goods on sale can be filtered by. A group includes the groups below it. */
+    async filters(scope: StoreScope, categoryId?: string) {
+        const fields = shopFilters(await this.shopOf(scope, categoryId));
+        const codes = (on: "attribute" | "choice") => [...fields].filter(([, filter]) => filter.on === on).map(([code]) => code);
+        const onSale = `p.store_id = ? AND p.status = 'active' AND v.status = 'active' ${categoryId ? `AND ${inGroup}` : ""}`;
+        const goods = categoryId ? [scope.storeId, scope.storeId, categoryId, scope.storeId] : [scope.storeId];
+        const sold = "products p JOIN product_variants v ON v.store_id = p.store_id AND v.product_id = p.id";
+        type Found = { code: string; value: string; label: string };
+        const search = (on: "attribute" | "choice", sql: (names: string) => string) => {
+            const names = codes(on);
+            return names.length === 0 ? [] : this.rows<Found>(sql(names.map(() => "?").join(", ")), [...names, ...goods]);
+        };
+        const [categories, [prices], attributes, choices] = await Promise.all([
+            this.rows<{ id: string; count: number }>(`SELECT p.category_id AS id, count(DISTINCT p.id)::int AS count FROM ${sold}
+                WHERE p.store_id = ? AND p.status = 'active' AND v.status = 'active' GROUP BY p.category_id ORDER BY p.category_id`, [scope.storeId]),
+            this.rows<{ minPrice: string | null; maxPrice: string | null }>(
+                `SELECT min(${price}) AS "minPrice", max(${price}) AS "maxPrice" FROM ${sold} WHERE ${onSale}`, goods),
+            search("attribute", (names) => `SELECT key.code, lower(p.attributes ->> key.code) AS value, min(p.attributes ->> key.code) AS label
+                FROM ${sold} JOIN unnest(CAST(ARRAY[${names}] AS text[])) AS key(code) ON p.attributes ->> key.code IS NOT NULL
+                WHERE ${onSale} GROUP BY key.code, lower(p.attributes ->> key.code) ORDER BY count(DISTINCT p.id) DESC`),
+            search("choice", (names) => `SELECT o.code, COALESCE(CAST(trim_scale(x.numeric_value) AS text), x.code) AS value, min(x.label) AS label
+                FROM ${sold} JOIN variant_values picked ON picked.store_id = v.store_id AND picked.product_id = v.product_id AND picked.variant_id = v.id
+                JOIN product_options o ON o.store_id = picked.store_id AND o.id = picked.option_id AND o.code IN (${names})
+                JOIN product_option_values x ON x.store_id = picked.store_id AND x.id = picked.value_id
+                WHERE ${onSale} GROUP BY o.code, COALESCE(CAST(trim_scale(x.numeric_value) AS text), x.code) ORDER BY count(DISTINCT p.id) DESC`),
+        ]);
+        return {
+            categories, minPrice: prices?.minPrice ? serializeMoney(prices.minPrice) : null, maxPrice: prices?.maxPrice ? serializeMoney(prices.maxPrice) : null,
+            filters: [...fields].flatMap(([code, { field, on }]): ShopFilter[] => {
+                const found = (on === "attribute" ? attributes : choices).filter((row) => row.code === code);
+                if (found.length === 0) return [];
+                const numbers = found.map(({ value }) => Number(value));
+                return field.filter === "atMost" && field.type === "number"
+                    ? [{ code, label: field.label, how: "atMost", unit: field.unit, min: Math.min(...numbers), max: Math.max(...numbers) }]
+                    : [{ code, label: field.label, how: "match", values: found.slice(0, 50).map(({ value, label }) => ({ code: value,
+                        label: on === "choice" ? label : displayValue(field, field.type === "number" ? Number(value) : label) }))
+                        .sort((a, b) => byReading(a.label, b.label)) }];
+            }),
+        };
+    }
+
+    async read(scope: StoreScope, productId: string, branchId?: string) {
         await this.checkBranch(scope, branchId);
         const [product] = await this.rows<{ id: string; name: string; slug: string; description: string | null; productKind: string | null;
             attributes: Record<string, unknown>; images: unknown; category: { id: string; name: string; slug: string } }>(
             `SELECT p.id, p.name, p.slug, p.description, p.product_kind AS "productKind", p.attributes, p.images,
                 jsonb_build_object('id', CAST(c.id AS text), 'name', c.name, 'slug', c.slug) AS category
              FROM products p JOIN categories c ON c.store_id = p.store_id AND c.id = p.category_id
-             WHERE p.store_id = ? AND p.slug = ? AND p.status = 'active'`, [scope.storeId, slug]);
-        const key = [scope.storeId, product?.id ?? null];
+             WHERE p.store_id = ? AND p.id = ? AND p.status = 'active'`, [scope.storeId, productId]);
+        const key = [scope.storeId, productId];
         const [variants, options] = product ? await Promise.all([
             this.rows<{ id: string; choices: Record<string, string>; price: string; inStock: boolean }>(
                 `SELECT v.id, ${price} AS price, ${inStock("v", Boolean(branchId))} AS "inStock",

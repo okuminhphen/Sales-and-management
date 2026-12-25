@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 
 import { BACKEND_URL } from "../../config/constants";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
+import { choiceText } from "../../utils/choices";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchOrderDetailThunk, updateOrderStatusThunk } from "../../store/slices/orderSlice";
 import type { OrderStatus } from "../../types/order";
@@ -146,7 +147,8 @@ const OrderDetailsPage = () => {
                     )}
                     <div className="hs-order-item__info">
                       <h3>{item.productName}</h3>
-                      <p>Size {item.productSize} · {formatPrice(item.priceAtOrder)} × {item.quantity}</p>
+                      {item.choices.length > 0 && <p>{choiceText(item.choices)}</p>}
+                      <p>{formatPrice(item.priceAtOrder)} × {item.quantity}</p>
                       {formatV2Money(item.discountAmount) !== "0" && <p className="hs-order-item__discount">Giảm {formatPrice(item.discountAmount)}</p>}
                     </div>
                     <strong>{formatPrice(item.totalPrice)}</strong>

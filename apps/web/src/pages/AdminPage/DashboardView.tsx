@@ -38,7 +38,7 @@ const DashboardView = ({ metrics, orders }: DashboardViewProps) => {
 
   const cards = [
     { label: "Doanh thu tháng", value: money(metrics.revenue), comparison: changeText(metrics.revenueChange), icon: FaDollarSign },
-    { label: "Sản phẩm đang quản lý", value: String(metrics.productsCount), comparison: "Tổng sản phẩm trong danh mục", icon: FaBox },
+    { label: "Sản phẩm đang bán", value: String(metrics.productsCount), comparison: "Khách đang xem được", icon: FaBox },
     { label: "Đơn trong tháng", value: String(metrics.ordersCount), comparison: changeText(metrics.ordersChange), icon: FaClipboardList },
     { label: "Đơn chờ xử lý", value: String(metrics.pendingCount), comparison: metrics.pendingCount ? "Cần ưu tiên xử lý" : "Không có đơn tồn đọng", icon: FaHourglassHalf },
   ];

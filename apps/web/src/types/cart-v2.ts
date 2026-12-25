@@ -1,3 +1,4 @@
+import type { Choice } from "../utils/choices";
 import type { V2CatalogImage } from "./catalog-v2";
 import type { V2EntityId, V2Money, V2OffsetPagination } from "./database-v2";
 
@@ -9,7 +10,7 @@ export interface V2CartItem {
   name: string;
   price: V2Money;
   images: readonly V2CatalogImage[];
-  size: string;
+  choices: Choice[];
   quantity: number;
   catalogActive: boolean;
 }

@@ -16,7 +16,7 @@ const displayOrder = (order: OrderSummary): OrderReadDtoV2 => ({
     ordersDetails: order.items.map((item) => ({
         id: item.id, orderId: order.id, productId: item.productId,
         productImage: item.imageSnapshot, skuSnapshot: item.skuSnapshot,
-        productName: item.productNameSnapshot, productSize: item.sizeNameSnapshot,
+        productName: item.productNameSnapshot, choices: item.choices,
         quantity: item.quantity, priceAtOrder: item.unitPrice,
         discountAmount: item.discountAmount, totalPrice: item.lineTotal,
     })),

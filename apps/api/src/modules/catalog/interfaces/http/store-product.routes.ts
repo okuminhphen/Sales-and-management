@@ -28,7 +28,7 @@ const optionalId = (query: Record<string, unknown>, name: string): string | unde
     return id.data;
 };
 
-/** Contract: specs/016-product-options/contracts/product-api.md. */
+/** Contracts: specs/016-product-options/contracts/product-api.md and specs/019-shop-by-sku/contracts/shop-api.md. */
 export const createStoreProductRouter = (dependencies: {
     auth: RequestHandler; store: StoreScopeResolver; office: StoreProductRepository; shop: ShopProductsRepository; audit?: V2HttpAuditWriter;
 }): Router => {
@@ -57,7 +57,9 @@ export const createStoreProductRouter = (dependencies: {
         const scope = await store(request), query = request.query as Record<string, unknown>;
         return shop.list(scope, readShopList(query, await shop.shopOf(scope, optionalId(query, "categoryId"))));
     }));
-    router.get("/products/:slug", endpoint(async (request) =>
-        shop.read(await store(request), String(request.params.slug), optionalId(request.query as Record<string, unknown>, "branchId"))));
+    router.get("/products/:productId", endpoint(async (request) =>
+        shop.read(await store(request), productId(request), optionalId(request.query as Record<string, unknown>, "branchId"))));
+    router.get("/catalog/filters", endpoint(async (request) =>
+        shop.filters(await store(request), optionalId(request.query as Record<string, unknown>, "categoryId"))));
     return router;
 };

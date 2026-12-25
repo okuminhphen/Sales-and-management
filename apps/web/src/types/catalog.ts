@@ -12,16 +12,6 @@ export interface UpdateSizeInput extends CreateSizeInput {
   id: string;
 }
 
-export interface ProductDto {
-  id: string;
-  name: string;
-  description?: string | null;
-  price: number | string;
-  images?: string[] | string | null;
-  categoryId?: string | null;
-  sizes?: SizeDto[];
-}
-
 export interface RecommendationProductDto {
   product_id: string;
   name: string;

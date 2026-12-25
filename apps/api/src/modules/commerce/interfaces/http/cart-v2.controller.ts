@@ -1,14 +1,11 @@
 import type { RequestHandler } from "express";
-import { serializeEntityId } from "../../../../shared/contracts/database-scalars.js";
 import type { CartMutationV2Service } from "../../application/cart-mutation-v2.service.js";
 import type { CartQueryV2Service } from "../../application/cart-query-v2.service.js";
-import type { CartVariantV2Resolver } from "../../application/cart-variant-v2.resolver.js";
 import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces/http/v2-auth.middleware.js";
 
 export const createCartV2Controller = (dependencies: {
     query: CartQueryV2Service;
     mutation: CartMutationV2Service;
-    variants: CartVariantV2Resolver;
 }): { read: RequestHandler; add: RequestHandler; update: RequestHandler; remove: RequestHandler } => {
     const contextOf = (request: Parameters<RequestHandler>[0]) =>
         (request as V2AuthenticatedRequest).v2AccessContext;
@@ -25,7 +22,7 @@ export const createCartV2Controller = (dependencies: {
                         EM: "Get cart successfully", EC: 0,
                         DT: result.page.items.map((item) => ({
                             id: item.id, productId: item.productId, name: item.productName,
-                            price: item.unitPrice, images: item.images, size: item.sizeName,
+                            price: item.unitPrice, images: item.images, choices: item.choices,
                             quantity: item.quantity, productVariantId: item.productVariantId,
                             catalogActive: item.catalogActive,
                         })),
@@ -44,24 +41,14 @@ export const createCartV2Controller = (dependencies: {
         add: async (request, response) => {
             const context = contextOf(request);
             if (!context) return void response.status(401).json({ EM: "Authentication required", EC: 3, DT: null });
-            if (!context.customerId) return void response.status(403).json({ EM: "Customer identity required", EC: 3, DT: null });
-            let variantId;
-            try {
-                variantId = await dependencies.variants.findActiveId(
-                    context, serializeEntityId(request.body.id), serializeEntityId(request.body.sizeId),
-                );
-            } catch {
-                response.status(503).json({ EM: "Cart service unavailable", EC: -1, DT: null }); return;
-            }
-            if (!variantId) return void response.status(404).json({ EM: "Product size unavailable", EC: 1, DT: null });
             const result = await dependencies.mutation.add(context, {
-                productVariantId: variantId, quantity: request.body.quantity,
+                productVariantId: request.body.productVariantId, quantity: request.body.quantity,
             });
             switch (result.kind) {
                 case "added":
                     response.status(200).json({ EM: "Add to cart successfully", EC: 0, DT: { quantity: result.quantity } }); return;
                 case "variant_unavailable":
-                    response.status(404).json({ EM: "Product size unavailable", EC: 1, DT: null }); return;
+                    response.status(404).json({ EM: "Product unavailable", EC: 1, DT: null }); return;
                 case "quantity_limit_exceeded":
                     response.status(409).json({ EM: "Quantity limit exceeded", EC: 1, DT: null }); return;
                 case "customer_profile_required":
@@ -85,7 +72,7 @@ export const createCartV2Controller = (dependencies: {
                 case "item_not_found":
                     response.status(404).json({ EM: "Cart item not found", EC: 1, DT: null }); return;
                 case "variant_unavailable":
-                    response.status(409).json({ EM: "Product size unavailable", EC: 1, DT: null }); return;
+                    response.status(409).json({ EM: "Product unavailable", EC: 1, DT: null }); return;
                 case "customer_profile_required":
                     response.status(403).json({ EM: "Customer identity required", EC: 3, DT: null }); return;
                 case "invalid_cart_item":

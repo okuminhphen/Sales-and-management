@@ -18,7 +18,6 @@ import { CartQueryV2Service } from "../modules/commerce/application/cart-query-v
 import { CartMutationV2Service } from "../modules/commerce/application/cart-mutation-v2.service.js";
 import { SequelizeCartQueryV2Repository } from "../modules/commerce/persistence/cart-query-v2.repository.js";
 import { SequelizeCartMutationV2Repository } from "../modules/commerce/persistence/cart-mutation-v2.repository.js";
-import { SequelizeCartVariantV2Resolver } from "../modules/commerce/persistence/cart-variant-v2.resolver.js";
 import { createCartV2Router } from "../modules/commerce/interfaces/http/cart-v2.routes.js";
 import { ReviewCommandV2Service } from "../modules/review/application/review-command-v2.service.js";
 import { ReviewQueryV2Service } from "../modules/review/application/review-query-v2.service.js";
@@ -45,8 +44,7 @@ export const createCatalogCommerceV2Router = (dependencies: {
         adminQuery: new CatalogBannerAdminQueryV2Service({ repository: banners }) }));
     router.use(createCartV2Router({ auth, audit,
         query: new CartQueryV2Service({ repository: new SequelizeCartQueryV2Repository(persistence) }),
-        mutation: new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) }),
-        variants: new SequelizeCartVariantV2Resolver(persistence) }));
+        mutation: new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) }) }));
     router.use(createReviewV2Router({ auth, audit, store,
         command: new ReviewCommandV2Service({ repository: new SequelizeReviewCommandV2Repository(persistence) }),
         query: new ReviewQueryV2Service({ repository: new SequelizeReviewQueryV2Repository(persistence) }) }));

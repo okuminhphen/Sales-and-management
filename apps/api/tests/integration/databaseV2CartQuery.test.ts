@@ -6,7 +6,6 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CartQueryV2Service } from "../../src/modules/commerce/application/cart-query-v2.service.js";
 import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persistence/cart-query-v2.repository.js";
-import { SequelizeCartVariantV2Resolver } from "../../src/modules/commerce/persistence/cart-variant-v2.resolver.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
@@ -122,17 +121,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         if (result.kind !== "cart") return;
         expect(result.page.items).toEqual(expect.arrayContaining([
             expect.objectContaining({ productVariantId: activeVariantId, quantity: 2, catalogActive: true,
-                sizeId: activeSizeId, sizeName: `Cart active ${suffix}`,
+                choices: [{ code: "size", label: "Cỡ", value: `Cart active ${suffix}` }],
                 unitPrice: "1299000.0000", images: [{ url: "https://example.com/cart.jpg" }] }),
             expect.objectContaining({ productVariantId: inactiveVariantId, quantity: 1, catalogActive: false,
                 unitPrice: "1350000.0000" }),
         ]));
         expect(result.page.items.some((item) => item.quantity === 9)).toBe(false);
-
-        const resolver = new SequelizeCartVariantV2Resolver(createSalesV2Persistence(sequelize));
-        await expect(resolver.findActiveId(happyshop, serializeEntityId(product[0]!.id), serializeEntityId(activeSizeId)))
-            .resolves.toBe(activeVariantId);
-        await expect(resolver.findActiveId(happyshop, serializeEntityId(product[0]!.id), serializeEntityId(inactiveSizeId)))
-            .resolves.toBeNull();
     });
 });

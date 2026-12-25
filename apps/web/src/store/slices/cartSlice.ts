@@ -78,7 +78,6 @@ const loadCart = async (userId: string | undefined): Promise<CartItem[]> => {
   return items.map((item) => ({
     ...item,
     images: [...item.images],
-    sizeName: item.size,
   }));
 };
 
@@ -104,8 +103,7 @@ export const addToCartAsync = createAsyncThunk<
     const assertOwner = cartSessionGuard();
     return await runCartOperation(async () => { assertOwner();
       if (!userId) return addToLocalStorageCart(cartItem);
-      const rows = await addCartWithReconciliation(userId, cartItem, assertOwner);
-      return rows.map(item => ({ ...item, sizeName: item.size }));
+      return addCartWithReconciliation(userId, cartItem, assertOwner);
     });
   } catch (error) {
     return rejectWithValue(error instanceof Error ? error.message : "Lỗi khi thêm vào giỏ hàng!");

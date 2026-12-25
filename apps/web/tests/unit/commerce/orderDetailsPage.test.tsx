@@ -28,7 +28,7 @@ const order = {
     productId: "11",
     skuSnapshot: "SKU-1",
     productName: "Áo linen",
-    productSize: "M",
+    choices: [{ code: "size", label: "Cỡ", value: "M" }],
     productImage: null,
     quantity: 1,
     priceAtOrder: "150000.0000",

@@ -6,7 +6,7 @@ import {
 import type {
     OrderPage, OrderQueryV2Repository, OrderSummary, OrderVisibility, ShipmentSummary,
 } from "../application/order-query-v2.service.js";
-import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = {
@@ -120,7 +120,7 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
             values.push({ id: serializeDatabaseEntityId(item.id),
                 productId: item.productId === null ? null : serializeDatabaseEntityId(item.productId),
                 skuSnapshot: item.skuSnapshot,
-                productNameSnapshot: item.productNameSnapshot, sizeNameSnapshot: choiceLabel(item.optionsSnapshot),
+                productNameSnapshot: item.productNameSnapshot, choices: item.optionsSnapshot,
                 imageSnapshot: item.imageSnapshotText === null ? null : JSON.parse(item.imageSnapshotText) as unknown,
                 quantity: item.quantity, unitPrice: serializeMoney(item.unitPrice),
                 discountAmount: serializeMoney(item.discountAmount), lineTotal: serializeMoney(item.lineTotal) });

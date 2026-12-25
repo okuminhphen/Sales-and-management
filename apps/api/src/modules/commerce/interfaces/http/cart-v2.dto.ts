@@ -17,8 +17,7 @@ export const cartReadQueryV2 = z.object({
 });
 export const cartDeleteParamsV2 = z.object({ cartProductSizeId: cartEntityIdV2 });
 export const cartAddBodyV2 = z.object({
-    id: cartEntityIdV2,
-    sizeId: cartEntityIdV2,
+    productVariantId: cartEntityIdV2,
     quantity,
 });
 export const cartUpdateBodyV2 = z.object({

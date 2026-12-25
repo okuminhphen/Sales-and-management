@@ -20,7 +20,6 @@ import { VoucherDirectoryV2Service } from "../../src/modules/commerce/applicatio
 import { createVoucherDirectoryV2Router } from "../../src/modules/commerce/interfaces/http/voucher-directory-v2.routes.js";
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
 import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persistence/cart-query-v2.repository.js";
-import { SequelizeCartVariantV2Resolver } from "../../src/modules/commerce/persistence/cart-variant-v2.resolver.js";
 import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
 import { SequelizeOrderCheckoutV2Repository } from "../../src/modules/commerce/persistence/order-checkout-v2.repository.js";
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
@@ -76,7 +75,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
 
     let contexts: SequelizeV2AccessContextRepository;
     let balances: InventoryBalanceV2Service;
-    let cart: CartMutationV2Service, carts: CartQueryV2Service, variants: SequelizeCartVariantV2Resolver;
+    let cart: CartMutationV2Service, carts: CartQueryV2Service;
     let vouchers: VoucherDirectoryV2Service, checkout: OrderCheckoutV2Service, orders: OrderQueryV2Service;
     let confirmation: OrderConfirmationV2Service, cancellation: OrderCancellationV2Service;
     let holds: SequelizeInventoryReservationV2Repository, expiry: SequelizeInventoryReservationExpiryV2Repository;
@@ -144,7 +143,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         balances = new InventoryBalanceV2Service({ repository: new SequelizeInventoryBalanceV2Repository(persistence) });
         cart = new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) });
         carts = new CartQueryV2Service({ repository: new SequelizeCartQueryV2Repository(persistence) });
-        variants = new SequelizeCartVariantV2Resolver(persistence);
         vouchers = new VoucherDirectoryV2Service(new SequelizeVoucherDirectoryV2Repository(persistence));
         checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
         orders = new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) });
@@ -212,8 +210,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         expect(await cart.add(lanInB, { productVariantId: inB.variant, quantity: 2 })).toEqual({ kind: "added", quantity: 2 });
         const [line] = await rows<{ id: string }>("SELECT id FROM cart_items WHERE store_id = ?", [b.storeId]);
         const before = [await snapshot(a.storeId), await snapshot(b.storeId)];
-        expect(await variants.findActiveId(a, eid(inA.product), eid(size))).toBe(inA.variant);
-        expect(await variants.findActiveId(a, eid(inB.product), eid(size))).toBeNull();
         expect(await carts.getOwnCart(lanInA)).toMatchObject({ page: { totalItems: 0, items: [] } });
         expect(await cart.add(lanInA, { productVariantId: inB.variant, quantity: 1 })).toEqual(kind("variant_unavailable"));
         expect(await cart.update(lanInA, { cartItemId: line!.id, quantity: 9 })).toEqual(kind("item_not_found"));
@@ -398,7 +394,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         await request(app).post("/login").send({ emailOrPhone: lanPhones.b, password: "lan-password" }).expect(401);
 
         const customer = (test: request.Test) => test.set("Authorization", `Bearer ${token}`);
-        await customer(request(app).post("/cart/add")).send({ id: inB.product, sizeId: size, quantity: 1 }).expect(404);
+        await customer(request(app).post("/cart/add")).send({ productVariantId: inB.variant, quantity: 1 }).expect(404);
         const staff = (test: request.Test) => test.set("Authorization", platformAdmin);
         await staff(request(app).get(`/order/${order.id}`)).expect(404);
         await staff(request(app).post(`/order/${order.id}/confirm`)).expect(404);

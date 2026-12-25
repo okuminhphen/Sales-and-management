@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { useShop } from "../../providers/ShopProvider";
 import { getProductAvailability } from "../../services/productService";
+import { choiceText } from "../../utils/choices";
 import { cartLineTotal, cartTotal, formatCartMoney } from "../../utils/cartMoney";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchCart, removeCartItemAsync, updateCartItemQuantityAsync } from "../../store/slices/cartSlice";
@@ -89,9 +90,9 @@ const CartContent = () => {
                   </Link>
                   <div className="hs-cart-item__details">
                     <Link to={`/product/${item.productId}`}><h2>{itemName}</h2></Link>
-                    <p>Kích thước: <strong>{item.sizeName || item.size || "—"}</strong></p>
+                    {item.choices && item.choices.length > 0 && <p>{choiceText(item.choices)}</p>}
                     <p className="hs-cart-item__unit-price">{formatMoney(item.price)}</p>
-                    {inactive && <p role="alert">Sản phẩm hoặc kích thước đã ngừng bán. Hãy xóa khỏi giỏ để tiếp tục.</p>}
+                    {inactive && <p role="alert">Sản phẩm này đã ngừng bán. Hãy xóa khỏi giỏ để tiếp tục.</p>}
                     {!inactive && available !== null && item.quantity > available && <p role="status">Số lượng vượt tồn khả dụng: hiện tối đa {available} tại một điểm nhận. Vui lòng giảm số lượng hoặc kiểm tra lại khi đặt hàng.</p>}
                     {!inactive && stock[`product:${item.productId}`] === null && <p>Chưa kiểm tra được tồn kho. <Button onClick={() => setStockAttempt(value => value + 1)} variant="ghost">Thử lại tồn kho giỏ</Button></p>}
                   </div>

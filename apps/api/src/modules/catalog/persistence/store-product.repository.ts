@@ -5,6 +5,7 @@ import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
 import { serializeMoney } from "../../../shared/contracts/database-scalars.js";
 import { RequestProblem } from "../../../shared/http/data-endpoint.js";
+import { plainSql, wordPatterns } from "../../../shared/persistence/plain-search.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import { toCatalogPublicImages } from "../application/catalog-public-media.js";
 import { kindByCode, type ProductProfile } from "../application/product-profiles.js";
@@ -55,11 +56,11 @@ export class StoreProductRepository {
         const conditions = ["p.store_id = ?"], values: unknown[] = [scope.storeId];
         if (status) { conditions.push("p.status = ?"); values.push(status); }
         if (categoryId) { conditions.push("p.category_id = ?"); values.push(categoryId); }
-        if (q) {
-            const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-            conditions.push(`(p.name ILIKE ? OR EXISTS (SELECT 1 FROM product_variants v
+        const words = wordPatterns(q ?? "");
+        if (q && words.length > 0) {
+            conditions.push(`(${words.map(() => `${plainSql("p.name")} LIKE ?`).join(" AND ")} OR EXISTS (SELECT 1 FROM product_variants v
                 WHERE v.store_id = p.store_id AND v.product_id = p.id AND v.sku ILIKE ?))`);
-            values.push(like, like);
+            values.push(...words, `%${q.replace(/[\\%_]/g, "\\$&")}%`);
         }
         const where = conditions.join(" AND ");
         const [[{ total }], items] = await Promise.all([

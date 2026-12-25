@@ -1,3 +1,4 @@
+import type { Choice } from "../utils/choices";
 import type { V2CatalogImage } from "./catalog-v2";
 import type { V2EntityId, V2Money, V2OffsetPagination } from "./database-v2";
 
@@ -28,7 +29,7 @@ export interface V2OrderItem {
   productId: V2EntityId | null;
   skuSnapshot: string;
   productName: string;
-  productSize: string;
+  choices: Choice[];
   productImage: readonly V2CatalogImage[] | null;
   quantity: number;
   priceAtOrder: V2Money;

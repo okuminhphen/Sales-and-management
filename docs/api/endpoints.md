@@ -41,6 +41,7 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/banner/read` | Đăng nhập |
 | GET | `/banner/read/active` | Công khai |
 | PUT | `/banner/update/:bannerId` | Đăng nhập |
+| GET | `/catalog/filters` | Công khai |
 | GET | `/catalog/products` | Đăng nhập |
 | POST | `/catalog/products` | Đăng nhập |
 | GET | `/catalog/products/:productId` | Đăng nhập |
@@ -63,7 +64,7 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/product/read` | Công khai |
 | PUT | `/product/update/:id` | Đăng nhập |
 | GET | `/products` | Công khai |
-| GET | `/products/:slug` | Công khai |
+| GET | `/products/:productId` | Công khai |
 | POST | `/size/create` | Đăng nhập |
 | DELETE | `/size/delete/:id` | Đăng nhập |
 | GET | `/size/read` | Công khai |

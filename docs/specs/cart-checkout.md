@@ -28,6 +28,9 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
 - **BR-9** Giỏ, voucher, đơn và giữ hàng thuộc một shop. `checkoutKey` và mã voucher chỉ duy nhất trong shop.
   Biến thể, chi nhánh hoặc voucher của shop khác bị xử lý như không tồn tại.
 
+- **BR-10** Khách thêm hàng bằng mã SKU. Giỏ và đơn trả từng lựa chọn kèm tên, rỗng với hàng một phiên bản
+  ([hợp đồng](../../specs/019-shop-by-sku/contracts/shop-api.md)).
+
 ## 3. API
 
 `GET /cart/read/:userId`, `POST /cart/add`, `PUT /cart/update`, `DELETE /cart/delete/:cartProductSizeId`,

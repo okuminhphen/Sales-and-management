@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addValue, emptyForm, formOf, moneyText, placeOf, problemText, readMoney, skuRows, withKind, withKinds, writeOf, type ProductForm } from "../../../src/components/ManageProducts/productForm";
+import { addValue, emptyForm, formOf, placeOf, problemText, skuRows, withKind, withKinds, writeOf, type ProductForm } from "../../../src/components/ManageProducts/productForm";
+import { moneyText, readMoney } from "../../../src/utils/money";
 import type { KindForm, StoreProduct } from "../../../src/services/storeProductService";
 
 const size = { code: "size", label: "Cỡ", type: "text", max: 20 } as const;

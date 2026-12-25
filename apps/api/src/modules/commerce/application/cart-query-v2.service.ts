@@ -6,17 +6,16 @@ import {
     type Money,
 } from "../../../shared/contracts/database-scalars.js";
 import type { CatalogPublicImage } from "../../catalog/application/catalog-public-media.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type CartItemView = {
     id: EntityId;
     productId: EntityId;
     productVariantId: EntityId;
-    /** Null for a SKU that was not made with the old product form. */
-    sizeId: EntityId | null;
     productName: string;
-    /** Every choice of the SKU, for example "M / Kem". */
-    sizeName: string;
+    /** What was chosen. Empty for the only SKU of a product. */
+    choices: readonly VariantChoice[];
     unitPrice: Money;
     quantity: number;
     catalogActive: boolean;

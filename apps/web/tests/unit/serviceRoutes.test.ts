@@ -3,7 +3,7 @@ import axios from "../../src/middlewares/axiosConfig";
 import { deleteCategory } from "../../src/services/categoryService";
 import { createRole, deleteRole, getAllPermissions, updateRole } from "../../src/services/roleService";
 import { deleteSize } from "../../src/services/sizeService";
-import { getProducts, getProductById, getRecommendProductsForUser } from "../../src/services/productService";
+import { getRecommendProductsForUser } from "../../src/services/productService";
 import { getUserById, loginUser, updateUserById } from "../../src/services/userService";
 import { loginAdmin } from "../../src/services/authService";
 import { createBranch, getPickupBranches, updateBranch } from "../../src/services/branchService";
@@ -56,7 +56,7 @@ const v2Order = {
     productId: "11",
     skuSnapshot: "SKU-1",
     productName: "Áo khoác",
-    productSize: "L",
+    choices: [{ code: "size", label: "Cỡ", value: "L" }],
     productImage: ["/uploads/orders/jacket.jpg"],
     quantity: 2,
     priceAtOrder: "60000.0000",
@@ -175,54 +175,6 @@ describe("typed service routes", () => {
 
     expect(axios.get).toHaveBeenNthCalledWith(1, "/banner/read/active");
     expect(axios.get).toHaveBeenNthCalledWith(2, "/banner/read");
-  });
-
-  it("adapts V2 catalog products and variants to the existing product view model", async () => {
-    vi.mocked(axios.get)
-      .mockResolvedValueOnce({
-        data: {
-          EC: 0,
-          EM: "products",
-          DT: [{
-            id: "9007199254740993",
-            categoryId: "8",
-            name: "Áo khoác",
-            slug: "ao-khoac",
-            description: null,
-            basePrice: "129000.0000",
-            images: [{ url: "https://cdn.example.test/jacket.jpg" }],
-          }],
-          pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 },
-        },
-      } as never);
-
-    const response = await getProducts();
-
-    expect(axios.get).toHaveBeenNthCalledWith(1, "/product/read", { params: { page: 1, limit: 100 } });
-    expect(response.data.DT).toEqual([{
-      id: "9007199254740993",
-      categoryId: "8",
-      name: "Áo khoác",
-      description: null,
-      price: "129000.0000",
-      images: JSON.stringify([{ url: "https://cdn.example.test/jacket.jpg" }]),
-      sizes: [],
-    }]);
-  });
-
-  it("loads product variants with a product detail", async () => {
-    vi.mocked(axios.get)
-      .mockResolvedValueOnce({ data: { EC: 0, EM: "product", DT: {
-        id: "7", categoryId: "8", name: "Áo", slug: "ao", description: "Mô tả",
-        basePrice: "99000.0000", images: [],
-      } } } as never)
-      .mockResolvedValueOnce({ data: { EC: 0, EM: "variants", DT: [
-        { id: "21", productId: "7", sizeId: "2", sizeName: "S" },
-      ] } } as never);
-
-    const response = await getProductById("7");
-
-    expect(response.data.DT.sizes).toEqual([{ id: "2", name: "S", variantId: "21" }]);
   });
 
   it("validates an admin login response and derives its scoped branch", async () => {
