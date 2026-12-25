@@ -12,18 +12,21 @@ const productionWorkerEnv = (): NodeJS.ProcessEnv => ({
     RABBITMQ_URL: "amqp://fixture:fixture@broker.internal:5672/worker_test",
     V2_OUTBOX_PUBLISHER_ENABLED: "true",
     V2_INVENTORY_RESERVATION_EXPIRY_ENABLED: "true",
+    STORE_ASSISTANT_ENABLED: "true",
+    AI_SERVICE_URL: "http://ai.internal:8000",
+    AI_INTERNAL_TOKEN: "fixture-service-token-of-32-chars-or-more",
 });
 
 // A dynamic path preserves RED feedback before this module is implemented.
 const loadParser = async () => {
     const modulePath = "../../src/config/worker-env.js";
     return await import(modulePath) as {
-        parseWorkerEnv: (source: NodeJS.ProcessEnv, kind: "outbox" | "expiry") => Record<string, unknown>;
+        parseWorkerEnv: (source: NodeJS.ProcessEnv, kind: "outbox" | "expiry" | "assistant") => Record<string, unknown>;
     };
 };
 
 describe("independently deployable worker environment", () => {
-    it.each(["outbox", "expiry"] as const)("accepts minimal production %s config without HTTP secrets", async (kind) => {
+    it.each(["outbox", "expiry", "assistant"] as const)("accepts minimal production %s config without HTTP secrets", async (kind) => {
         const { parseWorkerEnv } = await loadParser();
         const result = parseWorkerEnv(productionWorkerEnv(), kind);
         expect(result).toMatchObject({
@@ -40,6 +43,7 @@ describe("independently deployable worker environment", () => {
     it.each([
         ["outbox", "V2_OUTBOX_PUBLISHER_ENABLED"],
         ["expiry", "V2_INVENTORY_RESERVATION_EXPIRY_ENABLED"],
+        ["assistant", "STORE_ASSISTANT_ENABLED"],
     ] as const)("fails closed unless the %s worker has its own explicit opt-in", async (kind, flag) => {
         const { parseWorkerEnv } = await loadParser();
         for (const value of [undefined, "false", "yes"]) {
@@ -63,6 +67,16 @@ describe("independently deployable worker environment", () => {
         delete source.RABBITMQ_URL;
         expect(() => parseWorkerEnv(source, "outbox")).toThrow();
         expect(() => parseWorkerEnv(source, "expiry")).not.toThrow();
+    });
+
+    it("requires the address and the token of the AI service only for the store assistant", async () => {
+        const { parseWorkerEnv } = await loadParser();
+        for (const field of ["AI_SERVICE_URL", "AI_INTERNAL_TOKEN"]) {
+            const source = { ...productionWorkerEnv(), [field]: undefined };
+            expect(() => parseWorkerEnv(source, "assistant")).toThrow(field);
+            expect(() => parseWorkerEnv(source, "expiry")).not.toThrow();
+        }
+        expect(() => parseWorkerEnv({ ...productionWorkerEnv(), AI_INTERNAL_TOKEN: "short" }, "assistant")).toThrow("AI_INTERNAL_TOKEN");
     });
 
     it("coerces and bounds the outbox batch size and DB port", async () => {

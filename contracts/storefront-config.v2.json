@@ -1,6 +1,12 @@
 {
   "contractVersion": "2.0",
   "note": "Blocks are placed alone in page.home and checked for the named solution. An invalid page replaces the patched fields of page, then drops the fields in remove. Every invalid case fails at exactly one place, given by at: relative to the block for invalidBlocks, to the page for invalidPages.",
+  "solutions": {
+    "fashion": { "fields": ["material", "size", "color", "shoeSize", "widthCm"], "kinds": [] },
+    "electronics": { "fields": ["brand", "ramGb", "storageGb", "color", "caseMm"], "kinds": ["phone", "tablet", "laptop", "watch", "headphone"] },
+    "furniture": { "fields": ["room", "material", "widthCm", "finish", "color"], "kinds": [] },
+    "general": { "fields": ["material", "size", "color", "shoeSize", "widthCm", "brand", "ramGb", "storageGb", "caseMm", "room", "finish", "weightG", "volumeMl", "pieceCount"], "kinds": ["phone", "tablet", "laptop", "watch", "headphone"] }
+  },
   "page": {
     "schemaVersion": 2,
     "palette": "cream",

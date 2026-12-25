@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { databaseEnvSchema } from "./database-env.js";
+import { usableServiceToken } from "./worker-env.js";
 
 const envSchema = databaseEnvSchema
   .extend({
@@ -21,6 +22,8 @@ const envSchema = databaseEnvSchema
     OUTBOX_BATCH_SIZE: z.coerce.number().int().positive().max(500).default(100),
     AI_SERVICE_URL: z.string().url().default("http://localhost:8000"),
     AI_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().max(60_000).default(10_000),
+    STORE_ASSISTANT_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+    AI_INTERNAL_TOKEN: z.string().default(""),
     GHN_BASE_URL: z.string().url().default("https://dev-online-gateway.ghn.vn"),
     GHN_TOKEN: z.string().default(""),
     GHN_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),
@@ -50,6 +53,13 @@ const envSchema = databaseEnvSchema
     PAYMENT_WEBHOOK_SECRET: z.string().default("")
   })
   .superRefine((value, context) => {
+    if (value.STORE_ASSISTANT_ENABLED && !usableServiceToken(value.AI_INTERNAL_TOKEN, value.NODE_ENV)) {
+      context.addIssue({
+        code: "custom",
+        path: ["AI_INTERNAL_TOKEN"],
+        message: "AI_INTERNAL_TOKEN must be set when STORE_ASSISTANT_ENABLED is true, with at least 32 characters in production"
+      });
+    }
     if (value.NODE_ENV === "production" && !value.RECAPTCHA_ENABLED) {
       context.addIssue({
         code: "custom",

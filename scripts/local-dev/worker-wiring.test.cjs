@@ -43,6 +43,20 @@ for (const file of ["compose.yml", "compose.production.yml"]) {
     assert.match(expiry, /DATABASE_HOST:/);
     assert.match(expiry, /DATABASE_PORT:/);
   });
+
+  test(`${file} starts the store assistant only on request, with the token the AI service checks`, () => {
+    const source = read(file);
+    const assistant = serviceBlock(source, "store-assistant");
+    assert.deepEqual(compiledCommand(assistant), ["node", "dist/workers/run-store-assistant.js"]);
+    assert.match(assistant, /profiles:\s*\["store-assistant"\]/);
+    assert.match(assistant, /STORE_ASSISTANT_ENABLED:\s*["']?true["']?\s*(?:\r?\n|$)/);
+    assert.match(assistant, /AI_SERVICE_URL:\s*http:\/\/ai-service:8000/);
+    if (file === "compose.production.yml") {
+      assert.match(assistant, /AI_INTERNAL_TOKEN:/);
+      for (const name of ["api", "ai-service"]) assert.match(serviceBlock(source, name), /AI_INTERNAL_TOKEN:/, `${name} needs the token`);
+      assert.match(serviceBlock(source, "api"), /STORE_ASSISTANT_ENABLED:/);
+    }
+  });
 }
 
 test("host launcher tracks both hidden worker process trees with app ownership", () => {

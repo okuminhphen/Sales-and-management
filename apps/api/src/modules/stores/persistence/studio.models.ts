@@ -41,6 +41,21 @@ export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule =>
             request_hash: digest(), revision_id: big(true), version_after: big(true), result_ref: text(100, true),
             reason_code: text(60, true), created_at: timestamp(),
         }, v2ModelOptions("store_commands")),
+        sequelize.define("DesignSession", {
+            id: id(), store_id: shopId(), owner_account_id: big(), base_revision_id: big(), base_version: big(), status: text(9),
+            applied_revision_id: big(true), created_at: timestamp(), expires_at: timestamp(),
+        }, v2ModelOptions("design_sessions")),
+        sequelize.define("DesignRun", {
+            id: id(), store_id: shopId(), session_id: big(), command_key: text(120), request_hash: digest(), kind: text(7),
+            parent_candidate_id: big(true), words: text(2000, true), locked: json(), status: text(9), question: text(200, true),
+            error_code: text(40, true), contract_version: integer(), model_ref: text(100, true), input_tokens: { ...integer(), allowNull: true },
+            output_tokens: { ...integer(), allowNull: true }, lease_token: { ...digest(), type: DataTypes.CHAR(36), allowNull: true },
+            deadline_at: timestamp(), created_at: timestamp(), finished_at: { ...timestamp(), allowNull: true },
+        }, v2ModelOptions("design_runs")),
+        sequelize.define("DesignCandidate", {
+            id: id(), store_id: shopId(), session_id: big(), run_id: big(), parent_candidate_id: big(true), position: integer(),
+            title: text(100), reason: text(500), tradeoff: text(500, true), recommended: flag(), changed: json(), config: json(), created_at: timestamp(),
+        }, v2ModelOptions("design_candidates")),
     ];
     return {
         name: "store-studio", models: models.map((model) => ({ name: model.name, model })),
@@ -54,6 +69,8 @@ export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule =>
             link("Storefront", "Store", "store_id", "store");
             link("StoreCommand", "Store", "store_id", "store");
             link("StoreCommand", "Account", "actor_account_id", "actor");
+            for (const table of ["DesignSession", "DesignRun", "DesignCandidate"]) link(table, "Store", "store_id", "store");
+            link("DesignSession", "Account", "owner_account_id", "owner");
         },
     };
 };

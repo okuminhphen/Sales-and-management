@@ -84,9 +84,8 @@ sequenceDiagram
   API-->>UI: Chờ xác nhận thông tin
   Owner->>UI: Xác nhận hoặc dùng shop có sẵn
   UI->>API: Mở phiên, yêu cầu phương án
-  API->>DB: Phiên, lượt queued, outbox
+  API->>DB: Phiên, lượt queued
   API-->>UI: 202 và runId
-  DB-->>W: Outbox qua RabbitMQ
   W->>DB: Claim lượt, đọc dữ liệu đúng shop
   W->>AI: Brief, khối, tài nguyên và ngân sách
   AI-->>W: Cấu hình có cấu trúc
@@ -101,9 +100,9 @@ sequenceDiagram
   API->>DB: Đổi live và ghi outbox
 ```
 
-- **Hợp đồng riêng** cho lệnh của agent dự kiến ở `contracts/store-builder.v1.json`. Phần cấu hình trang và sản phẩm mẫu đã có ở [storefront-config.v2.json](../../contracts/storefront-config.v2.json) và [catalog-product.v1.json](../../contracts/catalog-product.v1.json), hiện kiểm bằng Zod, thêm Pydantic ở T19. FastAPI nhận lệnh nội bộ `/internal/store-builder/intake` và `/internal/store-builder/propose`. Dùng xác thực dịch vụ, deadline và request ID. Kết quả chỉ quay lại worker hoặc API. Không nối trình duyệt trực tiếp tới AI.
+- **Hợp đồng riêng** cho lệnh của agent ở [store-builder.v1.json](../../contracts/store-builder.v1.json). Phần cấu hình trang và sản phẩm mẫu đã có ở [storefront-config.v2.json](../../contracts/storefront-config.v2.json) và [catalog-product.v1.json](../../contracts/catalog-product.v1.json), kiểm bằng Zod. Cấu hình trang và lệnh của agent còn được Pydantic kiểm ở dịch vụ AI. FastAPI nhận lệnh nội bộ `/internal/store-builder/intake` và `/internal/store-builder/propose`. Dùng xác thực dịch vụ, deadline và request ID. Kết quả chỉ quay lại worker hoặc API. Không nối trình duyệt trực tiếp tới AI.
 - **Quyết định của agent** gồm nhận diện nhu cầu, hỏi khi mơ hồ, xếp hạng ba cách bố trí tương thích, đề xuất nội dung và thay đổi đúng vùng. Mỗi yêu cầu có dữ liệu giới hạn do API chuẩn bị. Renderer chỉ nhận cấu hình hợp lệ từ registry, không thực thi code tự sinh. Mô hình đặt sau port để chạy test giả lập và tắt độc lập.
-- **Xử lý nền** dùng queue riêng. Worker chỉ nhận ID, kiểm lại owner và shop rồi lấy lease trước khi gọi AI ngoài transaction. Không đưa toàn bộ lịch sử người mua sang AI thiết kế. Worker kiểm DTO, kiểm bằng quy tắc nghiệp vụ, chỉ ghi khi phiên và lease còn hiệu lực. Nếu worker chết, tác vụ rà soát đánh dấu failed khi hết deadline, giải phóng hạn mức đồng thời. Không gọi mô hình lại với yêu cầu có kết quả chưa rõ. UI đọc trạng thái với khoảng chờ tăng dần và dừng khi kết thúc.
+- **Xử lý nền** lấy việc thẳng từ bảng `design_runs` bằng `FOR UPDATE SKIP LOCKED`, không qua RabbitMQ. Mỗi shop chỉ có một lượt và lượt cần trạng thái, hạn chót, khóa thuê ngay trong DB, nên thêm một hàng đợi chỉ thêm chỗ lệch. Worker kiểm lại owner và shop rồi lấy lease trước khi gọi AI ngoài transaction. Không đưa toàn bộ lịch sử người mua sang AI thiết kế. Worker kiểm DTO, kiểm bằng quy tắc nghiệp vụ, chỉ ghi khi phiên và lease còn hiệu lực. Nếu worker chết, tác vụ rà soát đánh dấu failed khi hết deadline, giải phóng hạn mức đồng thời. Không gọi mô hình lại với yêu cầu có kết quả chưa rõ. UI đọc trạng thái với khoảng chờ tăng dần và dừng khi kết thúc.
 - **Nhật ký** gồm loại lượt, mã phiên giả danh, phiên bản hợp đồng, độ trễ, kết quả, lượng token đã biết. Báo riêng timeout chưa rõ chi phí. Không log mô tả thô, token bí mật hoặc cấu hình nháp. Xem [giới hạn và cơ chế dự phòng](specs/store-builder.md).
 - **Chat mua hàng** cần storeId từ API xác thực nội bộ, filter trước truy hồi ở Qdrant, khóa riêng tập TF-IDF và đọc lại sản phẩm từ PostgreSQL cùng shop. Mỗi vector ghi `store_id`, mọi lệnh tìm và xóa đều lọc theo shop. Cô lập lịch sử, cache, recommendation và đồng bộ xóa. Nếu chưa đảm bảo phạm vi, đóng cả đường gọi cũ, worker index cũ và fallback dùng chung trước khi cho phép shop thứ hai.
 

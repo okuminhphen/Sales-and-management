@@ -79,6 +79,24 @@ services:
       DATABASE_PORT: 5432
     networks: [infrastructure]
 
+  # Needs AI_INTERNAL_TOKEN in .env. Start it with --profile store-assistant.
+  store-assistant:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    profiles: ["store-assistant"]
+    command: ["node", "dist/workers/run-store-assistant.js"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      STORE_ASSISTANT_ENABLED: "true"
+      AI_SERVICE_URL: http://ai-service:8000
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+    networks: [infrastructure]
+
   ai-catalog-indexer:
     build:
       context: apps/ai-service
@@ -106,6 +124,7 @@ services:
         VITE_RECAPTCHA_SITE_KEY: ${VITE_RECAPTCHA_SITE_KEY:-}
         VITE_EMAIL_VERIFICATION_ENABLED: ${VITE_EMAIL_VERIFICATION_ENABLED:-true}
         VITE_STORE_STUDIO_ENABLED: ${VITE_STORE_STUDIO_ENABLED:-false}
+        VITE_STORE_ASSISTANT_ENABLED: ${VITE_STORE_ASSISTANT_ENABLED:-false}
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-3000}:80"

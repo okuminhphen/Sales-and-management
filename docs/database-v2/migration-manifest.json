@@ -1,5 +1,5 @@
 {
-  "schemaRevision": 12,
+  "schemaRevision": 13,
   "hashAlgorithm": "sha256-lf",
   "migrations": {
     "0001-identity-access": "40772abbf4156b1656f7ac6182f44ebc850c6d98ea96d6cd28a3b904a779dc61",
@@ -16,6 +16,7 @@
     "0012-shop-primary-keys": "cb2eade3b73c014aed254f86327ce0ac85623672f35e30c8680ed27ed07f7298",
     "0013-product-options": "716f3b9d20ebb7033cfa3578d2b6aff4091b1bea7b1a73dee43782ce6d89bc11",
     "0014-shop-in-every-query": "5cc4ab0a3002c97578f6b16ab2121c1cc55ae7ac15c784ec308b5839556e80c5",
-    "0015-drop-sizes": "e2e54a17a364d8d1a770000c673569375ce0a0ddcca126204fe207007b9789f7"
+    "0015-drop-sizes": "e2e54a17a364d8d1a770000c673569375ce0a0ddcca126204fe207007b9789f7",
+    "0016-store-assistant": "dd65df7e8c06b706c859e17c5a3a1e719623f25df7c145885791af8303aa13fc"
   }
 }

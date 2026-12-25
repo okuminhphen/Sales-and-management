@@ -5,6 +5,8 @@ import { parseV2BackofficeSession, parseV2OwnProfile } from "./identity-v2.contr
 import type { StorefrontPage } from "./storefrontPage";
 
 export const storeStudioEnabled = import.meta.env.VITE_STORE_STUDIO_ENABLED === "true";
+/** Whether descriptions go to the AI service. Without it the samples on the device answer. */
+export const storeAssistantEnabled = import.meta.env.VITE_STORE_ASSISTANT_ENABLED === "true";
 export const layouts = { hero: "Tiêu đề lớn", categories: "Danh mục nổi bật", list: "Danh sách gọn" };
 export const palettes = { cream: "Kem", rose: "Hồng đất", green: "Xanh lá", blue: "Xanh biển" };
 /** The three things the design assistant talks about. The server turns an arrangement into blocks. */
@@ -15,6 +17,10 @@ export type DesignChoice = {
 };
 export type Industry = { code: string; label: string; categories: string[] };
 export type StoreInput = { name: string; slug: string; industryCode: string };
+/** Contract: specs/024-store-assistant/contracts/store-assistant-http.md. */
+export type IntakeAnswer =
+  | { outcome: "suggestion"; industryCode: string; name: string | null; reason: string }
+  | { outcome: "question"; question: string; choices: { label: string; industryCode: string }[] };
 type Store = StoreInput & { storeId: string; status: "active" | "suspended" };
 /** A shop the account owns or works in. `role` is STORE_OWNER or the code of a staff role. */
 export type MyStore = Store & { role: string };
@@ -65,6 +71,10 @@ export const storeStudio = {
   },
   /** Another shop is another page load. */
   visit(path: string) { window.location.assign(path); },
+  async intake(description: string, signal: AbortSignal) {
+    // The model may take longer than any other request.
+    return (await customerApi.post<Result<IntakeAnswer>>("/store-intake", { description }, { signal, timeout: 45_000 })).data.data;
+  },
   async create(input: StoreInput, key: string, signal: AbortSignal) {
     const result = await customerApi.post<Result<Receipt & { slug: string }>>("/stores", input, command(key, signal));
     return result.data.data;
@@ -92,6 +102,8 @@ export const storeStudio = {
 const messages: Record<string, string> = {
   SLUG_TAKEN: "Địa chỉ này đã được sử dụng. Hãy chọn địa chỉ khác.",
   SOLUTION_UNAVAILABLE: "Giải pháp này tạm ngừng nhận cửa hàng mới. Hãy chọn giải pháp khác.",
+  UNSUPPORTED_INDUSTRY: "HappyShop chưa hỗ trợ mặt hàng này. Hãy sửa mô tả hoặc chọn một trong bốn giải pháp.",
+  RATE_LIMITED: "Bạn đã hết lượt hỏi trợ lý trong giờ này.",
   INVALID_INPUT: "Kiểm tra lại nội dung và thử lại.",
   STORE_NOT_FOUND: "Không tìm thấy cửa hàng trong tài khoản này.",
   STORE_SUSPENDED: "Cửa hàng đang tạm ngưng.",

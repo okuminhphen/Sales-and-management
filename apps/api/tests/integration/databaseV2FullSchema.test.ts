@@ -58,6 +58,7 @@ const migrationNames = [
     "0013-product-options",
     "0014-shop-in-every-query",
     "0015-drop-sizes",
+    "0016-store-assistant",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -157,8 +158,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", ()
             { type: QueryTypes.SELECT },
         );
         const namedRules = [...designSource.matchAll(/\[name: '(chk_[a-z0-9_]+)'\]/g)].map((match) => match[1]);
-        expect(namedRules).toHaveLength(43);
-        expect(checks).toHaveLength(123);
+        expect(namedRules).toHaveLength(48);
+        expect(checks).toHaveLength(132);
         expect(checks.every((check) => check.enforced === "YES")).toBe(true);
         for (const name of namedRules) expect(checks).toContainEqual({ name, enforced: "YES" });
     });

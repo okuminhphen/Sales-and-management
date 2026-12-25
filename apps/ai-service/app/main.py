@@ -8,13 +8,16 @@ from fastapi import FastAPI
 
 from app.api.request_logging import register_request_logging
 from app.api.routes import create_router
+from app.api.store_builder_routes import create_store_builder_router
 from app.application.chat import ChatService
-from app.application.ports import ChatModel, ProductRepository
+from app.application.ports import ChatModel, DesignModel, ProductRepository
 from app.application.recommendations import RecommendationService
+from app.application.store_builder import StoreBuilderService
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.infrastructure.gemini_chat import GeminiChatModel, UnavailableChatModel
 from app.infrastructure.gemini_embeddings import GeminiEmbeddingModel
+from app.infrastructure.gemini_store_designer import GeminiStoreDesigner
 from app.infrastructure.postgres_repository import PostgresProductRepository
 from app.infrastructure.qdrant_product_store import QdrantProductStore
 
@@ -24,6 +27,7 @@ def create_app(
     settings: Settings | None = None,
     repository: ProductRepository | None = None,
     chat_model: ChatModel | None = None,
+    design_model: DesignModel | None = None,
 ) -> FastAPI:
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.log_level)
@@ -56,6 +60,10 @@ def create_app(
 
     register_request_logging(application, logger)
     application.include_router(create_router(recommendations, chat))
+    builder = StoreBuilderService(design_model or _build_design_model(resolved_settings))
+    application.include_router(
+        create_store_builder_router(builder, resolved_settings.ai_internal_token)
+    )
     return application
 
 
@@ -69,6 +77,12 @@ def _build_chat_model(settings: Settings) -> ChatModel:
         settings.chat_history_turn_limit,
         settings.chat_max_output_tokens,
     )
+
+
+def _build_design_model(settings: Settings) -> DesignModel | None:
+    if not settings.gemini_api_key:
+        return None
+    return GeminiStoreDesigner(settings.gemini_api_key, settings.store_assistant_model)
 
 
 def _build_embedding_model(settings: Settings) -> GeminiEmbeddingModel | None:

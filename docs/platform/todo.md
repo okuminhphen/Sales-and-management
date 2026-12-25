@@ -10,13 +10,13 @@ Cập nhật 2026-12-25 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-
 - [x] **S04** · Web đăng nhập, chọn giải pháp, xem trước và lưu. Đã thử trình duyệt với phiên thử và dữ liệu tổng hợp.
 - [x] **S05** · Gợi ý mẫu có sẵn trên thiết bị. Kiểm tra mô tả đa ngành, hỏi lại, ba hướng, xem thử danh sách và chi tiết, chỉnh bằng lời, hoàn tác, so sánh, bỏ và lưu nháp. [Bằng chứng](studio-m1a.md).
 
-Danh mục thật và danh sách shop theo quyền đã có từ T10, chuyển shop trên web từ T11. Mở bán có từ T14 và T15. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
+Danh mục thật và danh sách shop theo quyền đã có từ T10, chuyển shop trên web từ T11. Mở bán có từ T14 và T15. S05 chỉ thực hiện phần dự phòng của T20 và T23. Phiên, lượt và worker trên server có từ T19–T22. Studio còn dùng mẫu có sẵn đến T23.
 
 Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules`, `DB` tại `apps/api/src/database/v2`, `Web` tại `apps/web/src`, `AI` tại `apps/ai-service/app`. Test đặt ở `apps/*/tests`. Mỗi dòng là một kết quả kiểm chứng. Các dòng lặp theo module, bảng hoặc ngành thực hiện từng phần nhỏ và kiểm tra lại trước khi tích hợp. Các số sau mũi tên trái chỉ phụ thuộc trực tiếp.
 
 ## Chốt thiết kế
 
-- [ ] **T01** · Product. Chốt chi tiết triển khai D1–D7, ngân sách, vòng đời đơn và quyền. Đọc lại PRD với hai chủ shop thử nghiệm. Đã chốt quyền nhân viên (2026-12-24), 18 loại hàng, chỉ bán hàng mới và 4 bảng màu (2026-12-25). Còn ngân sách AI (trước T19) và vòng đời đơn (trước T25).
+- [ ] **T01** · Product. Chốt chi tiết triển khai D1–D7, ngân sách, vòng đời đơn và quyền. Đọc lại PRD với hai chủ shop thử nghiệm. Đã chốt quyền nhân viên (2026-12-24), 18 loại hàng, chỉ bán hàng mới và 4 bảng màu (2026-12-25). Hạn mức AI lấy theo spec sản phẩm (2026-12-25), đổi sau khi đo chi phí thật. Còn vòng đời đơn (trước T25).
 - [x] **T02 ← 01** · Contracts. Chốt cấu hình trang phiên bản 2, biểu mẫu 18 loại hàng và bốn shop mẫu. [Spec](../../specs/011-storefront-contract/spec.md), test mọi loại hàng [và mẫu sai](../../apps/api/tests/unit/productSpec.test.ts), mọi [loại khối](../../apps/api/tests/unit/storefrontConfig.test.ts).
 - [ ] **T03 ← 01** · DB. Chạy M0 trên bản sao, xác định chủ và quyền cũ. Đối chiếu trước/sau phục hồi.
 
@@ -79,13 +79,13 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Agent thiết kế
 
-- [ ] **T19 ← 02** · Contracts, AI và API. Fixture dùng chung, parser Pydantic/Zod. Chặn thuộc tính lạ và dữ liệu sai kiểu.
-- [ ] **T20 ← 19,11** · AI intake và Web. Mô tả ngắn, hỏi lại, chọn hộ, xác nhận shop. Thử AI1, AI9 và ngành chưa hỗ trợ.
-- [ ] **T21 ← 19,14** · API store-builder. Tạo phiên, lệnh, hạn mức, outbox và hủy. Kiểm quyền, chống trùng và lease với AI7–8.
+- [x] **T19 ← 02** · Contracts, AI và API. Fixture dùng chung, parser Pydantic/Zod. Chặn thuộc tính lạ và dữ liệu sai kiểu.
+- [x] **T20 ← 19,11** · AI intake và Web. Mô tả ngắn, hỏi lại, chọn hộ, xác nhận shop. Thử AI1, AI9 và ngành chưa hỗ trợ. Phần xem ngay ba hướng sau khi tạo của AI1 và AI9 còn dùng mẫu có sẵn, đổi sang mô hình ở T23.
+- [x] **T21 ← 19,14** · API store-builder. Tạo phiên, lệnh, hạn mức và hủy. Bảng lượt là hàng đợi, không dùng outbox. Kiểm quyền, chống trùng và lease với AI7–8.
 
 **Mốc 4a** · Mọi thao tác nền đều có chủ, shop, deadline và giới hạn.
 
-- [ ] **T22 ← 21** · AI và worker. Tạo bộ ba hoặc một bản sửa. Test provider giả lập, đổi thứ tự khối, mất quyền, timeout, AI6.
+- [x] **T22 ← 21** · AI và worker. Tạo bộ ba hoặc một bản sửa. Test provider giả lập, đổi thứ tự khối, mất quyền, timeout, AI6. [Spec 024](../../specs/024-store-assistant/spec.md).
 - [ ] **T23 ← 18,20,22** · Web studio. Chọn phương án, xem trước, sửa một vùng và quay lại. Thử AI2–3.
 - [ ] **T24 ← 23** · API storefront và Web. Áp dụng giao dịch có version, xem thay đổi và sửa tay tiếp. Thử AI4–5, bài B và C.
 

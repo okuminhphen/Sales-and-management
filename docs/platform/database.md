@@ -15,8 +15,9 @@ Cập nhật 2026-12-25 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | V2 revision 9 | 55 / 161 | [Migration 0012](../../apps/api/src/database/v2/migrations/0012-shop-primary-keys.ts) đổi khóa chính của 44 bảng thuộc shop sang dạng mở đầu bằng `store_id` ([ADR-0005](../adr/0005-shop-primary-keys.md)). |
 | V2 revision 10 | 58 / 168 | [Migration 0013](../../apps/api/src/database/v2/migrations/0013-product-options.ts) thêm ba bảng lựa chọn, giá theo SKU, loại hàng, thuộc tính, phiên bản sản phẩm và cờ nhận hàng của chi nhánh. Cỡ cũ thành lựa chọn, `options_snapshot` thay `size_name_snapshot`. |
 | V2 revision 11 | 58 / 168 | [Migration 0014](../../apps/api/src/database/v2/migrations/0014-shop-in-every-query.ts) bỏ unique riêng của `id` ở 42 bảng, vì mọi câu truy vấn đã nêu shop. Hàng đợi sự kiện có index theo loại, chỉ gồm sự kiện đang chờ. |
-| **V2 revision 12 (đang chạy)** | 57 / 167 | [Migration 0015](../../apps/api/src/database/v2/migrations/0015-drop-sizes.ts) bỏ bảng `sizes` và `product_variants.size_id`. Dừng lại nếu còn SKU có cỡ mà chưa có lựa chọn. |
-| Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
+| V2 revision 12 | 57 / 167 | [Migration 0015](../../apps/api/src/database/v2/migrations/0015-drop-sizes.ts) bỏ bảng `sizes` và `product_variants.size_id`. Dừng lại nếu còn SKU có cỡ mà chưa có lựa chọn. |
+| **V2 revision 13 (đang chạy)** | 60 / 177 | [Migration 0016](../../apps/api/src/database/v2/migrations/0016-store-assistant.ts) thêm `design_sessions`, `design_runs`, `design_candidates`. Bảng lượt cũng là hàng đợi của worker. Xóa phiên thì xóa hết lượt và phương án. |
+| Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chỉ còn thiếu `store_assets`. Ba bảng `design_*` lấy theo migration 0016, khác bản phác trong DBML đích ở vài cột. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.
 

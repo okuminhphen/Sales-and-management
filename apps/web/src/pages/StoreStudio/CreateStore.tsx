@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import FormField from "../../components/storefront/FormField";
 import { Button } from "../../components/ui";
-import { storeStudio, studioError, type Industry, type StoreInput } from "../../services/storeStudio";
+import { storeAssistantEnabled, storeStudio, studioError, type Industry, type IntakeAnswer, type StoreInput } from "../../services/storeStudio";
 import { clearStoreCreate, readStoreCreate, saveStoreCreate, type StoreCreateForm } from "../../utils/storeCreateRecovery";
 import { examples, intake, preferences, type Preferences } from "./designGuide";
 
@@ -39,6 +39,9 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
   const [brief, setBrief] = useState("");
   const [guide, setGuide] = useState(false);
   const [hint, setHint] = useState("");
+  const [question, setQuestion] = useState<Extract<IntakeAnswer, { outcome: "question" }>>();
+  const [asking, setAsking] = useState(false);
+  const asked = useRef<AbortController | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [jump, setJump] = useState<{ to?: Field }>({});
   const [busy, setBusy] = useState(false);
@@ -50,7 +53,7 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
 
   const keep = () => saveStoreCreate(accountId, { name, slug: customSlug, industryCode, sent: sent.current });
   useEffect(keep, [accountId, name, customSlug, industryCode]);
-  useEffect(() => () => inflight.current?.abort(), []);
+  useEffect(() => () => { inflight.current?.abort(); asked.current?.abort(); }, []);
   // After the render, because a field of a busy form is disabled and cannot take the focus.
   useEffect(() => { if (jump.to) fields[jump.to].current?.focus(); }, [jump]);
 
@@ -61,9 +64,16 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
     setJump({ to: (["industryCode", "name", "slug"] as const).find((field) => found[field]) });
   };
 
-  function suggest(description: string) {
-    const { name: suggestion, solution, mixed } = intake(description);
-    setBrief(description);
+  /** New words make an answer to the old ones worthless. */
+  function forget() {
+    asked.current?.abort();
+    asked.current = null;
+    setAsking(false);
+    setQuestion(undefined);
+    setHint("");
+  }
+
+  function fill(solution: string | undefined, suggestion: string | null | undefined, reason: string) {
     setGuide(true);
     setErrors({});
     if (!name || name === suggestedName.current) {
@@ -72,9 +82,38 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
     }
     const industry = industries.find(({ code }) => code === solution);
     setIndustryCode(industry?.code ?? "");
-    setHint(industry
-      ? (mixed ? "Có nhiều nhóm hàng trong cùng một shop. " : "") + "Gợi ý " + industry.label + ". Kiểm tra tên và địa chỉ trước khi tạo."
-      : "Bạn bán mặt hàng nào? Hãy bổ sung mô tả hoặc chọn một trong bốn giải pháp.");
+    setHint(industry ? `${reason}Gợi ý ${industry.label}. Kiểm tra tên và địa chỉ trước khi tạo.`
+      : `${reason}Bạn bán mặt hàng nào? Hãy bổ sung mô tả hoặc chọn một trong bốn giải pháp.`);
+  }
+
+  /** Answers with the samples on this device. */
+  function suggest(description: string, why = "") {
+    forget();
+    setBrief(description);
+    const { name: suggestion, solution, mixed } = intake(description);
+    fill(solution, suggestion, why + (mixed ? "Có nhiều nhóm hàng trong cùng một shop. " : ""));
+  }
+
+  async function ask() {
+    if (!storeAssistantEnabled) return suggest(brief);
+    if (asked.current) return;
+    forget();
+    const controller = new AbortController();
+    asked.current = controller;
+    setAsking(true);
+    try {
+      const answer = await storeStudio.intake(brief, controller.signal);
+      if (controller.signal.aborted) return;
+      if (answer.outcome === "question") { setIndustryCode(""); setQuestion(answer); }
+      else fill(answer.industryCode, answer.name, answer.reason + " ");
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      const { code, message } = studioError(cause);
+      if (code === "UNSUPPORTED_INDUSTRY") { setIndustryCode(""); setHint(message); }
+      else suggest(brief, `${code === "RATE_LIMITED" ? message : "Trợ lý chưa trả lời được."} Đây là mẫu có sẵn trên thiết bị. `);
+    } finally {
+      if (asked.current === controller) { asked.current = null; setAsking(false); }
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -108,18 +147,24 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
   return <div className="hs-studio__grid">
     <section className="studio-intake">
       <h2>Trợ lý thiết kế</h2>
-      <p>Mô tả shop của bạn hoặc thử một shop mẫu. Trợ lý gợi ý mẫu có sẵn ngay trên thiết bị.</p>
+      <p>Mô tả shop của bạn hoặc thử một shop mẫu. {storeAssistantEnabled
+        ? "Mô tả được gửi tới dịch vụ AI để gợi ý, nên đừng ghi thông tin riêng. Shop mẫu chạy ngay trên thiết bị."
+        : "Trợ lý gợi ý mẫu có sẵn ngay trên thiết bị."}</p>
       <fieldset disabled={busy}>
         <label>Mô tả cửa hàng
           <textarea rows={3} maxLength={2000} value={brief} placeholder="Tôi bán bàn ghế cho căn hộ nhỏ, thích nền kem…"
-            onChange={(event) => { setBrief(event.target.value); setGuide(false); setHint(""); }} />
+            onChange={(event) => { setBrief(event.target.value); setGuide(false); forget(); }} />
         </label>
-        <Button variant="secondary" disabled={!brief.trim()} onClick={() => suggest(brief)}>Gợi ý từ mô tả</Button>
+        <Button variant="secondary" disabled={!brief.trim()} loading={asking} onClick={ask}>Gợi ý từ mô tả</Button>
         <div aria-label="Shop mẫu" className="studio-intake__examples" role="group">
           {Object.entries(examples).filter(([code]) => industries.some((industry) => industry.code === code)).map(([code, text]) =>
             <button type="button" key={code} aria-pressed={brief === text} onClick={() => suggest(text)}>{intake(text).name}</button>)}
         </div>
-        {hint && <p role="status">{hint}</p>}
+        <p role="status">{asking ? "Trợ lý đang đọc mô tả…" : question ? question.question : hint}</p>
+        {question && <div aria-label={question.question} className="studio-intake__examples" role="group">
+          {question.choices.map(({ label, industryCode: code }) => <button type="button" key={label}
+            onClick={() => { setQuestion(undefined); fill(code, undefined, ""); }}>{label}</button>)}
+        </div>}
       </fieldset>
     </section>
     <form noValidate onSubmit={submit}>

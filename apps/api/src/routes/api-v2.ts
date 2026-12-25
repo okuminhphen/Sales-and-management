@@ -19,11 +19,15 @@ import { createNotificationV2Router } from "./notification-v2.js";
 import { createOrderV2Router } from "./order-v2.js";
 import { createPaymentV2Router } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
+import { rateLimit } from "../middlewares/rateLimit.js";
 import { env } from "../config/env.js";
 import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-store.js";
 import { createShopRouter } from "../modules/stores/interfaces/http/shop.routes.js";
 import { createPlatformRouter } from "../modules/stores/interfaces/http/platform.routes.js";
-import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
+import { HttpStoreDesigner } from "../modules/store-builder/infrastructure/http-store-designer.js";
+import { createStoreAssistantRouter } from "../modules/store-builder/interfaces/http/store-assistant.routes.js";
+import { DesignRepository } from "../modules/store-builder/persistence/design.repository.js";
+import { actorOf, createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
 import { createStoreAdminRouter } from "../modules/stores/interfaces/http/store-admin.routes.js";
 import { createManagedShopFinder, createOpenShopFinder, createShopPageReader } from "../modules/stores/persistence/open-shop.repository.js";
 import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
@@ -43,7 +47,13 @@ export const createApiV2Router = (dependencies: {
     const router = Router();
     const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
     const studio = new StudioRepository(persistence);
-    if (env.V2_STORE_STUDIO_ENABLED) router.use(createStudioRouter(auth, studio));
+    if (env.V2_STORE_STUDIO_ENABLED) {
+        router.use(createStudioRouter(auth, studio));
+        const designer = env.STORE_ASSISTANT_ENABLED ? new HttpStoreDesigner({ url: env.AI_SERVICE_URL, token: env.AI_INTERNAL_TOKEN }) : null;
+        // Every question to the model costs money, so without Redis nobody may ask.
+        router.use(createStoreAssistantRouter(auth, new DesignRepository(persistence), designer,
+            rateLimit({ keyPrefix: "rate-limit:store-intake", maxRequests: 5, windowSeconds: 3_600, failClosed: true, keyGenerator: actorOf })));
+    }
     router.use(createPlatformRouter(auth, studio));
     /** One set of routes, reached by the public address of a shop, by its back-office address or, for happyshop, without a shop. */
     const api = Router();

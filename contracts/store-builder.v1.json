@@ -1,0 +1,99 @@
+{
+  "contractVersion": "1.0",
+  "note": "What the API and the AI service say to each other about building a shop. An example is valid on both sides. An invalid case starts from the example named by base, replaces the patched fields, then drops the fields in remove. Both sides refuse it at the place given by at. A refused proposal has the right form but may not be used for the request it names: code says why.",
+  "examples": {
+    "intake request": { "contract": "intake_request", "payload": { "description": "Bán bàn gỗ cho căn hộ nhỏ, chọn giúp tôi" } },
+    "suggestion": { "contract": "intake_result", "payload": { "outcome": "suggestion", "industryCode": "furniture", "name": "Nếp Nhà", "reason": "Bạn bán bàn ghế cho căn hộ." } },
+    "suggestion without a name": { "contract": "intake_result", "payload": { "outcome": "suggestion", "industryCode": "general", "name": null, "reason": "Bạn bán giày, áo và điện thoại trong cùng một cửa hàng." } },
+    "question": { "contract": "intake_result", "payload": { "outcome": "question", "question": "Bạn bán đồng hồ thời trang hay đồng hồ thông minh?", "choices": [{ "label": "Đồng hồ thời trang", "industryCode": "fashion" }, { "label": "Đồng hồ thông minh", "industryCode": "electronics" }] } },
+    "unsupported": { "contract": "intake_result", "payload": { "outcome": "unsupported", "reason": "Dịch vụ sửa xe chưa có giải pháp phù hợp." } },
+    "options request": {
+      "contract": "propose_request",
+      "payload": {
+        "kind": "options", "solution": "furniture", "shopName": "Nếp Nhà", "description": "Bán bàn ghế cho căn hộ nhỏ, nền kem",
+        "page": { "schemaVersion": 2, "palette": "cream", "fontPair": "clean", "home": [{ "type": "hero", "style": "plain", "title": "Một góc để trở về" }], "listing": { "layout": "wide", "facets": ["widthCm"] }, "detail": { "layout": "galleryFirst" } },
+        "fields": [{ "code": "room", "label": "Phòng" }, { "code": "widthCm", "label": "Rộng" }], "kinds": [],
+        "categories": [{ "id": "12", "name": "Sofa" }], "products": [{ "id": "501", "name": "Sofa hai chỗ" }]
+      }
+    },
+    "refine request": {
+      "contract": "propose_request",
+      "payload": {
+        "kind": "refine", "solution": "furniture", "shopName": "Nếp Nhà", "instruction": "Giữ màu, đưa thông số lên đầu", "locked": ["palette"],
+        "page": { "schemaVersion": 2, "palette": "cream", "fontPair": "clean", "home": [{ "type": "hero", "style": "plain", "title": "Một góc để trở về" }], "listing": { "layout": "wide", "facets": ["widthCm"] }, "detail": { "layout": "galleryFirst" } },
+        "fields": [{ "code": "room", "label": "Phòng" }, { "code": "widthCm", "label": "Rộng" }], "kinds": [],
+        "categories": [{ "id": "12", "name": "Sofa" }], "products": []
+      }
+    },
+    "three options": {
+      "contract": "proposal",
+      "payload": {
+        "outcome": "options",
+        "options": [
+          { "title": "Vừa căn hộ", "recommended": true, "reason": "Ưu tiên bề ngang vì khách ở căn hộ nhỏ.", "tradeoff": "Cần đo chiều rộng từng món.", "page": { "schemaVersion": 2, "palette": "cream", "fontPair": "book", "home": [{ "type": "hero", "style": "plain", "title": "Vừa vặn từng mét vuông" }, { "type": "finder", "title": "Nhà bạn còn bao nhiêu chỗ?", "field": "widthCm" }, { "type": "products", "title": "Có sẵn hôm nay", "source": "available", "limit": 8 }], "listing": { "layout": "wide", "facets": ["widthCm", "room"] }, "detail": { "layout": "specsFirst" } } },
+          { "title": "Theo phòng", "recommended": false, "reason": "Khách muốn xem cả bộ cho một phòng.", "tradeoff": "Cần nhóm hàng rõ ràng.", "page": { "schemaVersion": 2, "palette": "cream", "fontPair": "clean", "home": [{ "type": "hero", "style": "photo", "title": "Cả căn phòng trong một lần chọn" }, { "type": "categories", "title": "Đồ cho từng góc nhà", "style": "tiles", "categoryIds": ["12"] }], "listing": { "layout": "wide", "facets": ["room"] }, "detail": { "layout": "galleryFirst" } } },
+          { "title": "Có sẵn hôm nay", "recommended": false, "reason": "Khách cần lấy nhanh.", "tradeoff": "Ít chỗ kể câu chuyện của shop.", "page": { "schemaVersion": 2, "palette": "green", "fontPair": "clean", "home": [{ "type": "products", "title": "Có sẵn hôm nay", "source": "available", "limit": 12 }, { "type": "pickup", "title": "Điểm nhận hàng" }], "listing": { "layout": "rows", "facets": ["widthCm"] }, "detail": { "layout": "specsFirst" } } }
+        ]
+      }
+    },
+    "every kind of change": {
+      "contract": "proposal",
+      "payload": {
+        "outcome": "changes", "reason": "Đưa số đo lên trước ảnh, giữ màu.",
+        "changes": [
+          { "do": "palette", "palette": "green" }, { "do": "fontPair", "fontPair": "book" },
+          { "do": "listing", "layout": "rows" }, { "do": "facets", "facets": ["widthCm"] }, { "do": "detail", "layout": "specsFirst" },
+          { "do": "add", "at": 1, "block": { "type": "pickup", "title": "Điểm nhận hàng" } }, { "do": "move", "from": 1, "to": 0 },
+          { "do": "replace", "at": 1, "block": { "type": "hero", "style": "plain", "title": "Vừa vặn từng mét vuông" } }, { "do": "remove", "at": 0 }
+        ]
+      }
+    },
+    "question about a change": { "contract": "proposal", "payload": { "outcome": "question", "question": "Bạn muốn đổi màu nền hay đổi tiêu đề?" } }
+  },
+  "invalid": [
+    { "name": "an empty description", "base": "intake request", "patch": { "description": "  " }, "at": "description" },
+    { "name": "a description that is not text", "base": "intake request", "patch": { "description": 5 }, "at": "description" },
+    { "name": "an intake that names an account", "base": "intake request", "patch": { "accountId": "7" }, "at": "accountId" },
+    { "name": "an industry outside the four", "base": "suggestion", "patch": { "industryCode": "services" }, "at": "industryCode" },
+    { "name": "a suggestion without a word about the name", "base": "suggestion", "remove": ["name"], "at": "name" },
+    { "name": "markup in a suggested name", "base": "suggestion", "patch": { "name": "<b>Nếp</b>" }, "at": "name" },
+    { "name": "a suggestion that also asks for rights", "base": "suggestion", "patch": { "role": "SUPER_ADMIN" }, "at": "role" },
+    { "name": "a question with one choice", "base": "question", "patch": { "choices": [{ "label": "Thời trang", "industryCode": "fashion" }] }, "at": "choices" },
+    { "name": "two options", "base": "three options", "patch": { "options": [] }, "at": "options" },
+    { "name": "options that carry a price", "base": "three options", "patch": { "price": "120000" }, "at": "price" },
+    { "name": "no change at all", "base": "every kind of change", "patch": { "changes": [] }, "at": "changes" },
+    { "name": "a question without words", "base": "question about a change", "patch": { "question": "?" }, "at": "question" },
+    { "name": "a request without a page", "base": "options request", "remove": ["page"], "at": "page" },
+    { "name": "a request that locks an unknown part", "base": "refine request", "patch": { "locked": ["price"] }, "at": "locked.0" },
+    { "name": "a category id as a number", "base": "options request", "patch": { "categories": [{ "id": 12, "name": "Sofa" }] }, "at": "categories.0.id" }
+  ],
+  "invalidChanges": [
+    { "name": "publishing", "change": { "do": "publish" } },
+    { "name": "a price", "change": { "do": "price", "productId": "501", "price": "1" } },
+    { "name": "a colour outside the four", "change": { "do": "palette", "palette": "#ff0000" } },
+    { "name": "a block of markup", "change": { "do": "add", "at": 0, "block": { "type": "html", "title": "Xin chào" } } },
+    { "name": "a place that is not a number", "change": { "do": "remove", "at": "0" } },
+    { "name": "a move out of the page", "change": { "do": "move", "from": 0, "to": 9 } }
+  ],
+  "refused": [
+    { "name": "three colours of one page", "request": "options request", "use": "three options", "sameBlocks": true, "code": "same_layout" },
+    { "name": "no recommended option", "request": "options request", "use": "three options", "recommended": [], "code": "one_recommendation" },
+    { "name": "two recommended options", "request": "options request", "use": "three options", "recommended": [0, 2], "code": "one_recommendation" },
+    { "name": "a category the shop does not have", "request": "options request", "use": "three options", "block": { "type": "products", "title": "Ghế", "source": "category", "categoryId": "99", "limit": 4 }, "code": "not_in_shop" },
+    { "name": "a product the shop does not have", "request": "options request", "use": "three options", "block": { "type": "products", "title": "Chọn lọc", "source": "picked", "productIds": ["502"] }, "code": "not_in_shop" },
+    { "name": "a picture, while there is no store of pictures", "request": "options request", "use": "three options", "block": { "type": "story", "title": "Về Nếp", "text": "Đồ gỗ cho nhà nhỏ.", "imageAssetId": "3" }, "code": "not_in_shop" },
+    { "name": "a filter the solution does not have", "request": "options request", "use": "three options", "block": { "type": "finder", "title": "Theo RAM", "field": "ramGb" }, "code": "invalid_page" },
+    { "name": "a comparison the solution does not have", "request": "options request", "use": "three options", "block": { "type": "compare", "title": "So sánh", "productKind": "phone" }, "code": "invalid_page" },
+    { "name": "a promised discount", "request": "options request", "use": "three options", "block": { "type": "story", "title": "Về Nếp", "text": "Giảm giá 20% toàn bộ cửa hàng." }, "code": "promise" },
+    { "name": "a promised guarantee", "request": "options request", "use": "three options", "block": { "type": "story", "title": "Bảo hành trọn đời", "text": "Yên tâm mua sắm." }, "code": "promise" },
+    { "name": "a price in a title", "request": "options request", "use": "three options", "block": { "type": "search", "title": "Sofa từ 2.500.000đ" }, "code": "promise" },
+    { "name": "a web address", "request": "options request", "use": "three options", "block": { "type": "story", "title": "Về Nếp", "text": "Xem thêm ở www.example.com" }, "code": "promise" },
+    { "name": "options when one page was to be changed", "request": "refine request", "use": "three options", "code": "wrong_answer" },
+    { "name": "changes when options were asked for", "request": "options request", "use": "every kind of change", "code": "wrong_answer" },
+    { "name": "a change to a locked part", "request": "refine request", "use": "every kind of change", "code": "locked" }
+  ],
+  "applied": {
+    "request": "refine request", "use": "every kind of change", "locked": [], "changed": ["palette", "fontPair", "home", "listing", "detail"],
+    "page": { "schemaVersion": 2, "palette": "green", "fontPair": "book", "home": [{ "type": "hero", "style": "plain", "title": "Vừa vặn từng mét vuông" }], "listing": { "layout": "rows", "facets": ["widthCm"] }, "detail": { "layout": "specsFirst" } }
+  }
+}

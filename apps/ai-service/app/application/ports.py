@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Protocol
 
 from app.domain.models import Product, UserSignal
@@ -33,6 +34,23 @@ class ChatModel(Protocol):
     async def reply(
         self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]: ...
+
+
+@dataclass(frozen=True)
+class DesignReply:
+    """Câu trả lời thô. Số token là None khi nhà cung cấp không báo."""
+
+    text: str
+    input_tokens: int | None
+    output_tokens: int | None
+
+
+class DesignModel(Protocol):
+    name: str
+
+    async def generate(
+        self, instructions: str, data: str, max_output_tokens: int
+    ) -> DesignReply: ...
 
 
 class EmbeddingModel(Protocol):
