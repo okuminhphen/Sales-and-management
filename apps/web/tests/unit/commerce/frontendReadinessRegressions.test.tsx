@@ -25,7 +25,7 @@ const paymentResponse = (paymentStatus: string) => ({
 });
 
 const renderResult = (query: string) => render(
-  <MemoryRouter initialEntries={[`/payment-status?${query}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+  <MemoryRouter initialEntries={[`/payment-status?${query}`]}>
     <PaymentStatus />
   </MemoryRouter>,
 );

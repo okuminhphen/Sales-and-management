@@ -87,6 +87,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Security
 
+- Web dùng React Router 7, hết các lỗ hổng chuyển hướng của bản 6. Khi cập nhật: chạy `npm install`.
 - Vá 16 thư viện runtime có advisory, gồm `multer`, `ws`, `body-parser`, `zod` và `proxy-addr`. CI kiểm bằng `npm audit`.
 - Kết nối Socket.IO bị ngắt trong khoảng 30 giây khi phiên hết hạn hoặc quyền thay đổi. Trước đây kết nối đã mở nhận tin mãi.
 - Nâng `axios` lên 1.23 và `resend` lên 6. `resend` 6 không còn kéo theo `domutils` có advisory mức high.

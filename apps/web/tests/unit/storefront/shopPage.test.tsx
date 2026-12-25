@@ -132,7 +132,7 @@ describe("the home page of a shop", () => {
     show({ type: "search", title: "Tìm món đồ" });
     const box = screen.getByRole("searchbox", { name: "Tìm món đồ" });
     fireEvent.change(box, { target: { value: "  áo linen " } });
-    fireEvent.submit(box);
+    fireEvent.submit(box.closest("form")!);
     expect(address()).toBe("/products?search=áo+linen");
   });
 

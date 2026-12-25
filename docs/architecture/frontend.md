@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (apps/web)
 
-Cập nhật: 2026-12-25. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 6,
+Cập nhật: 2026-12-25. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 7,
 React Bootstrap + SCSS, Socket.IO client, Vitest + Testing Library.
 
 ## Cấu trúc hiện tại

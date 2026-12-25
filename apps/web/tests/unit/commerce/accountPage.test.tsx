@@ -6,7 +6,7 @@ const mockDispatch = vi.fn();
 const mockGetUserById = vi.fn();
 
 const renderAccount = () => render(
-  <MemoryRouter initialEntries={["/user-account/7"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+  <MemoryRouter initialEntries={["/user-account/7"]}>
     <Routes><Route path="/user-account/:userId" element={<AccountPage />} /></Routes>
   </MemoryRouter>,
 );

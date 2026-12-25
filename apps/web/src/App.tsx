@@ -103,7 +103,7 @@ const AppContent = () => {
 function App() {
   return (
     <ShopProvider>
-      <Router basename={shopBase} future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>
+      <Router basename={shopBase}>
         <AppContent />
       </Router>
     </ShopProvider>
