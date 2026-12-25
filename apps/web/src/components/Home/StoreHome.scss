@@ -43,7 +43,6 @@
 }
 
 .hs-home__hero h1,
-.hs-home__section-heading h1,
 .hs-home__section-heading h2,
 .hs-home__story h2,
 .hs-home__newsletter h2 {
@@ -132,15 +131,6 @@
   font-size: var(--hs-font-size-2xl);
 }
 
-.hs-home__banner {
-  block-size: min(28rem, 60vw);
-  margin-block-end: var(--hs-space-8);
-}
-
-.hs-home__section-heading h1 {
-  overflow-wrap: anywhere;
-}
-
 .hs-home__section {
   padding: clamp(var(--hs-space-12), 8vw, var(--hs-space-20))
     clamp(var(--hs-space-4), 4vw, var(--hs-space-8));
@@ -163,7 +153,6 @@
   margin-block-end: var(--hs-space-8);
 }
 
-.hs-home__section-heading h1,
 .hs-home__section-heading h2,
 .hs-home__story h2,
 .hs-home__newsletter h2 {

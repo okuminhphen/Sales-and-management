@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useState } from "react";
 
 import type { ShopFilters } from "../../services/shopProductService";
 import { moneyText, readMoney } from "../../utils/money";
-import { isChosen, toggled } from "./productQuery";
+import { isChosen, numberText, readNumber, toggled } from "./productQuery";
 
 type Change = (changes: Record<string, string | string[]>) => void;
 const shownAtFirst = 8;
@@ -30,12 +30,6 @@ const NumberFilter = ({ label, hint, value, read, show, onChange }: {
     </label>
   );
 };
-
-const plainNumber = (typed: string): string | null => {
-  const text = typed.trim().replace(",", ".");
-  return /^\d{1,9}(?:\.\d{1,4})?$/.test(text) ? text : null;
-};
-const numberText = (value: string) => value.replace(".", ",");
 
 const MatchFilter = ({ filter, params, onChange }: {
   filter: Extract<ShopFilters["filters"][number], { how: "match" }>; params: URLSearchParams; onChange: Change;
@@ -73,7 +67,7 @@ const ProductFilters = ({ data, params, onChange }: { data: ShopFilters; params:
       {data.filters.map((filter) => filter.how === "match"
         ? <MatchFilter filter={filter} key={filter.code} onChange={onChange} params={params} />
         : <NumberFilter hint={numberText(String(filter.max))} key={filter.code} label={`${filter.label} tối đa (${filter.unit})`}
-            onChange={(value) => onChange({ [filter.code]: value })} read={plainNumber} show={numberText} value={params.get(filter.code) ?? ""} />)}
+            onChange={(value) => onChange({ [filter.code]: value })} read={readNumber} show={numberText} value={params.get(filter.code) ?? ""} />)}
     </div>
   );
 };

@@ -14,10 +14,11 @@ export type CardProduct = {
   price: number | string;
   maxPrice?: string;
   inStock?: boolean;
+  specs?: ShopProductRow["specs"];
 };
 
-export const productCard = ({ id, name, image, minPrice, maxPrice, inStock }: ShopProductRow): CardProduct =>
-  ({ id, name, images: image ? [image] : [], price: minPrice, maxPrice, inStock });
+export const productCard = ({ id, name, image, minPrice, maxPrice, inStock, specs }: ShopProductRow): CardProduct =>
+  ({ id, name, images: image ? [image] : [], price: minPrice, maxPrice, inStock, specs });
 
 interface ProductCardProps {
   priority?: boolean;
@@ -98,6 +99,9 @@ const ProductCard = ({ priority = false, product, onOpen }: ProductCardProps) =>
           <div>
             <h3>{product.name}</h3>
             <p>{product.maxPrice !== undefined && product.maxPrice !== product.price && "Từ "}{formatProductPrice(product.price)}</p>
+            {product.specs && product.specs.length > 0 && (
+              <ul className="hs-product-card__specs">{product.specs.map(({ code, label, value }) => <li key={code}>{label}: {value}</li>)}</ul>
+            )}
           </div>
           <span aria-hidden="true" className="hs-product-card__arrow">
             <FaArrowRight />

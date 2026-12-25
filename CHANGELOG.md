@@ -20,6 +20,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - API sản phẩm theo ngành: đọc và lưu cả sản phẩm một lần, nhập tồn, danh sách và chi tiết công khai với bộ lọc theo nhóm hàng. [Hợp đồng](specs/016-product-options/contracts/product-api.md).
 - Form sản phẩm theo ngành trong khu quản trị: chọn loại hàng, nhập lựa chọn, SKU tự lập, sửa tồn ngay tại dòng SKU. Nội dung chưa lưu được giữ khi rời màn hình hoặc phải đăng nhập lại.
 - Khách mua được mọi loại hàng theo đúng SKU: chọn cỡ, màu, dung lượng hoặc không phải chọn gì, giá và tồn đổi theo. Danh sách có bộ lọc lấy từ hàng đang bán, tìm tên không cần gõ dấu. [Spec](specs/019-shop-by-sku/spec.md).
+- Trang mua hàng của mỗi shop dựng từ khối theo cấu hình đã xuất bản: sáu loại khối, bốn bảng màu, hai cặp chữ, bốn kiểu danh sách. HappyShop giữ trang hiện tại. Khi cập nhật: triển khai API trước web. [Spec](specs/021-storefront-blocks/spec.md).
 - Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
 - Form tạo shop dùng thẻ ngành, báo lỗi tại từng ô và giữ nội dung khi phải đăng nhập lại.
 - Shop mới có sẵn danh mục của giải pháp đã chọn, chủ shop sửa hoặc xóa được. **Cửa hàng của tôi** hiện cả shop bạn làm nhân viên, kèm vai trò.

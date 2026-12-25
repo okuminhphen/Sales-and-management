@@ -19,9 +19,14 @@ import type { UserSession } from "../../../src/types/auth";
 configure({ asyncUtilTimeout: 10_000 });
 
 const price = "100000.0000";
-const chair = { id: "5", name: "Ghế mây", slug: "ghe-may", productKind: null, categoryId: "1", image: null, minPrice: price, maxPrice: price, inStock: true };
+const chair = { id: "5", name: "Ghế mây", slug: "ghe-may", productKind: null, categoryId: "1", image: null, minPrice: price, maxPrice: price, inStock: true,
+  specs: [{ code: "widthCm", label: "Rộng", value: "60 cm" }] };
 const chairPage = { ...chair, description: null, category: { id: "1", name: "Ghế", slug: "ghe" }, kind: null, images: [], specs: [], sizeGuide: null, options: [],
   variants: [{ id: "6", choices: {}, price, inStock: true }] };
+const pageOf = (change: object = {}) => ({ schemaVersion: 2, palette: "green", fontPair: "book", home: [{ type: "products", title: "Hàng mới", source: "newest", limit: 8 }],
+  listing: { layout: "square", facets: [] }, detail: { layout: "galleryFirst" }, ...change });
+const may = (change?: object) => ({ storeId: "7", slug: "may-wear", name: "Mây", page: pageOf(change) });
+let filters: object[] = [];
 const customer = { userId: "21", accountId: "9", email: "lan@example.test", username: "lan", fullname: "Lan", phone: null };
 const page = { pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 } };
 const urls: string[] = [];
@@ -41,7 +46,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (url.endsWith("/products/5")) return reply({ data: chairPage });
   if (/\/user\/21$/.test(url)) return reply({ EC: 0, DT: customer });
   if (url.endsWith("/products")) return reply({ data: { page: 1, limit: 12, totalItems: 1, items: [chair] } });
-  if (url.endsWith("/catalog/filters")) return reply({ data: { categories: [{ id: "1", count: 1 }], minPrice: price, maxPrice: price, filters: [] } });
+  if (url.endsWith("/catalog/filters")) return reply({ data: { categories: [{ id: "1", count: 1 }], minPrice: price, maxPrice: price, filters } });
   if (url.endsWith("/bot/chat")) return reply({ reply: "Mời bạn xem", products: [{ id: "5", name: "Ghế mây", price, images: [] }] });
   if (/\/review\/product\/5$/.test(url)) {
     return reply({ EC: 0, DT: [{ id: "1", rating: 5, reviewText: "Đẹp", createdAt: "2026-12-24T00:00:00.000Z", user: null }], ...page });
@@ -59,8 +64,8 @@ const internal = () => [...document.querySelectorAll("a[href^='/']")].map((link)
 describe("the storefront of another shop", () => {
   beforeEach(() => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-    socket.io.mockClear(); urls.length = 0; document.title = "HappyShop";
-    shop = () => ({ storeId: "7", slug: "may-wear", name: "Mây" });
+    socket.io.mockClear(); urls.length = 0; filters = []; document.title = "HappyShop";
+    shop = () => may();
     for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = adapter;
   });
   afterEach(() => { cleanup(); act(() => { store.dispatch(logout()); }); vi.restoreAllMocks(); });
@@ -71,7 +76,7 @@ describe("the storefront of another shop", () => {
     visit("");
     expect(screen.getByRole("status")).toHaveTextContent("Đang mở cửa hàng");
     await waitFor(() => expect(urls).toEqual(["/api/v1/shops/may-wear"]));
-    await act(async () => answer({ storeId: "7", slug: "may-wear", name: "Mây" }));
+    await act(async () => answer(may()));
     expect(await screen.findByRole("heading", { level: 1, name: "Mây" })).toBeVisible();
     expect(document.title).toBe("Mây");
   });
@@ -89,7 +94,7 @@ describe("the storefront of another shop", () => {
     shop = refuse(status, code);
     visit("");
     expect(await screen.findByRole("alert")).toHaveTextContent("Chưa mở được cửa hàng");
-    shop = () => ({ storeId: "7", slug: "may-wear", name: "Mây" });
+    shop = () => may();
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Mây" })).toBeVisible();
   });
@@ -111,6 +116,34 @@ describe("the storefront of another shop", () => {
     expect(links.filter((href) => !/^\/s\/may-wear(\/|$)/.test(href))).toEqual([]);
     expect(links.filter((href) => /\/(about|contact|admin|studio)/.test(href))).toEqual([]);
     expect(urls.filter((url) => !url.startsWith("/api/v1/shops/may-wear"))).toEqual([]);
+  });
+
+  it("puts the colours and letters of the shop on the whole document, and takes them away again", async () => {
+    const { unmount } = visit("");
+    await screen.findByRole("link", { name: "Xem Ghế mây" });
+    expect({ ...document.documentElement.dataset }).toMatchObject({ palette: "green", fontPair: "book" });
+    unmount();
+    expect({ ...document.documentElement.dataset }).toEqual({});
+  });
+
+  it("lays out the list and orders its filters the way the shop asked", async () => {
+    const match = (code: string, label: string) => ({ code, label, how: "match", values: [{ code: "a", label: `${label} A` }] });
+    filters = [match("material", "Chất liệu"), match("size", "Cỡ"), match("color", "Màu")];
+    shop = () => may({ listing: { layout: "rows", facets: ["color", "size"] } });
+    // A shared link may use a filter the shop does not offer. It still works and can be taken off.
+    visit("/products?material=a");
+    expect(await screen.findByText("Rộng: 60 cm")).toBeInTheDocument();
+    expect(document.querySelector(".hs-product-grid--rows")).not.toBeNull();
+    expect((await screen.findAllByRole("group")).map((group) => group.querySelector("legend")?.textContent)).toEqual(["Màu", "Cỡ"]);
+    expect(screen.getByRole("button", { name: "Bỏ lọc Chất liệu: Chất liệu A" })).toBeVisible();
+  });
+
+  it.each([["galleryFirst", ["Mô tả", "Thông số"]], ["specsFirst", ["Thông số", "Mô tả"]]])("reads a product page %s", async (layout, order) => {
+    shop = () => may({ detail: { layout } });
+    Object.assign(chairPage, { description: "Đan tay", specs: chair.specs });
+    visit("/product/5");
+    await screen.findByRole("heading", { name: "Mô tả" });
+    expect(screen.getAllByRole("heading", { level: 2 }).map(({ textContent }) => textContent).filter((text) => order.includes(text!))).toEqual(order);
   });
 
   it.each(["/admin", "/admin/login", "/studio", "/about", "/contact"])("has no page %s", async (path) => {

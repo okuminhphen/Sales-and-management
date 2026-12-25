@@ -1,6 +1,6 @@
 # Spec · Trình dựng, bản nháp và xuất bản
 
-Cập nhật 2026-12-25 · Hợp đồng cấu hình đã chốt, lưu và xuất bản chưa làm · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
+Cập nhật 2026-12-25 · Trang công khai đã dựng từ cấu hình phiên bản 2, lưu và xuất bản chưa làm · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
 
 ## Mục tiêu và luật
 

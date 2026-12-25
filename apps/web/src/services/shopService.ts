@@ -2,17 +2,20 @@ import { isAxiosError } from "axios";
 import { managedStoreId } from "../config/shop";
 import { adminApi, customerApi } from "../middlewares/axiosConfig";
 import { parseV2EntityId } from "./database-v2.contract";
+import { isStorefrontPage, type StorefrontPage } from "./storefrontPage";
 
 export interface ShopProfile { storeId: string; name: string }
+export interface VisitedShop extends ShopProfile { page: StorefrontPage }
 
 /** Reads the shop of this page, or null when no such shop is open. The base URL of the client already names the shop. */
-export const getShop = async (signal: AbortSignal): Promise<ShopProfile | null> => {
+export const getShop = async (signal: AbortSignal): Promise<VisitedShop | null> => {
   try {
-    const { data } = await customerApi.get<{ data?: { storeId?: unknown; name?: unknown } }>("", { signal });
+    const { data } = await customerApi.get<{ data?: { storeId?: unknown; name?: unknown; page?: unknown } }>("", { signal });
     const storeId = parseV2EntityId(data.data?.storeId);
     const name = data.data?.name;
-    if (!storeId || typeof name !== "string" || !name.trim()) throw new TypeError("Invalid shop");
-    return { storeId, name: name.trim() };
+    const page = data.data?.page;
+    if (!storeId || typeof name !== "string" || !name.trim() || !isStorefrontPage(page)) throw new TypeError("Invalid shop");
+    return { storeId, name: name.trim(), page };
   } catch (error) {
     if (isAxiosError<{ error?: { code?: string } }>(error) && error.response?.data?.error?.code === "STORE_NOT_FOUND") return null;
     throw error;
