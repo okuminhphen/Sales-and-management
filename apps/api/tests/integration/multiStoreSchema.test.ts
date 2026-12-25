@@ -8,7 +8,7 @@ import { expectRejectsInSavepoint } from "./support/savepoint.js";
 
 // Login, dictionaries and versioned templates are shared by the whole platform. Everything else belongs to one shop.
 const platformTables = [
-    "accounts", "roles", "permissions", "role_permissions", "payment_methods", "sizes",
+    "accounts", "roles", "permissions", "role_permissions", "payment_methods",
     "industry_profiles", "template_versions", "stores", "database_v2_migrations",
 ];
 

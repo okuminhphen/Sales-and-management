@@ -158,7 +158,7 @@ export const agentState = z.object({
 
 const productLookup = z.object({ productId: v2EntityId }).strict();
 export const searchProductsArgs = z.object({
-  query: text(500).nullable().optional(), categoryId: optionalEntityId, sizeId: optionalEntityId,
+  query: text(500).nullable().optional(), categoryId: optionalEntityId,
   maxPrice: canonicalMoney.nullable().optional(),
   candidateIds: productIds.nullable().optional(), cursor: optionalOpaqueId,
   limit: z.number().int().min(1).max(20).default(5),

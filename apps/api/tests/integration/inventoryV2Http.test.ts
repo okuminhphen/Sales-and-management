@@ -60,8 +60,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
         branchId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Inventory', 'Test', statement_timestamp(), statement_timestamp())`, [`INV-${suffix.toUpperCase()}`]);
         const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Inventory', ?, statement_timestamp(), statement_timestamp())`, [`INVCAT-${suffix.toUpperCase()}`, `invcat-${suffix}`]);
         productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Inventory product', ?, '25000.0000', 'active', statement_timestamp(), statement_timestamp())`, [categoryId, `invproduct-${suffix}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`INVSIZE-${suffix.toUpperCase()}`]);
-        variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, [productId, sizeId, `INVSKU-${suffix.toUpperCase()}`]);
+        const optionKey = `INVSIZE-${suffix.toUpperCase()}`;
+        variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, [productId, optionKey, `INVSKU-${suffix.toUpperCase()}`]);
         const inventoryId = await insert(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 3, statement_timestamp(), statement_timestamp())`, [branchId, variantId]);
         const orderId = await insert(`INSERT INTO orders (store_id, code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'in_store', 'carry_out', '50000.0000', '50000.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`, [`INVORD-${suffix.toUpperCase()}`, `invcheckout-${suffix}`, branchId, adminId]);
         const itemId = await insert(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot, product_name_snapshot, options_snapshot, unit_price, quantity, line_total, created_at) VALUES (${HAPPYSHOP}, ?, ?, 'SKU', 'Product', '[{"code":"size","label":"Cỡ","value":"M"}]', '25000.0000', 2, '50000.0000', statement_timestamp())`, [orderId, variantId]);
@@ -78,8 +78,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Inventory V2 HTTP
 
     it("returns the existing grouped envelope with V2 ID, money and availability contracts", async () => {
         const result = await request(app).get(`/api/v1/inventory/${branchId}`).set("Authorization", `Bearer ${adminToken}`).expect(200);
-        expect(result.body).toMatchObject({ EC: 0, DT: [{ price: "25000.0000", sizes: [{
-            productSizeId: variantId, stock: 3, reserved: 2, available: 1,
+        expect(result.body).toMatchObject({ EC: 0, DT: [{ variants: [{
+            productVariantId: variantId, choices: [], price: "25000.0000", stock: 3, reserved: 2, available: 1,
         }] }] });
         expect(typeof result.body.DT[0].id).toBe("string");
         await request(app).get("/api/v1/inventory/0").set("Authorization", `Bearer ${adminToken}`).expect(400);

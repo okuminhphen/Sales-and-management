@@ -100,7 +100,7 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
 | Mục | Mức | Ghi chú |
 | --- | --- | --- |
 | Hai kiểu response (`{EM,EC,DT}` và `{error:{code,message}}`) | Trung bình | Chuẩn hóa ở API v2; xem [api/conventions](../api/conventions.md) |
-| Endpoint kiểu RPC (`/product/create`, `/size/delete`) | Thấp | Đổi sang REST khi ra version mới, giữ alias |
+| Endpoint kiểu RPC (`/category/create`, `/banner/delete`) | Thấp | Đổi sang REST khi ra version mới, giữ alias |
 | Hậu tố `-v2` khắp tên file dù v1 đã xóa | Thấp | Đổi tên hàng loạt trong một PR riêng |
 | Use case nằm trong repository | Trung bình | Lộ trình ở trên |
 | Không refresh token | Trung bình | Xem [PRD](../product/prd.md#6-câu-hỏi-mở--quyết-định-cần-po) |

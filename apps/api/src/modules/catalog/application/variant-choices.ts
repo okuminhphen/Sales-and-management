@@ -3,9 +3,6 @@ import type { Field } from "./product-profiles.js";
 /** One choice of a SKU in the words of its product: { code: "size", label: "Cỡ", value: "M" }. The only SKU of a product has none. */
 export type VariantChoice = Readonly<{ code: string; label: string; value: string }>;
 
-/** One line for lists, carts and orders: "M / Kem". */
-export const choiceLabel = (choices: readonly VariantChoice[]): string => choices.map(({ value }) => value).join(" / ");
-
 export type OptionValue = Readonly<{ code: string; label: string; numericValue: number | null }>;
 
 /** A declared value the way people read it: 180 is "180 cm", a coded choice is its label. */

@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 11 - a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 12 - a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -420,22 +420,14 @@ Table products {
     (store_id, id) [pk]
     (store_id, slug) [unique, name: 'uq_products_slug']
     category_id [name: 'idx_products_category']
-    (store_id, status, created_at, id) [name: 'idx_products_store_status_created', note: 'Public product list, newest first']
+    (store_id, status, created_at, id) [name: 'idx_products_store_status_created', note: 'Products of one status, newest first']
   }
-}
-
-Table sizes {
-  id bigint [pk, increment]
-  name varchar(100) [not null, unique]
-  created_at timestamp [not null]
-  updated_at timestamp [not null]
 }
 
 Table product_variants {
   store_id bigint [not null]
   id bigint [not null, increment]
   product_id bigint [not null]
-  size_id bigint [note: 'Filled in by the old product form only, until T13 removes it']
   option_key varchar(191) [not null, note: 'optionId=valueId pairs in the order of the option ids, or default']
   price_override decimal(19,4) [note: 'Price of this SKU when it differs from the product']
   sku varchar(100) [not null]
@@ -448,7 +440,6 @@ Table product_variants {
     (store_id, sku) [unique, name: 'uq_product_variants_sku']
     (store_id, product_id, id) [unique, name: 'uq_product_variants_product']
     (store_id, product_id, option_key) [unique, name: 'uq_product_variants_options']
-    size_id [name: 'idx_product_variants_size']
   }
 
   checks {
@@ -1354,7 +1345,6 @@ Ref: categories.catalog_profile_id > industry_profiles.id [delete: restrict, upd
 Ref: categories.(store_id, parent_id) > categories.(store_id, id) [delete: restrict, update: restrict]
 Ref: products.(store_id, category_id) > categories.(store_id, id) [delete: restrict, update: restrict]
 Ref: product_variants.(store_id, product_id) > products.(store_id, id) [delete: restrict, update: restrict]
-Ref: product_variants.size_id > sizes.id [delete: restrict, update: restrict]
 Ref: product_options.(store_id, product_id) > products.(store_id, id) [delete: restrict, update: restrict]
 Ref: product_option_values.(store_id, product_id, option_id) > product_options.(store_id, product_id, id) [delete: restrict, update: restrict]
 Ref: variant_values.(store_id, product_id, variant_id) > product_variants.(store_id, product_id, id) [delete: restrict, update: restrict]

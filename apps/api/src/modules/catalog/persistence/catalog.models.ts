@@ -28,12 +28,9 @@ export type ProductAttributes = Timestamps & { storeId: BigIntId;
     version: string;
     basePrice: string; images: JsonValue | null; status: "draft" | "active" | "inactive";
 };
-export type SizeAttributes = Timestamps & { id: BigIntId; name: string };
 export type ProductVariantAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; productId: BigIntId; sku: string;
-    /** Only the old product form fills this in. The choices of a SKU are in `variant_values`. */
-    sizeId: BigIntId | null;
-    /** The choices as "optionId=valueId" in the order of the option ids, or "default" for the only SKU. */
+    /** The choices of `variant_values` as "optionId=valueId" in the order of the option ids, or "default" for the only SKU. */
     optionKey: string;
     /** Price of this SKU when it differs from the product. */
     priceOverride: string | null;
@@ -60,7 +57,6 @@ export type BannerAttributes = Timestamps & { storeId: BigIntId;
 
 type New<Attributes extends { id: unknown }> = Optional<Attributes, "id">;
 
-const bigintId = () => ({ type: DataTypes.BIGINT, primaryKey: true, autoIncrement: true, allowNull: false });
 const timestamps = {
     createdAt: { type: DataTypes.DATE, allowNull: false, field: "created_at" },
     updatedAt: { type: DataTypes.DATE, allowNull: false, field: "updated_at" },
@@ -92,13 +88,9 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         status: { type: productStatus(), allowNull: false },
         ...timestamps,
     }, v2ModelOptions("products"));
-    const Size = sequelize.define<Model<SizeAttributes, New<SizeAttributes>>>("Size", {
-        id: bigintId(), name: { type: DataTypes.STRING(100), allowNull: false }, ...timestamps,
-    }, v2ModelOptions("sizes"));
     const ProductVariant = sequelize.define<Model<ProductVariantAttributes, New<ProductVariantAttributes>>>("ProductVariant", {
         ...shopKey(),
         productId: { type: DataTypes.BIGINT, allowNull: false, field: "product_id" },
-        sizeId: { type: DataTypes.BIGINT, allowNull: true, field: "size_id" },
         optionKey: { type: DataTypes.STRING(191), allowNull: false, field: "option_key" },
         priceOverride: { type: DataTypes.DECIMAL(19, 4), allowNull: true, field: "price_override" },
         sku: { type: DataTypes.STRING(100), allowNull: false },
@@ -149,7 +141,7 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         name: "catalog",
         models: [
             { name: "Category", model: Category }, { name: "Product", model: Product },
-            { name: "Size", model: Size }, { name: "ProductVariant", model: ProductVariant },
+            { name: "ProductVariant", model: ProductVariant },
             { name: "ProductOption", model: ProductOption }, { name: "ProductOptionValue", model: ProductOptionValue },
             { name: "VariantValue", model: VariantValue },
             { name: "Review", model: Review }, { name: "Banner", model: Banner },
@@ -161,8 +153,6 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
             Product.belongsTo(Category, { foreignKey: "categoryId", as: "category" });
             Product.hasMany(ProductVariant, { foreignKey: "productId", as: "variants" });
             ProductVariant.belongsTo(Product, { foreignKey: "productId", as: "product" });
-            Size.hasMany(ProductVariant, { foreignKey: "sizeId", as: "productVariants" });
-            ProductVariant.belongsTo(Size, { foreignKey: "sizeId", as: "size" });
             ProductOption.belongsTo(Product, { foreignKey: "productId", as: "product" });
             ProductOptionValue.belongsTo(ProductOption, { foreignKey: "optionId", as: "option" });
             VariantValue.belongsTo(ProductVariant, { foreignKey: "variantId", as: "variant" });

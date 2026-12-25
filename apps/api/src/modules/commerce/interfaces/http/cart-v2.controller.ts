@@ -60,11 +60,11 @@ export const createCartV2Controller = (dependencies: {
             }
         },
         update: async (request, response) => {
-            response.locals.auditResourceId = request.body.cartProductSizeId;
+            response.locals.auditResourceId = request.body.cartItemId;
             const context = contextOf(request);
             if (!context) return void response.status(401).json({ EM: "Authentication required", EC: 3, DT: null });
             const result = await dependencies.mutation.update(context, {
-                cartItemId: request.body.cartProductSizeId, quantity: request.body.quantity,
+                cartItemId: request.body.cartItemId, quantity: request.body.quantity,
             });
             switch (result.kind) {
                 case "updated":
@@ -82,11 +82,11 @@ export const createCartV2Controller = (dependencies: {
             }
         },
         remove: async (request, response) => {
-            response.locals.auditResourceId = request.params.cartProductSizeId;
+            response.locals.auditResourceId = request.params.cartItemId;
             const context = contextOf(request);
             if (!context) return void response.status(401).json({ EM: "Authentication required", EC: 3, DT: null });
             const result = await dependencies.mutation.remove(context, {
-                cartItemId: request.params.cartProductSizeId,
+                cartItemId: request.params.cartItemId,
             });
             switch (result.kind) {
                 case "removed":

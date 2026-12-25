@@ -5,9 +5,9 @@
 > làm lịch sử. Lệnh và biến môi trường hiện hành dùng `DATABASE_*`.
 
 Thư mục này là **nguồn sự thật được Git quản lý** cho hợp đồng schema Database V2 của
-HappyShop. Artifact hiện tại là revision 11, gồm đúng **58 bảng nghiệp vụ** và **168 quan hệ**.
-Bảng metadata do migration runner tạo ra không thuộc 58 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
-vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm, revision 9 đưa shop vào khóa chính ([ADR-0005](../adr/0005-shop-primary-keys.md)), revision 10 thêm lựa chọn và giá theo SKU, revision 11 bỏ khóa riêng của `id` vì mọi câu truy vấn đã nêu shop; các checkpoint bên dưới mô tả revision 4.
+HappyShop. Artifact hiện tại là revision 12, gồm đúng **57 bảng nghiệp vụ** và **167 quan hệ**.
+Bảng metadata do migration runner tạo ra không thuộc 57 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
+vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm, revision 9 đưa shop vào khóa chính ([ADR-0005](../adr/0005-shop-primary-keys.md)), revision 10 thêm lựa chọn và giá theo SKU, revision 11 bỏ khóa riêng của `id` vì mọi câu truy vấn đã nêu shop, revision 12 bỏ bảng `sizes`; các checkpoint bên dưới mô tả revision 4.
 
 Trạng thái backend sau gỡ POS và sửa năm finding (2026-10-16): xem
 [backend readiness validation](backend-readiness-validation.md) để biết kết quả
@@ -81,7 +81,7 @@ npm run test --workspace @sales/api -- tests/integration/databaseV2FullSchema.te
 
 Các override trên chỉ dùng trong terminal test; đóng terminal đó trước khi chạy
 app chính. Full schema/persistence kiểm tra baseline migration, bảng/cột, bảng/cột
-đích và delete/update policy của 168 FK, các CHECK được bật và quan hệ ORM tương ứng.
+đích và delete/update policy của 167 FK, các CHECK được bật và quan hệ ORM tương ứng.
 Kiểm tra metadata không thay thế rehearsal trên môi trường có dữ liệu.
 Audit schema thật và lịch sử phát hiện lỗi: [audit-2026-10-15.md](audit-2026-10-15.md).
 Các bản sửa sau audit và kết quả kiểm chứng: [runtime-hardening-validation.md](runtime-hardening-validation.md).
@@ -335,30 +335,19 @@ chứng qua JWT ký thật + MySQL `_test`; chưa mount vào legacy app.
 ## HTTP catalog public V2 — T27 (chưa cutover)
 
 `apps/api/src/routes/catalog-v2.ts` là composition độc lập trên Database V2, chưa mount vào
-`routes/api.ts`. Nó cung cấp `GET /category/read`, `GET /size/read`, `GET /product/read`,
-`GET /product-by-category/read?categoryId=...`, `GET /product/:productId` và
-`GET /product/:productId/variants` dưới `/api/v1` khi được mount.
-Directory dùng `page`/`limit` (mặc định 1/20, tối đa 100), trả `pagination` riêng; ID luôn
-là string và `basePrice` là DECIMAL string. Product/variant public chỉ hiện trạng thái `active`,
-không lộ SKU hay số lượng tồn. Dữ liệu ảnh product được lọc URL an toàn. Category mutation
+`routes/api.ts`. Nó cung cấp `GET /category/read` dưới `/api/v1` khi được mount.
+Danh mục dùng `page`/`limit` (mặc định 1/20, tối đa 100), trả `pagination` riêng; ID luôn là string.
+Từ revision 12, sản phẩm chỉ còn đọc và ghi qua hợp đồng [016](../../specs/016-product-options/contracts/product-api.md)
+và [019](../../specs/019-shop-by-sku/contracts/shop-api.md). Category mutation
 `POST /category/create`, `PUT /category/update/:categoryId`, `DELETE /category/delete/:categoryId`
 yêu cầu JWT V2 và grant nội bộ `catalog.manage.global` từ DB. `code`/`slug` tự tạo một lần, giữ
 ổn định khi đổi tên. Việc đổi cha khóa hierarchy trong transaction và từ chối cycle (409); xóa
 category có child/product cũng trả 409. T39 phải cập nhật Web đọc contract mới trước khi router
-này thay thế legacy. Size mutation giữ legacy path `POST /size/create`, `PUT /size/update`,
-`DELETE /size/delete/:id` nhưng ID là BIGINT string, trả 409 khi trùng tên hoặc còn variant
-tham chiếu; không xóa cascade. Availability theo branch là việc T29. Hai route recommendation
+này thay thế legacy. Availability theo branch là việc T29. Hai route recommendation
 legacy phụ thuộc AI service/MySQL cũ sẽ chuyển cùng AI consumer tại T40. `/category/check`
 legacy là handler rỗng và Web không gọi; chưa có contract nghiệp vụ để chuyển thành API V2.
 
-Product metadata V2 đã có `POST /product/create`, `PUT /product/update/:id` và
-`DELETE /product/delete` (chuyển `inactive`, không hard-delete). Variant có
-`POST /product/:productId/variants`, `PUT /product/:productId/variants/:variantId` và
-`DELETE /product/:productId/variants/:variantId` (cũng chuyển `inactive`). SKU và cặp
-product/size được bảo vệ bởi unique DB; `sizeId` không đổi sau khi tạo. Route variant không
-nhận `stock`: tồn kho theo variant và branch thuộc T29. Giá đầu vào `price` bắt buộc
-là decimal string, category ID là BIGINT string; create mặc định `draft`. Metadata route dùng
-JSON. `PUT /product/:productId/images` nhận 1–5 ảnh multipart field `images`, mỗi ảnh tối đa
+Ảnh sản phẩm lưu riêng. `PUT /product/:productId/images` nhận 1–5 ảnh multipart field `images`, mỗi ảnh tối đa
 5 MiB, chỉ JPEG/PNG/WebP có chữ ký file hợp lệ; `DELETE /product/:productId/images` xóa bộ ảnh
 khỏi product. JWT V2 và quyền global được kiểm tra **trước** khi buffer. Upload dùng public ID
 server-generated dưới `products/`, ghi reservation bền vững trước khi gọi provider, rồi thay
@@ -396,7 +385,7 @@ khi auth/consumer và rehearsal/cutover đạt checkpoint, không mount cả hai
 | `DELETE /banner/delete/:bannerId` | Global manager; yêu cầu dọn ảnh cùng transaction xóa banner |
 | `GET /cart/read/:userId` | JWT V2; chỉ giỏ của customer từ DB, ID trong URL không quyết định ownership |
 | `POST /cart/add` | `productVariantId` của SKU đang bán trong shop; quantity nguyên dương |
-| `PUT /cart/update`, `DELETE /cart/delete/:cartProductSizeId` | Chỉ customer sở hữu cart item |
+| `PUT /cart/update`, `DELETE /cart/delete/:cartItemId` | Chỉ customer sở hữu cart item |
 | `POST /review/add` | Customer từ DB; unique customer/product, duplicate trả 409 |
 | `GET /review/product/:productId` | Public; tên hiển thị/rating/comment, không trả account/customer ID |
 
@@ -497,8 +486,8 @@ expiry được lưu từ Unix epoch. Regression cho MySQL session `+07:00`/`-07
 `apps/api/src/routes/inventory-v2.ts` là router standalone cho `GET /inventory/:branchId` dưới
 `/api/v1` khi mount. JWT V2 được kiểm tra, quyền hiện tại lấy từ MySQL: nhân viên chỉ xem branch
 được cấp `inventory.read.branch`, global nội bộ có thể xem mọi branch, customer không được xem.
-Response giữ `EM/EC/DT` và nhóm product/sizes cũ, nhưng entity ID và giá là string; mỗi size
-có `stock`, `reserved`, `available`. Web hiện còn dùng `stock` như số lượng bán được nên T39 phải
+Response giữ `EM/EC/DT`, nhóm SKU theo sản phẩm, entity ID và giá là string; mỗi SKU
+có `choices`, `price`, `stock`, `reserved`, `available`. Web hiện còn dùng `stock` như số lượng bán được nên T39 phải
 chuyển sang `available`. Endpoint chưa phân trang để giữ contract cũ; cần đánh giá khi dữ liệu
 chi nhánh lớn. Router chưa mount vào `routes/api.ts`, không thay thế runtime legacy trước cutover.
 

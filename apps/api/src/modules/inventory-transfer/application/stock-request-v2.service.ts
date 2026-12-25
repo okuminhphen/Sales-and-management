@@ -2,11 +2,12 @@ import { reportDependencyFailure } from "../../../observability/dependency-failu
 import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 
 export type StockRequestCreateInput = {
     fromBranchId: string;
     toBranchId: string;
-    items: readonly { productSizeId: string; quantity: number; note?: string | null }[];
+    items: readonly { productVariantId: string; quantity: number; note?: string | null }[];
 };
 
 export type StockRequestWrite = {
@@ -26,9 +27,8 @@ export type StockRequestSummary = {
     id: EntityId; code: string; fromBranchId: EntityId; toBranchId: EntityId;
     status: string; createdBy: EntityId; approvedBy: EntityId | null; createdAt: string;
     fromBranch: { id: EntityId; name: string }; toBranch: { id: EntityId; name: string };
-    items: readonly { id: EntityId; productSizeId: EntityId; quantity: number; note: string | null;
-        productSize: { id: EntityId; product: { id: EntityId; name: string };
-            size: { id: EntityId | null; name: string } } }[];
+    items: readonly { id: EntityId; productVariantId: EntityId; quantity: number; note: string | null;
+        product: { id: EntityId; name: string }; choices: readonly VariantChoice[] }[];
     histories: readonly { id: EntityId; action: string; performedBy: EntityId;
         note: string | null; createdAt: string }[];
 };
@@ -76,7 +76,7 @@ export class StockRequestV2Service {
         const items: StockRequestWrite["items"][number][] = [];
         const seen = new Set<EntityId>();
         for (const item of input.items) {
-            const variantId = parseId(item.productSizeId);
+            const variantId = parseId(item.productVariantId);
             if (!variantId || seen.has(variantId) || !Number.isSafeInteger(item.quantity)
                 || item.quantity < 1 || item.quantity > 2_147_483_647
                 || item.note !== undefined && item.note !== null && (typeof item.note !== "string" || item.note.length > 500)) {
@@ -133,7 +133,7 @@ export class StockRequestV2Service {
             const parsed: StockRequestWrite["items"][number][] = [];
             const seen = new Set<EntityId>();
             for (const item of input.items) {
-                const variantId = parseId(item.productSizeId);
+                const variantId = parseId(item.productVariantId);
                 if (!variantId || seen.has(variantId) || !Number.isSafeInteger(item.quantity)
                     || item.quantity < 1 || item.quantity > 2_147_483_647
                     || item.note !== undefined && item.note !== null && (typeof item.note !== "string" || item.note.length > 500)) {

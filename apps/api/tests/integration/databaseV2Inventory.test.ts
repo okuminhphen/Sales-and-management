@@ -57,13 +57,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
             `INSERT INTO "products" (store_id, "category_id", "name", "slug", "base_price", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Inventory', ?, '100.0000', statement_timestamp(), statement_timestamp())`,
             [categoryId, `product-${token}`], transaction,
         );
-        const sizeId = await insert(
-            "INSERT INTO \"sizes\" (\"name\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp())",
-            [`SIZE-${token.toUpperCase()}`], transaction,
-        );
+        const optionKey = `SIZE-${token.toUpperCase()}`;
         const variantId = await insert(
             `INSERT INTO "product_variants" (store_id, "product_id", "option_key", "sku", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
-            [productId, sizeId, `SKU-${token.toUpperCase()}`], transaction,
+            [productId, optionKey, `SKU-${token.toUpperCase()}`], transaction,
         );
         const orderId = await insert(
             `INSERT INTO "orders" (store_id, "code", "checkout_key", "fulfillment_branch_id", "created_by_account_id", "channel", "fulfillment_type", "subtotal_amount", "total_amount", "placed_at", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'in_store', 'carry_out', '100.0000', '100.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`,

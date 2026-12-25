@@ -25,7 +25,7 @@ export type V2AccessContext = {
 /** Role of `stores.owner_account_id`. It is derived on every request and never stored as an assignment. */
 export const STORE_OWNER_ROLE = "STORE_OWNER";
 
-/** Everything needed to run one shop. Accounts, roles, sizes and audit belong to the platform. */
+/** Everything needed to run one shop. Accounts, roles and audit belong to the platform. */
 export const STORE_OWNER_PERMISSIONS: readonly string[] = [
     "branch.manage.global", "branch.read",
     "catalog.manage.global", "catalog.read",

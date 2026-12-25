@@ -89,11 +89,9 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         await sequelize.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'T28 product', ?, '125000.0000', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [category.id, `t28-product-${suffix}`] });
         productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`t28-product-${suffix}`])).id;
-        await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
-            { replacements: [`T28 ${suffix}`] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`T28 ${suffix}`])).id;
+        const optionKey = `T28 ${suffix}`;
         await sequelize.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, `T28-${suffix.toUpperCase()}`] });
+            { replacements: [productId, optionKey, `T28-${suffix.toUpperCase()}`] });
         const variant = await one<{ id: string; storeId: string }>("SELECT id, store_id AS \"storeId\" FROM product_variants WHERE sku = ?",
             [`T28-${suffix.toUpperCase()}`]);
         variantId = variant.id;
@@ -195,9 +193,9 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         expect(read.body.DT[0]).toMatchObject({ price: "125000.0000", quantity: 2, productId });
         const itemId: string = read.body.DT[0].id;
         await request(app).put("/api/v1/cart/update").set("Authorization", `Bearer ${otherToken}`)
-            .send({ cartProductSizeId: itemId, quantity: 9 }).expect(404);
+            .send({ cartItemId: itemId, quantity: 9 }).expect(404);
         await request(app).put("/api/v1/cart/update").set("Authorization", `Bearer ${ownerToken}`)
-            .send({ cartProductSizeId: itemId, quantity: 3 }).expect(200);
+            .send({ cartItemId: itemId, quantity: 3 }).expect(200);
         await request(app).delete(`/api/v1/cart/delete/${itemId}`).set("Authorization", `Bearer ${otherToken}`).expect(404);
         const review = await request(app).post("/api/v1/review/add").set("Authorization", `Bearer ${ownerToken}`)
             .send({ productId, rating: 5, comment: "Private review content", userId: "999" }).expect(201);

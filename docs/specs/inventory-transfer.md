@@ -33,6 +33,8 @@ và có dấu vết.
 - **BR-7** Khóa hàng theo thứ tự cố định (inventory id tăng dần) để tránh deadlock.
 - **BR-8** Nhập lại hàng trả chỉ áp dụng cho phiếu trả đã kiểm của shop, cộng tồn tại điểm nhận. Khóa thao tác tính
   trong từng shop. Repository đã có nhưng chưa có route gọi tới.
+- **BR-9** Tồn kho, yêu cầu nhập hàng và phiếu chuyển nêu mọi lựa chọn của SKU, rỗng với hàng một phiên bản
+  ([hợp đồng](../../specs/020-remove-sizes/contracts/stock-api.md)).
 
 ## 4. API
 

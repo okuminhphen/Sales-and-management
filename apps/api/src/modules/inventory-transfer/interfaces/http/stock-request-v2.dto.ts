@@ -3,13 +3,13 @@ import { z } from "zod";
 const entityId = z.string().regex(/^[1-9]\d{0,18}$/)
     .pipe(z.string().refine((value) => BigInt(value) <= 9_223_372_036_854_775_807n));
 const item = z.object({
-    productSizeId: entityId,
+    productVariantId: entityId,
     quantity: z.number().int().min(1).max(2_147_483_647),
     note: z.string().max(500).nullable().optional(),
 }).strict();
 const items = z.array(item).min(1).max(100)
-    .refine((value) => new Set(value.map((entry) => entry.productSizeId)).size === value.length,
-        "Duplicate productSizeId");
+    .refine((value) => new Set(value.map((entry) => entry.productVariantId)).size === value.length,
+        "Duplicate productVariantId");
 
 export const stockRequestV2Params = z.object({ id: entityId }).strict();
 export const stockRequestV2BranchParams = z.object({ branchId: entityId }).strict();

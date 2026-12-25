@@ -90,9 +90,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`OC-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout product', ?, '99.5000', 'active', statement_timestamp(), statement_timestamp())`, { replacements: [categoryId, `checkout-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`checkout-product-${suffix}`])).id;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [`OC-${suffix.toUpperCase()}`] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`OC-${suffix.toUpperCase()}`])).id;
-        await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, { replacements: [productId, sizeId, `OC-${suffix.toUpperCase()}`] });
+        const optionKey = `OC-${suffix.toUpperCase()}`;
+        await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, { replacements: [productId, optionKey, `OC-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`OC-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`, { replacements: [branchId, variantId] });
         voucherCode = `OC-${suffix.toUpperCase()}`;
@@ -183,19 +182,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("rolls back an earlier item hold when a later checkout item has no available stock", async () => {
-        const firstSize = `OC-PARTIAL-A-${suffix.toUpperCase()}`;
-        const secondSize = `OC-PARTIAL-B-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
-            { replacements: [firstSize, secondSize] });
-        const firstSizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [firstSize])).id;
-        const secondSizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [secondSize])).id;
+        const firstOptionKey = `OC-PARTIAL-A-${suffix.toUpperCase()}`;
+        const secondOptionKey = `OC-PARTIAL-B-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const firstSku = `OC-PARTIAL-A-${suffix.toUpperCase()}`;
         const secondSku = `OC-PARTIAL-B-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at)
             VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()),
                    (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, {
-            replacements: [productId, firstSizeId, firstSku, productId, secondSizeId, secondSku],
+            replacements: [productId, firstOptionKey, firstSku, productId, secondOptionKey, secondSku],
         });
         const firstVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [firstSku])).id;
         const secondVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [secondSku])).id;
@@ -218,13 +213,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("consumes only purchased quantities from the buyer cart atomically and only once", async () => {
-        const sizeName = `OC-CART-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [sizeName] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
+        const optionKey = `OC-CART-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-CART-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, sku] });
+            { replacements: [productId, optionKey, sku] });
         const cartVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 4, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, cartVariantId] });
@@ -297,13 +290,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("replays two concurrent requests with the same checkout key without duplicate holds or cart consumption", async () => {
-        const sizeName = `OC-RETRY-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [sizeName] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
+        const optionKey = `OC-RETRY-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-RETRY-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, sku] });
+            { replacements: [productId, optionKey, sku] });
         const retryVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, retryVariantId] });
@@ -330,13 +321,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("cancels only after payment attempts are terminal, releasing voucher and hold atomically", async () => {
-        const sizeName = `OC-CANCEL-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [sizeName] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
+        const optionKey = `OC-CANCEL-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-CANCEL-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, sku] });
+            { replacements: [productId, optionKey, sku] });
         const cancelVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, cancelVariantId] });
@@ -376,13 +365,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("cancels an unpaid pickup after its hold expired without restoring stock twice", async () => {
-        const sizeName = `OC-EXPIRE-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [sizeName] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
+        const optionKey = `OC-EXPIRE-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-EXPIRE-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, sku] });
+            { replacements: [productId, optionKey, sku] });
         const expiringVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, expiringVariantId] });
@@ -433,13 +420,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("keeps the V2 HTTP envelope while executing the actual PostgreSQL checkout transaction", async () => {
-        const sizeName = `OC-HTTP-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [sizeName] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
+        const optionKey = `OC-HTTP-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-HTTP-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, sku] });
+            { replacements: [productId, optionKey, sku] });
         const httpVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 1, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, httpVariantId] });
@@ -458,13 +443,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
     });
 
     it("confirms paid pickup and cancels unpaid pickup through the V2 HTTP lifecycle transaction", async () => {
-        const sizeName = `OC-LIFE-${suffix.toUpperCase()}`;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", { replacements: [sizeName] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [sizeName])).id;
+        const optionKey = `OC-LIFE-${suffix.toUpperCase()}`;
         const productId = (await one<{ id: string }>("SELECT product_id AS id FROM product_variants WHERE id = ?", [variantId])).id;
         const sku = `OC-LIFE-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, sku] });
+            { replacements: [productId, optionKey, sku] });
         const lifecycleVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [sku])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 2, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, lifecycleVariantId] });

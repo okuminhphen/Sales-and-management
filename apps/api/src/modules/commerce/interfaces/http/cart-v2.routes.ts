@@ -20,7 +20,7 @@ export const createCartV2Router = (dependencies: {
         validateRequest({ params: cartReadParamsV2, query: cartReadQueryV2 }), controller.read);
     router.post("/cart/add", createV2HttpAudit("cart.add", dependencies.audit), dependencies.auth, validateRequest({ body: cartAddBodyV2 }), controller.add);
     router.put("/cart/update", createV2HttpAudit("cart.update", dependencies.audit), dependencies.auth, validateRequest({ body: cartUpdateBodyV2 }), controller.update);
-    router.delete("/cart/delete/:cartProductSizeId", createV2HttpAudit("cart.remove", dependencies.audit), dependencies.auth,
+    router.delete("/cart/delete/:cartItemId", createV2HttpAudit("cart.remove", dependencies.audit), dependencies.auth,
         validateRequest({ params: cartDeleteParamsV2 }), controller.remove);
     return router;
 };

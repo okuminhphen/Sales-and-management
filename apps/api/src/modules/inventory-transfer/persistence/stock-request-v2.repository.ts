@@ -4,7 +4,7 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
-import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { StockRequestCreateOutcome, StockRequestPage, StockRequestSummary,
@@ -17,7 +17,7 @@ type RequestRow = { id: unknown; code: string; fromBranchId: unknown; toBranchId
     status: string; createdBy: unknown; approvedBy: unknown; createdAt: Date | string;
     fromBranchName: string; toBranchName: string };
 type ItemRow = { id: unknown; requestId: unknown; variantId: unknown; quantity: number;
-    note: string | null; productId: unknown; productName: string; sizeId: unknown; choices: readonly VariantChoice[] };
+    note: string | null; productId: unknown; productName: string; choices: readonly VariantChoice[] };
 type HistoryRow = { id: unknown; requestId: unknown; action: string; performedBy: unknown;
     note: string | null; createdAt: Date | string };
 type OwnerRow = { fromBranchId: unknown; createdBy: unknown; status: string };
@@ -57,7 +57,7 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
             this.persistence.sequelize.query<ItemRow>(
                 `SELECT si.id, si.stock_request_id AS "requestId", si.product_variant_id AS "variantId",
                         si.quantity, si.note, p.id AS "productId", p.name AS "productName",
-                        v.size_id AS "sizeId", ${variantChoicesSql("v")} AS choices
+                        ${variantChoicesSql("v")} AS choices
                  FROM stock_request_items si JOIN product_variants v ON v.store_id = si.store_id AND v.id = si.product_variant_id
                  JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
                  WHERE si.store_id = ? AND si.stock_request_id IN (${placeholders}) ORDER BY si.id ASC`,
@@ -75,11 +75,9 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         for (const item of items) {
             const requestId = serializeDatabaseEntityId(item.requestId);
             const values = itemsByRequest.get(requestId) ?? [];
-            const variantId = serializeDatabaseEntityId(item.variantId);
-            values.push({ id: serializeDatabaseEntityId(item.id), productSizeId: variantId,
-                quantity: item.quantity, note: item.note, productSize: { id: variantId,
-                    product: { id: serializeDatabaseEntityId(item.productId), name: item.productName },
-                    size: { id: item.sizeId === null ? null : serializeDatabaseEntityId(item.sizeId), name: choiceLabel(item.choices) } } });
+            values.push({ id: serializeDatabaseEntityId(item.id), productVariantId: serializeDatabaseEntityId(item.variantId),
+                quantity: item.quantity, note: item.note,
+                product: { id: serializeDatabaseEntityId(item.productId), name: item.productName }, choices: item.choices });
             itemsByRequest.set(requestId, values);
         }
         for (const history of histories) {

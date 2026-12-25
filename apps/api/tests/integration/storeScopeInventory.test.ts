@@ -10,11 +10,7 @@ import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 import { CatalogCategoryCommandV2Service } from "../../src/modules/catalog/application/catalog-category-command-v2.service.js";
-import { CatalogProductCommandV2Service } from "../../src/modules/catalog/application/catalog-product-command-v2.service.js";
-import { CatalogVariantCommandV2Service } from "../../src/modules/catalog/application/catalog-variant-command-v2.service.js";
 import { SequelizeCatalogCategoryCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-category-command-v2.repository.js";
-import { SequelizeCatalogProductCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-product-command-v2.repository.js";
-import { SequelizeCatalogVariantCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-variant-command-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { BranchV2Service } from "../../src/modules/identity-access/application/branch-v2.service.js";
 import { EmployeeAssignmentV2Service } from "../../src/modules/identity-access/application/employee-assignment-v2.service.js";
@@ -56,7 +52,7 @@ import { createInventoryTransferV2Router } from "../../src/routes/inventory-tran
 import { createInventoryV2Router } from "../../src/routes/inventory-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
-import { openTestShop } from "./support/testShop.js";
+import { makeTestProduct, openTestShop } from "./support/testShop.js";
 
 type Shop = { warehouse: string; outlet: string; employee: string; product: string; variant: string };
 const tables = ["branches", "employees", "inventories", "inventory_reservations", "inventory_movements",
@@ -69,7 +65,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
     let db: Sequelize;
     let persistence: V2Persistence;
     let app: express.Express;
-    let platformAdmin: string, spareAccount: string, size: string;
+    let platformAdmin: string, spareAccount: string;
     let happyshop: V2AccessContext, a: V2AccessContext, b: V2AccessContext;
     let inA: Shop, inB: Shop;
 
@@ -80,7 +76,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
     let transfers: TransferQueryV2Service, approval: TransferApprovalV2Service, dispatch: TransferDispatchV2Service;
     let closure: TransferClosureV2Service, receipt: TransferReceiptV2Service, discrepancy: TransferDiscrepancyV2Service;
     let editCategory: CatalogCategoryCommandV2Service;
-    let editProduct: CatalogProductCommandV2Service, editVariant: CatalogVariantCommandV2Service;
 
     const rows = <T extends object>(sql: string, replacements: unknown[] = []) =>
         db.query<T>(sql, { type: QueryTypes.SELECT, replacements });
@@ -109,9 +104,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         const employee = need2(await employees.create(owner,
             { branchId: outlet, code: `NV-${suffix}`, fullName: "An" }), "employee");
         const categoryId = need(await editCategory.create(owner, { name: "Ghế" }), "id");
-        const product = need(await editProduct.create(owner,
-            { name: "Ghế", price: "100.0000", categoryId, status: "active" }), "id");
-        const variant = need(await editVariant.create(owner, product, { sizeId: size, sku: `GHE-${suffix}` }), "id");
+        const { product, variant } = await makeTestProduct(persistence, owner, { price: "100.0000", categoryId, sku: `GHE-${suffix}` });
         expect(await adjust.adjust(owner, { branchId: warehouse, variantId: variant, quantityDelta: 100,
             reason: "opening", idempotencyKey: `opening-${suffix}` })).toMatchObject({ kind: "adjusted", balanceAfter: 100 });
         return { warehouse, outlet, employee, product, variant };
@@ -119,7 +112,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
     /** Demand from the outlet to the warehouse, then the pending transfer that answers it. */
     const ask = async (owner: V2AccessContext, shop: Shop) => need(await requests.create(owner, {
         fromBranchId: shop.outlet, toBranchId: shop.warehouse,
-        items: [{ productSizeId: shop.variant, quantity: 2 }] }), "id");
+        items: [{ productVariantId: shop.variant, quantity: 2 }] }), "id");
     const pendingTransfer = async (owner: V2AccessContext, shop: Shop) => {
         const requestId = await ask(owner, shop);
         const id = need(await decisions.approve(owner, requestId), "transferReceiptId");
@@ -152,9 +145,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         platformAdmin = `Bearer ${signV2AccessToken({ version: 2, accountId: admin!.id, customerId: null,
             employeeId: null, roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] })}`;
         spareAccount = await account();
-        const [row] = await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]);
-        size = row!.id;
 
         branches = new BranchV2Service({ repository: new SequelizeBranchV2Repository(persistence) });
         employees = new EmployeeV2Service({ repository: new SequelizeEmployeeV2Repository(persistence) });
@@ -172,8 +162,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         receipt = new TransferReceiptV2Service({ repository: new SequelizeTransferReceiptV2Repository(persistence) });
         discrepancy = new TransferDiscrepancyV2Service({ repository: new SequelizeTransferDiscrepancyV2Repository(persistence) });
         editCategory = new CatalogCategoryCommandV2Service({ repository: new SequelizeCatalogCategoryCommandV2Repository(persistence) });
-        editProduct = new CatalogProductCommandV2Service({ repository: new SequelizeCatalogProductCommandV2Repository(persistence) });
-        editVariant = new CatalogVariantCommandV2Service({ repository: new SequelizeCatalogVariantCommandV2Repository(persistence) });
         app = express();
         app.use(express.json());
         app.use(createIdentityV2Router({ persistence }));
@@ -200,7 +188,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
             expect(await discrepancy.approve({ ...shop, accountId: spareAccount }, lost.id, "đồng ý"))
                 .toMatchObject(kind("completed"));
             const changed = await ask(shop, ids);
-            expect(await requests.update(shop, changed, { items: [{ productSizeId: ids.variant, quantity: 3 }] })).toEqual(kind("updated"));
+            expect(await requests.update(shop, changed, { items: [{ productVariantId: ids.variant, quantity: 3 }] })).toEqual(kind("updated"));
             expect(await requests.cancel(shop, changed)).toEqual(kind("cancelled"));
             expect(await decisions.reject(shop, await ask(shop, ids), "hết hàng")).toEqual(kind("rejected"));
             const counts = Object.fromEntries(await Promise.all(tables.map(async (table) =>
@@ -227,7 +215,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         expect(await requests.listPending(a, 1, 20)).toMatchObject({ page: { totalItems: 1, requests: [{ id: requestInA }] } });
         expect(await transfers.list(a, 1, 20)).toMatchObject({ page: { totalItems: 1, receipts: [{ id: transferInA.id }] } });
         expect(await stock.list(a, inA.warehouse)).toMatchObject({ products: [{ id: inA.product,
-            sizes: [{ productSizeId: inA.variant, stock: 100, reserved: 2, available: 98 }] }] });
+            variants: [{ productVariantId: inA.variant, choices: [], price: "100.0000", stock: 100, reserved: 2, available: 98 }] }] });
         expect(await availability.get(a, inA.product)).toMatchObject({ variants: [{ variantId: inA.variant, available: 98 }] });
     });
 
@@ -268,8 +256,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         const mine = await ask(a, inA);
         const theirs = await ask(b, inB);
         const before = [await snapshot(a.storeId), await snapshot(b.storeId)];
-        const items = [{ productSizeId: inA.variant, quantity: 1 }];
-        const foreignItems = [{ productSizeId: inB.variant, quantity: 1 }];
+        const items = [{ productVariantId: inA.variant, quantity: 1 }];
+        const foreignItems = [{ productVariantId: inB.variant, quantity: 1 }];
         expect(await requests.create(a, { fromBranchId: inB.outlet, toBranchId: inA.warehouse, items })).toEqual(kind("branch_not_found"));
         expect(await requests.create(a, { fromBranchId: inA.outlet, toBranchId: inB.warehouse, items })).toEqual(kind("branch_not_found"));
         expect(await requests.create(a, { fromBranchId: inA.outlet, toBranchId: inA.warehouse, items: foreignItems }))

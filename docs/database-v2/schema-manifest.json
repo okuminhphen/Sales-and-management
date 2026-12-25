@@ -1,10 +1,10 @@
 {
-  "schemaRevision": 11,
+  "schemaRevision": 12,
   "schemaFile": "docs/database-v2/target-schema.dbml",
-  "sha256": "d30a22dc1a7f204d57c8daceca160f733f410351ae0af3e2a17816c20e592b69",
+  "sha256": "18d6b1306bb7481a124a64d52dd12531c3961e42bc2d2bbfedf3add73f28afe8",
   "databaseType": "PostgreSQL",
-  "tableCount": 58,
-  "referenceCount": 168,
+  "tableCount": 57,
+  "referenceCount": 167,
   "parser": {
     "package": "@dbml/core",
     "version": "10.1.1",
@@ -22,7 +22,6 @@
     "employees",
     "categories",
     "products",
-    "sizes",
     "product_variants",
     "product_options",
     "product_option_values",

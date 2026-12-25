@@ -9,7 +9,7 @@ const context = (branchId: string, permission = "stock_request.manage.branch"): 
 });
 
 describe("StockRequestV2Service.create", () => {
-    const input = { fromBranchId: "1", toBranchId: "2", items: [{ productSizeId: "3", quantity: 2 }] };
+    const input = { fromBranchId: "1", toBranchId: "2", items: [{ productVariantId: "3", quantity: 2 }] };
 
     it("creates a request only for an authorized requester branch using the authenticated actor", async () => {
         const create = vi.fn().mockResolvedValue({ kind: "created", id: serializeEntityId("7"), code: "RQ7" });
@@ -59,7 +59,7 @@ describe("StockRequestV2Service.update/cancel", () => {
         const update = vi.fn().mockResolvedValue({ kind: "updated" });
         const cancel = vi.fn().mockResolvedValue({ kind: "cancelled" });
         const service = new StockRequestV2Service({ repository: { findOwner, update, cancel } as unknown as StockRequestV2Repository });
-        expect(await service.update(context("1"), "7", { items: [{ productSizeId: "3", quantity: 2 }] }))
+        expect(await service.update(context("1"), "7", { items: [{ productVariantId: "3", quantity: 2 }] }))
             .toEqual({ kind: "updated" });
         expect(await service.cancel(context("1"), "7")).toEqual({ kind: "cancelled" });
         expect(update).toHaveBeenCalledWith(context("1"), serializeEntityId("7"), serializeEntityId("10"),

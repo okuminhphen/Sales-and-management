@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
-import { SequelizeCatalogProductV2Repository } from "../../src/modules/catalog/persistence/catalog-product-query-v2.repository.js";
+import { StoreProductRepository } from "../../src/modules/catalog/persistence/store-product.repository.js";
 import type { OrderVisibility } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
@@ -16,7 +16,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop lists read t
     const statements: string[] = [];
     let db: Sequelize;
     let orders: SequelizeOrderQueryV2Repository;
-    let products: SequelizeCatalogProductV2Repository;
+    let products: StoreProductRepository;
 
     beforeAll(async () => {
         const target = env.V2_MIGRATIONS_TARGET_DATABASE;
@@ -28,7 +28,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop lists read t
         });
         const persistence = createSalesV2Persistence(db);
         orders = new SequelizeOrderQueryV2Repository(persistence);
-        products = new SequelizeCatalogProductV2Repository(persistence);
+        products = new StoreProductRepository(persistence);
     }, 30_000);
     afterAll(async () => db?.close());
 
@@ -44,7 +44,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop lists read t
                 `EXPLAIN (FORMAT JSON) ${page[0]}`, { type: QueryTypes.SELECT, transaction });
             const nodes = flatten(row["QUERY PLAN"][0].Plan);
             const scan = nodes[nodes.length - 1];
-            return { steps: nodes.map((node) => node["Node Type"]), index: scan["Index Name"], bound: scan["Index Cond"], filter: scan.Filter };
+            return { nodes, steps: nodes.map((node) => node["Node Type"]), index: scan["Index Name"], bound: scan["Index Cond"], filter: scan.Filter };
         });
     };
 
@@ -58,13 +58,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop lists read t
         for (const column of columns) expect(plan.bound).toContain(column);
     });
 
-    it("lists the active products of a shop, with or without a category", async () => {
-        const expected = { steps: ["Limit", "Index Scan"], index: "idx_products_store_status_created" };
-        const all = await planOfPage(() => products.listActive(scope, { page: 1, limit: 20 }));
-        expect(all).toMatchObject({ ...expected, filter: undefined });
-        expect(all.bound).toMatch(/store_id.*status/);
-        const category = await planOfPage(() => products.listActive(scope, { page: 1, limit: 20, categoryId: serializeEntityId("4") }));
-        expect(category).toMatchObject(expected);
+    it("lists the products of one status in the back office, with or without a category", async () => {
+        for (const categoryId of [undefined, "4"]) {
+            const { nodes } = await planOfPage(() => products.list(scope, { page: 1, limit: 20, status: "active", categoryId }));
+            const page = nodes.find((node) => node["Node Type"] === "Limit")!.Plans![0]!;
+            expect(page).toMatchObject({ "Node Type": "Index Scan", "Index Name": "idx_products_store_status_created" });
+            expect(page["Index Cond"]).toMatch(/store_id.*status/);
+        }
     });
 
     it("drops the indexes the new ones replace, so a write maintains no more of them", async () => {

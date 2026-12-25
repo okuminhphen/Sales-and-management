@@ -1,7 +1,7 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
-import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { TransferQueryV2Repository, TransferReceiptPage,
@@ -15,7 +15,7 @@ type ReceiptRow = { id: unknown; code: string; stockRequestId: unknown;
     fromBranchName: string; toBranchName: string };
 type ItemRow = { id: unknown; receiptId: unknown; variantId: unknown; quantity: number;
     receivedQuantity: number; lostQuantity: number; nonSellableQuantity: number; note: string | null;
-    productId: unknown; productName: string; sizeId: unknown; choices: readonly VariantChoice[] };
+    productId: unknown; productName: string; choices: readonly VariantChoice[] };
 type HistoryRow = { id: unknown; receiptId: unknown; action: string; performedBy: unknown;
     note: string | null; createdAt: Date | string };
 
@@ -76,7 +76,7 @@ export class SequelizeTransferQueryV2Repository implements TransferQueryV2Reposi
                 `SELECT ti.id, ti.transfer_receipt_id AS "receiptId", ti.product_variant_id AS "variantId",
                         ti.quantity, ti.received_quantity AS "receivedQuantity",
                         ti.lost_quantity AS "lostQuantity", ti.non_sellable_quantity AS "nonSellableQuantity",
-                        ti.note, p.id AS "productId", p.name AS "productName", v.size_id AS "sizeId", ${variantChoicesSql("v")} AS choices
+                        ti.note, p.id AS "productId", p.name AS "productName", ${variantChoicesSql("v")} AS choices
                  FROM transfer_receipt_items ti JOIN product_variants v ON v.store_id = ti.store_id AND v.id = ti.product_variant_id
                  JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
                  WHERE ti.store_id = ? AND ti.transfer_receipt_id IN (${placeholders}) ORDER BY ti.id ASC`,
@@ -91,14 +91,12 @@ export class SequelizeTransferQueryV2Repository implements TransferQueryV2Reposi
         const historiesByReceipt = new Map<EntityId, TransferReceiptSummary["histories"][number][]>();
         for (const item of items) {
             const id = serializeDatabaseEntityId(item.receiptId);
-            const variantId = serializeDatabaseEntityId(item.variantId);
             const values = itemsByReceipt.get(id) ?? [];
-            values.push({ id: serializeDatabaseEntityId(item.id), productSizeId: variantId,
+            values.push({ id: serializeDatabaseEntityId(item.id), productVariantId: serializeDatabaseEntityId(item.variantId),
                 quantity: item.quantity, receivedQuantity: item.receivedQuantity,
                 lostQuantity: item.lostQuantity, nonSellableQuantity: item.nonSellableQuantity,
-                note: item.note, productSize: { id: variantId,
-                    product: { id: serializeDatabaseEntityId(item.productId), name: item.productName },
-                    size: { id: item.sizeId === null ? null : serializeDatabaseEntityId(item.sizeId), name: choiceLabel(item.choices) } } });
+                note: item.note,
+                product: { id: serializeDatabaseEntityId(item.productId), name: item.productName }, choices: item.choices });
             itemsByReceipt.set(id, values);
         }
         for (const history of histories) {

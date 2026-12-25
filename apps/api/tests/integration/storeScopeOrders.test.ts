@@ -66,7 +66,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
     let db: Sequelize;
     let persistence: V2Persistence;
     let app: express.Express;
-    let platformAdmin: string, size: string, paymentMethod: string;
+    let platformAdmin: string, paymentMethod: string;
     let happyshop: V2AccessContext, a: V2AccessContext, b: V2AccessContext;
     /** Lan buys in both shops with one account. */
     let lan: string, lanPhones: { a: string; b: string };
@@ -100,7 +100,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         [storeId, voucherCode, percent]);
     const fill = async (owner: V2AccessContext, price: string, percent: number): Promise<Shop> => {
-        const shop = await stockTestShop(persistence, owner, { size, price, suffix });
+        const shop = await stockTestShop(persistence, owner, { price, suffix });
         await addVoucher(owner.storeId, code, percent);
         return shop;
     };
@@ -135,8 +135,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         happyshop = (await contexts.findActiveByAccountId(admin!.id))!;
         platformAdmin = `Bearer ${signV2AccessToken({ version: 2, accountId: admin!.id, customerId: null,
             employeeId: null, roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] })}`;
-        size = (await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]))[0]!.id;
         paymentMethod = (await rows<{ id: string }>(`INSERT INTO payment_methods (code, name, created_at, updated_at)
             VALUES (?, 'Test', statement_timestamp(), statement_timestamp()) RETURNING id`, [`SCOPE-${suffix}`]))[0]!.id;
 
@@ -194,7 +192,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
                 [table, await count(table, owner.storeId)] as const)));
             expect(counts).toEqual({ customers: 1, carts: 1, cart_items: 1, vouchers: 1, voucher_redemptions: 3, orders: 3,
                 order_items: 3, order_status_history: 5, payments: 1, inventories: 1, inventory_reservations: 3,
-                inventory_movements: 2, outbox_events: 8 });
+                inventory_movements: 2, outbox_events: 7 });
             expect((await rows<{ type: string }>("SELECT event_type AS type FROM outbox_events WHERE store_id = ? AND event_type LIKE 'commerce.%' ORDER BY id",
                 [owner.storeId])).map(({ type }) => type.replace("commerce.order.", "")))
                 .toEqual(["created", "confirmed", "created", "cancelled", "created"]);

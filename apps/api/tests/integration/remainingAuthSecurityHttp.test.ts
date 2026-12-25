@@ -188,10 +188,8 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     await db.query(`INSERT INTO products (store_id, category_id,name,slug,base_price,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,'Scope product',?,'100.0000','active',statement_timestamp(),statement_timestamp())`,
       { replacements: [category.id, `sec-product-${suffix}`] });
     const product = await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`sec-product-${suffix}`]);
-    await db.query("INSERT INTO sizes (name,created_at,updated_at) VALUES (?,statement_timestamp(),statement_timestamp())", { replacements: [`SEC-${suffix.toUpperCase()}`] });
-    const size = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`SEC-${suffix.toUpperCase()}`]);
     await db.query(`INSERT INTO product_variants (store_id, product_id,option_key,sku,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,?,'active',statement_timestamp(),statement_timestamp())`,
-      { replacements: [product.id, size.id, `SEC-${suffix.toUpperCase()}`] });
+      { replacements: [product.id, `SEC-${suffix.toUpperCase()}`, `SEC-${suffix.toUpperCase()}`] });
     const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`SEC-${suffix.toUpperCase()}`]);
     await db.query(`INSERT INTO inventories (store_id, branch_id,product_variant_id,stock,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,3,statement_timestamp(),statement_timestamp()),(${HAPPYSHOP}, ?,?,7,statement_timestamp(),statement_timestamp())`,
       { replacements: [a.branchId, variant.id, b.branchId, variant.id] });
@@ -201,7 +199,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     { replacements: [`SEC-ORDER-${suffix.toUpperCase()}`, `sec-order-${suffix}`, b.branchId, b.accountId] });
     const order = await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [`SEC-ORDER-${suffix.toUpperCase()}`]);
     const createStock = (session: typeof a) => request(app).post("/api/v1/stock-requests").set("Authorization", session.bearer)
-      .send({ fromBranchId: session.branchId, toBranchId: centralId, items: [{ productSizeId: variant.id, quantity: 1, note: "Original request" }] });
+      .send({ fromBranchId: session.branchId, toBranchId: centralId, items: [{ productVariantId: variant.id, quantity: 1, note: "Original request" }] });
     const own = await createStock(a).expect(200);
     const foreign = await createStock(b).expect(200);
     const foreignId: string = foreign.body.DT.id;
@@ -232,9 +230,9 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     await request(app).get(`/api/v1/stock-requests/my/${a.branchId}?fromBranchId=${b.branchId}`).set("Authorization", a.bearer).expect(400);
     await request(app).get("/api/v1/admin/stock-requests/pending").set("Authorization", a.bearer).expect(403);
     await request(app).post("/api/v1/stock-requests").set("Authorization", a.bearer)
-      .send({ fromBranchId: b.branchId, toBranchId: centralId, items: [{ productSizeId: variant.id, quantity: 1 }] }).expect(403);
+      .send({ fromBranchId: b.branchId, toBranchId: centralId, items: [{ productVariantId: variant.id, quantity: 1 }] }).expect(403);
     await request(app).post("/api/v1/stock-requests").set("Authorization", a.bearer)
-      .send({ fromBranchId: a.branchId, toBranchId: centralId, createdBy: b.accountId, items: [{ productSizeId: variant.id, quantity: 1 }] }).expect(400);
+      .send({ fromBranchId: a.branchId, toBranchId: centralId, createdBy: b.accountId, items: [{ productVariantId: variant.id, quantity: 1 }] }).expect(400);
     await request(app).put(`/api/v1/stock-requests/${foreignId}`).set("Authorization", a.bearer)
       .send({ toBranchId: a.branchId }).expect(403);
     await request(app).put(`/api/v1/stock-requests/${foreignId}`).set("Authorization", a.bearer)

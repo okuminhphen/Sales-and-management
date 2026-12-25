@@ -20,7 +20,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Events and backgr
     let db: Sequelize;
     let persistence: V2Persistence;
     let outbox: SequelizeOutboxPublisherV2Repository;
-    let size: string;
     let a: Side, b: Side;
 
     const rows = <T extends object>(sql: string, replacements: unknown[] = []) =>
@@ -50,14 +49,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Events and backgr
         persistence = createSalesV2Persistence(db);
         outbox = new SequelizeOutboxPublisherV2Repository(persistence);
         await seedV2Database(db, { email: `events-admin-${randomUUID()}@example.test`, password: "scope-admin-password-123" });
-        size = (await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]))[0]!.id;
     }, 60_000);
     beforeEach(async () => {
         const suffix = randomUUID().slice(0, 8).toUpperCase();
         const open = async (): Promise<Side> => {
             const owner = await openTestShop(persistence);
-            return { owner, shop: await stockTestShop(persistence, owner, { size, price: "100.0000", suffix }) };
+            return { owner, shop: await stockTestShop(persistence, owner, { price: "100.0000", suffix }) };
         };
         a = await open();
         b = await open();

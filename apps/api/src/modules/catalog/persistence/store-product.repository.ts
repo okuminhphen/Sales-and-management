@@ -12,7 +12,7 @@ import { kindByCode, type ProductProfile } from "../application/product-profiles
 import type { ProductChoice, ProductSpec } from "../application/product-spec.js";
 import type { OfficeListQuery, ProductWrite } from "../application/store-product.contract.js";
 import { optionValue } from "../application/variant-choices.js";
-import { appendCatalogProductEvent, nextProductVersion } from "./catalog-product-command-v2.repository.js";
+import { appendCatalogProductEvent, nextProductVersion } from "./product-events.js";
 import { getCatalogModel } from "./catalog.model-types.js";
 import type { ProductAttributes } from "./catalog.models.js";
 

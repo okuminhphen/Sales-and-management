@@ -191,11 +191,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `paid-hold-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`paid-hold-product-${suffix}`])).id;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
-            { replacements: [`PH-${suffix.toUpperCase()}`] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`PH-${suffix.toUpperCase()}`])).id;
+        const optionKey = `PH-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, `PH-${suffix.toUpperCase()}`] });
+            { replacements: [productId, optionKey, `PH-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`PH-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 100, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, variantId] });
@@ -231,7 +229,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
                 await db.query("DELETE FROM product_variants WHERE sku = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
                 await db.query("DELETE FROM products WHERE slug = ?", { replacements: [`paid-hold-product-${suffix}`], transaction });
                 await db.query("DELETE FROM categories WHERE code = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
-                await db.query("DELETE FROM sizes WHERE name = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
                 await db.query("DELETE FROM branches WHERE code = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
                 await db.query("DELETE FROM customers c USING accounts a WHERE a.id = c.account_id AND a.email = ?",
                     { replacements: [`paid-hold-${suffix}@example.test`], transaction });

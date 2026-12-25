@@ -3,13 +3,13 @@ import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import { toCatalogPublicImages } from "../../catalog/application/catalog-public-media.js";
-import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { BranchInventoryProduct, InventoryBranchV2Repository } from "../application/inventory-branch-query-v2.service.js";
 
 type InventoryRow = {
     productId: unknown; name: unknown; description: unknown; price: unknown; images: unknown;
-    variantId: unknown; sizeId: unknown; choices: readonly VariantChoice[]; stock: unknown; reserved: unknown;
+    variantId: unknown; choices: readonly VariantChoice[]; stock: unknown; reserved: unknown;
 };
 const count = (value: unknown): number => {
     const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
@@ -17,7 +17,7 @@ const count = (value: unknown): number => {
     return parsed;
 };
 
-/** Legacy grouped shape, V2 scalar contracts, and explicit active-hold availability. */
+/** SKUs grouped by product, with explicit active-hold availability. */
 export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
@@ -27,8 +27,8 @@ export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Re
         );
         if (branches.length === 0) return null;
         const rows = await this.persistence.sequelize.query<InventoryRow>(
-            `SELECT p.id AS "productId", p.name, p.description, p.base_price AS price, p.images,
-                    v.id AS "variantId", v.size_id AS "sizeId", ${variantChoicesSql("v")} AS choices,
+            `SELECT p.id AS "productId", p.name, p.description, COALESCE(v.price_override, p.base_price) AS price, p.images,
+                    v.id AS "variantId", ${variantChoicesSql("v")} AS choices,
                     i.stock, COALESCE(h.reserved, 0) AS reserved
              FROM inventories i
              JOIN product_variants v ON v.store_id = i.store_id AND v.id = i.product_variant_id
@@ -41,7 +41,7 @@ export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Re
              ORDER BY p.id ASC, v.id ASC`,
             { replacements: [scope.storeId, scope.storeId, branchId], type: QueryTypes.SELECT },
         );
-        const products = new Map<string, BranchInventoryProduct & { sizes: BranchInventoryProduct["sizes"][number][] }>();
+        const products = new Map<string, BranchInventoryProduct & { variants: BranchInventoryProduct["variants"][number][] }>();
         for (const row of rows) {
             if (typeof row.name !== "string") throw new Error("Invalid inventory catalog data.");
             const description = typeof row.description === "string" ? row.description : null;
@@ -54,11 +54,11 @@ export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Re
             if (!product) {
                 const images = typeof row.images === "string" ? JSON.parse(row.images) as unknown : row.images;
                 product = { id: productId, name: row.name, description,
-                    price: serializeMoney(row.price), images: toCatalogPublicImages(images), sizes: [] };
+                    images: toCatalogPublicImages(images), variants: [] };
                 products.set(productId, product);
             }
-            product.sizes.push({ productSizeId: serializeDatabaseEntityId(row.variantId),
-                sizeId: row.sizeId === null ? null : serializeDatabaseEntityId(row.sizeId), sizeName: choiceLabel(row.choices),
+            product.variants.push({ productVariantId: serializeDatabaseEntityId(row.variantId),
+                choices: row.choices, price: serializeMoney(row.price),
                 stock, reserved, available: stock - reserved });
         }
         return [...products.values()];
