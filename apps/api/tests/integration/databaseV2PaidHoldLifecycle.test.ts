@@ -182,7 +182,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         buyer = { accountId, storeId: "1", customerId, employeeId: null, grants: [] };
         manager = { accountId, storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.manage.global"] }] };
-        await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
+        await db.query(`INSERT INTO branches (store_id, code, name, address, type, pickup_enabled, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold branch', 'Test', 'branch', TRUE, statement_timestamp(), statement_timestamp())`,
             { replacements: [`PH-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Paid hold category', ?, statement_timestamp(), statement_timestamp())`,
@@ -194,7 +194,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`PH-${suffix.toUpperCase()}`] });
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`PH-${suffix.toUpperCase()}`])).id;
-        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
+        await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `PH-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`PH-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 100, statement_timestamp(), statement_timestamp())`,

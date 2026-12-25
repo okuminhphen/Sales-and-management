@@ -39,8 +39,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         });
         const orderId = (await one<{ id: string }>("SELECT id FROM orders WHERE code = ?", [code])).id;
         await db.query(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot,
-            product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at)
-            VALUES (${HAPPYSHOP}, ?, ?, 'VNP-SKU', 'VNPay product', 'M', ?, 1, ?, statement_timestamp())`, {
+            product_name_snapshot, options_snapshot, unit_price, quantity, line_total, created_at)
+            VALUES (${HAPPYSHOP}, ?, ?, 'VNP-SKU', 'VNPay product', '[{"code":"size","label":"Cỡ","value":"M"}]', ?, 1, ?, statement_timestamp())`, {
             replacements: [orderId, variantId, totalAmount, totalAmount],
         });
         if (withHold) {
@@ -82,7 +82,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`VNP-${suffix.toUpperCase()}`] });
         const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`VNP-${suffix.toUpperCase()}`])).id;
-        await db.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
+        await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `VNP-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`VNP-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 100, statement_timestamp(), statement_timestamp())`,

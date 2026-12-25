@@ -221,8 +221,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         await approvedTransfer(b, inB);
         expect(await branches.list(a)).toMatchObject({ page: { totalItems: 2,
             branches: [{ id: inA.warehouse }, { id: inA.outlet }] } });
-        expect(await branches.listPickup(a)).toMatchObject({ page: { totalItems: 2,
-            branches: [{ id: inA.warehouse }, { id: inA.outlet }] } });
+        // Customers do not collect at a warehouse.
+        expect(await branches.listPickup(a)).toMatchObject({ page: { totalItems: 1, branches: [{ id: inA.outlet }] } });
         expect(await employees.listByBranch(a, inA.outlet)).toMatchObject({ page: { totalItems: 1, employees: [{ id: inA.employee }] } });
         expect(await requests.listPending(a, 1, 20)).toMatchObject({ page: { totalItems: 1, requests: [{ id: requestInA }] } });
         expect(await transfers.list(a, 1, 20)).toMatchObject({ page: { totalItems: 1, receipts: [{ id: transferInA.id }] } });
@@ -367,7 +367,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         const before = await snapshot(b.storeId);
         const get = (path: string) => request(app).get(path).set("Authorization", platformAdmin);
         const total = await count("branches", happyshop.storeId);
-        expect((await request(app).get("/branch/pickup/read").expect(200)).body.pagination.totalItems).toBe(total);
+        expect((await request(app).get("/branch/pickup/read").expect(200)).body.pagination.totalItems)
+            .toBe(Number((await rows<{ n: string }>("SELECT count(*) AS n FROM branches WHERE store_id = ? AND pickup_enabled",
+                [happyshop.storeId]))[0]!.n));
         expect((await get("/branch/read").expect(200)).body.pagination.totalItems).toBe(total);
         await get(`/branch/${own}`).expect(200);
         await get(`/branch/${inB.outlet}`).expect(404);

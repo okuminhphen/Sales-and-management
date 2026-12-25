@@ -1,8 +1,8 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 9 - every business row belongs to one shop and carries that shop in its primary key (ADR-0005), every write names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 10 - a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its primary key (ADR-0005), every write names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
-One common product price across online/offline. One fulfillment branch per order.
+One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
 }
 
@@ -343,6 +343,7 @@ Table branches {
   phone varchar(30)
   email varchar(255)
   type branch_type [not null, default: 'branch']
+  pickup_enabled boolean [not null, default: false, note: 'Customers may collect orders here']
   manager_employee_id bigint [note: 'Operational manager pointer; authorization comes from scoped roles']
   created_at timestamp [not null]
   updated_at timestamp [not null]
@@ -408,10 +409,13 @@ Table products {
   store_id bigint [not null]
   id bigint [not null, increment]
   category_id bigint [not null]
+  product_kind varchar(50) [note: 'Kind allowed by the profile of the category. Null only for products of the old form']
   name varchar(255) [not null]
   slug varchar(255) [not null]
   description text
-  base_price decimal(19,4) [not null, check: `base_price >= 0`, note: 'Common VND price for all channels/branches/sizes; no per-channel price table']
+  attributes json [not null, default: '{}']
+  version bigint [not null, default: 1]
+  base_price decimal(19,4) [not null, check: `base_price >= 0`, note: 'VND price of every SKU without its own; no per-channel price table']
   images json
   status product_status [not null, default: 'draft']
   created_at timestamp [not null]
@@ -437,7 +441,9 @@ Table product_variants {
   store_id bigint [not null]
   id bigint [not null, increment]
   product_id bigint [not null]
-  size_id bigint [not null]
+  size_id bigint [note: 'Filled in by the old product form only, until T13 removes it']
+  option_key varchar(191) [not null, note: 'optionId=valueId pairs in the order of the option ids, or default']
+  price_override decimal(19,4) [note: 'Price of this SKU when it differs from the product']
   sku varchar(100) [not null]
   status product_status [not null, default: 'active']
   created_at timestamp [not null]
@@ -447,7 +453,58 @@ Table product_variants {
     (store_id, id) [pk]
     id [unique, name: 'uq_product_variants_id']
     (store_id, sku) [unique, name: 'uq_product_variants_sku']
-    (product_id, size_id) [unique, name: 'uq_product_variants_product_size']
+    (store_id, product_id, id) [unique, name: 'uq_product_variants_product']
+    (store_id, product_id, option_key) [unique, name: 'uq_product_variants_options']
+    size_id [name: 'idx_product_variants_size']
+  }
+
+  checks {
+    `price_override > 0` [name: 'chk_product_variants_price']
+  }
+}
+
+Table product_options {
+  store_id bigint [not null]
+  id bigint [not null, increment]
+  product_id bigint [not null]
+  code varchar(40) [not null, note: 'Choice declared by the product kind, e.g. size, color, storageGb']
+  label varchar(100) [not null]
+  sort_order integer [not null]
+
+  indexes {
+    (store_id, id) [pk]
+    (store_id, product_id, id) [unique, name: 'uq_product_options_product']
+    (store_id, product_id, code) [unique, name: 'uq_product_options_code']
+  }
+}
+
+Table product_option_values {
+  store_id bigint [not null]
+  id bigint [not null, increment]
+  product_id bigint [not null]
+  option_id bigint [not null]
+  code varchar(100) [not null, note: 'Compared by filters: lower case text or the plain number']
+  label varchar(100) [not null, note: 'Read by people, with the unit']
+  numeric_value decimal(12,2)
+  sort_order integer [not null]
+
+  indexes {
+    (store_id, id) [pk]
+    (store_id, product_id, option_id, id) [unique, name: 'uq_product_option_values_option']
+    (store_id, product_id, option_id, code) [unique, name: 'uq_product_option_values_code']
+  }
+}
+
+Table variant_values {
+  store_id bigint [not null]
+  product_id bigint [not null]
+  variant_id bigint [not null]
+  option_id bigint [not null]
+  value_id bigint [not null]
+
+  indexes {
+    (store_id, product_id, variant_id, option_id) [pk]
+    (store_id, product_id, option_id, value_id, variant_id) [name: 'idx_variant_values_value']
   }
 }
 
@@ -577,7 +634,7 @@ Table order_items {
   product_variant_id bigint [note: 'Required for new stock operations; legacy backfill must resolve the variant']
   sku_snapshot varchar(100) [not null]
   product_name_snapshot varchar(255) [not null]
-  size_name_snapshot varchar(100) [not null]
+  options_snapshot json [not null, note: 'Choices of the SKU when it was sold: code, label, value']
   image_snapshot json
   unit_price decimal(19,4) [not null]
   discount_amount decimal(19,4) [not null, default: 0]
@@ -1338,6 +1395,10 @@ Ref: categories.(store_id, parent_id) > categories.(store_id, id) [delete: restr
 Ref: products.(store_id, category_id) > categories.(store_id, id) [delete: restrict, update: restrict]
 Ref: product_variants.(store_id, product_id) > products.(store_id, id) [delete: restrict, update: restrict]
 Ref: product_variants.size_id > sizes.id [delete: restrict, update: restrict]
+Ref: product_options.(store_id, product_id) > products.(store_id, id) [delete: restrict, update: restrict]
+Ref: product_option_values.(store_id, product_id, option_id) > product_options.(store_id, product_id, id) [delete: restrict, update: restrict]
+Ref: variant_values.(store_id, product_id, variant_id) > product_variants.(store_id, product_id, id) [delete: restrict, update: restrict]
+Ref: variant_values.(store_id, product_id, option_id, value_id) > product_option_values.(store_id, product_id, option_id, id) [delete: restrict, update: restrict]
 Ref: reviews.(store_id, customer_id) > customers.(store_id, id) [delete: restrict, update: restrict]
 Ref: reviews.(store_id, product_id) > products.(store_id, id) [delete: restrict, update: restrict]
 Ref: reviews.(store_id, order_item_id) > order_items.(store_id, id) [delete: restrict, update: restrict]
@@ -1541,6 +1602,9 @@ Ref: employees.store_id > stores.id [delete: restrict, update: restrict]
 Ref: categories.store_id > stores.id [delete: restrict, update: restrict]
 Ref: products.store_id > stores.id [delete: restrict, update: restrict]
 Ref: product_variants.store_id > stores.id [delete: restrict, update: restrict]
+Ref: product_options.store_id > stores.id [delete: restrict, update: restrict]
+Ref: product_option_values.store_id > stores.id [delete: restrict, update: restrict]
+Ref: variant_values.store_id > stores.id [delete: restrict, update: restrict]
 Ref: reviews.store_id > stores.id [delete: restrict, update: restrict]
 Ref: banners.store_id > stores.id [delete: restrict, update: restrict]
 Ref: carts.store_id > stores.id [delete: restrict, update: restrict]

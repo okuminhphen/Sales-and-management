@@ -15,7 +15,7 @@ const expectedColumns = {
     AccountRole: ["store_id", "id", "account_id", "role_id", "scope_type", "scope_key", "branch_id", "assigned_by_account_id", "assigned_at"],
     Customer: ["store_id", "id", "account_id", "full_name", "phone", "status", "loyalty_points", "created_at", "updated_at"],
     CustomerAddress: ["store_id", "id", "customer_id", "recipient_name", "recipient_phone", "address_line", "province_id", "district_id", "ward_code", "is_default", "created_at", "updated_at"],
-    Branch: ["store_id", "id", "code", "name", "address", "phone", "email", "type", "manager_employee_id", "created_at", "updated_at"],
+    Branch: ["store_id", "id", "code", "name", "address", "phone", "email", "type", "pickup_enabled", "manager_employee_id", "created_at", "updated_at"],
     Employee: ["store_id", "id", "account_id", "branch_id", "code", "full_name", "position", "phone", "email", "salary", "status", "hired_at", "created_at", "updated_at"],
 } as const;
 

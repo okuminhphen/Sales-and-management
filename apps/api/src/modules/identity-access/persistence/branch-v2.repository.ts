@@ -42,6 +42,7 @@ const toBranchProfile = (branch: BranchAttributes): BranchProfile => ({
     phone: branch.phone,
     email: branch.email,
     type: branch.type,
+    pickupEnabled: branch.pickupEnabled,
     managerEmployeeId: branch.managerEmployeeId === null
         ? null
         : serializeDatabaseEntityId(branch.managerEmployeeId),
@@ -62,9 +63,17 @@ export class SequelizeBranchV2Repository implements BranchV2Repository {
         return branch ? toBranchProfile(branch.dataValues) : null;
     }
 
-    async listBranches(scope: StoreScope, query: BranchListQuery): Promise<BranchPage> {
+    listBranches(scope: StoreScope, query: BranchListQuery): Promise<BranchPage> {
+        return this.list({ storeId: scope.storeId }, query);
+    }
+
+    listPickupBranches(scope: StoreScope, query: BranchListQuery): Promise<BranchPage> {
+        return this.list({ storeId: scope.storeId, pickupEnabled: true }, query);
+    }
+
+    private async list(where: { storeId: string; pickupEnabled?: true }, query: BranchListQuery): Promise<BranchPage> {
         const { count, rows } = await this.branch.findAndCountAll({
-            where: { storeId: scope.storeId },
+            where,
             offset: (query.page - 1) * query.limit,
             limit: query.limit,
             order: [["code", "ASC"]],

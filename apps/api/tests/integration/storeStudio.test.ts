@@ -41,7 +41,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store dra
         await seedV2Database(db, { email: "studio-seed@example.test", password: randomUUID() });
         const persistence = createSalesV2Persistence(db);
         await assertV2RuntimeReady(persistence);
-        expect(persistence.models.names()).toHaveLength(55);
+        expect(persistence.models.names()).toHaveLength(58);
         const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
         app = createApp({ apiRouter: createStudioRouter(auth, new StudioRepository(persistence)) });
         const account = async () => {

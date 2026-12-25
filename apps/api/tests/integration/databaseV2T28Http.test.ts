@@ -15,6 +15,7 @@ import { SequelizeCustomerAuthV2Repository } from "../../src/modules/identity-ac
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import type { V2HttpAuditEntry } from "../../src/observability/v2-http-audit.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
+import { giveSizes } from "./support/sizeOption.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -91,8 +92,11 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`T28 ${suffix}`] });
         sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`T28 ${suffix}`])).id;
-        await sequelize.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
+        await sequelize.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `T28-${suffix.toUpperCase()}`] });
+        const variant = await one<{ id: string; storeId: string }>("SELECT id, store_id AS \"storeId\" FROM product_variants WHERE sku = ?",
+            [`T28-${suffix.toUpperCase()}`]);
+        await giveSizes(sequelize, variant.storeId, productId, { [variant.id]: `T28 ${suffix}` });
         app = express();
         app.use(requestContext, express.json());
         app.use("/api/v1", createCatalogCommerceV2Router({ persistence, mediaProvider: provider,

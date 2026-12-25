@@ -8,7 +8,7 @@ export type BranchInventoryProduct = {
     id: EntityId; name: string; description: string | null; price: Money;
     images: readonly CatalogPublicImage[];
     sizes: readonly {
-        productSizeId: EntityId; sizeId: EntityId; sizeName: string;
+        productSizeId: EntityId; sizeId: EntityId | null; sizeName: string;
         stock: number; reserved: number; available: number;
     }[];
 };

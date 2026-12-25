@@ -190,7 +190,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     const product = await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`sec-product-${suffix}`]);
     await db.query("INSERT INTO sizes (name,created_at,updated_at) VALUES (?,statement_timestamp(),statement_timestamp())", { replacements: [`SEC-${suffix.toUpperCase()}`] });
     const size = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`SEC-${suffix.toUpperCase()}`]);
-    await db.query(`INSERT INTO product_variants (store_id, product_id,size_id,sku,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,?,'active',statement_timestamp(),statement_timestamp())`,
+    await db.query(`INSERT INTO product_variants (store_id, product_id,option_key,sku,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,?,'active',statement_timestamp(),statement_timestamp())`,
       { replacements: [product.id, size.id, `SEC-${suffix.toUpperCase()}`] });
     const variant = await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`SEC-${suffix.toUpperCase()}`]);
     await db.query(`INSERT INTO inventories (store_id, branch_id,product_variant_id,stock,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,?,3,statement_timestamp(),statement_timestamp()),(${HAPPYSHOP}, ?,?,7,statement_timestamp(),statement_timestamp())`,

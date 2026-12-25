@@ -34,7 +34,7 @@ export type OrderAttributes = Timestamps & { storeId: BigIntId;
 };
 export type OrderItemAttributes = { storeId: BigIntId;
     id: BigIntId; orderId: BigIntId; productId: BigIntId | null; productVariantId: BigIntId | null;
-    skuSnapshot: string; productNameSnapshot: string; sizeNameSnapshot: string; imageSnapshot: JsonValue | null;
+    skuSnapshot: string; productNameSnapshot: string; optionsSnapshot: JsonValue; imageSnapshot: JsonValue | null;
     unitPrice: Money; discountAmount: Money; quantity: number; lineTotal: Money; createdAt: Date;
 };
 export type OrderStatusHistoryAttributes = { storeId: BigIntId;
@@ -148,7 +148,7 @@ export const createCommercePersistenceModule = (sequelize: Sequelize): V2Persist
         productVariantId: { type: DataTypes.BIGINT, allowNull: true, field: "product_variant_id" },
         skuSnapshot: { type: DataTypes.STRING(100), allowNull: false, field: "sku_snapshot" },
         productNameSnapshot: { type: DataTypes.STRING(255), allowNull: false, field: "product_name_snapshot" },
-        sizeNameSnapshot: { type: DataTypes.STRING(100), allowNull: false, field: "size_name_snapshot" },
+        optionsSnapshot: { type: DataTypes.JSON, allowNull: false, field: "options_snapshot" },
         imageSnapshot: { type: DataTypes.JSON, allowNull: true, field: "image_snapshot" },
         unitPrice: { type: money(), allowNull: false, field: "unit_price" },
         discountAmount: { type: money(), allowNull: false, field: "discount_amount" },

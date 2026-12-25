@@ -16,6 +16,7 @@ const branch: BranchProfile = {
     phone: "0912345678",
     email: "hanoi@example.test",
     type: "branch",
+    pickupEnabled: true,
     managerEmployeeId: null,
 };
 
@@ -42,6 +43,7 @@ const branchPage: BranchPage = {
 const createRepository = (): BranchV2Repository => ({
     findById: vi.fn(async () => branch),
     listBranches: vi.fn(async () => branchPage),
+    listPickupBranches: vi.fn(async () => branchPage),
     createBranch: vi.fn(async () => branch),
     updateBranch: vi.fn(async () => branch),
     assignManager: vi.fn(async () => branch),
@@ -62,7 +64,22 @@ describe("BranchV2Service", () => {
                 totalPages: 1,
             },
         });
-        expect(repository.listBranches).toHaveBeenCalledWith({ storeId: "1" }, { page: 1, limit: 20 });
+        expect(repository.listPickupBranches).toHaveBeenCalledWith({ storeId: "1" }, { page: 1, limit: 20 });
+        expect(repository.listBranches).not.toHaveBeenCalled();
+    });
+
+    it("lets customers collect at a new branch, not at a warehouse, unless the owner says so", async () => {
+        const repository = createRepository();
+        const service = new BranchV2Service({ repository });
+        const input = { code: "NEW", name: "Mới", address: "1 Phố Huế" };
+        const pickup = async (extra: object) => {
+            await service.create(globalBranchManager, { ...input, ...extra });
+            return vi.mocked(repository.createBranch).mock.lastCall?.[1].pickupEnabled;
+        };
+        expect(await pickup({})).toBe(true);
+        expect(await pickup({ type: "central" })).toBe(false);
+        expect(await pickup({ type: "central", pickupEnabled: true })).toBe(true);
+        expect(await pickup({ pickupEnabled: false })).toBe(false);
     });
 
     it("normalizes a new branch and keeps its manager pointer outside the generic create path", async () => {
@@ -85,6 +102,7 @@ describe("BranchV2Service", () => {
             phone: "0912345678",
             email: "hanoi@example.test",
             type: "branch",
+            pickupEnabled: true,
         });
     });
 
