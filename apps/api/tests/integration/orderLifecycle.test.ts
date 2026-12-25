@@ -260,7 +260,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pickup orders on 
         await addPayment(orderId, "completed", "300000");
         await run("UPDATE inventory_reservations SET status = 'expired', released_at = now() WHERE store_id = ? AND order_item_id IN (SELECT id FROM order_items WHERE order_id = ?)", [owner.storeId, orderId]);
         expect(await tell(orderId, "cancel", { reason: "Khách đổi ý" })).toBe("409 PAYMENT_UNRESOLVED");
-        expect((await facts(orderId)).cancelledBy).toBeNull();
+        expect(await facts(orderId)).toMatchObject({ cancelledBy: null });
     });
 
     it.each(["cash_pickup", "vnpay", "none"] as const)("O4: cancels a whole %s order nobody confirmed or paid in time", async (mode) => {
@@ -315,7 +315,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pickup orders on 
         await run("UPDATE orders SET status = 'confirmed' WHERE store_id = ? AND id = ?", [owner.storeId, orderId]);
         await lapse(orderId);
         expect(await expire(orderId)).toBe("skipped");
-        expect((await facts(orderId)).cancelledBy).toBeNull();
+        expect(await facts(orderId)).toMatchObject({ cancelledBy: null });
     });
 
     it("finds a late order of any shop and cancels it", async () => {
