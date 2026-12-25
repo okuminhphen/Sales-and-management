@@ -10,56 +10,27 @@ import { Link } from "react-router-dom";
 
 import defaultHero from "../../assets/banner.jpg";
 import { useShop } from "../../providers/ShopProvider";
-import { getActiveBannerService } from "../../services/bannerService";
+import { normalizeHero, normalizeInternalPath, readShopBanner, type ShopBanner } from "../../services/shopBanner";
 import { shopProducts } from "../../services/shopProductService";
 import { Button, FeedbackState } from "../ui";
+import BlockPage from "../storefront/blocks/BlockPage";
 import ProductCard, {
   type CardProduct,
-  firstImageUrl,
   productCard,
 } from "../storefront/ProductCard/ProductCard";
 import "./StoreHome.scss";
 
 type RequestStatus = "loading" | "succeeded" | "failed";
 
-interface HeroContent {
-  imageUrl: string;
-  name: string;
-  url: string;
-}
-
 interface HomeViewProps {
   onRetry?: () => void;
   error: string | null;
-  hero: HeroContent | null;
+  hero: ShopBanner | null;
   products: CardProduct[];
   status: RequestStatus;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const normalizeInternalPath = (value: unknown): string => {
-  if (typeof value !== "string" || !value.startsWith("/") || /[\\\u0000-\u001f]/.test(value)) return "/products";
-  try { return new URL(value, "https://happyshop.invalid").origin === "https://happyshop.invalid" ? value : "/products"; }
-  catch { return "/products"; }
-};
-
-const normalizeHero = (value: unknown, shopName = "HappyShop"): HeroContent | null => {
-  if (!isRecord(value)) return null;
-  const imageUrl = firstImageUrl(value.image);
-  if (!imageUrl) return null;
-  return {
-    imageUrl,
-    name:
-      typeof value.name === "string" && value.name.trim()
-        ? value.name.trim()
-        : `Sản phẩm ${shopName}`,
-    url: normalizeInternalPath(value.url),
-  };
-};
-
-const fallbackHero: HeroContent = {
+const fallbackHero: ShopBanner = {
   imageUrl: defaultHero,
   name: "Sản phẩm của HappyShop",
   url: "/products",
@@ -84,7 +55,6 @@ const FeaturedProducts = ({ products }: { products: CardProduct[] }) => products
 );
 
 export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewProps) => {
-  const { isHappyshop, name } = useShop();
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const activeHero = hero ?? fallbackHero;
   const heroImage = !failedImages.includes(activeHero.imageUrl) ? activeHero.imageUrl : !failedImages.includes(defaultHero) ? defaultHero : null;
@@ -110,27 +80,6 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
           state="error"
           title="Không thể tải sản phẩm"
         />
-      </div>
-    );
-  }
-
-  // The words and pictures below are about happyshop. Another shop shows only what it owns until it can design its page.
-  if (!isHappyshop) {
-    return (
-      <div className="hs-home">
-        <section className="hs-home__section hs-home__section--products" aria-labelledby="home-shop-title">
-          <div className="hs-home__section-heading">
-            <h1 id="home-shop-title">{name}</h1>
-            <Link className="hs-home__text-link" to="/products">Xem toàn bộ sản phẩm</Link>
-          </div>
-          {hero && !failedImages.includes(hero.imageUrl) && (
-            <Link className="hs-home__hero-media hs-home__banner" to={hero.url}>
-              <img alt={hero.name} fetchPriority="high" onError={() => setFailedImages(current => [...current, hero.imageUrl])} src={hero.imageUrl} />
-              <span>{hero.name}</span>
-            </Link>
-          )}
-          <FeaturedProducts products={products} />
-        </section>
       </div>
     );
   }
@@ -234,9 +183,10 @@ export const HomeView = ({ error, hero, products, status, onRetry }: HomeViewPro
   );
 };
 
-const Home = () => {
+/** Happyshop keeps the page it was built with until its owner publishes one. */
+const HappyshopHome = () => {
   const { name } = useShop();
-  const [hero, setHero] = useState<HeroContent | null>(null);
+  const [hero, setHero] = useState<ShopBanner | null>(null);
   const [products, setProducts] = useState<CardProduct[]>([]);
   const [status, setStatus] = useState<RequestStatus>("loading");
   const [attempt, setAttempt] = useState(0);
@@ -254,22 +204,18 @@ const Home = () => {
 
   useEffect(() => {
     let active = true;
-    void getActiveBannerService()
-      .then((response) => {
-        const items: unknown = response.data?.DT;
-        if (!active || !Array.isArray(items)) return;
-        const normalized = items.map((item) => normalizeHero(item, name)).find(Boolean) ?? null;
-        setHero(normalized);
-      })
-      .catch(() => {
-        if (active) setHero(null);
-      });
+    readShopBanner(name).then((banner) => { if (active) setHero(banner); }, () => { if (active) setHero(null); });
     return () => {
       active = false;
     };
   }, [name]);
 
   return <HomeView error={null} hero={hero} products={products} status={status} onRetry={() => setAttempt((value) => value + 1)} />;
+};
+
+const Home = () => {
+  const { page, name } = useShop();
+  return page ? <BlockPage page={page} shopName={name} /> : <HappyshopHome />;
 };
 
 export default Home;

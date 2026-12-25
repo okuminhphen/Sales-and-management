@@ -27,6 +27,17 @@ export const without = (params: URLSearchParams, refused: readonly string[]): UR
   return names.length > 0 ? changed(params, Object.fromEntries(names.map((name) => [name, ""]))) : null;
 };
 
+/** A number the way people type it, as the server reads it. */
+export const readNumber = (typed: string): string | null => {
+  const text = typed.trim().replace(",", ".");
+  return /^\d{1,9}(?:\.\d{1,2})?$/.test(text) ? text : null;
+};
+export const numberText = (value: string): string => value.replace(".", ",");
+
+/** The filters a shop shows, in its own order. A shop that names none shows price and stock only. */
+export const facetsOf = (filters: readonly ShopFilter[], facets: readonly string[] | undefined): ShopFilter[] =>
+  facets ? facets.flatMap((name) => filters.filter(({ code }) => code === name)) : [...filters];
+
 export const filterNames = (params: URLSearchParams): string[] => [...new Set(params.keys())].filter((name) => !own.has(name));
 export const isChosen = (params: URLSearchParams, name: string, code: string): boolean =>
   params.getAll(name).some((value) => value.toLowerCase() === code.toLowerCase());
@@ -42,7 +53,7 @@ export const chosenFilters = (params: URLSearchParams, filters: readonly ShopFil
   if (name === "inStock") return one("Còn hàng");
   if (name === "minPrice") return one(`Từ ${moneyText(value)} ₫`);
   if (name === "maxPrice") return one(`Đến ${moneyText(value)} ₫`);
-  if (filter?.how === "atMost") return one(`${filter.label} tối đa ${value.replace(".", ",")} ${filter.unit}`);
+  if (filter?.how === "atMost") return one(`${filter.label} tối đa ${numberText(value)} ${filter.unit}`);
   return params.getAll(name).map((item) => ({ key: `${name}=${item}`, changes: { [name]: toggled(params, name, item) },
     label: `${filter?.label ?? name}: ${filter?.values.find(({ code }) => code === item.toLowerCase())?.label ?? item}` }));
 });

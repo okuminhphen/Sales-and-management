@@ -5,7 +5,7 @@ import axios from "../middlewares/axiosConfig";
 export type Labelled = { code: string; label: string };
 export type ShopProductRow = {
   id: string; name: string; slug: string; productKind: string | null; categoryId: string; image: { url: string } | null;
-  minPrice: string; maxPrice: string; inStock: boolean;
+  minPrice: string; maxPrice: string; inStock: boolean; specs: (Labelled & { value: string })[];
 };
 export type ShopProductPage = { page: number; limit: number; totalItems: number; items: ShopProductRow[] };
 export type ShopFilter = Labelled & (

@@ -41,6 +41,13 @@ vào UI; design system có primitive riêng; lazy-load route khách hàng.
 Địa chỉ, khóa và lỗi nằm ở hợp đồng [trang mua hàng](../../specs/007-store-scope-web/contracts/shop-address.md) và
 [khu quản trị](../../specs/008-store-scope-admin/contracts/admin-address.md).
 
+## Trang chủ dựng từ khối
+
+- `GET /shops/{slug}` trả cấu hình trang phiên bản 2. `ShopProvider` giữ nó trong `useShop().page`. HappyShop chưa có trang riêng nên `page` trống và dùng trang chủ cũ.
+- [`BlockPage.tsx`](../../apps/web/src/components/storefront/blocks/BlockPage.tsx) là nơi duy nhất ánh xạ loại khối sang component. Loại chưa biết được bỏ qua. Thêm loại khối thì thêm một file và một dòng ở đây.
+- Mỗi khối tự tải dữ liệu bằng `useLoaded`. Hết hàng thì khối tự ẩn, lỗi thì chỉ khối đó báo và có nút tải lại.
+- Màu và chữ của shop nằm trong `_themes.scss`, bật bằng `data-palette` và `data-font-pair` trên `<html>` để hộp thoại cũng theo. Component chỉ dùng token, không viết mã màu.
+
 ## Form dài trong khu quản trị
 
 [`ManageProducts`](../../apps/web/src/components/ManageProducts) là mẫu cho form mới:

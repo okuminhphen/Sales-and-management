@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Button, FeedbackState } from "../components/ui";
 import { managedStoreId, shopAddressIsValid, shopSlug } from "../config/shop";
 import { getManagedShop, getShop } from "../services/shopService";
 import { storeStudioEnabled } from "../services/storeStudio";
+import type { StorefrontPage } from "../services/storefrontPage";
 
 export interface Shop {
   name: string;
@@ -11,6 +12,8 @@ export interface Shop {
   /** Unknown on the pages of happyshop. The server uses happyshop when no shop is named. */
   storeId?: string;
   isHappyshop: boolean;
+  /** How the shop arranged its pages. Happyshop has none until its owner publishes one. */
+  page?: StorefrontPage;
   /** Address of the storefront, known in the back office once customers can visit it. */
   storefront?: string;
 }
@@ -28,6 +31,16 @@ const setPageTitle = (title: string) => {
 };
 const PageTitle = ({ title }: { title: string }) => {
   useEffect(() => setPageTitle(title), [title]);
+  return null;
+};
+
+/** The colours and letters of the shop, on the whole document because dialogs and messages open outside the page. */
+const PageStyle = ({ page: { palette, fontPair } }: { page: StorefrontPage }) => {
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    Object.assign(dataset, { palette, fontPair });
+    return () => { delete dataset.palette; delete dataset.fontPair; };
+  }, [palette, fontPair]);
   return null;
 };
 
@@ -63,7 +76,7 @@ const LoadedShop = ({ load, suffix = "", children }: { load: Loader; suffix?: st
     return <><PageTitle title="Cửa hàng" /><FeedbackState state="error" title="Chưa mở được cửa hàng" message="Vui lòng kiểm tra kết nối và thử lại."
       action={<Button onClick={() => setShop("loading")}>Thử lại</Button>} /></>;
   }
-  return <ShopContext.Provider value={shop}><PageTitle title={shop.name + suffix} />{children}</ShopContext.Provider>;
+  return <ShopContext.Provider value={shop}><PageTitle title={shop.name + suffix} />{shop.page && <PageStyle page={shop.page} />}{children}</ShopContext.Provider>;
 };
 
 const MissingShop = () => <>

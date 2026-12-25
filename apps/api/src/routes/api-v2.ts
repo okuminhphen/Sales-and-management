@@ -24,7 +24,7 @@ import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-s
 import { createShopRouter } from "../modules/stores/interfaces/http/shop.routes.js";
 import { createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
 import { createStoreAdminRouter } from "../modules/stores/interfaces/http/store-admin.routes.js";
-import { createManagedShopFinder, createOpenShopFinder } from "../modules/stores/persistence/open-shop.repository.js";
+import { createManagedShopFinder, createOpenShopFinder, createShopPageReader } from "../modules/stores/persistence/open-shop.repository.js";
 import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
 
 /**
@@ -59,7 +59,7 @@ export const createApiV2Router = (dependencies: {
     api.use(createChatbotRouter({ store }));
     api.use(createRecommendationProxyRouter({ store, auth }));
     api.use(createAddressRouter());
-    router.use(createShopRouter(createOpenShopFinder(persistence), api));
+    router.use(createShopRouter(createOpenShopFinder(persistence), createShopPageReader(persistence), api));
     router.use(createStoreAdminRouter({ auth, find: createManagedShopFinder(persistence), api }));
     router.use(api);
     return router;

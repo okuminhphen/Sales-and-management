@@ -26,6 +26,7 @@ Khách tìm đúng sản phẩm và SKU nhanh; quản trị duy trì sản phẩ
   Lưu nháp được khi còn thiếu, đăng bán thì phải đủ. Phiên bản cũ bị từ chối thay vì ghi đè.
 - **BR-10** Khách tìm, lọc và chia trang ở máy chủ. Bộ lọc lấy từ hàng đang bán. Tìm tên không phân biệt hoa thường và dấu
   ([hợp đồng](../../specs/019-shop-by-sku/contracts/shop-api.md)).
+- **BR-11** Danh sách nhận `id` lặp lại, tối đa 12, để trang chủ hiện các món chủ shop chọn, đúng thứ tự đã chọn. Món ngừng bán tự biến mất.
 - **BR-9** Sửa tồn cần chi nhánh, số lượng và lý do. Nhân viên bán hàng không sửa được tồn.
 
 ## 3. API

@@ -6,11 +6,12 @@ import { shopPath } from "../../config/shop";
 import { useShop } from "../../providers/ShopProvider";
 import { getProductCategories, type ProductCategoryOption } from "../../services/productService";
 import { shopProblem, shopProducts, type ShopFilters } from "../../services/shopProductService";
-import ProductCard, { productCard, type CardProduct } from "../storefront/ProductCard/ProductCard";
+import { productCard, type CardProduct } from "../storefront/ProductCard/ProductCard";
+import ProductGrid from "../storefront/ProductGrid/ProductGrid";
 import { Button, FeedbackState } from "../ui";
 import { forgetProductAnchor, readProductAnchor, rememberProductAnchor } from "./productDiscoveryNavigation";
 import ProductFilters from "./ProductFilters";
-import { changed, chosenFilters, countsWithChildren, filterNames, sorts, toServer, without } from "./productQuery";
+import { changed, chosenFilters, countsWithChildren, facetsOf, filterNames, sorts, toServer, without } from "./productQuery";
 import "./ProductsPage.scss";
 
 /** The answer to one question. `question` is the address it was asked from. */
@@ -147,7 +148,7 @@ const ProductsPage = () => {
               Bộ lọc{chosen.length > 0 && ` (${chosen.length})`}
             </Button>
             <div className={`hs-products-page__filters${filtersOpen ? " is-open" : ""}`} id="product-filters">
-              <ProductFilters data={filters} key={categoryId} onChange={ask} params={params} />
+              <ProductFilters data={{ ...filters, filters: facetsOf(filters.filters, shop.page?.listing.facets) }} key={categoryId} onChange={ask} params={params} />
             </div>
           </>}
         </aside>
@@ -196,11 +197,7 @@ const ProductsPage = () => {
           ) : !found ? (
             <FeedbackState message="Vui lòng đợi trong giây lát." state="loading" title="Đang tải sản phẩm" />
           ) : found.products.length > 0 ? (
-            <div className="hs-products-page__grid" ref={grid}>
-              {found.products.map((product, index) => (
-                <ProductCard key={product.id} onOpen={rememberLink(product.id)} priority={found.page === 1 && index < 2} product={product} />
-              ))}
-            </div>
+            <ProductGrid firstOnPage={found.page === 1} layout={shop.page?.listing.layout} onOpen={rememberLink} products={found.products} ref={grid} />
           ) : (
             <FeedbackState action={<Button onClick={() => { focusResults.current = true; setParams({}); }} variant="secondary">Xem tất cả sản phẩm</Button>}
               message="Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc." state="empty" title="Không tìm thấy sản phẩm" />

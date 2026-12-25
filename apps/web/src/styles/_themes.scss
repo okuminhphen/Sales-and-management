@@ -1,0 +1,54 @@
+/*
+ * The colours and letters a shop can choose. ShopProvider names them on <html>.
+ * Every pair of text and ground is measured in tests/unit/ui/themes.test.ts.
+ */
+:root[data-palette="rose"] {
+  --hs-color-canvas: #fdf8f7;
+  --hs-color-canvas-subtle: #f8eceb;
+  --hs-color-brand: #7e323b;
+  --hs-color-brand-hover: #5f232b;
+  --hs-color-brand-subtle: #f6e1de;
+  --hs-color-focus: #b4515c;
+  --hs-color-focus-rgb: 180 81 92;
+}
+
+:root[data-palette="blue"] {
+  --hs-color-canvas: #f8fafd;
+  --hs-color-canvas-subtle: #edf2f9;
+  --hs-color-brand: #184179;
+  --hs-color-brand-hover: #112f59;
+  --hs-color-brand-subtle: #dfeafa;
+  --hs-color-focus: #2f6fc0;
+  --hs-color-focus-rgb: 47 111 192;
+}
+
+:root[data-palette="cream"] {
+  --hs-color-canvas: #fbf8f2;
+  --hs-color-canvas-subtle: #f5efe4;
+  --hs-color-brand: #704320;
+  --hs-color-brand-hover: #543117;
+  --hs-color-brand-subtle: #f1eade;
+  --hs-color-focus: #a5662f;
+  --hs-color-focus-rgb: 165 102 47;
+}
+
+:root[data-palette="green"] {
+  --hs-color-canvas: #f8fbf7;
+  --hs-color-canvas-subtle: #ecf3ea;
+  --hs-color-brand: #25583d;
+  --hs-color-brand-hover: #1a402c;
+  --hs-color-brand-subtle: #dfebdd;
+  --hs-color-focus: #3c8a60;
+  --hs-color-focus-rgb: 60 138 96;
+}
+
+/* Georgia comes last: older copies of it draw some Vietnamese letters in another font. */
+:root[data-font-pair="book"] {
+  --hs-font-display: "Palatino Linotype", "Noto Serif", Cambria, "Times New Roman", Georgia, serif;
+}
+
+/* The bar at the top has a colour of its own on happyshop. */
+:root[data-palette] .hs-store-nav {
+  background: var(--hs-color-canvas);
+  border-block-end-color: var(--hs-color-border);
+}

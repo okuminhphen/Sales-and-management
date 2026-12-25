@@ -9,6 +9,7 @@ import { env } from "../../src/config/env.js";
 import { createV2Sequelize } from "../../src/database/v2/connection.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
+import { logger } from "../../src/observability/logger.js";
 import type { V2Persistence } from "../../src/database/v2/persistence.js";
 import { seedV2Database } from "../../src/database/v2/seed.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
@@ -99,9 +100,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             expect((await signIn({ slug }, lanEmail).expect(404)).body).toEqual(missing);
         };
         expect((await request(app).get(at(a)).expect(200)).body)
-            .toEqual({ data: { storeId: a.owner.storeId, slug: a.slug, name: "Nếp" } });
+            .toEqual({ data: { storeId: a.owner.storeId, slug: a.slug, name: "Nếp", page: expect.any(Object) } });
+        // Happyshop was open before anyone could design a page, and says so.
         expect((await request(app).get(at({ slug: "happyshop" })).expect(200)).body)
-            .toMatchObject({ data: { storeId: happyshop.storeId, slug: "happyshop" } });
+            .toMatchObject({ data: { storeId: happyshop.storeId, slug: "happyshop", page: null } });
 
         const live = "UPDATE storefronts SET live_revision_id = ? WHERE store_id = ?";
         const [{ revision }] = await rows<{ revision: string }>(
@@ -113,6 +115,31 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         await closed(a.slug);
         for (const slug of [`none-${randomUUID().slice(0, 8)}`, b.slug.toUpperCase(), "-", "a%00b", b.owner.storeId]) await closed(slug);
         await request(app).get(at(b, "/products")).expect(200);
+    });
+
+    it("shows the published page and never the draft", async () => {
+        const revision = async (config: object) => (await rows<{ id: string }>(`INSERT INTO storefront_revisions
+                (store_id, industry_profile_id, template_version_id, parent_revision_id, source, config, created_by_account_id, created_at)
+            SELECT store_id, industry_profile_id, template_version_id, id, 'manual', ?, created_by_account_id, statement_timestamp()
+            FROM storefront_revisions WHERE store_id = ? ORDER BY id LIMIT 1 RETURNING id`, [JSON.stringify(config), a.owner.storeId]))[0]!.id;
+        const point = (at: "live" | "draft", id: string) => run(`UPDATE storefronts SET ${at}_revision_id = ? WHERE store_id = ?`, [id, a.owner.storeId]);
+        const page = async () => (await request(app).get(at(a)).expect(200)).body.data.page;
+        // The starter is stored as version 1 and read as version 2.
+        expect(await page()).toMatchObject({ schemaVersion: 2, palette: "cream", home: [{ type: "hero", title: "Một góc để trở về" }, { type: "finder" }, { type: "products" }] });
+
+        const mine = { schemaVersion: 2, palette: "green", fontPair: "book", home: [{ type: "search", title: "Tìm ghế" }],
+            listing: { layout: "rows", facets: ["widthCm"] }, detail: { layout: "specsFirst" } };
+        const next = await revision(mine);
+        await point("draft", next);
+        expect((await page()).palette).toBe("cream");
+        await point("live", next);
+        expect(await page()).toEqual(mine);
+
+        // A page nobody can read any more still leaves the shop open.
+        await point("live", await revision({ schemaVersion: 9 }));
+        const log = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+        expect(await page()).toMatchObject({ schemaVersion: 2, home: [{ type: "hero", title: "Nếp" }, {}, {}] });
+        expect(log).toHaveBeenCalled();
     });
 
     it("serves the public routes of the shop in the address", async () => {

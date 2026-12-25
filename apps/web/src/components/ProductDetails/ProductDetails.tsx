@@ -154,8 +154,11 @@ const ProductDetails = () => {
     }
   };
 
+  const specsFirst = shop.page?.detail.layout === "specsFirst";
+  const description = product.description && <div className="hs-product-detail__description"><h2>Mô tả</h2><p>{product.description}</p></div>;
+
   return (
-    <article className="hs-product-detail">
+    <article className={`hs-product-detail${specsFirst ? " hs-product-detail--specs-first" : ""}`}>
       <nav aria-label="Breadcrumb" className="hs-product-detail__breadcrumb">
         <Link to="/products">Sản phẩm</Link><span>/</span><Link to={`/products?category=${product.category.id}`}>{product.category.name}</Link><span>/</span><span aria-current="page">{product.name}</span>
       </nav>
@@ -172,7 +175,7 @@ const ProductDetails = () => {
           <p aria-live="polite" className="hs-product-detail__price">
             {prices.length > 0 && prices[0].price !== prices.at(-1)!.price && "Từ "}{formatV2Money(prices[0]?.price ?? product.minPrice)} ₫
           </p>
-          {product.description && <div className="hs-product-detail__description"><h2>Mô tả</h2><p>{product.description}</p></div>}
+          {!specsFirst && description}
           {specs.length > 0 && <div className="hs-product-detail__specs"><h2>Thông số</h2><dl>{specs.map(({ code, label, value }) => <div key={code}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>}
           {options.map(({ code, label, values }) => (
             <fieldset className="hs-product-detail__options" key={code}>
@@ -197,6 +200,7 @@ const ProductDetails = () => {
               <IconButton disabled={liking || likeLoading || Boolean(currentUser && liked === null)} label={likeLoading ? "Đang tải yêu thích" : liked === null && currentUser ? "Chưa xác định yêu thích" : liked ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"} onClick={() => void handleLike()} size="lg">{liked ? <FaHeart /> : <FaRegHeart />}</IconButton>
             </div>
           </div>
+          {specsFirst && description}
           {likeError && <FeedbackState state="error" title="Chưa xác định trạng thái yêu thích" message="Không thể đọc trạng thái hiện tại." action={<Button disabled={likeLoading || liking} onClick={() => void loadLike()}>Thử tải lại yêu thích</Button>} />}
         </div>
       </section>
