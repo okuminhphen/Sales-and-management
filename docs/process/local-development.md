@@ -105,6 +105,10 @@ npm run outbox:publish:v2 --workspace @sales/api
 # Terminal expiry riêng
 $env:V2_INVENTORY_RESERVATION_EXPIRY_ENABLED='true'
 npm run inventory-reservation:expire --workspace @sales/api
+
+# Terminal trợ lý dựng cửa hàng, chỉ khi cần. Đặt AI_INTERNAL_TOKEN trong .env trước.
+$env:STORE_ASSISTANT_ENABLED='true'
+npm run store-assistant:work --workspace @sales/api
 ```
 
 Local/production Compose đều chạy hai worker bằng compiled JS của image API, với flag

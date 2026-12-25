@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = Field(
         default="gemini-embedding-001", alias="GEMINI_EMBEDDING_MODEL"
     )
+    ai_internal_token: str | None = Field(default=None, alias="AI_INTERNAL_TOKEN")
+    store_assistant_model: str = Field(default="gemini-2.5-flash", alias="STORE_ASSISTANT_MODEL")
     embedding_dimensions: int = Field(default=768, alias="EMBEDDING_DIMENSIONS")
     qdrant_enabled: bool = Field(default=False, alias="QDRANT_ENABLED")
     qdrant_url: str = Field(default="http://localhost:6333", alias="QDRANT_URL")

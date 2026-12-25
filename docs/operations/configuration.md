@@ -1,6 +1,6 @@
 # Cấu hình và biến môi trường
 
-Cập nhật: 2026-12-22. Danh sách đầy đủ nằm trong `.env.example` và `.env.production.example`. API kiểm tra biến khi khởi động và dừng nếu thiếu biến bắt buộc.
+Cập nhật: 2026-12-25. Danh sách đầy đủ nằm trong `.env.example` và `.env.production.example`. API kiểm tra biến khi khởi động và dừng nếu thiếu biến bắt buộc.
 
 ## Quy tắc
 
@@ -51,3 +51,18 @@ xác minh email và reCAPTCHA ở API, đồng thời cấu hình các biến fr
 - Chat public được rate limit bằng Redis qua `CHAT_RATE_LIMIT_MAX` và
   `CHAT_RATE_LIMIT_WINDOW_SECONDS`. Redis phải sẵn sàng trong production để giới hạn có hiệu
   lực giữa nhiều API replica.
+
+## Trợ lý dựng cửa hàng
+
+Tắt mặc định. Khi tắt, Studio vẫn tạo shop, gợi ý mẫu có sẵn, soạn và mở bán bình thường.
+
+| Biến | Ở đâu | Ý nghĩa |
+| --- | --- | --- |
+| `STORE_ASSISTANT_ENABLED` | API, worker | Mở các đường của trợ lý. Cần `V2_STORE_STUDIO_ENABLED=true` |
+| `AI_INTERNAL_TOKEN` | API, worker, AI | Khóa dùng chung giữa ba tiến trình. Production cần ít nhất 32 ký tự ngẫu nhiên |
+| `STORE_ASSISTANT_MODEL` | AI | Mặc định `gemini-2.5-flash`. Cần `GEMINI_API_KEY` |
+| `VITE_STORE_ASSISTANT_ENABLED` | Web, lúc build | Form tạo shop gửi mô tả tới AI và báo rõ điều đó |
+
+- Worker chạy bằng `docker compose --profile store-assistant up -d`, hoặc `npm run store-assistant:work --workspace @sales/api`. Không có worker thì lượt tự thất bại sau hai phút.
+- Hạn mức nằm trong code: 5 lượt tiếp nhận mỗi tài khoản mỗi giờ, 10 lượt thiết kế mỗi shop trong 24 giờ, 45 giây mỗi lượt. Redis hỏng thì lượt tiếp nhận bị từ chối.
+- Phiên và phương án bị worker xóa sau 7 ngày.

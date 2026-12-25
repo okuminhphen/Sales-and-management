@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 12 - a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 13 - the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -1542,6 +1542,88 @@ Table store_commands {
   Note: 'Accepted store operations, publication history and replay references. No prompt or raw payload.'
 }
 
+Table design_sessions {
+  id bigint [not null, increment]
+  store_id bigint [not null]
+  owner_account_id bigint [not null]
+  base_revision_id bigint [not null]
+  base_version bigint [not null]
+  status varchar(9) [not null, default: 'open', note: 'open | applied | discarded']
+  applied_revision_id bigint [null]
+  created_at timestamptz(3) [not null]
+  expires_at timestamptz(3) [not null, note: '7 days after created_at. The worker deletes the session with everything in it.']
+  indexes {
+    (store_id, id) [pk]
+    expires_at
+    owner_account_id
+    (store_id, base_revision_id)
+    (store_id, applied_revision_id)
+  }
+  checks {
+    `(status = 'applied') = (applied_revision_id IS NOT NULL)` [name: 'chk_design_session_applied']
+    `expires_at > created_at` [name: 'chk_design_session_expiry']
+  }
+}
+
+Table design_runs {
+  id bigint [not null, increment]
+  store_id bigint [not null]
+  session_id bigint [not null]
+  command_key varchar(120) [not null]
+  request_hash char(64) [not null]
+  kind varchar(7) [not null, note: 'options | refine']
+  parent_candidate_id bigint [null]
+  words varchar(2000) [null, note: 'What the owner wrote, without email addresses and phone numbers. Empty after a discard.']
+  locked jsonb [not null, default: '[]']
+  status varchar(9) [not null, default: 'queued', note: 'queued | running | succeeded | failed | cancelled. The table is the queue.']
+  question varchar(200) [null]
+  error_code varchar(40) [null]
+  contract_version int [not null]
+  model_ref varchar(100) [null]
+  input_tokens int [null]
+  output_tokens int [null]
+  lease_token char(36) [null]
+  deadline_at timestamptz(3) [not null]
+  created_at timestamptz(3) [not null]
+  finished_at timestamptz(3) [null]
+  indexes {
+    (store_id, id) [pk]
+    (store_id, session_id, id) [unique]
+    (store_id, command_key) [unique]
+    (deadline_at, id) [note: 'WHERE status IN (queued, running)']
+    (store_id, created_at)
+    (store_id, session_id, parent_candidate_id)
+  }
+  checks {
+    `(kind = 'refine') = (parent_candidate_id IS NOT NULL)` [name: 'chk_design_run_parent']
+    `(status IN ('succeeded', 'failed', 'cancelled')) = (finished_at IS NOT NULL)` [name: 'chk_design_run_finished']
+    `(status = 'running') = (lease_token IS NOT NULL)` [name: 'chk_design_run_lease']
+  }
+  Note: 'At most one queued or running run per shop: uq_design_runs_active, a partial unique index on store_id.'
+}
+
+Table design_candidates {
+  id bigint [not null, increment]
+  store_id bigint [not null]
+  session_id bigint [not null]
+  run_id bigint [not null]
+  parent_candidate_id bigint [null]
+  position int [not null, note: '1 to 3']
+  title varchar(100) [not null]
+  reason varchar(500) [not null]
+  tradeoff varchar(500) [null]
+  recommended boolean [not null]
+  changed jsonb [not null]
+  config jsonb [not null]
+  created_at timestamptz(3) [not null]
+  indexes {
+    (store_id, id) [pk]
+    (store_id, session_id, id) [unique]
+    (store_id, session_id, run_id, position) [unique]
+    (store_id, session_id, parent_candidate_id)
+  }
+}
+
 Ref: account_roles.store_id > stores.id [delete: restrict, update: restrict]
 Ref: customers.store_id > stores.id [delete: restrict, update: restrict]
 Ref: customer_addresses.store_id > stores.id [delete: restrict, update: restrict]
@@ -1601,3 +1683,13 @@ Ref: storefronts.(store_id, live_revision_id) > storefront_revisions.(store_id, 
 Ref: store_commands.store_id > stores.id [delete: restrict, update: restrict]
 Ref: store_commands.actor_account_id > accounts.id [delete: restrict, update: restrict]
 Ref: store_commands.(store_id, revision_id) > storefront_revisions.(store_id, id) [delete: restrict, update: restrict]
+Ref: design_sessions.store_id > stores.id [delete: restrict, update: restrict]
+Ref: design_sessions.owner_account_id > accounts.id [delete: restrict, update: restrict]
+Ref: design_sessions.(store_id, base_revision_id) > storefront_revisions.(store_id, id) [delete: restrict, update: restrict]
+Ref: design_sessions.(store_id, applied_revision_id) > storefront_revisions.(store_id, id) [delete: restrict, update: restrict]
+Ref: design_runs.store_id > stores.id [delete: restrict, update: restrict]
+Ref: design_candidates.store_id > stores.id [delete: restrict, update: restrict]
+Ref: design_runs.(store_id, session_id) > design_sessions.(store_id, id) [delete: cascade, update: restrict]
+Ref: design_runs.(store_id, session_id, parent_candidate_id) > design_candidates.(store_id, session_id, id) [delete: cascade, update: restrict]
+Ref: design_candidates.(store_id, session_id, run_id) > design_runs.(store_id, session_id, id) [delete: cascade, update: restrict]
+Ref: design_candidates.(store_id, session_id, parent_candidate_id) > design_candidates.(store_id, session_id, id) [delete: cascade, update: restrict]

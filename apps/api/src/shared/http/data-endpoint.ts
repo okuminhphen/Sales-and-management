@@ -7,7 +7,8 @@ export type ProblemDetail = Readonly<{ path: readonly (string | number)[]; code:
 
 /** An answer other than success that the caller can act on. */
 export class RequestProblem extends Error {
-    constructor(readonly status: 400 | 401 | 403 | 404 | 409, readonly code: string, readonly details?: readonly ProblemDetail[]) { super(code); }
+    constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 422 | 429 | 503, readonly code: string, readonly details?: readonly ProblemDetail[],
+        readonly retryAfterSeconds?: number) { super(code); }
 }
 
 export const problemDetails = (error: z.ZodError): ProblemDetail[] => error.issues.flatMap((issue): ProblemDetail[] => {
@@ -32,7 +33,10 @@ export const dataEndpoint = (dependency: string, action: (request: Request) => P
             response.status(status).json({ data });
         } catch (error) {
             if (error instanceof z.ZodError) fail(invalidInput(problemDetails(error)));
-            else if (error instanceof RequestProblem) fail(error);
+            else if (error instanceof RequestProblem) {
+                if (error.retryAfterSeconds) response.setHeader("Retry-After", error.retryAfterSeconds);
+                fail(error);
+            }
             else {
                 reportDependencyFailure(dependency, error);
                 fail({ status: 503, code: "SERVICE_UNAVAILABLE" });

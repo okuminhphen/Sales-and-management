@@ -19,6 +19,13 @@ describe("parseEnv", () => {
         ).toThrow(/RECAPTCHA_SECRET_KEY must be set/);
     });
 
+    it("requires the token of the AI service when the store assistant is on", () => {
+        const on = { NODE_ENV: "test", STORE_ASSISTANT_ENABLED: "true" };
+        expect(() => parseEnv(on)).toThrow(/AI_INTERNAL_TOKEN must be set/);
+        expect(parseEnv({ ...on, AI_INTERNAL_TOKEN: "local" }).STORE_ASSISTANT_ENABLED).toBe(true);
+        expect(() => parseEnv({ ...on, NODE_ENV: "production", AI_INTERNAL_TOKEN: "local" })).toThrow(/AI_INTERNAL_TOKEN must be set/);
+    });
+
     it("rejects production configuration that disables reCAPTCHA", () => {
         expect(() =>
             parseEnv({

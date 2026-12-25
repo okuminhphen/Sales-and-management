@@ -1,12 +1,13 @@
 # Kiến trúc AI Service (apps/ai-service)
 
-Cập nhật: 2026-12-24. Chi tiết thư mục và thứ tự đọc code: [README AI service](../../apps/ai-service/README.md).
+Cập nhật: 2026-12-25. Chi tiết thư mục và thứ tự đọc code: [README AI service](../../apps/ai-service/README.md).
 Contract agent: [docs/ai](../ai/) và `contracts/chatbot-agent.v1.json`.
 
 ## Vai trò
 
 FastAPI private (không public ra Internet), chỉ API Node gọi. Cung cấp `/chat`,
-`/recommend/{product_id}`, `/recommend-product-for-user`, `/health/live`; cùng hai entry point
+`/recommend/{product_id}`, `/recommend-product-for-user`, `/health/live`,
+`/internal/store-builder/intake`, `/internal/store-builder/propose`; cùng hai entry point
 nền: `sales-ai-sync-catalog` (index toàn bộ) và consumer RabbitMQ `catalog.product.*`.
 
 ## Tầng
@@ -20,6 +21,13 @@ app/
   infrastructure/    PostgreSQL (SQLAlchemy async + asyncpg), Qdrant, Gemini chat/embedding
   scripts/           sync catalog, consumer sự kiện
 ```
+
+## Trợ lý dựng cửa hàng
+
+- Hai đường `/internal/store-builder/*` đòi header `X-Service-Token` bằng `AI_INTERNAL_TOKEN`. Chưa đặt khóa thì chúng đóng.
+- Mô hình không có công cụ nào. Nó nhận trang, mô tả của chủ shop, tên danh mục và tên hàng, rồi trả JSON theo [mẫu dùng chung](../../contracts/store-builder.v1.json).
+- Đầu ra sai được sửa tối đa một lần, tổng thời gian 40 giây. API kiểm lại từ đầu trước khi lưu, nên dịch vụ này không phải chốt chặn duy nhất.
+- Log chỉ có loại lượt, kết quả, thời gian và số token.
 
 ## Phạm vi shop
 
@@ -37,7 +45,7 @@ app/
 | Điểm | Đề xuất |
 | --- | --- |
 | Đọc thẳng bảng PostgreSQL của API (`products`, `customer_product_stats`, `orders`…) | Dùng user PostgreSQL **chỉ-đọc** riêng; thêm contract test schema chạy trong CI của API khi migration đổi bảng này |
-| Không có xác thực service-to-service, dựa vào network private | Thêm header token nội bộ (`AI_INTERNAL_TOKEN`) API gửi, AI kiểm tra |
+| Không có xác thực service-to-service, dựa vào network private | Trợ lý dựng cửa hàng đã dùng `AI_INTERNAL_TOKEN`. Áp cho chat và gợi ý sản phẩm |
 | Mỗi request tải toàn bộ catalog + fit TF-IDF | Cache vectorizer/ma trận, làm mới theo event catalog hoặc TTL |
 | `database_user` mặc định `postgres` | Bỏ mặc định, bắt buộc cấu hình ở production |
 

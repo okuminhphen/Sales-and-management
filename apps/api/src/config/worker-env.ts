@@ -1,18 +1,32 @@
 import { z } from "zod";
 import { databaseEnvSchema } from "./database-env.js";
 
-export const parseWorkerEnv = (source: NodeJS.ProcessEnv, kind: "outbox" | "expiry") => {
+/** The secret the AI service checks on its private routes. */
+export const usableServiceToken = (token: string, nodeEnv: string): boolean => token.trim().length >= (nodeEnv === "production" ? 32 : 1);
+
+const flags = {
+    outbox: "V2_OUTBOX_PUBLISHER_ENABLED", expiry: "V2_INVENTORY_RESERVATION_EXPIRY_ENABLED", assistant: "STORE_ASSISTANT_ENABLED",
+} as const;
+const needs = { outbox: ["RABBITMQ_URL"], expiry: [], assistant: ["AI_SERVICE_URL"] } as const;
+
+export const parseWorkerEnv = (source: NodeJS.ProcessEnv, kind: keyof typeof flags) => {
     const schema = databaseEnvSchema.extend({
         RABBITMQ_URL: z.string().url().default("amqp://sales_app:local-rabbitmq-password-change-me@localhost:5672/sales_dev"),
         OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
         V2_OUTBOX_PUBLISHER_ENABLED: z.enum(["true", "false"]).default("false"),
         V2_INVENTORY_RESERVATION_EXPIRY_ENABLED: z.enum(["true", "false"]).default("false"),
+        STORE_ASSISTANT_ENABLED: z.enum(["true", "false"]).default("false"),
+        AI_SERVICE_URL: z.string().url().default("http://localhost:8000"),
+        AI_INTERNAL_TOKEN: z.string().default(""),
     }).superRefine((value, context) => {
-        const flag = kind === "outbox" ? "V2_OUTBOX_PUBLISHER_ENABLED" : "V2_INVENTORY_RESERVATION_EXPIRY_ENABLED";
+        const flag = flags[kind];
         if (value[flag] !== "true") context.addIssue({ code: "custom", path: [flag], message: "Worker requires explicit opt-in after V2 cutover." });
+        if (kind === "assistant" && !usableServiceToken(value.AI_INTERNAL_TOKEN, value.NODE_ENV)) {
+            context.addIssue({ code: "custom", path: ["AI_INTERNAL_TOKEN"], message: "The AI service token is missing or too short." });
+        }
         if (value.NODE_ENV === "production") {
             const required = ["DATABASE_HOST", "DATABASE_NAME", "DATABASE_USER", "DATABASE_PASSWORD",
-                ...(kind === "outbox" ? ["RABBITMQ_URL"] : [])];
+                ...needs[kind]];
             for (const field of required) {
                 if (!source[field]?.trim()) context.addIssue({ code: "custom", path: [field], message: "Explicit production worker configuration is required." });
             }

@@ -6,7 +6,7 @@ Cập nhật 2026-12-19 · Đề xuất P0 · PL-05, PL-06 · Module `store-buil
 
 ## 1. Kết quả chủ shop nhận được
 
-**Phạm vi hiện chạy được** · [Studio M1a, S05](../studio-m1a.md) đã có chế độ mẫu có sẵn ở mục 5. Web xử lý mô tả cục bộ, chủ duyệt ba hướng và có thể ghi cấu hình nháp v1 bằng lệnh lưu tay. Hợp đồng phiên, mô hình, API ở mục 4 và cấu hình ba trang độc lập dưới đây là mục tiêu sau M1a.
+**Phạm vi hiện chạy được** · [Studio M1a, S05](../studio-m1a.md) đã có chế độ mẫu có sẵn ở mục 5. Web xử lý mô tả cục bộ, chủ duyệt ba hướng và có thể ghi cấu hình nháp v1 bằng lệnh lưu tay. Tiếp nhận bằng mô hình, phiên, lượt và worker chạy ở server theo [spec 024](../../../specs/024-store-assistant/spec.md), tắt mặc định. Studio chọn phương án của mô hình và lệnh `apply` làm ở T23, T24.
 
 Chủ shop mô tả mặt hàng và khách mục tiêu bằng lời, nhận ba hướng thiết kế, tự chọn hoặc để agent chọn giúp. Kết quả là **bản xem trước có thể tương tác** gồm trang chủ, danh sách và trang chi tiết, dùng cùng trình dựng với website thật. Chủ shop có thể đổi ý, sửa bằng lời hoặc bằng tay, lưu vào nháp rồi xuất bản khi đã sẵn sàng. Không yêu cầu tự tìm template.
 
@@ -62,6 +62,8 @@ Trang thật chỉ đổi qua thao tác xuất bản riêng ở PL-04
 ```
 
 ## 4. API dự kiến
+
+Trừ `apply`, các lệnh đã có theo [hợp đồng 024](../../../specs/024-store-assistant/contracts/store-assistant-http.md). Bản chạy thật khác bảng dưới ở ba điểm: mở phiên là đã gửi lượt đầu và trả 202, phương án kèm luôn cấu hình nên không có đường `preview`, phiên quá hạn trả 404.
 
 Base `/api/v1`. `B = /stores/:storeId/design-sessions`. Các lệnh tạo và lưu dùng `Idempotency-Key` theo [quy ước đích](../architecture.md). ID là chuỗi. Chỉ cho chủ shop mở phiên của chính mình.
 
