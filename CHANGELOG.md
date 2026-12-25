@@ -13,7 +13,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Schema revision 5: mọi dữ liệu bán hàng thuộc một shop, mã nghiệp vụ chỉ duy nhất trong shop.
 - Schema revision 6: lệnh ghi không nêu shop bị từ chối, thay vì rơi vào HappyShop. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi khởi động lại.
 - Chủ shop riêng cho `happyshop` qua lệnh `db:claim-store`. Quyền được phân giải theo từng shop.
-- Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`. Chưa có nút xuất bản nên hiện chỉ HappyShop mở bán.
+- Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`.
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
 - Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
 - Hợp đồng cho trình dựng cửa hàng: biểu mẫu của 18 loại hàng, cấu hình trang phiên bản 2 với tám loại khối, 12 bố cục dựng sẵn và bốn shop mẫu. Chưa có màn hình hoặc API nào dùng.
@@ -21,6 +21,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Form sản phẩm theo ngành trong khu quản trị: chọn loại hàng, nhập lựa chọn, SKU tự lập, sửa tồn ngay tại dòng SKU. Nội dung chưa lưu được giữ khi rời màn hình hoặc phải đăng nhập lại.
 - Khách mua được mọi loại hàng theo đúng SKU: chọn cỡ, màu, dung lượng hoặc không phải chọn gì, giá và tồn đổi theo. Danh sách có bộ lọc lấy từ hàng đang bán, tìm tên không cần gõ dấu. [Spec](specs/019-shop-by-sku/spec.md).
 - Trang mua hàng của mỗi shop dựng từ khối theo cấu hình đã xuất bản: sáu loại khối, bốn bảng màu, hai cặp chữ, bốn kiểu danh sách. HappyShop giữ trang hiện tại. Khi cập nhật: triển khai API trước web. [Spec](specs/021-storefront-blocks/spec.md).
+- Chủ shop tự mở bán: sửa trang theo từng khối, xem trước bằng chính trang thật ở khổ máy tính và điện thoại, mở bán, ngừng bán và dùng lại bản cũ. Màn hình liệt kê việc còn thiếu trước khi mở. Quản trị nền tảng tạm ngưng hoặc khôi phục một shop qua API. Khi cập nhật: triển khai API và web cùng lúc. [Spec](specs/022-publish-shop/spec.md).
 - Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
 - Form tạo shop dùng thẻ ngành, báo lỗi tại từng ô và giữ nội dung khi phải đăng nhập lại.
 - Shop mới có sẵn danh mục của giải pháp đã chọn, chủ shop sửa hoặc xóa được. **Cửa hàng của tôi** hiện cả shop bạn làm nhân viên, kèm vai trò.
@@ -30,6 +31,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- **Breaking:** `PUT /stores/{id}/storefront/draft` chỉ nhận cấu hình trang phiên bản 2. Lỗi dữ liệu của Studio có mã `INVALID_INPUT` thay cho `INVALID_STUDIO_INPUT`. [Hợp đồng](specs/022-publish-shop/contracts/storefront-http.md).
 - **Breaking:** bỏ `/size/*`, `/product/create`, `/product/update`, `/product/read` và các đường sản phẩm theo cỡ khác. Dùng `/catalog/products` để quản lý, `/products` để bán. Tồn kho, yêu cầu nhập hàng và phiếu chuyển trả `productVariantId` và `choices` thay cho `productSizeId` và `size`. Giỏ dùng `cartItemId`. [Bảng đổi tên](specs/020-remove-sizes/contracts/stock-api.md).
 - Schema revision 12: bỏ bảng `sizes`. Cỡ của từng SKU đã nằm trong lựa chọn từ revision 10. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi triển khai API, AI và web cùng lúc.
 - **Breaking:** `POST /cart/add` nhận `productVariantId` thay cho cặp `id` và `sizeId`. Giỏ và đơn trả `choices` thay cho `size` và `productSize`. Triển khai API và web cùng lúc.

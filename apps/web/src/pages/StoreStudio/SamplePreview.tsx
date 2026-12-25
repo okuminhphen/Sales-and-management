@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DraftConfig, StoreDraft } from "../../services/storeStudio";
+import type { DesignChoice, StoreDraft } from "../../services/storeStudio";
 import { solutionOf, type Solution } from "./designGuide";
 import bag from "./samples/bag.svg";
 import groceries from "./samples/groceries.svg";
@@ -35,7 +35,7 @@ const samples: Record<Solution, Example[]> = {
   ],
 };
 
-export function SamplePreview({ draft, config }: { draft: StoreDraft; config: DraftConfig }) {
+export function SamplePreview({ draft, config }: { draft: StoreDraft; config: DesignChoice }) {
   const [compact, setCompact] = useState(false);
   const [page, setPage] = useState<"home" | "products" | "product">("home");
   const [group, setGroup] = useState<number>();

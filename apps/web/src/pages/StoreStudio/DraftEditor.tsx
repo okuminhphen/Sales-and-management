@@ -1,115 +1,193 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, FeedbackState } from "../../components/ui";
-import { layouts, palettes, storeStudio, studioError, type DraftConfig, type StoreDraft } from "../../services/storeStudio";
-
+import { storeStudio, studioError, studioProblem, type StoreDraft } from "../../services/storeStudio";
+import { isStorefrontPage, type StorefrontPage } from "../../services/storefrontPage";
+import { unsavedForm } from "../../utils/unsavedForm";
+import { BlockEditor } from "./BlockEditor";
 import { DesignAssistant } from "./DesignAssistant";
-import { SamplePreview } from "./SamplePreview";
+import { pageOfChoice, problemsOf, serverProblems, tidy, type Problem } from "./pageEditing";
+import { PreviewFrame } from "./PreviewFrame";
+import { PublishPanel, type Asked } from "./PublishPanel";
 import type { Preferences } from "./designGuide";
+import "./StudioEditor.scss";
 
-export function DraftEditor({ storeId, start }: { storeId: string; start?: Preferences }) {
+type Unsaved = { version: string; page: StorefrontPage };
+type Command = Asked | { do: "save"; page: StorefrontPage };
+const done = { save: "Đã lưu bản nháp.", publish: "Đã mở bán. Khách thấy trang này từ bây giờ.", unpublish: "Đã ngừng bán.", restore: "Đã đưa bản cũ vào bản nháp." };
+const same = (one: StorefrontPage, other: StorefrontPage) => JSON.stringify(tidy(one)) === JSON.stringify(tidy(other));
+
+type Props = { storeId: string; accountId?: string; start?: Preferences };
+
+/** The page of one shop: what is saved, what is being edited and what customers see. */
+export function DraftEditor({ storeId, accountId, start }: Props) {
   const [suggestions, setSuggestions] = useState(start);
   const [draft, setDraft] = useState<StoreDraft>();
+  const [page, setPage] = useState<StorefrontPage>();
+  /** The saved version the edits started from. */
+  const [base, setBase] = useState("");
   const [error, setError] = useState<ReturnType<typeof studioError>>();
+  const [refused, setRefused] = useState<Problem[]>([]);
+  const [checking, setChecking] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [saved, setSaved] = useState(false);
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const writing = useRef<AbortController | null>(null);
+  const working = useRef<AbortController | null>(null);
   const intent = useRef<{ input: string; key: string } | null>(null);
+  const unsaved = useMemo(() => unsavedForm<Unsaved>(`page:${storeId}`, accountId, ({ version, page: kept }) => typeof version === "string" && isStorefrontPage(kept)), [storeId, accountId]);
 
   useEffect(() => {
     const controller = new AbortController();
     setDraft(undefined);
     setError(undefined);
-    setSaved(false);
+    setMessage("");
     storeStudio.read(storeId, controller.signal).then((result) => {
-      if (!controller.signal.aborted) setDraft(result);
+      if (controller.signal.aborted) return;
+      const kept = unsaved.read();
+      const edited = kept && !same(kept.page, result.config) ? kept : null;
+      setDraft(result);
+      setPage(edited?.page ?? result.config);
+      setBase(edited?.version ?? result.version);
+      if (edited && edited.version !== result.version) setError(studioProblem("STALE_DRAFT"));
+      else if (edited) setMessage("Đã giữ lại phần bạn sửa mà chưa lưu.");
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted) setError(studioError(cause));
     });
     return () => {
       controller.abort();
-      writing.current?.abort();
+      working.current?.abort();
     };
-  }, [storeId, attempt]);
+  }, [storeId, attempt, unsaved]);
 
-  async function save(selection: DraftConfig) {
-    if (!draft || writing.current) return;
+  const dirty = Boolean(draft && page && !same(page, draft.config));
+  const stale = error?.code === "STALE_DRAFT";
+  useEffect(() => {
+    if (!page) return;
+    if (dirty) unsaved.save({ version: base, page });
+    else unsaved.clear();
+  }, [page, base, dirty, unsaved]);
+
+  function edit(next: StorefrontPage) {
+    setPage(next);
+    setMessage("");
+    setRefused([]);
+  }
+
+  async function run(command: Command) {
+    if (!draft || working.current) return;
     const controller = new AbortController();
-    writing.current = controller;
+    const { signal } = controller;
+    working.current = controller;
     setBusy(true);
-    setSaved(false);
+    setMessage("");
     setError(undefined);
-    const body = { config: { ...selection, headline: selection.headline.trim() }, expectedVersion: draft.version };
-    const input = JSON.stringify(body);
+    setRefused([]);
+    const { version: expectedVersion, draftRevisionId } = draft;
+    const input = JSON.stringify([command, expectedVersion]);
+    // The same request keeps its key, so trying again after a lost answer never does it twice.
+    if (intent.current?.input !== input) intent.current = { input, key: crypto.randomUUID() };
+    const { key } = intent.current;
     try {
-      if (intent.current?.input !== input) intent.current = { input, key: crypto.randomUUID() };
-      const result = await storeStudio.save(storeId, body, intent.current.key, controller.signal);
-      if (!controller.signal.aborted) {
-        setDraft({ ...draft, ...result, config: body.config });
-        setSuggestions(undefined);
-        setSaved(true);
+      switch (command.do) {
+        case "save": await storeStudio.save(storeId, { config: command.page, expectedVersion }, key, signal); break;
+        case "publish": await storeStudio.publish(storeId, { expectedVersion, revisionId: draftRevisionId }, key, signal); break;
+        case "unpublish": await storeStudio.unpublish(storeId, { expectedVersion }, key, signal); break;
+        case "restore": await storeStudio.restore(storeId, { expectedVersion, revisionId: command.revisionId }, key, signal); break;
       }
+      const next = await storeStudio.read(storeId, signal);
+      if (signal.aborted) return;
+      setDraft(next);
+      setBase(next.version);
+      if (command.do !== "unpublish") setPage(next.config);
+      setSuggestions(undefined);
+      setViewing(null);
+      setChecking(false);
+      setMessage(done[command.do]);
     } catch (cause) {
-      if (!controller.signal.aborted) setError(studioError(cause));
+      if (signal.aborted) return;
+      const problem = studioError(cause);
+      const places = serverProblems(problem.details);
+      setError(problem);
+      setRefused(places);
+      if (typeof places[0]?.path[1] === "number") setOpen(places[0].path[1]);
+      // Something changed since the list of things to do was read.
+      if (problem.code === "NOT_READY") setDraft({ ...draft, todo: problem.details });
     } finally {
-      if (!controller.signal.aborted) setBusy(false);
-      writing.current = null;
+      if (!signal.aborted) setBusy(false);
+      working.current = null;
     }
   }
 
+  function save(next: StorefrontPage) {
+    const [first] = problemsOf(next);
+    if (first) {
+      setChecking(true);
+      setOpen(first.path[1] as number);
+      return;
+    }
+    void run({ do: "save", page: tidy(next) });
+  }
+
   const reload = <Button variant="secondary" onClick={() => {
+    unsaved.clear();
     setSuggestions(undefined);
     setAttempt(attempt + 1);
   }}>Tải bản mới nhất</Button>;
   // The server does not tell a shop of someone else from one that does not exist, and neither does this page.
-  if (!draft && (error?.code === "STORE_NOT_FOUND" || error?.code === "INVALID_STUDIO_INPUT")) {
+  if (!draft && (error?.code === "STORE_NOT_FOUND" || error?.code === "INVALID_INPUT")) {
     return <FeedbackState state="error" title="Không tìm thấy cửa hàng" message="Địa chỉ này không thuộc cửa hàng nào của bạn, hoặc quyền của bạn đã thay đổi."
       action={<Link to="/studio">Về danh sách cửa hàng</Link>} />;
   }
-  if (!draft) return error
-    ? <FeedbackState state="error" title="Không mở được bản nháp" message={error.message} action={reload} />
+  if (!draft || !page) return error
+    ? <FeedbackState state="error" title="Không mở được bản nháp" message={error.message} action={<Button variant="secondary" onClick={() => setAttempt(attempt + 1)}>Thử lại</Button>} />
     : <FeedbackState state="loading" title="Studio" message="Đang tải bản nháp…" />;
-  const { config } = draft;
-  function edit(change: Partial<DraftConfig>) {
-    setSaved(false);
-    setDraft((value) => value && { ...value, config: { ...value.config, ...change } });
+
+  async function keepMine() {
+    if (!page) return;
+    // Reading again takes the new version, and what the person typed is then saved on top of it.
+    setBusy(true);
+    try {
+      const latest = await storeStudio.read(storeId, new AbortController().signal);
+      setDraft(latest);
+      setBase(latest.version);
+      setError(undefined);
+      setMessage("Đang sửa tiếp trên bản mới nhất. Khi lưu, nội dung của bạn sẽ thay bản đó.");
+    } catch (cause) { setMessage(studioError(cause).message); }
+    finally { setBusy(false); }
   }
-  const stale = error?.code === "STALE_DRAFT";
   const feedback = <>
     {error && <p role="alert">{error.message}</p>}
-    {saved && <p role="status">Đã lưu bản nháp.</p>}
-    {stale && reload}
+    {message && <p role="status">{message}</p>}
+    {stale && <div className="studio-guide__actions">{reload}<Button disabled={busy} variant="ghost" onClick={() => void keepMine()}>Giữ nội dung của tôi</Button></div>}
   </>;
+  const problems = [...(checking ? problemsOf(page) : []), ...refused];
   return <>
     <h1>{draft.name}</h1>
-    <p>Phiên bản {draft.version} · Chỉ bạn xem được. Cửa hàng chưa mở bán.</p>
-    {suggestions ? <DesignAssistant draft={draft} start={suggestions} busy={busy} stale={stale}
-      feedback={feedback} onApply={save} onClose={() => setSuggestions(undefined)} />
-    : <div className="hs-studio__grid">
-      <form onSubmit={(event) => { event.preventDefault(); if (!stale) void save(config); }}>
-        <h2>Chỉnh trang chủ</h2>
-        <a className="studio-jump" id="studio-adjust" href="#studio-sample">Xem thử cửa hàng ↓</a>
-        <Button variant="secondary" disabled={busy || stale}
-          onClick={() => { setSaved(false); setError(undefined); setSuggestions({}); }}>
-          Gợi ý 3 phương án
-        </Button>
-        <fieldset disabled={busy}>
-          <label>Tiêu đề<input required minLength={2} maxLength={100} value={config.headline}
-            onChange={(event) => edit({ headline: event.target.value })} /></label>
-          <label>Bố cục<select value={config.layout}
-            onChange={(event) => edit({ layout: event.target.value as DraftConfig["layout"] })}>
-            {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select></label>
-          <label>Màu chủ đạo<select value={config.palette}
-            onChange={(event) => edit({ palette: event.target.value as DraftConfig["palette"] })}>
-            {Object.entries(palettes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select></label>
-        </fieldset>
-        {feedback}
-        {!stale && <Button type="submit" loading={busy}>Lưu bản nháp</Button>}
-      </form>
-      <SamplePreview draft={draft} config={config} />
+    {suggestions ? <DesignAssistant draft={draft} page={page} start={suggestions} busy={busy} stale={stale}
+      feedback={feedback} onApply={(choice) => save(pageOfChoice(draft, choice))} onClose={() => setSuggestions(undefined)} />
+    : <div className="hs-studio__grid hs-studio__grid--editor">
+      <div className="studio-column">
+        <PublishPanel busy={busy} dirty={dirty} draft={draft} onCommand={(asked) => void run(asked)} onFix={setOpen} onView={setViewing} stale={stale} viewing={viewing} />
+        <form noValidate onSubmit={(event) => { event.preventDefault(); if (!stale) save(page); }}>
+          <h2>Chỉnh trang</h2>
+          <a className="studio-jump" id="studio-adjust" href="#studio-sample">Xem thử cửa hàng ↓</a>
+          <Button variant="secondary" disabled={busy || stale}
+            onClick={() => { setMessage(""); setError(undefined); setSuggestions({}); }}>
+            Gợi ý 3 phương án
+          </Button>
+          <fieldset disabled={busy}>
+            <BlockEditor draft={draft} onChange={edit} onOpen={setOpen} open={open} page={page} problems={problems} />
+          </fieldset>
+          <div className="studio-save" data-active={dirty || Boolean(error) || undefined}>
+            {feedback}
+            {checking && problems.length > 0 && <p role="alert">Còn {problems.length} chỗ cần sửa trước khi lưu.</p>}
+            {!stale && <Button disabled={!dirty} loading={busy} type="submit">{dirty ? "Lưu bản nháp" : "Đã lưu"}</Button>}
+          </div>
+        </form>
+      </div>
+      <PreviewFrame page={page} revisionId={viewing ?? undefined} storeId={storeId} />
     </div>}
   </>;
 }

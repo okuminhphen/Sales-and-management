@@ -9,6 +9,8 @@ export interface V2Branch {
   phone: string | null;
   email: string | null;
   type: "central" | "branch";
+  /** Customers can choose this place to collect an order. */
+  pickupEnabled: boolean;
   managerEmployeeId: V2EntityId | null;
 }
 

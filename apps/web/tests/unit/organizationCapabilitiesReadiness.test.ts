@@ -66,7 +66,7 @@ describe("organization capability command contracts", () => {
   it.each([employeeId, null])("assigns or clears manager %s through the dedicated manager endpoint", async (manager) => {
     clients.admin.put.mockResolvedValue({ data: { EC: 0, EM: "OK", DT: {
       id: branchId, code: "BRANCH_01", name: "Quận 1", address: "1 Lê Lợi",
-      phone: null, email: null, type: "branch", managerEmployeeId: manager,
+      phone: null, email: null, type: "branch", pickupEnabled: true, managerEmployeeId: manager,
     } } });
     await command("assignBranchManager")(branchId, manager);
     expect(clients.admin.put).toHaveBeenCalledWith(`/branch/${branchId}/manager`, { employeeId: manager });

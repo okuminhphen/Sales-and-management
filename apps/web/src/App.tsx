@@ -7,7 +7,7 @@ import AppRoutes from "./routes/AppRoutes";
 import { loadLocalStorageCart, fetchCart } from "./store/slices/cartSlice";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { shopBase } from "./config/shop";
-import { ShopProvider } from "./providers/ShopProvider";
+import { ShopProvider, useShop } from "./providers/ShopProvider";
 import { RouteScopedRecaptchaProvider } from "./providers/RouteScopedRecaptchaProvider";
 import "./index.css";
 import "./styles/index.scss";
@@ -17,6 +17,7 @@ import { logoutAdmin } from "./store/slices/adminSlice";
 const AppContent = () => {
   const [openWidget, setOpenWidget] = useState<"bot" | "chat" | null>(null);
   const location = useLocation();
+  const { preview } = useShop();
   const dispatch = useAppDispatch();
   const userId = useAppSelector((state) => state.user.currentUser?.userId);
   const customerToken = useAppSelector((state) => state.user.currentUser?.token);
@@ -46,11 +47,11 @@ const AppContent = () => {
   const hideChatOnThisPage =
     isAdminRoute || isStoreStudio || authHiddenPaths.includes(location.pathname);
 
-  const showChatWidget = !hideChatOnThisPage;
+  const showChatWidget = !hideChatOnThisPage && !preview;
 
   // Load cart on app initialization
   useEffect(() => {
-    if (isStoreStudio) return;
+    if (isStoreStudio || preview) return;
     if (userId) {
       // If user is logged in, fetch from API
       dispatch(fetchCart());
@@ -58,7 +59,7 @@ const AppContent = () => {
       // If user is not logged in, load from localStorage
       dispatch(loadLocalStorageCart());
     }
-  }, [dispatch, userId, isStoreStudio]);
+  }, [dispatch, userId, isStoreStudio, preview]);
 
   return (
     <>

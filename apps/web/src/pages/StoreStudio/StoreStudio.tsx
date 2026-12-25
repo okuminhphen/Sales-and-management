@@ -21,10 +21,10 @@ export default function StoreStudio() {
       <header>
         <Link to="/">HappyShop</Link>
         {storeId && <Link to="/studio">← Cửa hàng của tôi</Link>}
-        <span>Studio · Bản nháp riêng tư</span>
+        <span>Studio</span>
       </header>
       {storeId
-        ? <DraftEditor key={epoch + "-" + storeId} storeId={storeId}
+        ? <DraftEditor key={epoch + "-" + storeId} storeId={storeId} accountId={accountId}
             start={initial?.id === storeId && initial.epoch === epoch ? initial.choice : undefined} />
         : <PortfolioPage key={epoch} accountId={accountId} onSuggest={(id, choice) => setInitial({ epoch, id, choice })} />}
     </main>

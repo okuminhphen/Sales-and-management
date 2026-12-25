@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Button, FeedbackState } from "../components/ui";
-import { managedStoreId, shopAddressIsValid, shopSlug } from "../config/shop";
-import { getManagedShop, getShop } from "../services/shopService";
+import { managedStoreId, previewStoreId, shopAddressIsValid, shopSlug } from "../config/shop";
+import { getManagedShop, getPreviewShop, getShop } from "../services/shopService";
 import { storeStudioEnabled } from "../services/storeStudio";
-import type { StorefrontPage } from "../services/storefrontPage";
+import { isStorefrontPage, type StorefrontPage } from "../services/storefrontPage";
 
 export interface Shop {
   name: string;
@@ -16,6 +16,8 @@ export interface Shop {
   page?: StorefrontPage;
   /** Address of the storefront, known in the back office once customers can visit it. */
   storefront?: string;
+  /** Only its owner sees this page, and nothing can be bought on it. */
+  preview?: true;
 }
 
 const happyshop: Shop = { name: "HappyShop", slug: "happyshop", isHappyshop: true };
@@ -85,9 +87,31 @@ const MissingShop = () => <>
     action={storeStudioEnabled && managedStoreId !== null && <a href="/studio">Về danh sách cửa hàng</a>} />
 </>;
 
+const previewed: Loader = async (signal) => ({
+  ...await getPreviewShop(new URLSearchParams(window.location.search).get("revision"), signal), isHappyshop: false, preview: true,
+});
+
+/** Shows what the studio around this frame is editing. Nobody else may send a page here. */
+const EditedPage = ({ children }: { children: ReactNode }) => {
+  const shop = useShop();
+  const [page, setPage] = useState(shop.page);
+  useEffect(() => {
+    const studio = window.parent;
+    if (studio === window) return;
+    const receive = ({ origin, source, data }: MessageEvent<{ type?: unknown; page?: unknown } | null>) => {
+      if (origin === window.location.origin && source === studio && data?.type === "preview:page" && isStorefrontPage(data.page)) setPage(data.page);
+    };
+    window.addEventListener("message", receive);
+    studio.postMessage({ type: "preview:ready" }, window.location.origin);
+    return () => window.removeEventListener("message", receive);
+  }, []);
+  return <ShopContext.Provider value={{ ...shop, page }}>{page && <PageStyle page={page} />}{children}</ShopContext.Provider>;
+};
+
 export const ShopProvider = ({ children }: { children: ReactNode }) => {
   if (!shopAddressIsValid) return <MissingShop />;
   if (shopSlug !== null) return <LoadedShop load={visited}>{children}</LoadedShop>;
+  if (previewStoreId !== null) return <LoadedShop load={previewed} suffix=" · Xem thử"><EditedPage>{children}</EditedPage></LoadedShop>;
   if (managedStoreId === null) return <>{children}</>;
   return <ShopContext.Provider value={unnamed}><PageTitle title={unnamed.name} />{children}</ShopContext.Provider>;
 };

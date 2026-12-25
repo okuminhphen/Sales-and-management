@@ -28,8 +28,9 @@ const read = <T>({ data }: AxiosResponse<{ data?: T }>): T => {
 };
 
 export const shopProducts = {
-  async list(params: URLSearchParams | Record<string, string | number>, signal?: AbortSignal) {
-    return read(await axios.get<{ data?: ShopProductPage }>("/products", { params, signal }));
+  /** `shop` is the API path of a shop other than the one of this page, as the studio needs it. */
+  async list(params: URLSearchParams | Record<string, string | number>, signal?: AbortSignal, shop = "") {
+    return read(await axios.get<{ data?: ShopProductPage }>(`${shop}/products`, { params, signal }));
   },
   async filters(categoryId: string, signal?: AbortSignal) {
     return read(await axios.get<{ data?: ShopFilters }>("/catalog/filters", { params: categoryId ? { categoryId } : {}, signal }));

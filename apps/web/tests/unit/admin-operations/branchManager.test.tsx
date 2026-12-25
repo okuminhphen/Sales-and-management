@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockDispatch = vi.fn();
 const mockUpdateBranch = vi.fn((payload) => ({ payload, type: "branch/update" }));
+const mockCreateBranch = vi.fn((payload) => ({ payload, type: "branch/create" }));
 
 vi.mock("../../../src/store/hooks", () => ({
   useAppDispatch: () => mockDispatch,
   useAppSelector: (selector: (state: unknown) => unknown) => selector({
     branch: {
-      branches: [{ id: "2", code: "HCM", name: "Quận 1", address: "1 Lê Lợi", phone: null, email: null, type: "branch", managerEmployeeId: null }],
+      branches: [{ id: "2", code: "HCM", name: "Quận 1", address: "1 Lê Lợi", phone: null, email: null, type: "branch", pickupEnabled: true, managerEmployeeId: null }],
       error: null,
       loading: false,
     },
@@ -16,7 +17,7 @@ vi.mock("../../../src/store/hooks", () => ({
 }));
 
 vi.mock("../../../src/store/slices/branchSlice", () => ({
-  createBranchThunk: vi.fn((payload) => ({ payload, type: "branch/create" })),
+  createBranchThunk: (payload: unknown) => mockCreateBranch(payload),
   fetchBranches: vi.fn(() => ({ type: "branch/fetch" })),
   updateBranchThunk: (payload: unknown) => mockUpdateBranch(payload),
 }));
@@ -32,11 +33,12 @@ describe("BranchManager", () => {
   });
 
   it("builds the V2 update payload without the immutable code and normalizes blanks", () => {
-    expect(toBranchUpdateInput({ address: "  1 Lê Lợi ", code: "HCM", email: " ", name: " Quận 1 ", phone: "", type: "branch" })).toEqual({
+    expect(toBranchUpdateInput({ address: "  1 Lê Lợi ", code: "HCM", email: " ", name: " Quận 1 ", phone: "", type: "branch", pickup: "no" })).toEqual({
       address: "1 Lê Lợi",
       email: null,
       name: "Quận 1",
       phone: null,
+      pickupEnabled: false,
       type: "branch",
     });
   });
@@ -51,7 +53,21 @@ describe("BranchManager", () => {
     expect(screen.getByRole("dialog", { name: "Sửa thông tin chi nhánh" })).toBeInTheDocument();
     expect(mockUpdateBranch).toHaveBeenCalledWith({
       branchId: "2",
-      branchData: { address: "1 Lê Lợi", email: null, name: "Quận 1", phone: null, type: "branch" },
+      branchData: { address: "1 Lê Lợi", email: null, name: "Quận 1", phone: null, pickupEnabled: true, type: "branch" },
     });
+  });
+
+  it("says where customers collect their orders, and a new warehouse is not such a place unless chosen", async () => {
+    render(<BranchManager setActiveTab={vi.fn()} setSelectedBranchId={vi.fn()} />);
+    expect(screen.getByRole("cell", { name: /Khách nhận hàng/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Thêm chi nhánh" }));
+    const fill = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    fill(/^Mã chi nhánh/, "KHO"); fill(/^Tên chi nhánh/, "Kho"); fill(/^Địa chỉ/, "2 Lê Lợi");
+    expect(screen.getByLabelText("Khách nhận hàng tại đây")).toHaveValue("yes");
+    fill(/^Loại điểm/, "central");
+    expect(screen.getByLabelText("Khách nhận hàng tại đây")).toHaveValue("no");
+    fill(/^Khách nhận hàng/, "yes");
+    fireEvent.click(screen.getByRole("button", { name: "Tạo chi nhánh" }));
+    await waitFor(() => expect(mockCreateBranch).toHaveBeenCalledWith(expect.objectContaining({ code: "KHO", type: "central", pickupEnabled: true })));
   });
 });

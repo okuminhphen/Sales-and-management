@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: [T14 và T15](../../docs/platform/todo.md). Khách đã xem được trang dựng từ khối ([spec 021](../021-storefront-blocks/spec.md)), nhưng chủ shop chưa có cách tự mở bán.
 

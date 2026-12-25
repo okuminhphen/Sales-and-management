@@ -1,10 +1,10 @@
-import type { DraftConfig, StoreDraft } from "../../services/storeStudio";
+import type { DesignChoice, StoreDraft } from "../../services/storeStudio";
 
 export type Solution = "fashion" | "electronics" | "furniture" | "general";
-type Layout = DraftConfig["layout"];
-type Palette = DraftConfig["palette"];
+type Layout = DesignChoice["layout"];
+type Palette = DesignChoice["palette"];
 export type Preferences = { layout?: Layout; palette?: Palette };
-export type Direction = { title: string; reason: string; config: DraftConfig };
+export type Direction = { title: string; reason: string; config: DesignChoice };
 
 export const examples: Record<Solution, string> = {
   fashion: "Shop Mây, bán áo và túi xách, muốn ảnh lớn, màu hồng đất.",
@@ -114,11 +114,11 @@ export function directions(draft: StoreDraft, choice: Preferences) {
   const layouts: Layout[] = ["hero", "categories", "list"];
   return [first, ...layouts.filter((layout) => layout !== first)].map((layout): Direction => {
     const [title, reason, headline] = theme[layout];
-    return { title, reason, config: { schemaVersion: 1, headline, layout, palette: choice.palette ?? draft.config.palette } };
+    return { title, reason, config: { headline, layout, palette: choice.palette ?? draft.config.palette } };
   });
 }
 
-export function refine(config: DraftConfig, text: string): DraftConfig | undefined {
+export function refine(config: DesignChoice, text: string): DesignChoice | undefined {
   const trimmed = text.trim();
   const heading = trimmed.match(/^(?:(?:đổi|sửa|đặt)\s+)?tiêu đề\s+(?:thành|là)\s+(.+)$/iu)?.[1]?.trim();
   if (heading !== undefined) {

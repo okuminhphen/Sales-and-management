@@ -26,8 +26,8 @@ export const getProductAvailability = async (productId: EntityId): Promise<Varia
 export type ProductCategoryOption = { id: string; name: string; parentId?: string | null };
 
 /** Every category of the shop. */
-export const getProductCategories = async (signal?: AbortSignal): Promise<ProductCategoryOption[]> => {
-  const response = await loadCatalogDirectory("/category/read", value => {
+export const getProductCategories = async (signal?: AbortSignal, shop = ""): Promise<ProductCategoryOption[]> => {
+  const response = await loadCatalogDirectory(`${shop}/category/read`, value => {
     if (!value || typeof value !== "object") throw new TypeError("Invalid catalog category response");
     const row = value as Record<string, unknown>;
     const id = parseV2EntityId(row.id);

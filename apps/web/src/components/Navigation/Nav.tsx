@@ -32,7 +32,7 @@ const navClassName = ({ isActive }: { isActive: boolean }) =>
   `hs-store-nav__link${isActive ? " hs-store-nav__link--active" : ""}`;
 
 const Navigation = () => {
-  const { isHappyshop, name } = useShop();
+  const { isHappyshop, name, preview } = useShop();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const totalQuantity = useAppSelector((state) => state.cart.totalQuantity);
@@ -208,7 +208,7 @@ const Navigation = () => {
               )}
             </div>
 
-            <div className="hs-store-nav__disclosure">
+            {!preview && <div className="hs-store-nav__disclosure">
               <IconButton
                 aria-controls="store-account-menu"
                 aria-expanded={isAccountOpen}
@@ -254,9 +254,9 @@ const Navigation = () => {
                   )}
                 </div>
               )}
-            </div>
+            </div>}
 
-            <NavLink
+            {!preview && <NavLink
               aria-label={cartLabel}
               className="hs-store-nav__cart-link"
               onClick={closeNavigation}
@@ -268,7 +268,7 @@ const Navigation = () => {
                   {totalQuantity > 99 ? "99+" : totalQuantity}
                 </span>
               )}
-            </NavLink>
+            </NavLink>}
           </div>
         </div>
       </div>

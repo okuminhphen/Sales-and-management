@@ -8,11 +8,16 @@ const branch = {
   address: "1 Tràng Tiền, Hà Nội",
   phone: null,
   email: "hanoi@example.com",
-  type: "branch",
+  type: "branch", pickupEnabled: true,
   managerEmployeeId: "9007199254740992",
 };
 
 describe("branch V2 response contract", () => {
+  it("does not guess whether customers collect orders at a branch", () => {
+    const { pickupEnabled: _left, ...older } = branch;
+    expect(parseV2BranchDetailResponse({ EC: 0, EM: "OK", DT: older })).toBeNull();
+  });
+
   it("keeps branch and manager IDs as exact strings", () => {
     expect(parseV2BranchListResponse({
       EM: "Get branches successfully",

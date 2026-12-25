@@ -1,6 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { API_BASE_URL } from "../config/constants";
-import { adminApiPath, shopApiPath, shopBase, shopKey } from "../config/shop";
+import { adminApiPath, previewStoreId, shopApiPath, shopBase, shopKey } from "../config/shop";
 
 type SessionScope = "customer" | "admin";
 type SessionRequest = InternalAxiosRequestConfig & { salesSession?: { scope: SessionScope; token: string } };
@@ -11,11 +11,12 @@ function createSessionClient(scopeOf: () => SessionScope, baseURL = API_BASE_URL
   const client = axios.create({ baseURL, withCredentials: true, timeout: 15_000 });
   client.interceptors.request.use((config: SessionRequest) => {
     const scope = scopeOf();
-    const token = sessionStorage.getItem(tokenKey(scope));
+    // A preview is opened by the studio of this tab and only borrows its session, so it never ends it either.
+    const token = sessionStorage.getItem(previewStoreId !== null ? "token" : tokenKey(scope));
     // Explicit credentials are not a browser session and must remain untouched.
     if (token && !config.headers.has("Authorization")) {
       config.headers.set("Authorization", `Bearer ${token}`);
-      config.salesSession = { scope, token };
+      if (previewStoreId === null) config.salesSession = { scope, token };
     }
     return config;
   }, undefined, { synchronous: true });

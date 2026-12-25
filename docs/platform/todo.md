@@ -10,7 +10,7 @@ Cập nhật 2026-12-25 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-
 - [x] **S04** · Web đăng nhập, chọn giải pháp, xem trước và lưu. Đã thử trình duyệt với phiên thử và dữ liệu tổng hợp.
 - [x] **S05** · Gợi ý mẫu có sẵn trên thiết bị. Kiểm tra mô tả đa ngành, hỏi lại, ba hướng, xem thử danh sách và chi tiết, chỉnh bằng lời, hoàn tác, so sánh, bỏ và lưu nháp. [Bằng chứng](studio-m1a.md).
 
-Danh mục thật và danh sách shop theo quyền đã có từ T10, chuyển shop trên web từ T11. T14 bên dưới còn phần phát hành. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
+Danh mục thật và danh sách shop theo quyền đã có từ T10, chuyển shop trên web từ T11. Mở bán có từ T14 và T15. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
 
 Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules`, `DB` tại `apps/api/src/database/v2`, `Web` tại `apps/web/src`, `AI` tại `apps/ai-service/app`. Test đặt ở `apps/*/tests`. Mỗi dòng là một kết quả kiểm chứng. Các dòng lặp theo module, bảng hoặc ngành thực hiện từng phần nhỏ và kiểm tra lại trước khi tích hợp. Các số sau mũi tên trái chỉ phụ thuộc trực tiếp.
 
@@ -64,8 +64,8 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 - [x] **T13b ← 13a** · API, Web. Trang chủ, danh sách, chi tiết, giỏ và đơn theo SKU, bộ lọc lấy từ hàng đang bán. [Spec](../../specs/019-shop-by-sku/spec.md), test [danh sách](../../apps/web/tests/unit/commerce/productsPage.test.tsx), [chi tiết](../../apps/web/tests/unit/commerce/productDetails.test.tsx) và [API](../../apps/api/tests/integration/storeProducts.test.ts).
 - [x] **T13c ← 13b** · API, DB, Web. Bỏ API sản phẩm theo cỡ kiểu cũ, `product_variants.size_id` và bảng `sizes`. Tồn kho, yêu cầu nhập hàng và phiếu chuyển nêu đủ lựa chọn của SKU. Schema lên revision 12. [Spec](../../specs/020-remove-sizes/spec.md), test [migration](../../apps/api/tests/integration/dropSizesMigration.test.ts) và [kho](../../apps/api/tests/integration/storeProducts.test.ts).
 - [x] **T13d ← 13b** · API, Web. Trang chủ dựng từ khối, bốn bảng màu, hai cặp chữ, bốn kiểu danh sách và hai kiểu chi tiết theo cấu hình trang phiên bản 2. [Spec](../../specs/021-storefront-blocks/spec.md), test [trang chủ](../../apps/web/tests/unit/storefront/shopPage.test.tsx), [màu](../../apps/web/tests/unit/ui/themes.test.ts) và [API](../../apps/api/tests/integration/storeScopeWeb.test.ts).
-- [ ] **T14 ← 13d** · API storefront. Lưu revision, kiểm version, publish và restore. Thử F2, F3 và lỗi trước commit.
-- [ ] **T15 ← 14** · Web studio và API stores. Kiểm điều kiện mở, ngưng, gỡ trang và khôi phục qua link public. Chạy S3, F1, F4.
+- [x] **T14 ← 13d** · API storefront. Lưu revision, kiểm version, publish và restore. [Spec](../../specs/022-publish-shop/spec.md), [test F2, F3 và lỗi trước commit](../../apps/api/tests/integration/storefrontPublish.test.ts).
+- [x] **T15 ← 14** · Web studio và API stores. Kiểm điều kiện mở, ngưng, gỡ trang và khôi phục qua link public. Cùng spec 022, test [S3 và F4](../../apps/api/tests/integration/storefrontPublish.test.ts), [màn hình soạn](../../apps/web/tests/unit/studioEditor.test.tsx), [trang xem thử](../../apps/web/tests/unit/shop/shopPreview.test.tsx). F1 trên cả bốn giải pháp kiểm lại ở T18.
 
 **Mốc 2b** · Mở được shop Mây không cần mô hình AI và không cần deploy mới.
 

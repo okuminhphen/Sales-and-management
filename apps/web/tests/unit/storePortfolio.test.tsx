@@ -256,7 +256,7 @@ describe("Creating a shop", () => {
   it.each([
     [409, "SLUG_TAKEN", "Địa chỉ này đã được sử dụng. Hãy chọn địa chỉ khác."],
     // The form has checked the rest, so only an address kept for the system is left.
-    [400, "INVALID_STUDIO_INPUT", "Địa chỉ này dành riêng cho hệ thống. Hãy chọn địa chỉ khác."],
+    [400, "INVALID_INPUT", "Địa chỉ này dành riêng cho hệ thống. Hãy chọn địa chỉ khác."],
   ])("shows %i %s at the address and keeps the rest of the form", async (status, code, message) => {
     await open();
     answers["/stores"] = () => failure(status, code);

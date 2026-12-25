@@ -11,6 +11,7 @@ import { storeStudio } from "../../../src/services/storeStudio";
 import store from "../../../src/store/store";
 import { loginAdmin, logoutAdmin } from "../../../src/store/slices/adminSlice";
 import { logout } from "../../../src/store/slices/userSlice";
+import { draftOf } from "../studioDraft";
 
 // The pages load on demand, and the first load of each one is slow while other test files run beside this one.
 configure({ asyncUtilTimeout: 10_000 });
@@ -43,11 +44,10 @@ const adapter: AxiosAdapter = async (config) => {
   if (path === "/industries") return reply({ data: [{ code: "general", label: "Cửa hàng tổng hợp", categories: ["Giày dép"] }] });
   if (path === "/stores") { created.push(body as { name: string; slug: string }); return reply({ data: { storeId: "42", slug: body.slug, draftRevisionId: "57", version: "1" } }, 201); }
   if (path === "/stores/42/storefront") {
-    return reply({ data: { storeId: "42", industryCode: "general", name: created[0]?.name ?? "Góc Phố", slug: "goc-pho", status: "active", categories: [],
-      draftRevisionId: "57", version: "1", config: { schemaVersion: 1, layout: "hero", palette: "green", headline: "Góc của bạn" } } });
+    return reply({ data: draftOf({ industryCode: "general", name: created[0]?.name ?? "Góc Phố", slug: "goc-pho" }) });
   }
   if (/^\/stores\/[1-9]\d*\/storefront$/.test(path)) return reply({ error: { code: "STORE_NOT_FOUND" } }, 404);
-  if (path.endsWith("/storefront")) return reply({ error: { code: "INVALID_STUDIO_INPUT" } }, 400);
+  if (path.endsWith("/storefront")) return reply({ error: { code: "INVALID_INPUT" } }, 400);
   return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
 };
 const visit = (path: string) => {

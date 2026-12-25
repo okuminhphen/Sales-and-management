@@ -95,7 +95,8 @@ describe("product list", () => {
     expect(screen.getByRole("button", { name: "Trang trước" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await card("Áo 13");
-    expect(screen.getByRole("heading", { name: "Kết quả" })).toHaveFocus();
+    // The focus moves in an effect, just after the new rows are drawn.
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Kết quả" })).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await card("Áo 25");
     expect(cards()).toEqual(["Xem Áo 25"]);

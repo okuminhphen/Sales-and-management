@@ -5,12 +5,9 @@ import { PortfolioPage } from "../../src/pages/StoreStudio/PortfolioPage";
 import { DraftEditor } from "../../src/pages/StoreStudio/DraftEditor";
 import { storeStudio, type MyStore, type StoreDraft } from "../../src/services/storeStudio";
 import { customerReturnPath } from "../../src/utils/customerReturnPath";
+import { draftOf } from "./studioDraft";
 
-const sample: StoreDraft = {
-  storeId: "9007199254740993", industryCode: "general", name: "Góc Phố", slug: "goc-pho",
-  status: "active", categories: ["Giày dép", "Quần áo"], draftRevisionId: "123", version: "1",
-  config: { schemaVersion: 1, layout: "categories", palette: "green", headline: "Đủ món cho một ngày" },
-};
+const sample = draftOf({ storeId: "9007199254740993", industryCode: "general", name: "Góc Phố", slug: "goc-pho", categories: ["Giày dép", "Quần áo"] });
 
 const listed: MyStore = { storeId: sample.storeId, name: sample.name, slug: sample.slug, industryCode: sample.industryCode,
   status: "active", role: "STORE_OWNER" };
@@ -55,33 +52,18 @@ describe("Store Studio", () => {
     ]);
   });
 
-  it("tells which shops an account owns and offers the draft only there", async () => {
+  it("tells which shops an account owns and offers its page only there", async () => {
     vi.spyOn(storeStudio, "home").mockResolvedValue({ stores: [listed, { ...listed, storeId: "8", name: "Nếp", slug: "nep", role: "SALES_STAFF" },
       { ...listed, storeId: "9", name: "Mây", slug: "may", role: "SUPPORT_STAFF" }], industries: [] });
     render(<MemoryRouter initialEntries={["/studio"]}><PortfolioPage /></MemoryRouter>);
     const [own, job, unknown] = await screen.findAllByRole("article");
     expect(own).toHaveTextContent("Chủ shop");
-    expect(within(own).getByRole("link", { name: "Mở bản nháp Góc Phố" })).toHaveAttribute("href", "/studio/9007199254740993");
+    expect(within(own).getByRole("link", { name: "Soạn trang Góc Phố" })).toHaveAttribute("href", "/studio/9007199254740993");
     expect(job).toHaveTextContent("Nhân viên bán hàng");
     expect(within(job).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/stores/8/admin"]);
     // A role this version does not know yet.
     expect(unknown).toHaveTextContent("Nhân viên");
     expect(unknown).not.toHaveTextContent("SUPPORT_STAFF");
-  });
-
-  it("does not overwrite a newer version and preserves pending text until explicit reload", async () => {
-    vi.spyOn(storeStudio, "read").mockResolvedValue(sample);
-    const save = vi.spyOn(storeStudio, "save").mockRejectedValue({
-      isAxiosError: true, response: { data: { error: { code: "STALE_DRAFT" } } },
-    });
-    render(<DraftEditor storeId={sample.storeId} />);
-    fireEvent.change(await screen.findByLabelText("Tiêu đề"), { target: { value: "Bộ sưu tập mới" } });
-    fireEvent.click(screen.getByRole("button", { name: "Lưu bản nháp" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("đã thay đổi");
-    expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Bộ sưu tập mới");
-    expect(save.mock.calls[0][1].expectedVersion).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: "Tải bản mới nhất" }));
-    expect(await screen.findByLabelText("Tiêu đề")).toHaveValue(sample.config.headline);
   });
 
   it("ignores a late response after switching shops", async () => {
