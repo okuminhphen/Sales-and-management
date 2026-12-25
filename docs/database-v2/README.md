@@ -5,9 +5,9 @@
 > làm lịch sử. Lệnh và biến môi trường hiện hành dùng `DATABASE_*`.
 
 Thư mục này là **nguồn sự thật được Git quản lý** cho hợp đồng schema Database V2 của
-HappyShop. Artifact hiện tại là revision 7, gồm đúng **55 bảng nghiệp vụ** và **161 quan hệ**.
+HappyShop. Artifact hiện tại là revision 8, gồm đúng **55 bảng nghiệp vụ** và **161 quan hệ**.
 Bảng metadata do migration runner tạo ra không thuộc 55 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
-vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục; các checkpoint bên dưới mô tả revision 4.
+vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm; các checkpoint bên dưới mô tả revision 4.
 
 Trạng thái backend sau gỡ POS và sửa năm finding (2026-10-16): xem
 [backend readiness validation](backend-readiness-validation.md) để biết kết quả

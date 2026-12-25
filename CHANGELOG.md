@@ -26,6 +26,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- Schema revision 8: danh sách đơn của shop, chi nhánh và khách, cùng danh sách sản phẩm, đọc nhanh cả khi shop có hàng trăm nghìn đơn. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - **Breaking:** chuyển từ MySQL 8.4 sang PostgreSQL 17. Biến `MYSQL_*` đổi thành `DATABASE_*`.
 - Catalog, chi nhánh, nhân viên, tồn kho và chuyển kho chỉ đọc và ghi trong một shop.
 - Khách hàng, giỏ, voucher, đơn, giữ hàng và worker hết hạn chỉ đọc và ghi trong một shop.

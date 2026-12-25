@@ -106,6 +106,12 @@ def test_v2_personalization_query_uses_active_customer_behavior_read_models() ->
         assert legacy_table not in query
 
 
+def test_order_signals_name_the_shop_so_they_read_the_order_index_of_the_customer() -> None:
+    # That index starts with store_id. Without it PostgreSQL reads the orders of every shop.
+    join = "JOIN orders AS o ON o.store_id = c.store_id AND o.customer_id = c.id"
+    assert join in str(V2_USER_SIGNALS_SQL)
+
+
 @pytest.mark.asyncio
 async def test_v2_personalization_repository_maps_v2_signal_rows_for_the_account() -> None:
     repository = StubPostgresProductRepository(

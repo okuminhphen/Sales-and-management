@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Accepted cho phần schema — 2026-12-22. Schema revision 5 đã gắn `store_id` cho dữ liệu bán hàng, revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục. Phần ứng dụng, agent và các mục còn lại vẫn là đề xuất.
+Accepted cho phần schema — 2026-12-22. Schema revision 5 đã gắn `store_id` cho dữ liệu bán hàng, revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 có index riêng cho danh sách đơn và sản phẩm của từng shop. Phần ứng dụng, agent và các mục còn lại vẫn là đề xuất.
 
 ## Bối cảnh
 
