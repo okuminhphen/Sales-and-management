@@ -13,7 +13,7 @@
 }
 .hs-admin-topbar__context { align-items: center; display: flex; gap: var(--hs-space-4); min-inline-size: 0; }
 .hs-admin-topbar__context > button,
-.hs-admin-topbar__actions > button {
+.hs-admin-topbar__actions > button:not(.hs-button) {
   align-items: center;
   background: var(--hs-color-surface-muted);
   border: 1px solid var(--hs-color-border);
@@ -73,4 +73,5 @@
 @media (max-width: 600px) {
   .hs-admin-user-menu summary > div { display: none; }
   .hs-admin-topbar { min-block-size: 4.5rem; }
+  .hs-admin-topbar, .hs-admin-topbar__context, .hs-admin-topbar__actions { gap: var(--hs-space-2); }
 }
