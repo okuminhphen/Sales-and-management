@@ -7,7 +7,7 @@ Spec của từng lần thay đổi nằm ở `specs/NNN-ten/`, xem [quy trình 
 | Spec | Phạm vi | ID trong PRD |
 | --- | --- | --- |
 | [auth-account](auth-account.md) | Đăng ký OTP, đăng nhập khách/backoffice, hồ sơ, mật khẩu | C-01…C-04, A-01 |
-| [catalog](catalog.md) | Sản phẩm, biến thể, danh mục, size, banner, ảnh | C-05…C-07, A-03, A-04 |
+| [catalog](catalog.md) | Sản phẩm, biến thể, danh mục, banner, ảnh | C-05…C-07, A-03, A-04 |
 | [cart-checkout](cart-checkout.md) | Giỏ hàng, gộp giỏ, voucher, checkout nhận tại cửa hàng | C-08…C-10, A-05 |
 | [payment-vnpay](payment-vnpay.md) | Phương thức thanh toán, VNPay URL/IPN/return, trạng thái | C-12, C-13 |
 | [orders-fulfillment](orders-fulfillment.md) | Đọc đơn, xác nhận, hủy, giao hàng GHN, địa chỉ | C-11, C-14, C-15, C-22, A-06, A-07 |

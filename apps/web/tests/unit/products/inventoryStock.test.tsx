@@ -16,8 +16,8 @@ const enter = (role: string) => {
   act(() => { store.dispatch(loginAdmin.fulfilled({ token: "t", accountId: "31", role, branchId: "5" } as unknown as AdminSession, "1", { username: "", password: "" })); });
   render(<Provider store={store}><InventoryPage /></Provider>);
 };
-const stock = (available: number) => ({ data: { EC: 0, DT: [{ id: "7", name: "Áo linen", price: "490000.0000",
-  sizes: [{ productSizeId: "71", sizeName: "M · Kem", stock: available, reserved: 0, available }] }] } }) as never;
+const stock = (available: number) => ({ data: { EC: 0, DT: [{ id: "7", name: "Áo linen", 
+  variants: [{ productVariantId: "71", price: "490000.0000", choices: [{ code: "size", label: "Cỡ", value: "M" }, { code: "color", label: "Màu", value: "Kem" }], stock: available, reserved: 0, available }] }] } }) as never;
 
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(getInventoryByBranch).mockResolvedValue(stock(3)); });
 afterEach(() => { cleanup(); act(() => { store.dispatch(logoutAdmin()); }); sessionStorage.clear(); });
@@ -25,7 +25,7 @@ afterEach(() => { cleanup(); act(() => { store.dispatch(logoutAdmin()); }); sess
 it("lets a stock keeper correct a SKU at their own branch and shows the new count", async () => {
   vi.mocked(storeProducts.changeStock).mockResolvedValue({ balanceAfter: 8 });
   enter("INVENTORY_STAFF");
-  fireEvent.click(await screen.findByRole("button", { name: "Sửa tồn Áo linen M · Kem" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sửa tồn Áo linen Cỡ: M · Màu: Kem" }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).queryByLabelText("Chi nhánh")).toBeNull();
   fireEvent.change(within(dialog).getByLabelText(/^Số lượng/), { target: { value: "5" } });
@@ -38,6 +38,6 @@ it("lets a stock keeper correct a SKU at their own branch and shows the new coun
 
 it("shows a seller the stock without a way to change it", async () => {
   enter("SALES_STAFF");
-  expect(await screen.findByText("M · Kem")).toBeVisible();
+  expect(await screen.findByText("Cỡ: M · Màu: Kem")).toBeVisible();
   expect(screen.queryByRole("button", { name: /^Sửa tồn/ })).toBeNull();
 });

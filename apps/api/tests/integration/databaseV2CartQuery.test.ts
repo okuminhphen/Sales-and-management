@@ -71,19 +71,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
             { replacements: [`cart-product-${suffix}`], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            "INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp()), (?, statement_timestamp(), statement_timestamp())",
-            { replacements: [`Cart active ${suffix}`, `Cart inactive ${suffix}`], type: QueryTypes.INSERT },
-        );
-        const sizes = await sequelize.query<{ id: string; name: string }>(
-            "SELECT id, name FROM sizes WHERE name IN (?, ?)",
-            { replacements: [`Cart active ${suffix}`, `Cart inactive ${suffix}`], type: QueryTypes.SELECT },
-        );
-        const activeSizeId = sizes.find((size) => size.name === `Cart active ${suffix}`)!.id;
-        const inactiveSizeId = sizes.find((size) => size.name === `Cart inactive ${suffix}`)!.id;
-        await sequelize.query(
             `INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
-                replacements: [product[0]!.id, activeSizeId, `CART-A-${suffix.toUpperCase()}`, product[0]!.id, inactiveSizeId, `CART-I-${suffix.toUpperCase()}`],
+                replacements: [product[0]!.id, `Cart active ${suffix}`, `CART-A-${suffix.toUpperCase()}`, product[0]!.id, `Cart inactive ${suffix}`, `CART-I-${suffix.toUpperCase()}`],
                 type: QueryTypes.INSERT,
             },
         );

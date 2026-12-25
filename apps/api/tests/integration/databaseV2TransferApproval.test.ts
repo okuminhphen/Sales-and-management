@@ -49,8 +49,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const supplierId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())`, [`TA-S-${token.toUpperCase()}`]);
         const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Transfer', ?, statement_timestamp(), statement_timestamp())`, [`TA-C-${token.toUpperCase()}`, `ta-c-${token}`]);
         const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Transfer', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`, [categoryId, `ta-p-${token}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z-${token.toUpperCase()}`]);
-        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `TA-V-${token.toUpperCase()}`]);
+        const optionKey = `TA-Z-${token.toUpperCase()}`;
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, optionKey, `TA-V-${token.toUpperCase()}`]);
         await insert(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [supplierId, variantId, stock]);
         const persistence = createSalesV2Persistence(sequelize);
         const requestService = new StockRequestV2Service({ repository: new SequelizeStockRequestV2Repository(persistence) });
@@ -67,7 +67,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const admin: V2AccessContext = { ...manager, grants: [{ roleCode: "SUPER_ADMIN",
             scope: { type: "global" }, permissions: ["stock_request.manage.branch", "transfer.manage.branch"] }] };
         const created = await requestService.create(manager, { fromBranchId: requesterId, toBranchId: supplierId,
-            items: [{ productSizeId: variantId, quantity: 3 }] });
+            items: [{ productVariantId: variantId, quantity: 3 }] });
         if (created.kind !== "created") throw Error("Request setup failed.");
         const approvedRequest = await decisionService.approve(admin, created.id);
         if (approvedRequest.kind !== "approved") throw Error("Transfer setup failed.");
@@ -92,8 +92,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         expect(listed.page.receipts[0]).toMatchObject({
             id: data.transferId, fromBranchId: data.supplierId, toBranchId: data.requesterId,
             status: "pending", fromBranch: { name: "Supplier" }, toBranch: { name: "Requester" },
-            items: [{ productSizeId: data.variantId, quantity: 3, receivedQuantity: 0,
-                productSize: { product: { name: "Transfer" } } }],
+            items: [{ productVariantId: data.variantId, quantity: 3, receivedQuantity: 0,
+                product: { name: "Transfer" }, choices: [] }],
             histories: [{ action: "CREATED" }],
         });
         expect(await query.detail(outsider, data.transferId)).toEqual({ kind: "transfer_not_found" });
@@ -180,8 +180,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back an earlier successful item hold if a later item cannot be reserved", async () => {
         const data = await fixture(5);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z2-${data.token}`]);
-        const secondVariantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [data.productId, sizeId, `TA-V2-${data.token}`]);
+        const optionKey = `TA-Z2-${data.token}`;
+        const secondVariantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [data.productId, optionKey, `TA-V2-${data.token}`]);
         const requestRows = await sequelize.query<{ requestId: string }>(
             "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [data.transferId], type: QueryTypes.SELECT });
@@ -225,8 +225,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back earlier source debits when a later transfer item cannot dispatch", async () => {
         const data = await fixture(5);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z3-${data.token}`]);
-        const secondVariantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [data.productId, sizeId, `TA-V3-${data.token}`]);
+        const optionKey = `TA-Z3-${data.token}`;
+        const secondVariantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [data.productId, optionKey, `TA-V3-${data.token}`]);
         const requestRows = await sequelize.query<{ requestId: string }>(
             "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [data.transferId], type: QueryTypes.SELECT });
@@ -341,8 +341,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
 
     it("rolls back all destination credits if a later item would overflow stock", async () => {
         const data = await fixture(5);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z4-${data.token}`]);
-        const secondVariantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [data.productId, sizeId, `TA-V4-${data.token}`]);
+        const optionKey = `TA-Z4-${data.token}`;
+        const secondVariantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [data.productId, optionKey, `TA-V4-${data.token}`]);
         const requestRows = await sequelize.query<{ requestId: string }>(
             "SELECT stock_request_id AS \"requestId\" FROM transfer_receipts WHERE id = ?",
             { replacements: [data.transferId], type: QueryTypes.SELECT });

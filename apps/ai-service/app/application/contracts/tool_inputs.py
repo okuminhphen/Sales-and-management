@@ -22,7 +22,6 @@ class ProductLookupArgs(StrictContract):
 class SearchProductsArgs(StrictContract):
     query: ShortText | None = None
     categoryId: EntityId | None = None
-    sizeId: EntityId | None = None
     maxPrice: Money | None = None
     candidateIds: ProductIds | None = None
     cursor: OpaqueId | None = None

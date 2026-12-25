@@ -18,8 +18,6 @@ SELECT
     (SELECT COUNT(*) FROM categories) AS categories,
     (SELECT COUNT(*) FROM products) AS products,
     (SELECT COUNT(*) FROM product_variants) AS variants,
-    (SELECT COUNT(*) FROM sizes s WHERE NOT EXISTS
-        (SELECT 1 FROM product_variants pv WHERE pv.size_id = s.id)) AS unused_sizes,
     (SELECT COUNT(*) FROM carts) AS carts,
     (SELECT COUNT(*) FROM cart_items) AS cart_items;
 

@@ -7,7 +7,6 @@ const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const expectedCatalogTables = [
     "categories",
     "products",
-    "sizes",
     "product_variants",
     "reviews",
     "banners",

@@ -5,7 +5,6 @@ import userReducer, { logout } from "./slices/userSlice";
 import orderReducer from "./slices/orderSlice";
 import branchReducer from "./slices/branchSlice";
 import adminReducer, { logoutAdmin } from "./slices/adminSlice";
-import sizeReducer from "./slices/sizeSlice";
 import inventoryReducer from "./slices/inventorySlice";
 import employeeReducer from "./slices/employeeSlice";
 import stockRequestReducer from "./slices/stockRequestSlice";
@@ -17,7 +16,6 @@ const reducers = combineReducers({
     orders: orderReducer,
     branch: branchReducer,
     admin: adminReducer,
-    size: sizeReducer,
     inventory: inventoryReducer,
     employee: employeeReducer,
     stockRequest: stockRequestReducer,

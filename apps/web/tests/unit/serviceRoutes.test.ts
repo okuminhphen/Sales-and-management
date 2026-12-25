@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "../../src/middlewares/axiosConfig";
 import { deleteCategory } from "../../src/services/categoryService";
 import { createRole, deleteRole, getAllPermissions, updateRole } from "../../src/services/roleService";
-import { deleteSize } from "../../src/services/sizeService";
 import { getRecommendProductsForUser } from "../../src/services/productService";
 import { getUserById, loginUser, updateUserById } from "../../src/services/userService";
 import { loginAdmin } from "../../src/services/authService";
@@ -73,7 +72,6 @@ describe("typed service routes", () => {
   it.each([
     [deleteCategory, "/category/delete/4"],
     [deleteRole, "/role/delete/4"],
-    [deleteSize, "/size/delete/4"],
   ])("sends an identifier in the URL without an invalid Axios config", (call, url) => {
     call(4);
 
@@ -250,23 +248,23 @@ describe("typed service routes", () => {
     vi.mocked(axios.post).mockResolvedValueOnce({ data: { EC: 0, DT: { id: "7" } } } as never);
     await createStockRequest({
       fromBranchId: "2", toBranchId: "1",
-      items: [{ productSizeId: "11", quantity: 3, note: null }],
+      items: [{ productVariantId: "11", quantity: 3, note: null }],
     });
     updateStockRequestInfo("7", {
       toBranchId: "1",
-      items: [{ productSizeId: "11", quantity: 4, note: null }],
+      items: [{ productVariantId: "11", quantity: 4, note: null }],
     });
 
     expect(axios.post).toHaveBeenCalledWith("/stock-requests", {
       fromBranchId: "2", toBranchId: "1",
-      items: [{ productSizeId: "11", quantity: 3, note: null }],
+      items: [{ productVariantId: "11", quantity: 3, note: null }],
     });
     expect(axios.put).toHaveBeenCalledWith("/stock-requests/7", {
-      toBranchId: "1", items: [{ productSizeId: "11", quantity: 4, note: null }],
+      toBranchId: "1", items: [{ productVariantId: "11", quantity: 4, note: null }],
     });
 
     expect(() => createStockRequest({
-      fromBranchId: 2, toBranchId: "1", items: [{ productSizeId: "11", quantity: 1 }],
+      fromBranchId: 2, toBranchId: "1", items: [{ productVariantId: "11", quantity: 1 }],
     } as never)).toThrow("Invalid stock request ID");
   });
 

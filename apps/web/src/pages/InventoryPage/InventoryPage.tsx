@@ -14,22 +14,22 @@ import { formatV2Money } from "../../services/database-v2.contract";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchBranches } from "../../store/slices/branchSlice";
 import { fetchInventoryByBranch } from "../../store/slices/inventorySlice";
+import { choiceText, parseChoices } from "../../utils/choices";
 import "./InventoryOperations.scss";
 
 type UnknownRecord = Record<string, unknown>;
 
 export type InventoryRow = {
+  choices: string;
   description: string;
   imageUrl: string;
   price: unknown;
   productId: string;
   productName: string;
-  sizeName: string;
   stock: number;
   reservedStock: number;
   availableStock: number;
   variantId: string;
-  variantKey: string;
 };
 
 const asRecord = (value: unknown): UnknownRecord | null =>
@@ -77,28 +77,24 @@ export const mapInventoryRows = (items: readonly unknown[]): InventoryRow[] =>
     const product = asRecord(item);
     if (!product) return [];
     const productId = text(product.id, `product-${productIndex}`);
-    const sizes = Array.isArray(product.sizes) && product.sizes.length > 0
-      ? product.sizes
-      : [{ sizeName: "—", stock: product.stock }];
-    return sizes.map((sizeValue, sizeIndex) => {
-      const size = asRecord(sizeValue) ?? {};
-      const nestedSize = asRecord(size.size);
-      const inventories = Array.isArray(size.inventories) ? size.inventories : [];
-      const firstInventory = asRecord(inventories[0]);
-      const numericStock = Number(size.stock ?? firstInventory?.stock ?? 0);
-      return {
+    const variants = Array.isArray(product.variants) ? product.variants : [];
+    return variants.flatMap((value) => {
+      const variant = asRecord(value);
+      const variantId = text(variant?.productVariantId);
+      if (!variant || !variantId) return [];
+      const stock = Number(variant.stock);
+      return [{
+        choices: choiceText(parseChoices(variant.choices) ?? []) || "—",
         description: parseDescription(product.description),
         imageUrl: parseImageUrl(product.images),
-        price: product.price,
+        price: variant.price,
         productId,
         productName: text(product.name, "Sản phẩm chưa đặt tên"),
-        sizeName: text(size.sizeName ?? size.name ?? nestedSize?.name, "—"),
-        stock: Number.isFinite(numericStock) ? numericStock : 0,
-        reservedStock: Number(size.reserved ?? 0),
-        availableStock: Number(size.available ?? numericStock),
-        variantId: text(size.productSizeId),
-        variantKey: `${productId}-${text(size.productSizeId ?? size.sizeId ?? size.id, String(sizeIndex))}`,
-      };
+        stock: Number.isFinite(stock) ? stock : 0,
+        reservedStock: Number(variant.reserved ?? 0),
+        availableStock: Number(variant.available ?? stock),
+        variantId,
+      }];
     });
   });
 
@@ -106,7 +102,7 @@ export const filterInventoryRows = (rows: readonly InventoryRow[], search: strin
   const term = search.trim().toLocaleLowerCase("vi");
   if (!term) return [...rows];
   return rows.filter((row) =>
-    [row.productId, row.productName, row.sizeName, row.description]
+    [row.productId, row.productName, row.choices, row.description]
       .some((value) => value.toLocaleLowerCase("vi").includes(term)),
   );
 };
@@ -194,19 +190,19 @@ const InventoryPage = () => {
           <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Mô tả</th><th scope="col">Giá</th><th scope="col">Phân loại</th><th scope="col">Tồn thực tế</th><th scope="col">Đang giữ</th><th scope="col">Có thể bán</th>{mayChange && <th scope="col"><span className="visually-hidden">Thao tác</span></th>}</tr></thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.variantKey}>
+              <tr key={row.variantId}>
                 <td><div className="hs-inventory-page__product">{row.imageUrl ? <img alt="" src={row.imageUrl} /> : <span aria-hidden="true"><FaBoxOpen /></span>}<div><strong>{row.productName}</strong><small>Mã: {row.productId}</small></div></div></td>
                 <td className="hs-inventory-page__description">{row.description}</td>
                 <td>{formatV2Money(row.price) ? `${formatV2Money(row.price)} ₫` : "—"}</td>
-                <td><strong>{row.sizeName}</strong></td>
+                <td><strong>{row.choices}</strong></td>
                 <td>{row.stock}</td><td>{row.reservedStock}</td><td><StatusBadge status={row.availableStock === 0 ? "danger" : row.availableStock <= 5 ? "warning" : "success"}>{`${row.availableStock} sản phẩm`}</StatusBadge></td>
-                {mayChange && <td>{row.variantId && <Button aria-label={`Sửa tồn ${row.productName} ${row.sizeName}`} onClick={() => setChanging(row)} size="sm" variant="secondary">Sửa tồn</Button>}</td>}
+                {mayChange && <td><Button aria-label={`Sửa tồn ${row.productName} ${row.choices}`} onClick={() => setChanging(row)} size="sm" variant="secondary">Sửa tồn</Button></td>}
               </tr>
             ))}
           </tbody>
         </DataTableShell>
       )}
-      {changing && <StockDialog branchId={selectedBranchId} onClose={() => setChanging(null)} title={`${changing.productName} · ${changing.sizeName}`} variantId={changing.variantId}
+      {changing && <StockDialog branchId={selectedBranchId} onClose={() => setChanging(null)} title={`${changing.productName} · ${changing.choices}`} variantId={changing.variantId}
         onDone={() => { setChanging(null); void dispatch(fetchInventoryByBranch(selectedBranchId)); }} />}
     </section>
   );

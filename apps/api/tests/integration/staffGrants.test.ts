@@ -34,7 +34,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
     let db: Sequelize;
     let persistence: V2Persistence;
     let app: Express;
-    let size: string, passwordHash: string, adminId: string;
+    let passwordHash: string, adminId: string;
     let a: Side, b: Side;
 
     const rows = <T extends object>(sql: string, replacements: unknown[] = []) =>
@@ -86,8 +86,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
         const adminEmail = `grants-admin-${randomUUID()}@example.test`;
         await seedV2Database(db, { email: adminEmail, password: "grants-admin-password" });
         adminId = (await rows<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [adminEmail]))[0]!.id;
-        size = (await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]))[0]!.id;
         passwordHash = await bcryptPasswordHasher.hash(password);
         app = createApp({ apiRouter: createApiV2Router({ persistence, mediaProvider: {} as CatalogMediaProvider }) });
     }, 60_000);
@@ -95,7 +93,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Owners of two sho
         const suffix = randomUUID().slice(0, 8).toUpperCase();
         const open = async (): Promise<Side> => {
             const owner = await openTestShop(persistence);
-            const shop = await stockTestShop(persistence, owner, { size, price: "100.0000", suffix });
+            const shop = await stockTestShop(persistence, owner, { price: "100.0000", suffix });
             const warehouse = (await by(owner.accountId, owner.storeId).post("/branch/create",
                 { code: `KHO-${suffix}`, name: "Kho", address: "2 Lê Lợi", type: "branch" }).expect(200)).body.DT.id;
             return { owner, shop, warehouse };

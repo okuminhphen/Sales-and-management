@@ -41,7 +41,6 @@ const eid = serializeEntityId;
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Reviews, favorites, chats and notifications of two shops on PostgreSQL", () => {
     let db: Sequelize;
     let persistence: V2Persistence;
-    let size: string;
     /** One buyer in two shops. */
     let a: Side, b: Side;
     let notifications: NotificationV2Service, opening: ConversationV2Service;
@@ -74,8 +73,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Reviews, favorite
         db = createV2Sequelize(target);
         persistence = createSalesV2Persistence(db);
         await seedV2Database(db, { email: `engagement-admin-${randomUUID()}@example.test`, password: "scope-admin-password-123" });
-        size = (await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]))[0]!.id;
         notifications = new NotificationV2Service({ repository: new SequelizeNotificationV2Repository(persistence) });
         opening = new ConversationV2Service({ repository: new SequelizeConversationOpenV2Repository(persistence) });
         messages = new ConversationMessageV2Service({ repository: new SequelizeConversationMessageV2Repository(persistence) });
@@ -90,7 +87,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Reviews, favorite
         const lan = await openTestBuyer(persistence);
         const open = async (): Promise<Side> => {
             const owner = await openTestShop(persistence);
-            return { owner, shop: await stockTestShop(persistence, owner, { size, price: "100.0000", suffix }),
+            return { owner, shop: await stockTestShop(persistence, owner, { price: "100.0000", suffix }),
                 buyer: await joinTestShop(persistence, lan, owner.storeId) };
         };
         a = await open();

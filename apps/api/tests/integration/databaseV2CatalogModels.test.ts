@@ -10,8 +10,7 @@ const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const expectedColumns = {
     Category: ["store_id", "id", "parent_id", "catalog_profile_id", "code", "name", "slug", "description", "created_at", "updated_at"],
     Product: ["store_id", "id", "category_id", "product_kind", "name", "slug", "description", "attributes", "version", "base_price", "images", "status", "created_at", "updated_at"],
-    Size: ["id", "name", "created_at", "updated_at"],
-    ProductVariant: ["store_id", "id", "product_id", "size_id", "option_key", "price_override", "sku", "status", "created_at", "updated_at"],
+    ProductVariant: ["store_id", "id", "product_id", "option_key", "price_override", "sku", "status", "created_at", "updated_at"],
     ProductOption: ["store_id", "id", "product_id", "code", "label", "sort_order"],
     ProductOptionValue: ["store_id", "id", "product_id", "option_id", "code", "label", "numeric_value", "sort_order"],
     VariantValue: ["store_id", "product_id", "variant_id", "option_id", "value_id"],

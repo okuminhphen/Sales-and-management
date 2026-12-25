@@ -51,24 +51,10 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | DELETE | `/category/delete/:categoryId` | Đăng nhập |
 | GET | `/category/read` | Công khai |
 | PUT | `/category/update/:categoryId` | Đăng nhập |
-| GET | `/product-by-category/read` | Công khai |
-| GET | `/product/:productId` | Công khai |
 | DELETE | `/product/:productId/images` | Đăng nhập |
 | PUT | `/product/:productId/images` | Đăng nhập |
-| GET | `/product/:productId/variants` | Công khai |
-| POST | `/product/:productId/variants` | Đăng nhập |
-| DELETE | `/product/:productId/variants/:variantId` | Đăng nhập |
-| PUT | `/product/:productId/variants/:variantId` | Đăng nhập |
-| POST | `/product/create` | Đăng nhập |
-| DELETE | `/product/delete` | Đăng nhập |
-| GET | `/product/read` | Công khai |
-| PUT | `/product/update/:id` | Đăng nhập |
 | GET | `/products` | Công khai |
 | GET | `/products/:productId` | Công khai |
-| POST | `/size/create` | Đăng nhập |
-| DELETE | `/size/delete/:id` | Đăng nhập |
-| GET | `/size/read` | Công khai |
-| PUT | `/size/update` | Đăng nhập |
 
 ### chatbot
 
@@ -83,7 +69,7 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | Method | Path | Truy cập |
 | --- | --- | --- |
 | POST | `/cart/add` | Đăng nhập |
-| DELETE | `/cart/delete/:cartProductSizeId` | Đăng nhập |
+| DELETE | `/cart/delete/:cartItemId` | Đăng nhập |
 | GET | `/cart/read/:userId` | Đăng nhập |
 | PUT | `/cart/update` | Đăng nhập |
 | GET | `/order/:orderId` | Đăng nhập |

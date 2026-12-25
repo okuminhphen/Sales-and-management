@@ -322,11 +322,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         await joinTestShop(persistence, buyer, shop.id);
         const at = `/api/v1/shops/${shop.slug}`;
         const add = (productVariantId: string, quantity = 1) => call(buyer, "post", `${at}/cart/add`, { productVariantId, quantity });
-        const [small, big] = nova.variants as [Variant, Variant];
+        const big = nova.variants[1]!;
         await add(desk.variants[0]!.id).expect(200);
         await add(big.id, 2).expect(200);
         await add(other.variants[0]!.id).expect(404);
-        await call(buyer, "post", `${at}/cart/add`, { id: nova.id, sizeId: small.id, quantity: 1 }).expect(400);
+        await call(buyer, "post", `${at}/cart/add`, { id: nova.id, quantity: 1 }).expect(400);
         const chosen = [{ code: "storageGb", label: "Dung lượng", value: "256 GB" }];
         const cart = (await call(buyer, "get", `${at}/cart/read/1`).expect(200)).body.DT;
         expect(cart).toMatchObject([
@@ -369,10 +369,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         const results = await Promise.all([edit("100", "1"), edit("200", "1")]);
         expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
         expect(results.find(({ status }) => status === 409)!.body.error.code).toBe("VERSION_CONFLICT");
-        // Changes made with the old form count too.
-        await office(furniture, "put", `/product/update/${made.id}`, { price: "300" }).expect(200);
-        expect(await code(edit("400", "2"), 409)).toBe("VERSION_CONFLICT");
-        await edit("400", "3").expect(200);
     });
 
     it("keeps the pictures out of the version, because saving a product never writes them", async () => {
@@ -457,20 +453,32 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         expect(await code(request(app).get(`/api/v1/shops/${shop.slug}/products?branchId=${shop.outlet}`), 404)).toBe("PICKUP_BRANCH_NOT_FOUND");
     });
 
-    it("shows products of the old form in the new one", async () => {
-        const name = `S${randomUUID().slice(0, 6)}`;
-        const [size] = await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [name]);
-        const old = (await office(fashion, "post", "/product/create", { name: "Áo cũ", price: "100", categoryId: fashion.groups.fashion, status: "active" })
-            .expect(200)).body.DT.id;
-        await office(fashion, "post", `/product/${old}/variants`, { sizeId: size!.id, sku: "CU-1" }).expect(200);
-        const doc = (await office(fashion, "get", `/catalog/products/${old}`).expect(200)).body.data;
-        expect(doc).toMatchObject({ productKind: null, version: "2", options: [{ axis: "size", label: "Cỡ", values: [name] }],
-            variants: [{ sku: "CU-1", choices: { size: name } }] });
-        const moved = (await change(fashion, old, shirt(fashion, { name: "Áo cũ", version: "2", options: [{ axis: "size", values: [name] }],
-            variants: [{ sku: "CU-1", choices: { size: name } }] })).expect(200)).body.data;
-        expect(moved.variants[0].id).toBe(doc.variants[0].id);
-        // The old form can no longer name every choice of it.
-        await office(fashion, "post", `/product/${old}/variants`, { sizeId: size!.id, sku: "CU-2" }).expect(409);
+    it("names a SKU by its choices and its own price wherever stock is counted or moved", async () => {
+        const made = await create(fashion, shirt(fashion, { name: "Áo trong kho", variants: [
+            { sku: "KHO-M", choices: { size: "M", color: "Kem" } }, { sku: "KHO-L", choices: { size: "L", color: "Đen" }, priceOverride: "555000" }] }));
+        const [plain, dear] = made.variants as [Variant, Variant];
+        for (const { id } of [plain, dear]) await stock(fashion, id, 5, { branchId: fashion.warehouse }).expect(200);
+        const chosen = (size: string, color: string) => [{ code: "size", label: "Cỡ", value: size }, { code: "color", label: "Màu", value: color }];
+
+        const inventory = (await office(fashion, "get", `/inventory/${fashion.warehouse}`).expect(200)).body.DT;
+        const row = inventory.find(({ id }: { id: string }) => id === made.id);
+        expect(Object.keys(row).sort()).toEqual(["description", "id", "images", "name", "variants"]);
+        expect(row.variants).toEqual([
+            { productVariantId: plain.id, choices: chosen("M", "Kem"), price: "490000.0000", stock: 5, reserved: 0, available: 5 },
+            { productVariantId: dear.id, choices: chosen("L", "Đen"), price: "555000.0000", stock: 5, reserved: 0, available: 5 }]);
+
+        const line = { productVariantId: dear.id, quantity: 2, product: { id: made.id, name: "Áo trong kho" }, choices: chosen("L", "Đen") };
+        const ask = { fromBranchId: fashion.outlet, toBranchId: fashion.warehouse, items: [{ productVariantId: dear.id, quantity: 2 }] };
+        const old = { ...ask, items: [{ productSizeId: dear.id, quantity: 2 }] };
+        const send = (body: object) => office(fashion, "post", "/stock-requests", body).set("Idempotency-Key", randomUUID());
+        await send(old).expect(400);
+        expect([200, 201]).toContain((await send(ask)).status);
+        const [request] = (await office(fashion, "get", `/stock-requests/my/${fashion.outlet}`).expect(200)).body.DT;
+        expect(request.items).toMatchObject([line]);
+        expect(Object.keys(request.items[0]).sort()).toEqual(["choices", "id", "note", "product", "productVariantId", "quantity"]);
+        await office(fashion, "post", `/admin/stock-requests/${request.id}/approve`).expect(200);
+        const [transfer] = (await office(fashion, "get", "/transfer-receipts").expect(200)).body.DT;
+        expect(transfer.items).toMatchObject([line]);
+        expect(transfer.items[0]).not.toHaveProperty("productSize");
     });
 });

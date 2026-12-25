@@ -111,7 +111,7 @@ describe("guest cart session merge avoids duplicate increments", () => {
     await expect(merge("21")).rejects.toBeDefined();
     server = [row("511", "11", "111", 4)];
     await merge("21");
-    expect(cartApi.updateItemInCart).toHaveBeenLastCalledWith({ cartProductSizeId: "511", quantity: 6 });
+    expect(cartApi.updateItemInCart).toHaveBeenLastCalledWith({ cartItemId: "511", quantity: 6 });
     expect(getLocalStorageCart()).toEqual([]);
   });
 
@@ -119,8 +119,8 @@ describe("guest cart session merge avoids duplicate increments", () => {
     const server = [row("511", "11", "111", 3), row("512", "12", "112", 7)];
     const unrelated = { ...server[1] };
     cartApi.getCart.mockImplementation(async () => cartResponse(server));
-    cartApi.updateItemInCart.mockImplementation(async (input: { cartProductSizeId: string; quantity: number }) => {
-      const line = server.find((item) => item.id === input.cartProductSizeId);
+    cartApi.updateItemInCart.mockImplementation(async (input: { cartItemId: string; quantity: number }) => {
+      const line = server.find((item) => item.id === input.cartItemId);
       if (!line) throw new Error("Unknown server cart line");
       line.quantity = input.quantity;
       return acknowledged();
@@ -129,7 +129,7 @@ describe("guest cart session merge avoids duplicate increments", () => {
     await merge("21");
 
     expect(cartApi.addItemToCart).not.toHaveBeenCalled();
-    expect(cartApi.updateItemInCart).toHaveBeenCalledWith({ cartProductSizeId: "511", quantity: 5 });
+    expect(cartApi.updateItemInCart).toHaveBeenCalledWith({ cartItemId: "511", quantity: 5 });
     expect(server[0].quantity).toBe(5);
     expect(server[1]).toEqual(unrelated);
     expect(getLocalStorageCart()).toEqual([]);

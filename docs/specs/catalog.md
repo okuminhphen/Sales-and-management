@@ -5,7 +5,7 @@ Code: `modules/catalog`, `infrastructure` (Cloudinary), web `ProductsPage`, `Pro
 
 ## 1. Mục tiêu
 
-Khách tìm đúng sản phẩm và size nhanh; quản trị duy trì sản phẩm, biến thể, danh mục, size,
+Khách tìm đúng sản phẩm và SKU nhanh; quản trị duy trì sản phẩm, biến thể, danh mục,
 ảnh và banner trang chủ.
 
 ## 2. Luật nghiệp vụ
@@ -31,11 +31,9 @@ Khách tìm đúng sản phẩm và size nhanh; quản trị duy trì sản ph�
 ## 3. API
 
 Khách: `GET /products`, `/products/:productId`, `/catalog/filters`.
-Đọc kiểu cũ, bỏ ở T13c: `GET /product/read`, `/product/:productId`, `/product/:productId/variants`,
-`/product-by-category/read`, `/category/read`, `/size/read`, `/banner/read`, `/banner/read/active`.
-Ghi: `POST /product/create`, `PUT /product/update/:id`, `DELETE /product/delete`,
-`POST|PUT|DELETE /product/:productId/variants[/:variantId]`, `PUT|DELETE /product/:productId/images`,
-`/category/*`, `/size/*`, `/banner/*`. Chi tiết: [endpoints](../api/endpoints.md).
+Khách, danh mục và banner: `GET /category/read`, `/banner/read/active`.
+Quản trị: `/catalog/schema`, `/catalog/products[/:productId]`, `PUT|DELETE /product/:productId/images`,
+`/category/*`, `/banner/*`. Chi tiết: [endpoints](../api/endpoints.md).
 
 ## 4. UI
 

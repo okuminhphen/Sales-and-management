@@ -16,7 +16,7 @@ import StockRequestPage from "../../../src/pages/StockRequestPage/StockRequestPa
 
 const request = (status: string) => ({
   id: "9", code: "REQ-9", fromBranchId: "1", toBranchId: "2", createdBy: "3", status,
-  items: [{ productSizeId: "4", quantity: 2, note: null }],
+  items: [{ productVariantId: "4", quantity: 2, note: null }],
 });
 const createStore = () => configureStore({ reducer: {
   stockRequest: stockRequestReducer,

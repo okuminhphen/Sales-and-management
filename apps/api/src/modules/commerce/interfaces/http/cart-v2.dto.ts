@@ -15,12 +15,12 @@ export const cartReadQueryV2 = z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().min(1).max(100).default(100),
 });
-export const cartDeleteParamsV2 = z.object({ cartProductSizeId: cartEntityIdV2 });
+export const cartDeleteParamsV2 = z.object({ cartItemId: cartEntityIdV2 });
 export const cartAddBodyV2 = z.object({
     productVariantId: cartEntityIdV2,
     quantity,
 });
 export const cartUpdateBodyV2 = z.object({
-    cartProductSizeId: cartEntityIdV2,
+    cartItemId: cartEntityIdV2,
     quantity,
 });

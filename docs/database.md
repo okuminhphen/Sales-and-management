@@ -4,9 +4,9 @@ Ngày cập nhật: 2026-12-25.
 
 ## Trạng thái hiện tại
 
-Database V2 revision 11 là schema và persistence runtime duy nhất, gồm đúng **58 bảng
-nghiệp vụ**, **168 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
-lý. Mười ba migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
+Database V2 revision 12 là schema và persistence runtime duy nhất, gồm đúng **57 bảng
+nghiệp vụ**, **167 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
+lý. Mười lăm migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
 và 32 model legacy đã bị xóa khỏi source runtime sau cutover.
 
 Tên database development mặc định là `sale_and_managements_db`. Integration test chỉ được
@@ -15,7 +15,7 @@ từ chối chạy test destructive vào database chính.
 
 Source of truth:
 
-- [DBML revision 11](database-v2/target-schema.dbml)
+- [DBML revision 12](database-v2/target-schema.dbml)
 - [Schema manifest](database-v2/schema-manifest.json)
 - [Migration manifest](database-v2/migration-manifest.json)
 - [Hướng dẫn Database V2](database-v2/README.md)
@@ -34,7 +34,7 @@ Source of truth:
   `store_id`. Cột này không có mặc định, nên lệnh ghi thiếu shop bị từ chối.
 - Primary/foreign key dùng `BIGINT`; HTTP không ép ID lớn thành JavaScript `number`.
 - Lựa chọn của sản phẩm nằm trong `product_options` và `product_option_values`, SKU chọn giá trị qua `variant_values`. Giá bán là
-  `COALESCE(price_override, base_price)`. Đọc lựa chọn của SKU bằng `variantChoicesSql()`, không join `sizes`.
+  `COALESCE(price_override, base_price)`. Đọc lựa chọn của SKU bằng `variantChoicesSql()`.
 - Tiền dùng `DECIMAL(19,4)` và serialize chính xác, không dùng `FLOAT`.
 - Foreign key, unique key, check constraint và index được đặt tại database cho invariant quan trọng.
 - Inventory movement, payment attempt và outbox là audit/idempotency record; không xóa tùy tiện.

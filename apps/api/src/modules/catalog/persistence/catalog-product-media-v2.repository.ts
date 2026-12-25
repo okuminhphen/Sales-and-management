@@ -6,7 +6,7 @@ import { isOwnedProductAsset, type MediaAsset } from "../application/catalog-med
 import type { CatalogProductMediaV2Repository } from "../application/catalog-product-media-v2.service.js";
 import type { ProductAttributes } from "./catalog.models.js";
 import { getCatalogModel, type CatalogModel } from "./catalog.model-types.js";
-import { appendCatalogProductEvent } from "./catalog-product-command-v2.repository.js";
+import { appendCatalogProductEvent } from "./product-events.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 const oldAssetIds = (images: unknown): readonly string[] => {

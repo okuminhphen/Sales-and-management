@@ -2,12 +2,9 @@ import { randomUUID } from "node:crypto";
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../src/database/v2/persistence.js";
 import { CatalogCategoryCommandV2Service } from "../../../src/modules/catalog/application/catalog-category-command-v2.service.js";
-import { CatalogProductCommandV2Service } from "../../../src/modules/catalog/application/catalog-product-command-v2.service.js";
 import type { Solution } from "../../../src/modules/catalog/application/product-profiles.js";
-import { CatalogVariantCommandV2Service } from "../../../src/modules/catalog/application/catalog-variant-command-v2.service.js";
 import { SequelizeCatalogCategoryCommandV2Repository } from "../../../src/modules/catalog/persistence/catalog-category-command-v2.repository.js";
-import { SequelizeCatalogProductCommandV2Repository } from "../../../src/modules/catalog/persistence/catalog-product-command-v2.repository.js";
-import { SequelizeCatalogVariantCommandV2Repository } from "../../../src/modules/catalog/persistence/catalog-variant-command-v2.repository.js";
+import { StoreProductRepository } from "../../../src/modules/catalog/persistence/store-product.repository.js";
 import type { V2AccessContext } from "../../../src/modules/identity-access/application/access-context.js";
 import { BranchV2Service } from "../../../src/modules/identity-access/application/branch-v2.service.js";
 import { SequelizeBranchV2Repository } from "../../../src/modules/identity-access/persistence/branch-v2.repository.js";
@@ -35,23 +32,27 @@ export const need = <T extends object, K extends string>(result: T, key: K): str
     return String(result[key as unknown as keyof T]);
 };
 
+/** One product without choices, so it has one SKU, saved the way the product form saves it. */
+export const makeTestProduct = async (persistence: V2Persistence, owner: V2AccessContext,
+    input: { categoryId: string; price: string; sku: string; name?: string }): Promise<{ product: string; variant: string }> => {
+    const products = new StoreProductRepository(persistence);
+    const product = await products.save(owner, { name: input.name ?? "Ghế", description: null, categoryId: input.categoryId, status: "active",
+        spec: { productKind: "chair", attributes: {}, basePrice: input.price, options: [], variants: [{ sku: input.sku, choices: {} }] } });
+    return { product, variant: (await products.read(owner, product)).variants[0]!.id };
+};
+
 export type StockedShop = { outlet: string; product: string; variant: string };
 
 /** Gives a shop one outlet and 100 units of one product. The codes repeat in every shop that shares a suffix. */
 export const stockTestShop = async (persistence: V2Persistence, owner: V2AccessContext,
-    input: { size: string; price: string; suffix: string }): Promise<StockedShop> => {
-    const { size, price, suffix } = input;
+    input: { price: string; suffix: string }): Promise<StockedShop> => {
+    const { price, suffix } = input;
     const created = await new BranchV2Service({ repository: new SequelizeBranchV2Repository(persistence) })
         .create(owner, { code: `QUAY-${suffix}`, name: "Quầy", address: "1 Lê Lợi", type: "branch" });
     const outlet = need((created as { branch?: object }).branch ?? created, "id");
     const categoryId = need(await new CatalogCategoryCommandV2Service({
         repository: new SequelizeCatalogCategoryCommandV2Repository(persistence) }).create(owner, { name: "Ghế" }), "id");
-    const product = need(await new CatalogProductCommandV2Service({
-        repository: new SequelizeCatalogProductCommandV2Repository(persistence) })
-        .create(owner, { name: "Ghế", price, categoryId, status: "active" }), "id");
-    const variant = need(await new CatalogVariantCommandV2Service({
-        repository: new SequelizeCatalogVariantCommandV2Repository(persistence) })
-        .create(owner, product, { sizeId: size, sku: `GHE-${suffix}` }), "id");
+    const { product, variant } = await makeTestProduct(persistence, owner, { categoryId, price, sku: `GHE-${suffix}` });
     const opened = await new InventoryAdjustmentV2Service({ repository: new SequelizeInventoryAdjustmentV2Repository(persistence) })
         .adjust(owner, { branchId: outlet, variantId: variant, quantityDelta: 100, reason: "opening", idempotencyKey: `opening-${suffix}` });
     if (opened.kind !== "adjusted") throw new Error(`Fixture failed: ${JSON.stringify(opened)}`);

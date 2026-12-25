@@ -36,7 +36,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
     let db: Sequelize;
     let persistence: V2Persistence;
     let app: Express;
-    let happyshop: V2AccessContext, adminId: string, adminEmail: string, size: string, passwordHash: string;
+    let happyshop: V2AccessContext, adminId: string, adminEmail: string, passwordHash: string;
     let a: Side, b: Side;
     /** Lan already buys in shop A. She has never used shop B. */
     let lan: string, lanEmail: string, lanInA: V2AccessContext;
@@ -66,8 +66,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         await seedV2Database(db, { email: adminEmail, password: adminPassword });
         adminId = (await rows<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [adminEmail]))[0]!.id;
         happyshop = (await new SequelizeV2AccessContextRepository(persistence).findActiveByAccountId(adminId))!;
-        size = (await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]))[0]!.id;
         passwordHash = await bcryptPasswordHasher.hash(password);
         const paymentGateway: VnPayGatewayPort = { verifyCallback: () => verified,
             createPaymentUrl: () => { throw new Error("Not used."); } };
@@ -77,7 +75,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         const suffix = randomUUID().slice(0, 8).toUpperCase();
         const open = async (price: string): Promise<Side> => {
             const owner = await openTestShop(persistence);
-            const shop = await stockTestShop(persistence, owner, { size, price, suffix });
+            const shop = await stockTestShop(persistence, owner, { price, suffix });
             await run(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount, applies_to_channel,
                     branch_scope, usage_limit, starts_at, ends_at, status, created_at, updated_at)
                 VALUES (?, ?, 'percent', 10, '0.0000', 'online', 'all', 10, statement_timestamp() - INTERVAL '1 DAY',
@@ -95,7 +93,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
     afterAll(async () => db?.close());
 
     it("opens an address only while its shop is published and active", async () => {
-        const paths = ["", "/product/read", `/product/${a.shop.product}`, "/voucher/read", "/profile", "/payment-return", "/not-a-route"];
+        const paths = ["", "/products", `/products/${a.shop.product}`, "/voucher/read", "/profile", "/payment-return", "/not-a-route"];
         const closed = async (slug: string) => {
             for (const path of paths) expect((await as(lan, request(app).get(at({ slug }, path))).expect(404)).body).toEqual(missing);
             expect((await signIn({ slug }, lanEmail).expect(404)).body).toEqual(missing);
@@ -114,7 +112,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         await run("UPDATE stores SET status = 'suspended' WHERE id = ?", [a.owner.storeId]);
         await closed(a.slug);
         for (const slug of [`none-${randomUUID().slice(0, 8)}`, b.slug.toUpperCase(), "-", "a%00b", b.owner.storeId]) await closed(slug);
-        await request(app).get(at(b, "/product/read")).expect(200);
+        await request(app).get(at(b, "/products")).expect(200);
     });
 
     it("serves the public routes of the shop in the address", async () => {
@@ -122,18 +120,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         const chat = vi.spyOn(axios, "post").mockResolvedValue({ data: { reply: "Chào Lan", products: [] } });
         for (const [mine, other, price] of [[a, b, "100.0000"], [b, a, "200.0000"]] as const) {
             const get = async (path: string, status = 200) => (await request(app).get(at(mine, path)).expect(status)).body;
-            const products = await get("/product/read");
-            expect(products.DT).toMatchObject([{ id: mine.shop.product, basePrice: price }]);
+            expect((await get("/products")).data.items).toMatchObject([{ id: mine.shop.product, minPrice: price }]);
             // Two starters and the one of the stocked product.
             expect((await get("/category/read")).DT).toHaveLength(3);
-            expect((await get(`/product/${mine.shop.product}/variants`)).DT).toMatchObject([{ id: mine.shop.variant }]);
+            expect((await get(`/products/${mine.shop.product}`)).data.variants).toMatchObject([{ id: mine.shop.variant }]);
             expect((await get(`/product/${mine.shop.product}/availability`)).DT).toEqual([{ variantId: mine.shop.variant, available: 100 }]);
             expect(ids(await get("/branch/pickup/read"))).toEqual([mine.shop.outlet]);
             expect((await get("/voucher/read")).DT).toMatchObject([{ code: `SALE-${mine.owner.storeId}` }]);
             expect((await get("/banner/read/active")).DT).toEqual([]);
             expect((await get(`/review/product/${mine.shop.product}`)).EC).toBe(0);
-            await get(`/product/${other.shop.product}`, 404);
-            await get(`/product/${other.shop.product}/variants`, 404);
+            await get(`/products/${other.shop.product}`, 404);
 
             await get(`/product/recommend/${mine.shop.product}`);
             expect(ai.mock.lastCall![1]).toMatchObject({ params: { storeId: mine.owner.storeId } });
@@ -141,9 +137,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             expect(chat.mock.lastCall![2]).toMatchObject({ params: { storeId: mine.owner.storeId } });
         }
         // Addresses from before multi-store still mean happyshop.
-        await request(app).get(`/api/v1/product/${a.shop.product}`).expect(404);
-        expect((await request(app).get(at({ slug: "happyshop" }, "/product/read")).expect(200)).body)
-            .toEqual((await request(app).get("/api/v1/product/read").expect(200)).body);
+        await request(app).get(`/api/v1/products/${a.shop.product}`).expect(404);
+        expect((await request(app).get(at({ slug: "happyshop" }, "/products")).expect(200)).body)
+            .toEqual((await request(app).get("/api/v1/products").expect(200)).body);
     });
 
     it("keeps the session, cart and orders of a customer in the shop of the address", async () => {
@@ -222,14 +218,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         const { accountId: owner } = a.owner;
         await create(owner, at(a, "/category/create"), { name: `Bàn ${randomUUID()}` }).expect(200);
         await create(owner, at(b, "/category/create"), { name: "Bàn" }).expect(401);
-        const name = `S-${randomUUID()}`;
         const role = { code: `R_${randomUUID().slice(0, 8).toUpperCase()}`, name: "Vai trò", permissionCodes: ["catalog.product.read"] };
-        await create(owner, at(a, "/size/create"), { name }).expect(403);
         await create(owner, at(a, "/role/create"), role).expect(403);
         // Platform staff keep their rights in happyshop only.
-        await create(adminId, at(a, "/size/create"), { name }).expect(401);
         await create(adminId, at(a, "/category/create"), { name: "Bàn" }).expect(401);
-        expect(await rows("SELECT id FROM sizes WHERE name = ?", [name])).toEqual([]);
         expect(await rows("SELECT id FROM roles WHERE code = ?", [role.code])).toEqual([]);
         const login = { username: adminEmail, password: adminPassword };
         await request(app).post("/api/v1/admin/login").send(login).expect(200);
@@ -259,7 +251,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
 
         await joinTestShop(persistence, lan, happyshop.storeId);
         const own = await paidIn("/api/v1/order/create", await stockTestShop(persistence, happyshop,
-            { size, price: "300.0000", suffix: randomUUID().slice(0, 8).toUpperCase() }));
+            { price: "300.0000", suffix: randomUUID().slice(0, 8).toUpperCase() }));
         expect(await back()).toBe(`${site}/payment-status?orderId=${own}`);
         verified = { ...verified, paymentId: serializeEntityId("9000000000000000000") } as typeof verified;
         expect(await back()).toBe(`${site}/payment-status`);

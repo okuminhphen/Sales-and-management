@@ -16,25 +16,20 @@ import { CatalogBannerCommandV2Service } from "../../src/modules/catalog/applica
 import { CatalogBannerQueryV2Service } from "../../src/modules/catalog/application/catalog-banner-query-v2.service.js";
 import { CatalogCategoryCommandV2Service } from "../../src/modules/catalog/application/catalog-category-command-v2.service.js";
 import { CatalogCategoryQueryV2Service } from "../../src/modules/catalog/application/catalog-category-query-v2.service.js";
+import type { ProductWrite, ShopListQuery } from "../../src/modules/catalog/application/store-product.contract.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
-import { CatalogProductCommandV2Service } from "../../src/modules/catalog/application/catalog-product-command-v2.service.js";
 import { CatalogProductMediaV2Service } from "../../src/modules/catalog/application/catalog-product-media-v2.service.js";
-import { CatalogProductQueryV2Service } from "../../src/modules/catalog/application/catalog-product-query-v2.service.js";
-import { CatalogProductVariantQueryV2Service } from "../../src/modules/catalog/application/catalog-product-variant-query-v2.service.js";
-import { CatalogVariantCommandV2Service } from "../../src/modules/catalog/application/catalog-variant-command-v2.service.js";
 import { SequelizeCatalogBannerCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-banner-command-v2.repository.js";
 import { SequelizeCatalogBannerV2Repository } from "../../src/modules/catalog/persistence/catalog-banner-query-v2.repository.js";
 import { SequelizeCatalogCategoryCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-category-command-v2.repository.js";
 import { SequelizeCatalogCategoryV2Repository } from "../../src/modules/catalog/persistence/catalog-category-query-v2.repository.js";
-import { SequelizeCatalogProductCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-product-command-v2.repository.js";
 import { SequelizeCatalogProductMediaV2Repository } from "../../src/modules/catalog/persistence/catalog-product-media-v2.repository.js";
-import { SequelizeCatalogProductV2Repository } from "../../src/modules/catalog/persistence/catalog-product-query-v2.repository.js";
-import { SequelizeCatalogProductVariantV2Repository } from "../../src/modules/catalog/persistence/catalog-product-variant-query-v2.repository.js";
-import { SequelizeCatalogVariantCommandV2Repository } from "../../src/modules/catalog/persistence/catalog-variant-command-v2.repository.js";
+import { ShopProductsRepository } from "../../src/modules/catalog/persistence/shop-products.repository.js";
+import { StoreProductRepository } from "../../src/modules/catalog/persistence/store-product.repository.js";
 import { createCatalogCommerceV2Router } from "../../src/routes/catalog-commerce-v2.js";
 import { createCatalogV2Router } from "../../src/routes/catalog-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
-import { openTestShop } from "./support/testShop.js";
+import { makeTestProduct, openTestShop } from "./support/testShop.js";
 
 const jpeg = { mimetype: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]),
     originalname: "a.jpg", size: 8 };
@@ -48,7 +43,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
     let happyshop: V2AccessContext;
     let a: V2AccessContext, b: V2AccessContext;
     let inA: ShopCatalog, inB: ShopCatalog;
-    let size: string;
     const sku = `SKU-${randomUUID().slice(0, 8)}`;
     const deleted: string[] = [];
     const mediaProvider: CatalogMediaProvider = {
@@ -57,11 +51,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
         delete: async (publicId) => { deleted.push(publicId); return { kind: "deleted" }; },
     };
 
-    let categories: CatalogCategoryQueryV2Service, products: CatalogProductQueryV2Service;
-    let variants: CatalogProductVariantQueryV2Service, banners: CatalogBannerQueryV2Service;
+    let categories: CatalogCategoryQueryV2Service, banners: CatalogBannerQueryV2Service;
+    let office: StoreProductRepository, products: ShopProductsRepository;
     let allBanners: CatalogBannerAdminQueryV2Service;
-    let editCategory: CatalogCategoryCommandV2Service, editProduct: CatalogProductCommandV2Service;
-    let editVariant: CatalogVariantCommandV2Service, editBanner: CatalogBannerCommandV2Service;
+    let editCategory: CatalogCategoryCommandV2Service, editBanner: CatalogBannerCommandV2Service;
     let editImages: CatalogProductMediaV2Service;
 
     const rows = <T extends object>(sql: string, replacements: unknown[] = []) =>
@@ -74,15 +67,18 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
     /** The same names and SKU in every shop, written through the real commands. */
     const fill = async (owner: V2AccessContext): Promise<ShopCatalog> => {
         const category = idOf(await editCategory.create(owner, { name: "Sofa" }));
-        const product = idOf(await editProduct.create(owner,
-            { name: "Sofa vải", price: "100.0000", categoryId: category, status: "active" }));
-        const variant = idOf(await editVariant.create(owner, product, { sizeId: size, sku }));
+        const { product, variant } = await makeTestProduct(persistence, owner, { name: "Sofa vải", price: "100.0000", categoryId: category, sku });
         const banner = idOf(await editBanner.create(owner, { name: "Khai trương", status: "active" }));
         return { category, product, variant, banner };
     };
-    /** Every catalog row and event of one shop, to prove that a rejected command changed nothing. */
+    const all: ShopListQuery = { page: 1, limit: 20, sort: "newest", inStock: false, filters: [] };
+    /** The whole form of one product, the way the product page sends it. */
+    const form = (categoryId: string, extra: Partial<ProductWrite> = {}): ProductWrite => ({ name: "x", description: null, categoryId, status: "active",
+        version: "1", spec: { productKind: "chair", attributes: {}, basePrice: "1", options: [], variants: [{ sku: "x", choices: {} }] }, ...extra });
+    const missingProduct = { status: 404, code: "PRODUCT_NOT_FOUND" };
     /** What every shop of this file starts with. */
     const starters = [{ slug: "sofa" }, { slug: "ban-ghe" }];
+    /** Every catalog row and event of one shop, to prove that a rejected command changed nothing. */
     const snapshot = (storeId: string) => Promise.all(["categories", "products", "product_variants", "banners", "outbox_events"]
         .map((table) => rows(`SELECT * FROM ${table} WHERE store_id = ? ORDER BY id`, [storeId])));
 
@@ -98,18 +94,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
         happyshop = (await new SequelizeV2AccessContextRepository(persistence).findActiveByAccountId(admin!.id))!;
         platformAdmin = `Bearer ${signV2AccessToken({ version: 2, accountId: admin!.id, customerId: null,
             employeeId: null, roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] })}`;
-        const [row] = await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]);
-        size = row!.id;
 
         categories = new CatalogCategoryQueryV2Service({ repository: new SequelizeCatalogCategoryV2Repository(persistence) });
-        products = new CatalogProductQueryV2Service({ repository: new SequelizeCatalogProductV2Repository(persistence) });
-        variants = new CatalogProductVariantQueryV2Service({ repository: new SequelizeCatalogProductVariantV2Repository(persistence) });
+        office = new StoreProductRepository(persistence);
+        products = new ShopProductsRepository(persistence);
         banners = new CatalogBannerQueryV2Service({ repository: new SequelizeCatalogBannerV2Repository(persistence) });
         allBanners = new CatalogBannerAdminQueryV2Service({ repository: new SequelizeCatalogBannerV2Repository(persistence) });
         editCategory = new CatalogCategoryCommandV2Service({ repository: new SequelizeCatalogCategoryCommandV2Repository(persistence) });
-        editProduct = new CatalogProductCommandV2Service({ repository: new SequelizeCatalogProductCommandV2Repository(persistence) });
-        editVariant = new CatalogVariantCommandV2Service({ repository: new SequelizeCatalogVariantCommandV2Repository(persistence) });
         editImages = new CatalogProductMediaV2Service({ repository: new SequelizeCatalogProductMediaV2Repository(persistence), mediaProvider });
         editBanner = new CatalogBannerCommandV2Service({ repository: new SequelizeCatalogBannerCommandV2Repository(persistence),
             mediaProvider, cleanupLog: { recordFailedCleanup: () => undefined } });
@@ -133,25 +124,26 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
             expect(variantRows).toEqual([expect.objectContaining({ id: ids.variant, sku })]);
             expect(bannerRows).toEqual([expect.objectContaining({ id: ids.banner })]);
             expect(events!.filter((event) => "aggregate_type" in event && event.aggregate_type === "product"))
-                .toEqual([expect.objectContaining({ aggregate_id: ids.product }),
-                    expect.objectContaining({ aggregate_id: ids.product })]);
+                .toEqual([expect.objectContaining({ aggregate_id: ids.product, event_type: "catalog.product.upserted" })]);
         }
     });
 
     it("lists and counts only the asked shop", async () => {
         const one = { totalItems: 1, totalPages: 1 };
         expect(await categories.list(a)).toMatchObject({ page: { totalItems: 3, totalPages: 1, categories: [...starters, { id: inA.category }] } });
-        expect(await products.list(a)).toMatchObject({ page: { ...one, products: [{ id: inA.product }] } });
+        expect(await products.list(a, all)).toMatchObject({ totalItems: 1, items: [{ id: inA.product }] });
+        expect(await office.list(a, { page: 1, limit: 20 })).toMatchObject({ totalItems: 1, items: [{ id: inA.product }] });
         expect(await banners.list(a)).toMatchObject({ page: { ...one, banners: [{ id: inA.banner }] } });
         expect(await allBanners.list(a)).toMatchObject({ page: { ...one, banners: [{ id: inA.banner }] } });
-        expect(await products.listByCategoryId(a, inB.category)).toMatchObject({ page: { totalItems: 0, products: [] } });
+        expect(await products.list(a, { ...all, categoryId: inB.category })).toMatchObject({ totalItems: 0, items: [] });
+        expect(await office.list(a, { page: 1, limit: 20, categoryId: inB.category })).toMatchObject({ totalItems: 0, items: [] });
     });
 
     it("answers a product of another shop like a missing one", async () => {
-        expect(await products.getById(a, inA.product)).toMatchObject({ kind: "product", product: { id: inA.product } });
-        expect(await products.getById(a, inB.product)).toEqual({ kind: "product_not_found" });
-        expect(await variants.listByProductId(a, inA.product)).toMatchObject({ variants: [{ id: inA.variant }] });
-        expect(await variants.listByProductId(a, inB.product)).toEqual({ kind: "product_not_found" });
+        for (const reader of [products, office]) {
+            expect(await reader.read(a, inA.product)).toMatchObject({ id: inA.product, variants: [{ id: inA.variant }] });
+            await expect(reader.read(a, inB.product)).rejects.toMatchObject(missingProduct);
+        }
     });
 
     it("rejects every command on a row of another shop and changes nothing there", async () => {
@@ -159,12 +151,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
         const missing = (kind: string) => ({ kind });
         expect(await editCategory.update(a, inB.category, { name: "x" })).toEqual(missing("category_not_found"));
         expect(await editCategory.remove(a, inB.category)).toEqual(missing("category_not_found"));
-        expect(await editProduct.update(a, inB.product, { name: "x" })).toEqual(missing("product_not_found"));
-        expect(await editProduct.deactivate(a, inB.product)).toEqual(missing("product_not_found"));
-        expect(await editVariant.create(a, inB.product, { sizeId: size, sku: "x" })).toEqual(missing("product_not_found"));
-        expect(await editVariant.update(a, inB.product, inB.variant, { sku: "x" })).toEqual(missing("product_not_found"));
-        expect(await editVariant.deactivate(a, inB.product, inB.variant)).toEqual(missing("product_not_found"));
-        expect(await editVariant.update(a, inA.product, inB.variant, { sku: "x" })).toEqual(missing("variant_not_found"));
+        await expect(office.save(a, form(inA.category), inB.product)).rejects.toMatchObject(missingProduct);
         expect(await editImages.replace(a, inB.product, [jpeg])).toEqual(missing("product_not_found"));
         expect(await editImages.clear(a, inB.product)).toEqual(missing("product_not_found"));
         expect(await editBanner.update(a, inB.banner, { name: "x" })).toEqual(missing("banner_not_found"));
@@ -177,9 +164,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
         const before = await snapshot(a.storeId);
         expect(await editCategory.create(a, { name: "x", parentId: inB.category })).toEqual({ kind: "parent_not_found" });
         expect(await editCategory.update(a, inA.category, { parentId: inB.category })).toEqual({ kind: "parent_not_found" });
-        expect(await editProduct.create(a, { name: "x", price: "1", categoryId: inB.category }))
-            .toEqual({ kind: "category_not_found" });
-        expect(await editProduct.update(a, inA.product, { categoryId: inB.category })).toEqual({ kind: "category_not_found" });
+        const missing = { status: 404, code: "CATEGORY_NOT_FOUND" };
+        await expect(office.profileOf(a, inB.category)).rejects.toMatchObject(missing);
+        await expect(office.save(a, form(inB.category))).rejects.toMatchObject(missing);
+        await expect(office.save(a, form(inB.category), inA.product)).rejects.toMatchObject(missing);
         expect(await snapshot(a.storeId)).toEqual(before);
     });
 
@@ -209,15 +197,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog of two sh
 
         expect((await list("category/read")).pagination.totalItems).toBe(await total("categories"));
         expect((await list("banner/read")).pagination.totalItems).toBe(await total("banners"));
-        expect((await list("product/read?limit=1")).DT).toEqual([expect.objectContaining({ id: inHappyshop.product })]);
+        expect((await list("products?limit=1")).data.items).toEqual([expect.objectContaining({ id: inHappyshop.product })]);
+        expect((await list("catalog/products?limit=1")).data.items).toEqual([expect.objectContaining({ id: inHappyshop.product })]);
         expect((await list("banner/read/active?limit=1")).DT).toEqual([expect.objectContaining({ id: inHappyshop.banner })]);
-        expect((await list(`product-by-category/read?categoryId=${inB.category}`)).DT).toEqual([]);
-        expect((await list(`product/${inHappyshop.product}/variants`)).DT)
-            .toEqual([expect.objectContaining({ id: inHappyshop.variant })]);
+        await request(app).get(`/api/v1/products?categoryId=${inB.category}`).expect(404);
+        expect((await list(`products/${inHappyshop.product}`)).data.variants).toEqual([expect.objectContaining({ id: inHappyshop.variant })]);
 
         const before = await snapshot(b.storeId);
-        await request(app).get(`/api/v1/product/${inB.product}`).expect(404);
-        await request(app).get(`/api/v1/product/${inB.product}/variants`).expect(404);
+        await request(app).get(`/api/v1/products/${inB.product}`).expect(404);
+        await request(app).get(`/api/v1/catalog/products/${inB.product}`).set("Authorization", platformAdmin).expect(404);
         const admin = (method: "put" | "delete", path: string) =>
             request(app)[method](`/api/v1/${path}`).set("Authorization", platformAdmin);
         await admin("put", `category/update/${inB.category}`).send({ name: "x" }).expect(404);

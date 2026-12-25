@@ -72,4 +72,4 @@ Khoảng giá và `inStock` tính trên các SKU khớp điều kiện. Shop t�
 
 ## API cũ
 
-`/product/*`, `/size/*` và `/cart/add` theo cỡ giữ nguyên tới T13. SKU không tạo từ form cũ có `sizeId` là `null`. `/branch/create` và `/branch/update` nhận thêm `pickupEnabled`, `/branch/pickup/read` chỉ trả chi nhánh bật nhận hàng.
+`/product/create`, `/product/update`, `/product/read` và `/size/*` đã bỏ ở [spec 020](../../020-remove-sizes/contracts/stock-api.md). `/branch/create` và `/branch/update` nhận thêm `pickupEnabled`, `/branch/pickup/read` chỉ trả chi nhánh bật nhận hàng.

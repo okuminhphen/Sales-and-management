@@ -189,10 +189,10 @@ const BranchDetail = ({ branchId }: BranchDetailProps) => {
       </section>
 
       <section className="hs-branch-detail__section" aria-labelledby="inventory-title">
-        <div className="hs-branch-detail__section-heading"><div><h2 id="inventory-title">Tồn kho</h2><p>{inventoryRows.length} mẫu kích thước · {totalStock} sản phẩm khả dụng</p></div></div>
+        <div className="hs-branch-detail__section-heading"><div><h2 id="inventory-title">Tồn kho</h2><p>{inventoryRows.length} biến thể · {totalStock} sản phẩm khả dụng</p></div></div>
         <DataTableShell caption="Tồn kho của chi nhánh" empty={inventoryRows.length === 0} error={inventoryError} loading={inventoryStatus === "loading"} onRetry={() => void dispatch(fetchInventoryByBranch(branchId))}>
-          <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Giá</th><th scope="col">Kích thước</th><th scope="col">Tồn thực tế</th><th scope="col">Đang giữ</th><th scope="col">Có thể bán</th></tr></thead>
-          <tbody>{inventoryRows.map((row) => <tr key={row.variantKey}><td><strong>{row.productName}</strong><small>Mã: {row.productId}</small></td><td>{formatV2Money(row.price) ? `${formatV2Money(row.price)} ₫` : "—"}</td><td>{row.sizeName}</td><td>{row.stock}</td><td>{row.reservedStock}</td><td><StatusBadge status={row.availableStock <= 5 ? "warning" : "success"}>{`${row.availableStock} sản phẩm`}</StatusBadge></td></tr>)}</tbody>
+          <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Giá</th><th scope="col">Phân loại</th><th scope="col">Tồn thực tế</th><th scope="col">Đang giữ</th><th scope="col">Có thể bán</th></tr></thead>
+          <tbody>{inventoryRows.map((row) => <tr key={row.variantId}><td><strong>{row.productName}</strong><small>Mã: {row.productId}</small></td><td>{formatV2Money(row.price) ? `${formatV2Money(row.price)} ₫` : "—"}</td><td>{row.choices}</td><td>{row.stock}</td><td>{row.reservedStock}</td><td><StatusBadge status={row.availableStock <= 5 ? "warning" : "success"}>{`${row.availableStock} sản phẩm`}</StatusBadge></td></tr>)}</tbody>
         </DataTableShell>
       </section>
 

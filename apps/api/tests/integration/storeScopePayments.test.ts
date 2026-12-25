@@ -43,7 +43,7 @@ const eid = serializeEntityId;
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns and shipments of two shops on PostgreSQL", () => {
     let db: Sequelize;
     let persistence: V2Persistence;
-    let happyshop: V2AccessContext, platformAdmin: string, size: string;
+    let happyshop: V2AccessContext, platformAdmin: string;
     /** One buyer in two shops that share codes, SKUs and keys but not prices. */
     let a: Side, b: Side;
     let checkout: OrderCheckoutV2Service, confirmation: OrderConfirmationV2Service, consume: InventoryReservationConsumeV2Service;
@@ -114,8 +114,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
         happyshop = (await new SequelizeV2AccessContextRepository(persistence).findActiveByAccountId(admin!.id))!;
         platformAdmin = `Bearer ${signV2AccessToken({ version: 2, accountId: admin!.id, customerId: null,
             employeeId: null, roleGrants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" } }] })}`;
-        size = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
-            [`size-${randomUUID()}`]);
 
         const holds = new SequelizeInventoryReservationV2Repository(persistence);
         checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
@@ -132,7 +130,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
         const lan = await openTestBuyer(persistence);
         const open = async (total: string): Promise<Side> => {
             const owner = await openTestShop(persistence);
-            return { owner, total, shop: await stockTestShop(persistence, owner, { size, price: total, suffix }),
+            return { owner, total, shop: await stockTestShop(persistence, owner, { price: total, suffix }),
                 buyer: await joinTestShop(persistence, lan, owner.storeId) };
         };
         a = await open("100.0000");

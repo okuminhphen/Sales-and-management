@@ -75,14 +75,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 commerce on PostgreSQL", () =>
             [categoryId, `product-${token}`],
             transaction,
         );
-        const sizeId = await insert(
-            "INSERT INTO \"sizes\" (\"name\", \"created_at\", \"updated_at\") VALUES (?, statement_timestamp(), statement_timestamp())",
-            [`SIZE-${token.toUpperCase()}`],
-            transaction,
-        );
+        const optionKey = `SIZE-${token.toUpperCase()}`;
         const variantId = await insert(
             `INSERT INTO "product_variants" (store_id, "product_id", "option_key", "sku", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
-            [productId, sizeId, `SKU-${token.toUpperCase()}`],
+            [productId, optionKey, `SKU-${token.toUpperCase()}`],
             transaction,
         );
         return { token, accountId, customerId, branchId, productId, variantId };

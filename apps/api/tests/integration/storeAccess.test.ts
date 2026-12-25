@@ -150,10 +150,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
         await request(app).post("/api/v1/employee/create").set("Authorization", token)
             .send({ branchId: branch.body.DT.id, code: `E-${tag()}`.toUpperCase(), fullName: "An" }).expect(200);
 
-        // Roles and sizes are shared by every shop.
+        // Roles are shared by every shop.
         await request(app).get("/api/v1/role/read").set("Authorization", token).expect(403);
-        await request(app).post("/api/v1/size/create").set("Authorization", token)
-            .send({ name: `S-${tag()}` }).expect(403);
         // The platform admin keeps the current back office until each module is converted.
         await request(app).get("/api/v1/role/read").set("Authorization", await bearer(adminEmail)).expect(200);
     });

@@ -29,6 +29,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- **Breaking:** bỏ `/size/*`, `/product/create`, `/product/update`, `/product/read` và các đường sản phẩm theo cỡ khác. Dùng `/catalog/products` để quản lý, `/products` để bán. Tồn kho, yêu cầu nhập hàng và phiếu chuyển trả `productVariantId` và `choices` thay cho `productSizeId` và `size`. Giỏ dùng `cartItemId`. [Bảng đổi tên](specs/020-remove-sizes/contracts/stock-api.md).
+- Schema revision 12: bỏ bảng `sizes`. Cỡ của từng SKU đã nằm trong lựa chọn từ revision 10. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi triển khai API, AI và web cùng lúc.
 - **Breaking:** `POST /cart/add` nhận `productVariantId` thay cho cặp `id` và `sizeId`. Giỏ và đơn trả `choices` thay cho `size` và `productSize`. Triển khai API và web cùng lúc.
 - Schema revision 11: mọi câu truy vấn nêu shop của dữ liệu, và bớt một index ở 42 bảng nên ghi đơn, sản phẩm nhẹ hơn. API không đổi. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 10: sản phẩm có lựa chọn riêng như cỡ, màu, dung lượng. SKU có giá riêng, đơn giữ mọi lựa chọn lúc đặt. Khách chỉ nhận hàng ở chi nhánh bật nhận hàng, chi nhánh đang có giữ như cũ, kho mới mặc định tắt. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.

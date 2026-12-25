@@ -2,6 +2,7 @@ import { reportDependencyFailure } from "../../../observability/dependency-failu
 import { hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import { serializeEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 
 export type TransferReceiptSummary = {
     id: EntityId; code: string; stockRequestId: EntityId | null;
@@ -10,10 +11,9 @@ export type TransferReceiptSummary = {
     approvedAt: string | null; dispatchedAt: string | null; completedAt: string | null;
     createdAt: string; updatedAt: string;
     fromBranch: { id: EntityId; name: string }; toBranch: { id: EntityId; name: string };
-    items: readonly { id: EntityId; productSizeId: EntityId; quantity: number;
+    items: readonly { id: EntityId; productVariantId: EntityId; quantity: number;
         receivedQuantity: number; lostQuantity: number; nonSellableQuantity: number; note: string | null;
-        productSize: { id: EntityId; product: { id: EntityId; name: string };
-            size: { id: EntityId | null; name: string } } }[];
+        product: { id: EntityId; name: string }; choices: readonly VariantChoice[] }[];
     histories: readonly { id: EntityId; action: string; performedBy: EntityId;
         note: string | null; createdAt: string }[];
 };

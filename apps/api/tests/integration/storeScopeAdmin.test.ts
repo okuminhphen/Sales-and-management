@@ -36,7 +36,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
     let db: Sequelize;
     let persistence: V2Persistence;
     let app: Express;
-    let happyshop: string, adminId: string, adminEmail: string, size: string, passwordHash: string;
+    let happyshop: string, adminId: string, adminEmail: string, passwordHash: string;
     /** Neither shop is published. */
     let a: Side, b: Side;
 
@@ -63,8 +63,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         await seedV2Database(db, { email: adminEmail, password: adminPassword });
         adminId = (await rows<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [adminEmail]))[0]!.id;
         happyshop = await legacyStoreId(persistence);
-        size = (await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, statement_timestamp(), statement_timestamp()) RETURNING id`, [`size-${randomUUID()}`]))[0]!.id;
         passwordHash = await bcryptPasswordHasher.hash(password);
         app = createApp({ apiRouter: createApiV2Router({ persistence, mediaProvider: {} as CatalogMediaProvider }) });
     }, 60_000);
@@ -73,7 +71,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         const open = async (price: string): Promise<Side> => {
             const owner = await openTestShop(persistence);
             await run("UPDATE accounts SET password_hash = ? WHERE id = ?", [passwordHash, owner.accountId]);
-            return { owner, email: await emailOf(owner.accountId), shop: await stockTestShop(persistence, owner, { size, price, suffix }) };
+            return { owner, email: await emailOf(owner.accountId), shop: await stockTestShop(persistence, owner, { price, suffix }) };
         };
         a = await open("100.0000");
         b = await open("200.0000");
@@ -101,9 +99,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
     it("answers everyone who does not run the shop alike, whether or not it exists", async () => {
         const lan = await openTestBuyer(persistence, passwordHash);
         await joinTestShop(persistence, lan, a.owner.storeId);
-        const reads = ["", "/product/read", `/product/${a.shop.product}`, `/product/${a.shop.product}/variants`, "/category/read",
+        const reads = ["", "/catalog/products", `/catalog/products/${a.shop.product}`, "/catalog/schema", "/category/read",
             `/product/${a.shop.product}/availability`, "/branch/read", "/branch/pickup/read", "/voucher/read", "/banner/read/active",
-            `/review/product/${a.shop.product}`, "/size/read", "/payment-return", "/vnpay/ipn", "/profile", "/not-a-route"];
+            `/review/product/${a.shop.product}`, "/payment-return", "/vnpay/ipn", "/profile", "/not-a-route"];
         const writes = ["/login", "/register", "/logout", "/bot/chat", "/cart/add", "/category/create"];
         for (const storeId of [a.owner.storeId, unknownStore]) {
             for (const visitor of [null, lan, b.owner.accountId, adminId]) {
@@ -163,24 +161,22 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
 
             // Two starters, the one of the stocked product and the new one.
             expect((await get("/category/read").expect(200)).body.DT).toHaveLength(4);
-            expect(ids((await get("/product/read").expect(200)).body)).toEqual([mine.shop.product]);
+            expect((await get("/catalog/products").expect(200)).body.data.items.map(({ id }: { id: string }) => id)).toEqual([mine.shop.product]);
             expect(ids((await get("/branch/read").expect(200)).body)).toEqual([mine.shop.outlet]);
             expect((await get(`/inventory/${mine.shop.outlet}`).expect(200)).body.DT).toHaveLength(1);
             for (const path of ["/order/read", "/banner/read", "/voucher/read", "/transfer-receipts", "/admin/stock-requests/pending"]) {
                 expect((await get(path).expect(200)).body.DT).toEqual([]);
             }
 
-            await get(`/product/${other.shop.product}`).expect(404);
+            await get(`/catalog/products/${other.shop.product}`).expect(404);
             await get(`/branch/${other.shop.outlet}`).expect(404);
             for (const path of ["/inventory", "/employee/read", "/order/branch"]) {
                 const [theirs, nobodys] = [await get(`${path}/${other.shop.outlet}`), await get(`${path}/${unknownStore}`)];
                 expect([theirs.status, theirs.body]).toEqual([nobodys.status, nobodys.body]);
                 expect(theirs.body.DT ?? []).toEqual([]);
             }
-            await as(mine.owner.accountId, request(app).put(at(mine.owner.storeId, `/product/update/${other.shop.product}`)))
-                .send({ name: "Ghế của tôi" }).expect(404);
-            // Sizes and roles belong to every shop.
-            await post("/size/create", { name: `S-${randomUUID().slice(0, 8)}` }).expect(403);
+            await as(mine.owner.accountId, request(app).delete(at(mine.owner.storeId, `/product/${other.shop.product}/images`))).expect(404);
+            // Roles belong to every shop.
             await get("/role/read").expect(403);
         }
     });

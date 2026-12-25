@@ -9,37 +9,33 @@ import { fetchBranches } from "../../store/slices/branchSlice";
 import { fetchInventoryByBranch } from "../../store/slices/inventorySlice";
 import { createStockRequestThunk } from "../../store/slices/stockRequestSlice";
 import type { CreateStockRequestInput } from "../../types/inventory";
+import { parseChoices, skuName } from "../../utils/choices";
 import "../StockOperations.scss";
 
 type StockRequestCreatePageProps = { setActiveTab: (tab: AdminTab) => void };
-type FormItem = { note: string; productSizeId: string; quantity: string };
+type FormItem = { note: string; productVariantId: string; quantity: string };
 type InventoryVariant = { id: string; label: string; stock: number };
 
-const EMPTY_ITEM: FormItem = { note: "", productSizeId: "", quantity: "1" };
+const EMPTY_ITEM: FormItem = { note: "", productVariantId: "", quantity: "1" };
 
 export const buildStockRequestPayload = (fromBranchId: string, toBranchId: string, items: readonly FormItem[]): CreateStockRequestInput => ({
   fromBranchId,
   toBranchId,
-  items: items.filter((item) => item.productSizeId && Number.isSafeInteger(Number(item.quantity)) && Number(item.quantity) > 0).map((item) => ({ productSizeId: item.productSizeId, quantity: Number(item.quantity), note: item.note.trim() || null })),
+  items: items.filter((item) => item.productVariantId && Number.isSafeInteger(Number(item.quantity)) && Number(item.quantity) > 0).map((item) => ({ productVariantId: item.productVariantId, quantity: Number(item.quantity), note: item.note.trim() || null })),
 });
 
 export const mapInventoryVariants = (items: readonly unknown[]): InventoryVariant[] => items.flatMap((value) => {
   if (typeof value !== "object" || value === null) return [];
   const product = value as Record<string, unknown>;
-  const sizes = Array.isArray(product.sizes) ? product.sizes : [];
-  return sizes.map((sizeValue) => {
-    if (typeof sizeValue !== "object" || sizeValue === null) return null;
-    const size = sizeValue as Record<string, unknown>;
-    const nested = typeof size.size === "object" && size.size !== null ? size.size as Record<string, unknown> : null;
-    const id = typeof size.productSizeId === "string" ? size.productSizeId : typeof size.id === "string" ? size.id : "";
-    if (!id) return null;
-    const productName = typeof product.name === "string" ? product.name : "Sản phẩm";
-    const sizeName = typeof size.sizeName === "string" ? size.sizeName : typeof size.name === "string" ? size.name : typeof nested?.name === "string" ? nested.name : "—";
-    const inventories = Array.isArray(size.inventories) ? size.inventories : [];
-    const inventory = typeof inventories[0] === "object" && inventories[0] !== null ? inventories[0] as Record<string, unknown> : null;
-    const stock = Number(size.stock ?? inventory?.stock ?? 0);
-    return { id, label: `${productName} · ${sizeName}`, stock: Number.isFinite(stock) ? stock : 0 };
-  }).filter((item): item is InventoryVariant => item !== null);
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  return variants.flatMap((variantValue): InventoryVariant[] => {
+    if (typeof variantValue !== "object" || variantValue === null) return [];
+    const variant = variantValue as Record<string, unknown>;
+    if (typeof variant.productVariantId !== "string") return [];
+    const stock = Number(variant.stock ?? 0);
+    return [{ id: variant.productVariantId, stock: Number.isFinite(stock) ? stock : 0,
+      label: skuName(typeof product.name === "string" ? product.name : "Sản phẩm", parseChoices(variant.choices) ?? []) }];
+  });
 });
 
 const StockRequestCreatePage = ({ setActiveTab }: StockRequestCreatePageProps) => {
@@ -87,7 +83,7 @@ const StockRequestCreatePage = ({ setActiveTab }: StockRequestCreatePageProps) =
       setFormError("Mỗi dòng cần có sản phẩm và số lượng nguyên lớn hơn 0.");
       return;
     }
-    if (new Set(payload.items.map((item) => item.productSizeId)).size !== payload.items.length) {
+    if (new Set(payload.items.map((item) => item.productVariantId)).size !== payload.items.length) {
       setFormError("Không thể thêm trùng một biến thể sản phẩm.");
       return;
     }
@@ -115,7 +111,7 @@ const StockRequestCreatePage = ({ setActiveTab }: StockRequestCreatePageProps) =
           {formError && <div className="hs-stock-operation__error" role="alert">{formError}</div>}
           <div className="hs-stock-operation__scope"><div><span>Chi nhánh yêu cầu</span><strong>{currentBranch?.name ?? (branchId ? `Chi nhánh #${branchId}` : "Không xác định")}</strong></div><div><span>Dữ liệu tồn kho</span><strong>{inventoryStatus === "loading" ? "Đang tải" : `${variants.length} biến thể`}</strong></div></div>
           <AdminFormField label="Kho tổng cung cấp" name="toBranchId" onChange={handleBranch} options={[{ label: "Chọn kho tổng", value: "" }, ...centralBranches.map((branch) => ({ label: `${branch.code} · ${branch.name}`, value: branch.id }))]} required type="select" value={toBranchId} />
-          <fieldset className="hs-stock-operation__items"><legend>Sản phẩm yêu cầu</legend>{items.map((item, index) => <div className="hs-stock-operation__form-row" key={index}><AdminFormField label={`Biến thể ${index + 1}`} name={`productSizeId-${index}`} onChange={(event) => updateItem(index, "productSizeId", event.target.value)} options={[{ label: "Chọn sản phẩm · kích thước", value: "" }, ...variants.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productSizeId} /><AdminFormField label="Số lượng" name={`quantity-${index}`} onChange={(event) => updateItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`note-${index}`} onChange={(event) => updateItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>)}</fieldset>
+          <fieldset className="hs-stock-operation__items"><legend>Sản phẩm yêu cầu</legend>{items.map((item, index) => <div className="hs-stock-operation__form-row" key={index}><AdminFormField label={`Biến thể ${index + 1}`} name={`productVariantId-${index}`} onChange={(event) => updateItem(index, "productVariantId", event.target.value)} options={[{ label: "Chọn sản phẩm", value: "" }, ...variants.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productVariantId} /><AdminFormField label="Số lượng" name={`quantity-${index}`} onChange={(event) => updateItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`note-${index}`} onChange={(event) => updateItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={items.length === 1} onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>)}</fieldset>
           <div className="hs-stock-operation__form-actions"><Button onClick={() => setItems((current) => [...current, { ...EMPTY_ITEM }])} size="sm" variant="secondary"><FaPlus /> Thêm dòng</Button></div>
           <div className="hs-stock-operation__submit"><Button disabled={!branchId} loading={loading || submitting} type="submit">Gửi yêu cầu</Button></div>
         </form>

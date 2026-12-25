@@ -6,7 +6,6 @@ import {
   FaExchangeAlt,
   FaHome,
   FaImages,
-  FaRuler,
   FaShoppingCart,
   FaTags,
   FaTicketAlt,
@@ -31,7 +30,6 @@ export type AdminTab =
   | "branch-manager"
   | "branch-detail"
   | "categorys"
-  | "sizes"
   | "roles";
 
 export type AdminNavigationItem = {
@@ -59,7 +57,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   { id: "vouchers", label: "Voucher", icon: FaTicketAlt, roles: SHOP },
   { id: "branch-manager", label: "Chi nhánh", icon: FaBuilding, roles: SHOP },
   { id: "categorys", label: "Danh mục", icon: FaTags, roles: SHOP },
-  { id: "sizes", label: "Kích thước", icon: FaRuler, roles: SUPER },
   { id: "roles", label: "Vai trò và quyền", icon: FaUserShield, roles: SUPER },
 ];
 

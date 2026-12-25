@@ -53,7 +53,7 @@ const CartContent = () => {
   const updateQuantity = async (itemId: string, quantity: number) => {
     if (pendingRef.current.has(itemId)) return;
     pendingRef.current.add(itemId); setPendingItems([...pendingRef.current]);
-    try { await dispatch(updateCartItemQuantityAsync({ cartProductSizeId: itemId, quantity })); }
+    try { await dispatch(updateCartItemQuantityAsync({ cartItemId: itemId, quantity })); }
     finally { pendingRef.current.delete(itemId); setPendingItems([...pendingRef.current]); }
   };
 

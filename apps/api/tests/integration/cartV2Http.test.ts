@@ -78,7 +78,7 @@ describe("Cart V2 HTTP compatibility", () => {
     it("updates and removes only the authenticated customer's item", async () => {
         const { app, calls } = setup();
         await request(app).put("/api/v1/cart/update").set("Authorization", "Bearer token")
-            .send({ cartProductSizeId: "11", quantity: 4, userId: "999" }).expect(200);
+            .send({ cartItemId: "11", quantity: 4, userId: "999" }).expect(200);
         await request(app).delete("/api/v1/cart/delete/11")
             .set("Authorization", "Bearer token").expect(200);
         expect(calls).toEqual(["update:3:11:4", "remove:3:11"]);
@@ -89,7 +89,7 @@ describe("Cart V2 HTTP compatibility", () => {
         await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token")
             .send({ productVariantId: "9", quantity: 0 }).expect(400);
         await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token")
-            .send({ id: 7, sizeId: 2, quantity: 1 }).expect(400);
+            .send({ id: 7, quantity: 1 }).expect(400);
         await request(app).delete("/api/v1/cart/delete/900719925474099300000")
             .set("Authorization", "Bearer token").expect(400);
         expect(calls).toEqual([]);

@@ -33,7 +33,7 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
 
 ## 3. API
 
-`GET /cart/read/:userId`, `POST /cart/add`, `PUT /cart/update`, `DELETE /cart/delete/:cartProductSizeId`,
+`GET /cart/read/:userId`, `POST /cart/add`, `PUT /cart/update`, `DELETE /cart/delete/:cartItemId`,
 `GET /voucher/read`, `POST /order/create`.
 
 ## 4. Tiêu chí chấp nhận

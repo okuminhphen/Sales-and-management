@@ -79,11 +79,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'VNPay product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryId, `vnp-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`vnp-product-${suffix}`])).id;
-        await db.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
-            { replacements: [`VNP-${suffix.toUpperCase()}`] });
-        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`VNP-${suffix.toUpperCase()}`])).id;
+        const optionKey = `VNP-${suffix.toUpperCase()}`;
         await db.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
-            { replacements: [productId, sizeId, `VNP-${suffix.toUpperCase()}`] });
+            { replacements: [productId, optionKey, `VNP-${suffix.toUpperCase()}`] });
         variantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`VNP-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO inventories (store_id, branch_id, product_variant_id, stock, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 100, statement_timestamp(), statement_timestamp())`,
             { replacements: [branchId, variantId] });

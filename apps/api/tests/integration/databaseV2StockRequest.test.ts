@@ -40,8 +40,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
         const supplierId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())`, [`SR-S-${token.toUpperCase()}`]);
         const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Request', ?, statement_timestamp(), statement_timestamp())`, [`SR-C-${token.toUpperCase()}`, `sr-c-${token}`]);
         const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Request', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`, [categoryId, `sr-p-${token}`]);
-        const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`SR-Z-${token.toUpperCase()}`]);
-        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `SR-V-${token.toUpperCase()}`]);
+        const optionKey = `SR-Z-${token.toUpperCase()}`;
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, optionKey, `SR-V-${token.toUpperCase()}`]);
         const context: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null, grants: [{
             roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: requesterId },
             permissions: ["stock_request.manage.branch"],
@@ -52,7 +52,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     it("creates request, item and audit atomically without creating a transfer or moving stock", async () => {
         const data = await fixture();
         const result = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 3, note: "Need stock" }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: data.variantId, quantity: 3, note: "Need stock" }] });
         expect(result.kind).toBe("created");
         if (result.kind !== "created") return;
         const rows = await sequelize.query<{ code: string; status: string; fromBranchId: string;
@@ -71,7 +71,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     it("rejects unknown variants without leaving a request or history row", async () => {
         const data = await fixture();
         const result = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: "9223372036854775807", quantity: 1 }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: "9223372036854775807", quantity: 1 }] });
         expect(result).toEqual({ kind: "variant_not_found" });
         const rows = await sequelize.query<{ count: string }>(
             "SELECT COUNT(*) AS count FROM stock_requests WHERE created_by_account_id = ? AND from_branch_id = ?",
@@ -79,10 +79,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
         expect(rows[0]?.count).toBe("0");
     });
 
-    it("returns branch-scoped and pending pages with legacy item/branch shapes", async () => {
+    it("returns branch-scoped and pending pages with the product and choices of each item", async () => {
         const data = await fixture();
         const created = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 2 }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: data.variantId, quantity: 2 }] });
         expect(created.kind).toBe("created");
         const branchPage = await service.listByBranch({ ...data.context, grants: [{
             roleCode: "BRANCH_MANAGER", scope: { type: "branch", branchId: data.requesterId },
@@ -94,8 +94,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
             id: created.id, code: created.code, fromBranchId: data.requesterId,
             toBranchId: data.supplierId, fromBranch: { name: "Requester" },
             toBranch: { name: "Supplier" },
-            items: [{ productSizeId: data.variantId, quantity: 2,
-                productSize: { product: { name: "Request" } } }],
+            items: [{ productVariantId: data.variantId, quantity: 2,
+                product: { name: "Request" }, choices: [] }],
             histories: [{ action: "REQUESTED", performedBy: data.accountId }],
         });
         const admin: V2AccessContext = { ...data.context, grants: [{ roleCode: "SUPER_ADMIN",
@@ -108,12 +108,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     it("updates only a creator-owned pending request and cancels it without deleting audit history", async () => {
         const data = await fixture();
         const created = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 2 }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: data.variantId, quantity: 2 }] });
         if (created.kind !== "created") throw Error("Stock request fixture failed.");
-        expect(await service.update(data.context, created.id, { items: [{ productSizeId: data.variantId,
+        expect(await service.update(data.context, created.id, { items: [{ productVariantId: data.variantId,
             quantity: 4, note: "Updated" }] })).toEqual({ kind: "updated" });
         expect(await service.cancel(data.context, created.id)).toEqual({ kind: "cancelled" });
-        expect(await service.update(data.context, created.id, { items: [{ productSizeId: data.variantId, quantity: 5 }] }))
+        expect(await service.update(data.context, created.id, { items: [{ productVariantId: data.variantId, quantity: 5 }] }))
             .toEqual({ kind: "request_already_processed" });
         const rows = await sequelize.query<{ status: string; quantity: number; note: string; historyCount: string }>(
             `SELECT sr.status, si.quantity, si.note,
@@ -126,14 +126,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     it("does not partially change the supplier branch when replacement items are invalid", async () => {
         const data = await fixture();
         const created = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 2 }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: data.variantId, quantity: 2 }] });
         if (created.kind !== "created") throw Error("Stock request fixture failed.");
         const anotherSupplier = await insert(
             `INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Other supplier', 'Test', statement_timestamp(), statement_timestamp())`,
             [`SR-O-${data.token.toUpperCase()}`],
         );
         expect(await service.update(data.context, created.id, { toBranchId: anotherSupplier,
-            items: [{ productSizeId: "9223372036854775807", quantity: 1 }] }))
+            items: [{ productVariantId: "9223372036854775807", quantity: 1 }] }))
             .toEqual({ kind: "variant_not_found" });
         const rows = await sequelize.query<{ toBranchId: string; quantity: number; historyCount: string }>(
             `SELECT sr.to_branch_id AS "toBranchId", si.quantity,
@@ -147,7 +147,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     it("approves once and creates a linked pending transfer in the reverse branch direction", async () => {
         const data = await fixture();
         const created = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 2 }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: data.variantId, quantity: 2 }] });
         if (created.kind !== "created") throw Error("Stock request fixture failed.");
         const admin: V2AccessContext = { ...data.context, grants: [{ roleCode: "SUPER_ADMIN",
             scope: { type: "global" }, permissions: ["stock_request.manage.branch"] }] };
@@ -173,7 +173,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
     it("rejects a pending request with audit note and never creates a transfer", async () => {
         const data = await fixture();
         const created = await service.create(data.context, { fromBranchId: data.requesterId,
-            toBranchId: data.supplierId, items: [{ productSizeId: data.variantId, quantity: 2 }] });
+            toBranchId: data.supplierId, items: [{ productVariantId: data.variantId, quantity: 2 }] });
         if (created.kind !== "created") throw Error("Stock request fixture failed.");
         const admin: V2AccessContext = { ...data.context, grants: [{ roleCode: "SUPER_ADMIN",
             scope: { type: "global" }, permissions: ["stock_request.manage.branch"] }] };
@@ -202,9 +202,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
             next();
         } }));
         const payload = { fromBranchId: data.requesterId, toBranchId: data.supplierId,
-            items: [{ productSizeId: data.variantId, quantity: 2 }] };
+            items: [{ productVariantId: data.variantId, quantity: 2 }] };
         expect((await request(app).post("/api/v1/stock-requests").send({ ...payload,
-            items: [{ productSizeId: Number(data.variantId), quantity: 2 }] })).status).toBe(400);
+            items: [{ productVariantId: Number(data.variantId), quantity: 2 }] })).status).toBe(400);
         const created = await request(app).post("/api/v1/stock-requests").send(payload);
         expect(created.status).toBe(200);
         expect(created.body).toMatchObject({ EC: 0, DT: { fromBranchId: data.requesterId,
@@ -222,7 +222,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 stock
             expect.objectContaining({ id: created.body.DT.id, fromBranch: { id: data.requesterId, name: "Requester" } }),
         ]));
         expect((await request(app).put(`/api/v1/stock-requests/${created.body.DT.id}`)
-            .send({ items: [{ productSizeId: data.variantId, quantity: 4 }] })).status).toBe(200);
+            .send({ items: [{ productVariantId: data.variantId, quantity: 4 }] })).status).toBe(200);
         expect((await request(app).post(`/api/v1/admin/stock-requests/${created.body.DT.id}/approve`)).status).toBe(403);
         context = { ...data.context, grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" },
             permissions: ["stock_request.read.branch", "stock_request.manage.branch"] }] };

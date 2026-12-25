@@ -3,12 +3,13 @@ import { serializeEntityId, type EntityId, type Money } from "../../../shared/co
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import { canAccessBranch, hasStorePermission, type V2AccessContext } from "../../identity-access/application/access-context.js";
 import type { CatalogPublicImage } from "../../catalog/application/catalog-public-media.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 
 export type BranchInventoryProduct = {
-    id: EntityId; name: string; description: string | null; price: Money;
+    id: EntityId; name: string; description: string | null;
     images: readonly CatalogPublicImage[];
-    sizes: readonly {
-        productSizeId: EntityId; sizeId: EntityId | null; sizeName: string;
+    variants: readonly {
+        productVariantId: EntityId; choices: readonly VariantChoice[]; price: Money;
         stock: number; reserved: number; available: number;
     }[];
 };
