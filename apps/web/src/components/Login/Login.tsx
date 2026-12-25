@@ -118,7 +118,8 @@ const Login = () => {
         <div className="hs-auth-page__form-wrap">
           <p className="hs-auth-page__eyebrow">Tài khoản {name}</p>
           <h1>Đăng nhập</h1>
-          <p className="hs-auth-page__intro">{isHappyshop ? "Chào mừng bạn trở lại."
+          <p className="hs-auth-page__intro">{returnPath.startsWith("/studio") ? "Đăng nhập để tiếp tục với cửa hàng của bạn."
+            : isHappyshop ? "Chào mừng bạn trở lại."
             : "Nếu đã có tài khoản ở cửa hàng khác, hãy đăng nhập bằng email và mật khẩu đó."}</p>
           {(submitError || storeError) && <div className="hs-auth-page__error" role="alert">{submitError || storeError}</div>}
           <form noValidate onSubmit={handleLogin}>

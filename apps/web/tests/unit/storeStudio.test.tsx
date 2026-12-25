@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PortfolioPage } from "../../src/pages/StoreStudio/StoreStudio";
+import { PortfolioPage } from "../../src/pages/StoreStudio/PortfolioPage";
 import { DraftEditor } from "../../src/pages/StoreStudio/DraftEditor";
 import { storeStudio, type MyStore, type StoreDraft } from "../../src/services/storeStudio";
 import { customerReturnPath } from "../../src/utils/customerReturnPath";
@@ -34,7 +34,7 @@ describe("Store Studio", () => {
     </Routes></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText("Tên cửa hàng"), { target: { value: "Góc Phố" } });
     expect(screen.getByLabelText("Địa chỉ dự kiến")).toHaveValue("goc-pho");
-    fireEvent.change(screen.getByLabelText("Giải pháp"), { target: { value: "general" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Cửa hàng tổng hợp" }));
     fireEvent.click(screen.getByRole("button", { name: "Tạo bản nháp" }));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: "Tạo bản nháp" }));

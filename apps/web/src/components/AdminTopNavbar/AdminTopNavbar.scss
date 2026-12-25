@@ -25,10 +25,19 @@
   inline-size: 2.75rem;
   justify-content: center;
 }
-.hs-admin-topbar__context p { color: var(--hs-color-ink-muted); font-size: .65rem; letter-spacing: .12em; margin: 0; text-transform: uppercase; }
 .hs-admin-topbar__context > div { min-inline-size: 0; }
-/* The name an owner chose keeps its own capitals and may be long. */
-.hs-admin-topbar__context p.is-shop { font-size: var(--hs-font-size-sm); letter-spacing: 0; max-inline-size: 28rem; overflow: hidden; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
+/* Which shop this is, on every screen. Both parts may be long, and the address gives way first. */
+.hs-admin-topbar__shop {
+  color: var(--hs-color-ink-muted);
+  display: flex;
+  font-size: var(--hs-font-size-sm);
+  gap: var(--hs-space-2);
+  margin: 0;
+  max-inline-size: 36rem;
+  strong { color: var(--hs-color-ink); font-weight: var(--hs-font-weight-semibold); }
+  strong, span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  span { flex-shrink: 4; }
+}
 .hs-admin-topbar__context h1 { font-size: var(--hs-font-size-lg); margin: .15rem 0 0; }
 .hs-admin-topbar__actions { align-items: center; display: flex; flex: 0 0 auto; gap: var(--hs-space-3); }
 .hs-admin-user-menu { position: relative; }
@@ -62,7 +71,6 @@
   button.is-danger { color: var(--hs-color-danger); }
 }
 @media (max-width: 600px) {
-  .hs-admin-topbar__context p:not(.is-shop) { display: none; }
   .hs-admin-user-menu summary > div { display: none; }
   .hs-admin-topbar { min-block-size: 4.5rem; }
 }

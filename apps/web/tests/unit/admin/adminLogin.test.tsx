@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mockDispatch = vi.fn();
 const mockNavigate = vi.fn();
 
-vi.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }));
+vi.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate, useLocation: () => ({ state: null }) }));
 vi.mock("../../../src/store/hooks", () => ({
   useAppDispatch: () => mockDispatch,
   useAppSelector: (selector: (state: unknown) => unknown) => selector({ admin: { loading: false, error: null, isAuthenticated: false } }),

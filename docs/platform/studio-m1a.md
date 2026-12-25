@@ -4,11 +4,11 @@ Cập nhật 2026-12-25 · Đã kiểm thử cục bộ · [Review](review-2026-
 
 ## Có thể làm gì
 
-Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn một trong bốn giải pháp, nhập tên và địa chỉ. Khi lưu, API tạo shop, các danh mục của giải pháp và phiên bản đầu tiên. Mở lại từng shop để chỉnh tiêu đề, màu và bố cục. **Quản lý bán hàng** mở khu quản trị của shop để sửa danh mục, nhập sản phẩm và chi nhánh. Danh sách gồm shop bạn sở hữu và shop bạn làm nhân viên, kèm vai trò. Chỉ người sở hữu thấy **Mở bản nháp**, được đọc và ghi bản nháp.
+Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn thẻ của một trong bốn giải pháp, nhập tên và địa chỉ. Ô nào sai thì lỗi hiện ngay tại ô đó. Nội dung đang nhập còn nguyên khi tải lại trang hoặc phải đăng nhập lại. Khi lưu, API tạo shop, các danh mục của giải pháp và phiên bản đầu tiên. Mở lại từng shop để chỉnh tiêu đề, màu và bố cục. **Quản lý bán hàng** mở khu quản trị của shop, không hỏi lại mật khẩu, để sửa danh mục, nhập sản phẩm và chi nhánh. **Đổi cửa hàng** trong menu tài khoản đưa về danh sách. Danh sách gồm shop bạn sở hữu và shop bạn làm nhân viên, kèm vai trò. Chỉ người sở hữu thấy **Mở bản nháp**, được đọc và ghi bản nháp.
 
 ## Thử trợ lý chọn mẫu
 
-1. Mở `/studio`, chọn ví dụ **Cửa hàng tổng hợp** hoặc nhập “Shop Góc Phố, bán giày, áo và điện thoại, thích màu xanh lá” rồi bấm **Gợi ý từ mô tả**. Nếu chưa rõ ngành, chọn một giải pháp. Sửa tên hoặc địa chỉ trước khi tạo.
+1. Mở `/studio`, chọn shop mẫu **Góc Phố** hoặc nhập “Shop Góc Phố, bán giày, áo và điện thoại, thích màu xanh lá” rồi bấm **Gợi ý từ mô tả**. Nếu chưa rõ ngành, chọn một giải pháp. Sửa tên hoặc địa chỉ trước khi tạo.
 2. Bấm **Tạo bản nháp và xem 3 phương án**. Bước này giữ địa chỉ và tạo nháp mặc định. Với shop đã có, mở nháp rồi bấm **Gợi ý 3 phương án**.
 3. Chọn **Món nổi bật**, **Xem nhanh** hoặc **Chọn giúp tôi** để quay về phương án được đề xuất. Với mẫu theo danh mục, vào **Điện tử** rồi chọn điện thoại để xem thông số minh họa. Chuyển sang khổ điện thoại và về trang chủ.
 4. Thử “Đổi nền sang xanh biển”, “Dùng ảnh lớn” hoặc “Đổi tiêu đề thành Góc quen của bạn”. Dùng **Xem bản trước**, **Hoàn tác** hoặc **Bỏ đề xuất**. Bỏ đề xuất giữ nguyên shop và bản nháp trước khi mở trợ lý.
@@ -24,7 +24,7 @@ Ba ảnh trợ lý chụp từ Web đã build trên Edge với phiên và API gi
 
 [Bộ gợi ý cục bộ](../../apps/web/src/pages/StoreStudio/designGuide.ts) nhận tối đa 2.000 ký tự, dùng từ khóa để nhận diện nhóm hàng, so sánh từ và cặp từ với các câu mẫu để chọn bố cục. Nếu chưa xác định được bố cục, dùng mặc định của ngành. Người dùng có thể chỉnh lại. Câu nhiều nghĩa, từ phủ định và tên riêng có thể bị hiểu sai. Bộ chỉnh bằng lời chỉ hỗ trợ một số mẫu câu cho tiêu đề, bảng màu và bố cục. Không gọi mô hình ngôn ngữ, dịch vụ chat hoặc công cụ mua hàng.
 
-Câu mô tả không được ghi vào URL, lưu trữ trình duyệt của ứng dụng hoặc gửi lên API. Tên và slug được trích từ đó chỉ gửi sau khi xác nhận. Tối đa 20 trạng thái xem thử nằm trong bộ nhớ của màn hình. Khi chọn lưu, dùng API sửa tay với cấu hình v1, phiên bản nền và khóa chống lặp. Lịch sử đề xuất mất khi rời màn hình. Ảnh minh họa dùng lại [hình vẽ của landing](../../apps/landing/illustrations.js) được đóng gói cùng Web. Trang danh sách và chi tiết mẫu dùng quy tắc hiển thị của bố cục, chưa có cấu hình riêng. [Phiên agent, lưu lịch sử và mô hình](specs/store-builder.md) vẫn thuộc giai đoạn sau.
+Câu mô tả không được ghi vào URL, lưu trữ trình duyệt của ứng dụng hoặc gửi lên API. Tên, slug và giải pháp trong form được giữ trong tab cho tới khi tạo xong, và chỉ gửi sau khi xác nhận. Tối đa 20 trạng thái xem thử nằm trong bộ nhớ của màn hình. Khi chọn lưu, dùng API sửa tay với cấu hình v1, phiên bản nền và khóa chống lặp. Lịch sử đề xuất mất khi rời màn hình. Ảnh minh họa dùng lại [hình vẽ của landing](../../apps/landing/illustrations.js) được đóng gói cùng Web. Trang danh sách và chi tiết mẫu dùng quy tắc hiển thị của bố cục, chưa có cấu hình riêng. [Phiên agent, lưu lịch sử và mô hình](specs/store-builder.md) vẫn thuộc giai đoạn sau.
 
 ## Mở rộng tương thích
 
@@ -86,7 +86,7 @@ Từ root và terminal test đã cấu hình đúng database riêng như trên
 $env:RUN_DATABASE_V2_TESTS = 'true'
 $env:VITE_STORE_STUDIO_ENABLED = 'true'
 npm run test --workspace @sales/api -- tests/integration/storeStudio.test.ts tests/integration/storeCreate.test.ts tests/integration/databaseV2FullSchema.test.ts tests/integration/databaseV2FullPersistence.test.ts tests/unit/databaseV2Runtime.test.ts tests/unit/storeStudio.test.ts
-npm run test --workspace @sales/web -- tests/unit/storeStudio.test.tsx tests/unit/studioGuide.test.tsx tests/unit/commerce/accountPage.test.tsx
+npm run test --workspace @sales/web -- tests/unit/storePortfolio.test.tsx tests/unit/storeStudio.test.tsx tests/unit/studioGuide.test.tsx tests/unit/commerce/accountPage.test.tsx
 npm run typecheck
 npm run build
 ```

@@ -54,7 +54,8 @@ it("keeps the old back office, with its old calls and session keys", async () =>
   expect(sessionStorage.getItem("adminToken")).toBe("admin-token");
   sharedApi.defaults.adapter = adminApi.defaults.adapter;
   render(<Provider store={store}><App /></Provider>);
-  expect(await screen.findByText("HappyShop Operations")).toBeVisible();
+  expect(await screen.findByText("/s/happyshop")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Đổi cửa hàng", hidden: true })).toBeNull();
   expect(window.location.pathname).toBe("/admin");
   expect(screen.getByRole("button", { name: "Vai trò và quyền" })).toBeVisible();
   await waitFor(() => expect(urls).toContain("/api/v1/order/read"));

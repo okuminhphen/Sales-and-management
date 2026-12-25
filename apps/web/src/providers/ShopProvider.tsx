@@ -2,9 +2,12 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { Button, FeedbackState } from "../components/ui";
 import { managedStoreId, shopAddressIsValid, shopSlug } from "../config/shop";
 import { getManagedShop, getShop } from "../services/shopService";
+import { storeStudioEnabled } from "../services/storeStudio";
 
 export interface Shop {
   name: string;
+  /** Public address, known in the back office. */
+  slug?: string;
   /** Unknown on the pages of happyshop. The server uses happyshop when no shop is named. */
   storeId?: string;
   isHappyshop: boolean;
@@ -12,7 +15,7 @@ export interface Shop {
   storefront?: string;
 }
 
-const happyshop: Shop = { name: "HappyShop", isHappyshop: true };
+const happyshop: Shop = { name: "HappyShop", slug: "happyshop", isHappyshop: true };
 /** The name of a draft is private, so the back office has no name before the sign-in. */
 const unnamed: Shop = { name: "Quản trị cửa hàng", isHappyshop: false };
 const ShopContext = createContext<Shop>(happyshop);
@@ -35,7 +38,7 @@ const visited: Loader = async (signal) => {
 };
 const managed: Loader = async (signal) => {
   const { storeId, slug, name, open } = await getManagedShop(signal);
-  return { storeId, name, isHappyshop: false, ...(open && { storefront: `/s/${slug}` }) };
+  return { storeId, slug, name, isHappyshop: false, ...(open && { storefront: `/s/${slug}` }) };
 };
 
 /** Shows the pages of a shop only after the server has said which shop it is. */
@@ -65,7 +68,8 @@ const LoadedShop = ({ load, suffix = "", children }: { load: Loader; suffix?: st
 
 const MissingShop = () => <>
   <PageTitle title="Không tìm thấy cửa hàng" />
-  <FeedbackState state="error" title="Không tìm thấy cửa hàng" message="Địa chỉ này chưa có cửa hàng nào đang mở. Hãy kiểm tra lại đường dẫn." />
+  <FeedbackState state="error" title="Không tìm thấy cửa hàng" message="Địa chỉ này chưa có cửa hàng nào đang mở. Hãy kiểm tra lại đường dẫn."
+    action={storeStudioEnabled && managedStoreId !== null && <a href="/studio">Về danh sách cửa hàng</a>} />
 </>;
 
 export const ShopProvider = ({ children }: { children: ReactNode }) => {

@@ -1,7 +1,8 @@
-import { FaBars, FaHome, FaMoon, FaSignOutAlt, FaSun, FaUser } from "react-icons/fa";
+import { FaBars, FaHome, FaMoon, FaSignOutAlt, FaStore, FaSun, FaUser } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 
 import { useShop } from "../../providers/ShopProvider";
+import { storeStudioEnabled } from "../../services/storeStudio";
 import { useAppDispatch } from "../../store/hooks";
 import { logoutAdmin } from "../../store/slices/adminSlice";
 import type { AdminSession } from "../../types/auth";
@@ -20,7 +21,7 @@ type AdminTopNavbarProps = {
 const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, theme }: AdminTopNavbarProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const { name, isHappyshop, storefront } = useShop();
+  const { name, slug, isHappyshop, storefront } = useShop();
   const displayName = adminInfo.username || adminInfo.email || "Admin";
   const roleLabel = isAdminRole(adminInfo.role) ? ADMIN_ROLE_LABELS[adminInfo.role] : adminInfo.role;
 
@@ -33,7 +34,10 @@ const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, 
     <header className="hs-admin-topbar">
       <div className="hs-admin-topbar__context">
         <button aria-controls="admin-sidebar" aria-label="Mở hoặc thu gọn menu quản trị" onClick={onToggleSidebar} type="button"><FaBars /></button>
-        <div>{isHappyshop ? <p>HappyShop Operations</p> : <p className="is-shop">{name}</p>}<h1>{pageTitle}</h1></div>
+        <div>
+          <p className="hs-admin-topbar__shop"><strong title={name}>{name}</strong>{slug && <span>/s/{slug}</span>}</p>
+          <h1>{pageTitle}</h1>
+        </div>
       </div>
       <div className="hs-admin-topbar__actions">
         <NotificationInbox key={adminInfo.accountId} scope="admin" />
@@ -48,6 +52,8 @@ const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, 
           <div>
             {isHappyshop && <button onClick={() => navigate("/")} type="button"><FaHome /> Về cửa hàng</button>}
             {storefront && <a href={storefront}><FaHome aria-hidden="true" /> Về cửa hàng</a>}
+            {/* The platform admin runs no shop of their own. */}
+            {storeStudioEnabled && adminInfo.role !== "SUPER_ADMIN" && <a href="/studio"><FaStore aria-hidden="true" /> Đổi cửa hàng</a>}
             <button className="is-danger" onClick={handleLogout} type="button"><FaSignOutAlt /> Đăng xuất</button>
           </div>
         </details>

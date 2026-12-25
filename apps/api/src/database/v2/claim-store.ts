@@ -11,6 +11,13 @@ import type { V2Persistence } from "./persistence.js";
 
 export type StoreOwnerCredentials = { email: string; password: string };
 
+/** The role of everyone who signs up. Without it the owner cannot sign in to the storefront, where the list of shops is. */
+const letBuy = (persistence: V2Persistence, accountId: string) => persistence.sequelize.query(
+    `INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, assigned_at)
+     SELECT ?, id, 'global', 'GLOBAL', statement_timestamp() FROM roles WHERE code = 'CUSTOMER'
+     ON CONFLICT (account_id, role_id, scope_key) DO NOTHING`,
+    { replacements: [accountId], type: QueryTypes.INSERT });
+
 /**
  * Names the owner of happyshop, the shop that migration 0008 created without one. The operator runs this
  * once. It never changes an existing owner or password, so repeating it is safe.
@@ -34,6 +41,7 @@ export const claimHappyShop = async (
     if (existing?.admin) throw new Error("The platform admin cannot own a shop. Use a separate account.");
     if (shop.owner !== null) {
         if (shop.owner !== existing?.id) throw new Error("happyshop already has an owner.");
+        await letBuy(persistence, shop.owner);
         return { storeId: shop.id, accountId: shop.owner, accountCreated: false };
     }
 
@@ -48,6 +56,7 @@ export const claimHappyShop = async (
         [email, await bcryptPasswordHasher.hash(credentials.password)]);
     }
     await new StudioRepository(persistence).claimLegacy(accountId);
+    await letBuy(persistence, accountId);
     return { storeId: shop.id, accountId, accountCreated: !existing };
 };
 

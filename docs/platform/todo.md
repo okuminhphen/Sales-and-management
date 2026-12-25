@@ -10,7 +10,7 @@ Cập nhật 2026-12-25 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-
 - [x] **S04** · Web đăng nhập, chọn giải pháp, xem trước và lưu. Đã thử trình duyệt với phiên thử và dữ liệu tổng hợp.
 - [x] **S05** · Gợi ý mẫu có sẵn trên thiết bị. Kiểm tra mô tả đa ngành, hỏi lại, ba hướng, xem thử danh sách và chi tiết, chỉnh bằng lời, hoàn tác, so sánh, bỏ và lưu nháp. [Bằng chứng](studio-m1a.md).
 
-Danh mục thật và danh sách shop theo quyền đã có từ T10. T11 và T14 bên dưới còn phần chuyển shop trên web và phát hành. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
+Danh mục thật và danh sách shop theo quyền đã có từ T10, chuyển shop trên web từ T11. T14 bên dưới còn phần phát hành. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
 
 Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules`, `DB` tại `apps/api/src/database/v2`, `Web` tại `apps/web/src`, `AI` tại `apps/ai-service/app`. Test đặt ở `apps/*/tests`. Mỗi dòng là một kết quả kiểm chứng. Các dòng lặp theo module, bảng hoặc ngành thực hiện từng phần nhỏ và kiểm tra lại trước khi tích hợp. Các số sau mũi tên trái chỉ phụ thuộc trực tiếp.
 
@@ -52,8 +52,11 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 ## Tạo và phát hành thủ công
 
 - [x] **T10 ← 02,09** · API stores. Tạo shop, ngành mặc định, điểm vào trang nháp. Shop mới có sẵn danh mục theo giải pháp, `GET /me/stores` kèm vai trò. Schema lên revision 7. [Spec](../../specs/012-store-create/spec.md), test [S1, S4, lệnh trùng đồng thời và danh sách shop](../../apps/api/tests/integration/storeCreate.test.ts).
-- [ ] **T11 ← 10** · Web studio. Thẻ ngành, slug và chuyển shop. Thử lỗi trùng slug và tiếp tục sau đăng nhập.
-- [ ] **T12 ← 10** · API catalog, inventory-transfer. Tạo SKU thời trang và điểm nhận có tồn. Test C1, C3, C4.
+- [x] **T11 ← 10** · Web studio. Thẻ ngành, lỗi slug ngay tại ô, chuyển shop bằng một lần đăng nhập và tiếp tục sau đăng nhập. [Spec](../../specs/013-store-switcher/spec.md), test [danh sách và form](../../apps/web/tests/unit/storePortfolio.test.tsx), [hết phiên](../../apps/web/tests/unit/shop/storeStudioSession.test.tsx) và [khu quản trị](../../apps/web/tests/unit/shop/storeSwitcher.test.tsx).
+- [ ] **T11b ← 10** · DB. Hai index cho danh sách đơn và sản phẩm của một shop: `orders (store_id, placed_at DESC, id DESC)`, `products (store_id, status, created_at DESC, id DESC)`. Đo cả tốc độ ghi trước khi chốt. Cần chốt phạm vi trước khi làm.
+- [ ] **T11c ← 11b** · DB. Khóa chính của các bảng thuộc shop đổi sang `(store_id, id)` bằng migration riêng, trước khi T12 thêm bảng. `account_roles` giữ khóa `id` vì vai trò toàn nền tảng không thuộc shop nào. Mã thanh toán, vận chuyển và sự kiện vẫn duy nhất toàn hệ thống. Cần chốt phạm vi trước khi làm.
+- [ ] **T12 ← 10,11c** · API catalog, inventory-transfer. Tạo SKU thời trang và điểm nhận có tồn. Thêm các bảng lựa chọn `product_options`, `product_option_values`, `variant_values` theo [thiết kế dữ liệu](database.md), vì biến thể hiện chỉ có size. Test C1, C3, C4.
+- [ ] **T12b ← 12** · API. Thêm `store_id` vào các câu SQL còn thiếu, từng module một, bắt đầu từ inventory-transfer. Thêm kiểm tra trong CI. Giữ nguyên những câu cố ý tìm trên mọi shop.
 
 **Mốc 2a** · Chủ shop mở được nháp thật và có sản phẩm với tồn đúng.
 

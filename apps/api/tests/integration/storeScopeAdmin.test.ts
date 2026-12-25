@@ -117,6 +117,30 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         await as(lan, request(app).get(`/api/v1/shops/${slug}/profile`)).expect(200);
     }, 30_000);
 
+    it("opens every shop an account works in with one customer sign-in, and only with the role it has there", async () => {
+        const an = await openTestBuyer(persistence, passwordHash);
+        await run("UPDATE stores SET owner_account_id = ? WHERE id = ?", [an, a.owner.storeId]);
+        await hireTestStaff(persistence, an, { storeId: b.owner.storeId, branchId: b.shop.outlet, roleCode: "SALES_STAFF" });
+        const { token } = (await request(app).post("/api/v1/login").send({ emailOrPhone: await emailOf(an), password }).expect(200)).body.DT;
+        const profile = (storeId: string) => request(app).get(at(storeId, "/profile")).set("Authorization", `Bearer ${token}`);
+        const rolesIn = async (storeId: string) => {
+            const answer = await profile(storeId).expect(200);
+            // Moving to a shop never makes the session last longer.
+            expect([answer.headers["set-cookie"], answer.body.DT.token]).toEqual([undefined, undefined]);
+            expect(answer.body.DT.accountId).toBe(an);
+            return answer.body.DT.roles.filter(({ roleCode }: { roleCode: string }) => roleCode !== "CUSTOMER");
+        };
+        expect(await rolesIn(a.owner.storeId)).toEqual([{ roleCode: "STORE_OWNER", scope: { type: "store", storeId: a.owner.storeId } }]);
+        expect(await rolesIn(b.owner.storeId)).toEqual([{ roleCode: "SALES_STAFF", scope: { type: "branch", branchId: b.shop.outlet } }]);
+        // Buying at happyshop is not working there.
+        expect((await profile(happyshop).expect(401)).body).toEqual(refused);
+
+        await run("DELETE FROM account_roles WHERE account_id = ? AND branch_id = ?", [an, b.shop.outlet]);
+        expect((await profile(b.owner.storeId).expect(401)).body).toEqual(refused);
+        expect(await rolesIn(a.owner.storeId)).toHaveLength(1);
+        await request(app).get("/api/v1/profile").set("Authorization", `Bearer ${token}`).expect(200);
+    });
+
     it("names the shop to the people who run it and says whether customers can visit it", async () => {
         const profile = async () => (await as(a.owner.accountId, request(app).get(at(a.owner.storeId))).expect(200)).body.data;
         const [{ slug }] = await rows<{ slug: string }>("SELECT slug FROM stores WHERE id = ?", [a.owner.storeId]) as [{ slug: string }];

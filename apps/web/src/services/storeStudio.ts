@@ -1,5 +1,7 @@
 import { isAxiosError } from "axios";
+import { backOffice, shopKey } from "../config/shop";
 import { customerApi } from "../middlewares/axiosConfig";
+import { parseV2BackofficeSession, parseV2OwnProfile } from "./identity-v2.contract";
 
 export const storeStudioEnabled = import.meta.env.VITE_STORE_STUDIO_ENABLED === "true";
 export const layouts = { hero: "Tiêu đề lớn", categories: "Danh mục nổi bật", list: "Danh sách gọn" };
@@ -21,14 +23,36 @@ export type StoreDraft = Store & Receipt & { config: DraftConfig; categories: st
 type Result<T> = { data: T };
 const command = (key: string, signal: AbortSignal) => ({ signal, headers: { "Idempotency-Key": key } });
 const resource = (id: string) => `/stores/${encodeURIComponent(id)}/storefront`;
+const readStores = async (signal: AbortSignal) => (await customerApi.get<Result<MyStore[]>>("/me/stores", { signal })).data.data;
 export const storeStudio = {
+  stores: readStores,
   async home(signal: AbortSignal) {
-    const [stores, industries] = await Promise.all([
-      customerApi.get<Result<MyStore[]>>("/me/stores", { signal }),
-      customerApi.get<Result<Industry[]>>("/industries", { signal }),
-    ]);
-    return { stores: stores.data.data, industries: industries.data.data };
+    const [stores, industries] = await Promise.all([readStores(signal), customerApi.get<Result<Industry[]>>("/industries", { signal })]);
+    return { stores, industries: industries.data.data };
   },
+  /**
+   * Signs this browser tab in to the back office of a shop with the session of the list, and returns its address.
+   * The shop itself confirms the role first. The token stays the same, so nothing lasts longer than that session.
+   */
+  async enter(store: MyStore, signal: AbortSignal) {
+    const token = sessionStorage.getItem(shopKey("token"));
+    // Named here and not by the client, so a shop that refuses does not end the session of the list.
+    const { data } = await customerApi.get<{ DT?: unknown }>(`/stores/${encodeURIComponent(store.storeId)}/profile`,
+      { signal, headers: { Authorization: `Bearer ${token}` } });
+    const profile = parseV2OwnProfile(data.DT);
+    // The same choice as the back-office sign-in makes.
+    const grant = profile?.roles.find(({ roleCode }) => roleCode === "STORE_OWNER") ?? profile?.roles.find(({ roleCode }) => roleCode !== "CUSTOMER");
+    const session = parseV2BackofficeSession({ token, accountId: profile?.accountId, adminId: profile?.accountId, employeeId: profile?.employeeId,
+      role: grant?.roleCode, roleGrants: profile?.roles });
+    if (!token || !session || (grant?.scope.type === "store" && grant.scope.storeId !== store.storeId)) throw new TypeError("Store scope mismatch");
+    if (sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Session changed");
+    const { path, key } = backOffice(store);
+    sessionStorage.setItem(key("adminInfo"), JSON.stringify(session));
+    sessionStorage.setItem(key("adminToken"), token);
+    return path;
+  },
+  /** Another shop is another page load. */
+  visit(path: string) { window.location.assign(path); },
   async create(input: StoreInput, key: string, signal: AbortSignal) {
     const result = await customerApi.post<Result<Receipt & { slug: string }>>("/stores", input, command(key, signal));
     return result.data.data;
@@ -47,7 +71,8 @@ export const storeStudio = {
 
 const messages: Record<string, string> = {
   SLUG_TAKEN: "Địa chỉ này đã được sử dụng. Hãy chọn địa chỉ khác.",
-  INVALID_STUDIO_INPUT: "Kiểm tra lại nội dung và địa chỉ. Một số địa chỉ được dành riêng cho hệ thống.",
+  SOLUTION_UNAVAILABLE: "Giải pháp này tạm ngừng nhận cửa hàng mới. Hãy chọn giải pháp khác.",
+  INVALID_STUDIO_INPUT: "Kiểm tra lại nội dung và thử lại.",
   STORE_NOT_FOUND: "Không tìm thấy cửa hàng trong tài khoản này.",
   STORE_SUSPENDED: "Cửa hàng đang tạm ngưng.",
   VERIFIED_ACCOUNT_REQUIRED: "Cần xác minh tài khoản để lưu cửa hàng.",

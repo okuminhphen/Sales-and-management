@@ -116,11 +116,21 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
         const draft = await new StudioRepository(persistence).read(claimed.accountId, happyshop);
         expect(draft).toMatchObject({ slug: "happyshop", industryCode: "fashion", version: "1" });
 
+        // The same account signs in where customers do, to reach the list of its shops.
+        const customer = () => request(app).post("/api/v1/login").send({ emailOrPhone: owner.email, password });
+        expect((await customer().expect(200)).body.DT).toMatchObject({ accountId: claimed.accountId, userRole: { name: "CUSTOMER" } });
+
         // Repeating the command changes nothing, not even the password.
         const [before] = await rows("SELECT password_hash FROM accounts WHERE id = ?", [claimed.accountId]);
         expect(await claimHappyShop(persistence, { ...owner, password: "another-password-123" }))
             .toEqual({ ...claimed, accountCreated: false });
         expect(await rows("SELECT password_hash FROM accounts WHERE id = ?", [claimed.accountId])).toEqual([before]);
+
+        // Repeating the command also repairs an owner from before this role was given.
+        await db.query("DELETE FROM account_roles WHERE account_id = ?", { replacements: [claimed.accountId] });
+        await customer().expect(401);
+        await claimHappyShop(persistence, owner);
+        await customer().expect(200);
 
         const rival = `rival-${suffix}@example.test`;
         await expect(claimHappyShop(persistence, { email: rival, password })).rejects.toThrow(/already has an owner/i);
@@ -129,8 +139,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
 
     it("lets the owner run the shop but not the platform", async () => {
         const login = await adminLogin(owner.email).expect(200);
-        expect(login.body.DT).toMatchObject({ role: "STORE_OWNER", employeeId: null,
-            roleGrants: [{ roleCode: "STORE_OWNER", scope: { type: "store", storeId: happyshop } }] });
+        expect(login.body.DT).toMatchObject({ role: "STORE_OWNER", employeeId: null, roleGrants: expect.arrayContaining([
+            { roleCode: "STORE_OWNER", scope: { type: "store", storeId: happyshop } }]) });
+        expect(login.body.DT.roleGrants.map(({ roleCode }: { roleCode: string }) => roleCode).sort()).toEqual(["CUSTOMER", "STORE_OWNER"]);
         const token = `Bearer ${login.body.DT.token}`;
         await request(app).post("/api/v1/category/create").set("Authorization", token)
             .send({ name: `Áo ${tag()}` }).expect(200);
@@ -196,7 +207,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Access to one sho
         const [current] = await rows<{ id: string }>("SELECT owner_account_id AS id FROM stores WHERE id = ?", [happyshop]);
         await db.query("UPDATE stores SET owner_account_id = ? WHERE id = ?", { replacements: [successor.accountId, happyshop] });
         await request(app).post("/api/v1/category/create").set("Authorization", ownerToken)
-            .send({ name: `Áo ${tag()}` }).expect(401);
+            .send({ name: `Áo ${tag()}` }).expect(403);
+        // Like every former member of staff, the former owner is a customer and nothing more.
+        expect(await grants(ownerToken)).toEqual(["CUSTOMER"]);
+        await adminLogin(owner.email).expect(401);
         await db.query("UPDATE stores SET owner_account_id = ? WHERE id = ?", { replacements: [current.id, happyshop] });
     });
 

@@ -28,6 +28,19 @@ export const shopApiPath = shopSlug !== null ? `/shops/${shopSlug}` : shopBase;
 export const adminApiPath = managedStoreId !== null ? shopApiPath : "";
 /** Address of a storefront page for plain links. Router links add the shop themselves. */
 export const shopPath = (path: string): string => shopBase + path;
+const managedKey = (storeId: string, name: string): string => `store:${storeId}:${name}`;
 /** Browser storage key of one shop. One browser may be signed in to several shops. */
 export const shopKey = (name: string): string =>
-  shopSlug !== null ? `shop:${shopSlug}:${name}` : managedStoreId !== null ? `store:${managedStoreId}:${name}` : name;
+  shopSlug !== null ? `shop:${shopSlug}:${name}` : managedStoreId !== null ? managedKey(managedStoreId, name) : name;
+const sessionKeys: Record<string, string[]> = { token: ["token", "user", "role", "userId"], adminToken: ["adminToken", "adminInfo"] };
+/** Removes one sign-in from this tab: the list of shops and every back office opened with it. Other sign-ins stay. */
+export const forgetSession = (token: string): void => {
+  for (const key of Object.keys(sessionStorage)) {
+    const [, shop, name] = /^((?:store:\d+:)?)(token|adminToken)$/.exec(key) ?? [];
+    if (name && sessionStorage.getItem(key) === token) sessionKeys[name].forEach((part) => sessionStorage.removeItem(shop + part));
+  }
+};
+/** Address of the back office of any shop, and the storage keys its pages will read. */
+export const backOffice = ({ storeId, slug }: { storeId: string; slug: string }) => slug === "happyshop"
+  ? { path: "/admin", key: (name: string) => name }
+  : { path: `/stores/${storeId}/admin`, key: (name: string) => managedKey(storeId, name) };

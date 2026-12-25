@@ -1,10 +1,11 @@
 import { combineReducers, configureStore, type Middleware, type UnknownAction } from "@reduxjs/toolkit";
+import { forgetSession } from "../config/shop";
 import productReducer from "./slices/productSlice";
 import cartReducer from "./slices/cartSlice"; // Nếu bạn có giỏ hàng
-import userReducer from "./slices/userSlice";
+import userReducer, { logout } from "./slices/userSlice";
 import orderReducer from "./slices/orderSlice";
 import branchReducer from "./slices/branchSlice";
-import adminReducer from "./slices/adminSlice";
+import adminReducer, { logoutAdmin } from "./slices/adminSlice";
 import sizeReducer from "./slices/sizeSlice";
 import inventoryReducer from "./slices/inventorySlice";
 import employeeReducer from "./slices/employeeSlice";
@@ -64,9 +65,24 @@ const sessionGuard: Middleware<{}, State> = () => {
     return next(input);
   };
 };
+
+// Shops opened from the list share one sign-in, so signing out anywhere ends it everywhere in this tab.
+// A back office that closes for a reason closes alone, because the person may still run the other shops.
+const signOut: Middleware<{}, State> = ({ dispatch, getState }) => next => input => {
+  const { user, admin } = getState();
+  const token = logout.match(input) ? user.currentUser?.token
+    : logoutAdmin.match(input) && input.payload === undefined ? admin.token : null;
+  const result = next(input);
+  if (token) {
+    forgetSession(token);
+    if (getState().admin.token === token) dispatch(logoutAdmin());
+    if (getState().user.currentUser?.token === token) dispatch(logout());
+  }
+  return result;
+};
 const store = configureStore({
   reducer,
-  middleware: getDefaultMiddleware => getDefaultMiddleware().concat(sessionGuard),
+  middleware: getDefaultMiddleware => getDefaultMiddleware().concat(signOut, sessionGuard),
 });
 
 export type RootState = ReturnType<typeof store.getState>;
