@@ -30,7 +30,15 @@ const condition = ({ code, on, how, numeric, values }: FieldFilter): { sql: stri
     return how === "atMost" ? { sql: `${attribute} <= ?`, values: [code, values[0]] } : { sql: `${attribute} IN (?)`, values: [code, values] };
 };
 
-type ListRow = { id: string; name: string; slug: string; productKind: string | null; categoryId: string; images: unknown;
+/** What a product is, in words and in the order its kind declares. */
+const specsOf = (productKind: string | null, attributes: Record<string, unknown>) => {
+    const kind = kindByCode(productKind);
+    const fields: Fields = { ...kind?.required, ...kind?.optional };
+    return Object.entries(fields).flatMap(([code, field]) => code in attributes && field.type !== "sizeGuide"
+        ? [{ code, label: field.label, value: displayValue(field, attributes[code]) }] : []);
+};
+
+type ListRow = { id: string; name: string; slug: string; productKind: string | null; categoryId: string; attributes: Record<string, unknown>; images: unknown;
     minPrice: string; maxPrice: string; inStock: boolean; total: string };
 const order = { newest: "found.created_at DESC, found.id DESC", name_asc: "found.plain_name, found.id", price_asc: `found."minPrice", found.id`, price_desc: `found."maxPrice" DESC, found.id` };
 
@@ -69,6 +77,7 @@ export class ShopProductsRepository {
         await this.checkBranch(scope, branchId);
         const conditions = ["p.store_id = ?", "p.status = 'active'", "v.status = 'active'"], values: unknown[] = [scope.storeId];
         const add = (sql: string, ...more: unknown[]) => { conditions.push(sql); values.push(...more); };
+        if (query.id) add("p.id IN (?)", query.id);
         if (categoryId) add(inGroup, scope.storeId, categoryId, scope.storeId);
         for (const pattern of wordPatterns(query.q ?? "")) add(`${plainSql("p.name")} LIKE ?`, pattern);
         // Every condition below reads the same SKU, so one SKU has to meet all of them.
@@ -82,17 +91,18 @@ export class ShopProductsRepository {
         const found = `SELECT p.store_id, p.id, p.created_at, ${plainSql("p.name")} AS plain_name, min(${price}) AS "minPrice", max(${price}) AS "maxPrice", array_agg(v.id) AS skus
             FROM products p JOIN product_variants v ON v.store_id = p.store_id AND v.product_id = p.id
             WHERE ${conditions.join(" AND ")} GROUP BY p.store_id, p.id`;
+        const [by, chosen] = query.id ? [`array_position(CAST(ARRAY[${query.id.map(() => "?").join(", ")}] AS bigint[]), found.id)`, query.id] : [order[sort], []];
         const items = await this.rows<ListRow>(
-            `WITH found AS (${found}), page AS (SELECT found.*, count(*) OVER () AS total FROM found ORDER BY ${order[sort]} LIMIT ? OFFSET ?)
-             SELECT found.id, p.name, p.slug, p.product_kind AS "productKind", p.category_id AS "categoryId", p.images,
+            `WITH found AS (${found}), page AS (SELECT found.*, count(*) OVER () AS total FROM found ORDER BY ${by} LIMIT ? OFFSET ?)
+             SELECT found.id, p.name, p.slug, p.product_kind AS "productKind", p.category_id AS "categoryId", p.attributes, p.images,
                 found."minPrice", found."maxPrice", found.total, EXISTS (SELECT 1 FROM product_variants v
                     WHERE v.store_id = found.store_id AND v.id = ANY(found.skus) AND ${inStock("v", Boolean(branchId))}) AS "inStock"
-             FROM page found JOIN products p ON p.store_id = found.store_id AND p.id = found.id ORDER BY ${order[sort]}`,
-            [...values, limit, (page - 1) * limit, ...(branchId ? [branchId] : [])]);
+             FROM page found JOIN products p ON p.store_id = found.store_id AND p.id = found.id ORDER BY ${by}`,
+            [...values, ...chosen, limit, (page - 1) * limit, ...(branchId ? [branchId] : []), ...chosen]);
         // The total comes with the rows. A page after the last one has none, so it asks again.
         const total = items[0]?.total ?? (page === 1 ? 0 : (await this.rows<{ total: string }>(`SELECT count(*) AS total FROM (${found}) found`, values))[0]!.total);
-        return { page, limit, totalItems: Number(total), items: items.map(({ total: _total, images, ...item }) => ({
-            ...item, minPrice: serializeMoney(item.minPrice), maxPrice: serializeMoney(item.maxPrice), image: toCatalogPublicImages(images)[0] ?? null })) };
+        return { page, limit, totalItems: Number(total), items: items.map(({ total: _total, images, attributes, ...item }) => ({
+            ...item, specs: specsOf(item.productKind, attributes).slice(0, 3), minPrice: serializeMoney(item.minPrice), maxPrice: serializeMoney(item.maxPrice), image: toCatalogPublicImages(images)[0] ?? null })) };
     }
 
     /** What the goods on sale can be filtered by. A group includes the groups below it. */
@@ -162,15 +172,13 @@ export class ShopProductsRepository {
         if (!product || variants.length === 0) throw new RequestProblem(404, "PRODUCT_NOT_FOUND");
 
         const kind = kindByCode(product.productKind);
-        const { sizeGuide, ...attributes } = product.attributes;
-        const fields: Fields = { ...kind?.required, ...kind?.optional };
+        const { sizeGuide } = product.attributes;
         const prices = variants.map((variant) => variant.price).sort((a, b) => Number(a) - Number(b));
         const { id, name, description, category } = product;
         return {
             id, name, slug: product.slug, description, category, images: toCatalogPublicImages(product.images),
             kind: kind && { code: product.productKind, label: kind.label, comparable: kind.comparable ?? false },
-            specs: Object.entries(fields).flatMap(([code, field]) => code in attributes
-                ? [{ code, label: field.label, value: displayValue(field, attributes[code]) }] : []),
+            specs: specsOf(product.productKind, product.attributes),
             sizeGuide: sizeGuide ?? null,
             minPrice: serializeMoney(prices[0]), maxPrice: serializeMoney(prices.at(-1)),
             // Only values somebody can still pick.

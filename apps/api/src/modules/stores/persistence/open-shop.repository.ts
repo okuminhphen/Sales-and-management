@@ -1,6 +1,9 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
-import type { ManagedShop, ManagedShopFinder, OpenShop, OpenShopFinder } from "../application/open-shop.js";
+import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
+import type { Solution } from "../../catalog/application/product-profiles.js";
+import type { ManagedShop, ManagedShopFinder, OpenShop, OpenShopFinder, ShopPageReader } from "../application/open-shop.js";
+import { plainPage, readPage } from "../application/storefront-page.js";
 import { LEGACY_STORE_SLUG } from "./legacy-store.js";
 
 const shops = `SELECT CAST(s.id AS TEXT) AS "storeId", s.slug, s.name`;
@@ -15,6 +18,20 @@ export const createOpenShopFinder = (persistence: V2Persistence): OpenShopFinder
         { replacements: [slug, LEGACY_STORE_SLUG], type: QueryTypes.SELECT },
     );
     return shop ?? null;
+};
+
+/** Read apart from the shop itself, because every call to a shop finds the shop and only the first one draws the page. */
+export const createShopPageReader = (persistence: V2Persistence): ShopPageReader => async (storeId) => {
+    const [live] = await persistence.sequelize.query<{ name: string; solution: Solution; revision: string; config: unknown }>(
+        `SELECT s.name, p.code AS solution, CAST(r.id AS TEXT) AS revision, r.config
+         FROM stores s JOIN industry_profiles p ON p.id = s.industry_profile_id JOIN storefronts f ON f.store_id = s.id
+         JOIN storefront_revisions r ON r.store_id = f.store_id AND r.id = f.live_revision_id WHERE s.id = ?`,
+        { replacements: [storeId], type: QueryTypes.SELECT },
+    );
+    if (!live) return null;
+    const page = readPage(live.solution, live.config);
+    if (!page) reportDependencyFailure("stores.page", new Error(`Revision ${live.revision} cannot be read`));
+    return page ?? plainPage(live.solution, live.name);
 };
 
 /** Finds a shop in any state, for the people who run it. */

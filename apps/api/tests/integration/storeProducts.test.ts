@@ -283,6 +283,25 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         expect(office_.map(({ name }: { name: string }) => name)).toEqual(["Đèn bàn Đà Lạt"]);
     });
 
+    it("shows chosen goods in the order asked for, without those no longer sold, and says what each one is", async () => {
+        const shop = await open("furniture"), other = await open("furniture");
+        const made = [];
+        for (const sku of ["A", "B", "C"]) made.push(await create(shop, table(shop, { name: `Bàn ${sku}`, variants: [{ sku, choices: {} }] })));
+        const [a, b, c] = made as [Doc, Doc, Doc];
+        const theirs = await create(other, table(other));
+        await change(shop, b.id, table(shop, { name: "Bàn B", version: "1", status: "inactive", variants: [{ sku: "B", choices: {} }] })).expect(200);
+        const found = await find(shop, `?id=${c.id}&id=${b.id}&id=${theirs.id}&id=${a.id}`);
+        expect(found.items.map(({ id }: Doc) => id)).toEqual([c.id, a.id]);
+        expect(found.items[0].specs).toEqual([{ code: "room", label: "Phòng", value: "Phòng ăn" },
+            { code: "material", label: "Chất liệu", value: "Gỗ tự nhiên" }, { code: "widthCm", label: "Rộng", value: "180 cm" }]);
+        expect((await find(shop, `?id=${a.id}`)).items).toHaveLength(1);
+        const many = Array.from({ length: 13 }, (_, index) => `id=${index + 1}`).join("&");
+        for (const bad of [many, "id=x"]) {
+            const { body } = await request(app).get(`/api/v1/shops/${shop.slug}/products?${bad}`).expect(400);
+            expect(body.error.details[0].path[0]).toBe("id");
+        }
+    });
+
     it("offers to filter only by what is on sale", async () => {
         const shop = await open("general");
         const filters = async (query = "") => (await request(app).get(`/api/v1/shops/${shop.slug}/catalog/filters${query}`).expect(200)).body.data;

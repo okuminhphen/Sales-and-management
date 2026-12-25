@@ -64,6 +64,8 @@ export type OfficeListQuery = z.infer<typeof officeListQuery>;
 const money = z.string().regex(/^\d{1,15}(?:\.\d{1,4})?$/).transform((value) => serializeMoney(value));
 const shopListQuery = z.object({
     ...paging,
+    /** Goods picked by hand, shown in the order they are named. */
+    id: z.preprocess((value) => typeof value === "string" ? [value] : value, z.array(entityId).min(1).max(12).optional()),
     categoryId: entityId.optional(),
     branchId: entityId.optional(),
     minPrice: money.optional(),

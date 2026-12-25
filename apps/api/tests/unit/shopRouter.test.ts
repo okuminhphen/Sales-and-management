@@ -2,14 +2,14 @@ import { Router } from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
-import type { OpenShop } from "../../src/modules/stores/application/open-shop.js";
+import type { OpenShop, ShopPageReader } from "../../src/modules/stores/application/open-shop.js";
 import { createShopRouter } from "../../src/modules/stores/interfaces/http/shop.routes.js";
 
-const setup = (find: (slug: string) => Promise<OpenShop | null>) => {
+const setup = (find: (slug: string) => Promise<OpenShop | null>, page: ShopPageReader = async () => null) => {
     const api = Router();
     const reached = vi.fn();
     api.get("/thing", (incoming, response) => { reached(incoming.storeScope); response.json({ ok: true }); });
-    return { app: createApp({ apiRouter: createShopRouter(find, api) }), reached };
+    return { app: createApp({ apiRouter: createShopRouter(find, page, api) }), reached };
 };
 
 describe("Shop addresses", () => {
@@ -38,5 +38,12 @@ describe("Shop addresses", () => {
             expect(body).toEqual({ error: { code: "STORE_UNAVAILABLE", message: "Store temporarily unavailable" } });
         }
         expect(reached).not.toHaveBeenCalled();
+    });
+
+    it("answers 503 when only the page cannot be read, and still serves the shop", async () => {
+        const { app } = setup(async (slug) => ({ storeId: "7", slug, name: "Mây" }), async () => { throw new Error("database details"); });
+        const { body } = await request(app).get("/api/v1/shops/may-wear").expect(503);
+        expect(body.error.code).toBe("STORE_UNAVAILABLE");
+        await request(app).get("/api/v1/shops/may-wear/thing").expect(200);
     });
 });

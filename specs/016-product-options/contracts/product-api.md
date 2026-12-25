@@ -47,12 +47,12 @@ Như trên, thêm `id`, `images`, `optionsLocked`, `retired`, và mỗi SKU có 
 
 | Lệnh | Trả về |
 | --- | --- |
-| `GET /products` | `{ page, limit, totalItems, items: [{ id, name, slug, productKind, categoryId, image, minPrice, maxPrice, inStock }] }` |
+| `GET /products` | `{ page, limit, totalItems, items: [{ id, name, slug, productKind, categoryId, image, minPrice, maxPrice, inStock, specs }] }`. `specs` tối đa ba thông số `{ code, label, value }` |
 | `GET /products/:productId?branchId=` | Thông số đã có đơn vị, bảng số đo, lựa chọn còn bán, SKU với giá và còn hàng |
 
 [Spec 019](../../019-shop-by-sku/contracts/shop-api.md) thêm tìm theo tên, `GET /catalog/filters` và giỏ theo SKU.
 
-Tham số danh sách: `categoryId` (gồm nhóm con), `branchId`, `minPrice`, `maxPrice`, `inStock=true`, `sort=newest|price_asc|price_desc`, `page`, `limit` tối đa 100, và các trường lọc của hồ sơ. Lặp một trường nghĩa là hoặc: `size=M&size=L`. `widthCm=180` nghĩa là rộng tối đa 180.
+Tham số danh sách: `id` (lặp lại, tối đa 12, trả theo đúng thứ tự), `categoryId` (gồm nhóm con), `branchId`, `minPrice`, `maxPrice`, `inStock=true`, `sort=newest|price_asc|price_desc`, `page`, `limit` tối đa 100, và các trường lọc của hồ sơ. Lặp một trường nghĩa là hoặc: `size=M&size=L`. `widthCm=180` nghĩa là rộng tối đa 180.
 Khoảng giá và `inStock` tính trên các SKU khớp điều kiện. Shop tổng hợp chỉ nhận trường lọc khi có `categoryId`.
 `choices` của SKU dùng mã của giá trị, tra nhãn trong `options`.
 
