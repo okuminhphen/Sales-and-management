@@ -25,6 +25,8 @@ export type BranchFormState = {
   email: string;
   name: string;
   phone: string;
+  /** Whether customers collect their orders here. */
+  pickup: "yes" | "no";
   type: BranchDto["type"];
 };
 
@@ -41,6 +43,7 @@ const EMPTY_FORM: BranchFormState = {
   email: "",
   name: "",
   phone: "",
+  pickup: "yes",
   type: "branch",
 };
 
@@ -49,6 +52,7 @@ export const toBranchUpdateInput = (form: BranchFormState): BranchUpdateInput =>
   email: form.email.trim() || null,
   name: form.name.trim(),
   phone: form.phone.trim() || null,
+  pickupEnabled: form.pickup === "yes",
   type: form.type,
 });
 
@@ -72,6 +76,7 @@ const branchToForm = (branch: BranchDto): BranchFormState => ({
   email: branch.email ?? "",
   name: branch.name,
   phone: branch.phone ?? "",
+  pickup: branch.pickupEnabled ? "yes" : "no",
   type: branch.type,
 });
 
@@ -126,7 +131,12 @@ function BranchManager({ setSelectedBranchId, setActiveTab }: BranchManagerProps
 
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+      // A new warehouse is usually closed to customers. A saved place keeps what was chosen for it.
+      ...(name === "type" && editId === null && { pickup: value === "branch" ? "yes" : "no" }),
+    }));
     setFieldErrors((current) => ({ ...current, [name]: undefined }));
     setMutationError(null);
   };
@@ -200,7 +210,7 @@ function BranchManager({ setSelectedBranchId, setActiveTab }: BranchManagerProps
               <td><code>{branch.code}</code></td>
               <td><button className="hs-branch-manager__name" onClick={() => viewBranch(branch.id)} type="button">{branch.name}</button><small>{branch.address}</small></td>
               <td><span>{branch.phone || "Chưa có SĐT"}</span><small>{branch.email || "Chưa có email"}</small></td>
-              <td><StatusBadge status={branch.type === "central" ? "info" : "neutral"}>{branch.type === "central" ? "Kho tổng" : "Chi nhánh"}</StatusBadge></td>
+              <td><StatusBadge status={branch.type === "central" ? "info" : "neutral"}>{branch.type === "central" ? "Kho tổng" : "Chi nhánh"}</StatusBadge>{branch.pickupEnabled && <small>Khách nhận hàng</small>}</td>
               <td><Button aria-label={`Sửa ${branch.name}`} onClick={() => openEditDialog(branch)} size="sm" variant="secondary"><FaEdit aria-hidden="true" /> Sửa</Button></td>
             </tr>
           ))}
@@ -229,6 +239,7 @@ function BranchManager({ setSelectedBranchId, setActiveTab }: BranchManagerProps
             <AdminFormField autoComplete="email" error={fieldErrors.email} label="Email" name="email" onChange={handleChange} type="email" value={form.email} />
           </div>
           <AdminFormField label="Loại điểm vận hành" name="type" onChange={handleChange} options={[{ label: "Chi nhánh", value: "branch" }, { label: "Kho tổng", value: "central" }]} type="select" value={form.type} />
+          <AdminFormField helperText="Cửa hàng cần ít nhất một nơi nhận hàng để mở bán." label="Khách nhận hàng tại đây" name="pickup" onChange={handleChange} options={[{ label: "Có", value: "yes" }, { label: "Không", value: "no" }]} type="select" value={form.pickup} />
         </form>
       </AdminDialog>
     </section>

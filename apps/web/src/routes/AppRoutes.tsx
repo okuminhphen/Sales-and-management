@@ -35,7 +35,7 @@ const StorePage = ({ children }: { children: ReactNode }) => <MainLayout>{childr
 
 const AppRoutes = () => {
   // The studio and the story of happyshop have no address inside another shop.
-  const { isHappyshop } = useShop();
+  const { isHappyshop, preview } = useShop();
   return (
     <RouteErrorBoundary>
       <Suspense fallback={<FeedbackState state="loading" title="Đang tải giao diện" message="Trang bạn chọn đang được chuẩn bị." />}>
@@ -55,6 +55,9 @@ const AppRoutes = () => {
             <Route path="/" element={<StorePage><Home /></StorePage>} />
             <Route path="/products" element={<StorePage><ProductsPage /></StorePage>} />
             <Route path="/product/:id" element={<StorePage><ProductDetails /></StorePage>} />
+            {preview && <Route path="*" element={<Navigate replace to="/" />} />}
+          </>}
+          {managedStoreId === null && !preview && <>
             <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
             <Route path="/register" element={<AuthLayout><Register /></AuthLayout>} />
 

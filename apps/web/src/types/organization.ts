@@ -6,6 +6,7 @@ export interface BranchDto {
   phone: string | null;
   email: string | null;
   type: "central" | "branch";
+  pickupEnabled: boolean;
   managerEmployeeId: string | null;
 }
 
@@ -18,6 +19,8 @@ export interface BranchUpdateInput {
   phone: string | null;
   email: string | null;
   type: "central" | "branch";
+  /** Left out, the server keeps it, or opens a new branch and not a new warehouse. */
+  pickupEnabled?: boolean;
 }
 
 export interface BranchCreateInput extends BranchUpdateInput {

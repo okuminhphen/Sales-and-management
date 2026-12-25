@@ -131,3 +131,9 @@ export const filterFields = (solution: Solution): string[] => [...filtersOf(solu
 
 export const comparableKinds = (solution: Solution): string[] =>
     kindsOf(solutionProfiles[solution]).flatMap(([code, kind]) => kind.comparable ? [code] : []);
+
+/** What the owner of a shop can choose from when arranging its page: the filters and the kinds that can be compared. */
+export const pageChoices = (solution: Solution): Record<"fields" | "kinds", { code: string; label: string }[]> => ({
+    fields: [...filtersOf(solutionProfiles[solution])].map(([code, { field }]) => ({ code, label: field.label })),
+    kinds: comparableKinds(solution).map((code) => ({ code, label: kindByCode(code)!.label })),
+});

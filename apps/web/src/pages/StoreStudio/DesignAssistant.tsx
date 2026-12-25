@@ -1,20 +1,24 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../../components/ui";
-import { layouts, palettes, type DraftConfig, type StoreDraft } from "../../services/storeStudio";
+import { layouts, palettes, type DesignChoice, type StoreDraft } from "../../services/storeStudio";
+import type { StorefrontPage } from "../../services/storefrontPage";
 import { directions, preferences, refine, type Direction, type Preferences } from "./designGuide";
+import { PreviewFrame } from "./PreviewFrame";
 import { SamplePreview } from "./SamplePreview";
 
 type Props = {
   draft: StoreDraft;
+  /** What the person is editing now, to compare a suggestion with. */
+  page: StorefrontPage;
   start?: Preferences;
   busy: boolean;
   stale: boolean;
   feedback: ReactNode;
   onClose: () => void;
-  onApply: (config: DraftConfig) => void;
+  onApply: (config: DesignChoice) => void;
 };
 
-export function DesignAssistant({ draft, start, busy, stale, feedback, onClose, onApply }: Props) {
+export function DesignAssistant({ draft, page, start, busy, stale, feedback, onClose, onApply }: Props) {
   const [brief, setBrief] = useState("");
   const [options, setOptions] = useState(() => directions(draft, start ?? {}));
   const [history, setHistory] = useState<Direction[]>([options[0]]);
@@ -86,6 +90,6 @@ export function DesignAssistant({ draft, start, busy, stale, feedback, onClose, 
       <Button disabled={original || stale} loading={busy} onClick={() => onApply(current.config)}>Dùng bản này và lưu nháp</Button>
       <Button variant="ghost" disabled={busy} onClick={onClose}>Bỏ đề xuất</Button>
     </section>
-    <SamplePreview draft={draft} config={original ? draft.config : current.config} />
+    {original ? <PreviewFrame page={page} storeId={draft.storeId} /> : <SamplePreview draft={draft} config={current.config} />}
   </div>;
 }

@@ -99,7 +99,8 @@ it("says which fields are missing before it asks the server, and saves a draft w
   await screen.findByLabelText(/^Danh mục/);
   press("Lưu nháp");
   expect(await screen.findByText("Chọn danh mục của sản phẩm.")).toBeVisible();
-  expect(screen.getByLabelText(/^Danh mục/)).toHaveFocus();
+  // The focus moves in an effect, just after the message is drawn.
+  await waitFor(() => expect(screen.getByLabelText(/^Danh mục/)).toHaveFocus());
   expect(storeProducts.save).not.toHaveBeenCalled();
   type(/^Danh mục/, "12");
   await chooseKind("apparel");
@@ -116,7 +117,7 @@ it("shows a problem of the server at its field and keeps what was typed", async 
   press("Lưu thay đổi");
   const row = screen.getByRole("group", { name: "M" });
   expect(await within(row).findByText("Mã này đã dùng cho sản phẩm khác.")).toBeVisible();
-  expect(within(row).getByLabelText("Mã SKU")).toHaveFocus();
+  await waitFor(() => expect(within(row).getByLabelText("Mã SKU")).toHaveFocus());
   expect(screen.getByLabelText(/^Tên sản phẩm/)).toHaveValue("Áo mới");
 });
 

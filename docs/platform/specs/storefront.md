@@ -1,6 +1,6 @@
 # Spec · Trình dựng, bản nháp và xuất bản
 
-Cập nhật 2026-12-25 · Trang công khai đã dựng từ cấu hình phiên bản 2, lưu và xuất bản chưa làm · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
+Cập nhật 2026-12-25 · Đã có soạn trang, xuất bản, gỡ, khôi phục và trang công khai. Còn khối so sánh (T17), điểm nhận (T16) và kho ảnh của trang · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
 
 ## Mục tiêu và luật
 
@@ -15,15 +15,15 @@ Chủ shop có thể mở trang từ bộ mẫu mà không có AI, hoặc nhận
 
 ## Hợp đồng và UI
 
-M1a đã có GET storefront và PUT draft với [cấu hình nháp v1](../studio-m1a.md). T14 chuyển sang phiên bản 2, nháp cũ được đổi bằng quy tắc cố định. Đọc nháp chỉ dành cho owner. Các trường lịch sử, điều kiện xuất bản, revision preview riêng và các lệnh phát hành/khôi phục nằm ở giai đoạn sau.
+Nháp dùng cấu hình phiên bản 2. Bản lưu phiên bản 1 của [M1a](../studio-m1a.md) được đổi khi đọc bằng quy tắc cố định và không bị sửa. Chi tiết trường và lỗi nằm ở [hợp đồng](../../../specs/022-publish-shop/contracts/storefront-http.md).
 
 Dưới `/api/v1/stores/:storeId/storefront` chỉ owner có quyền. Lệnh ghi gửi `expectedVersion` và `Idempotency-Key`. Khóa trùng nội dung hợp lệ trả kết quả lần đầu trước khi kiểm xung đột phiên bản, sau khi kiểm quyền.
 
 | Route | Kết quả |
 | --- | --- |
-| `GET /` | Draft ID, live ID, version, điều kiện xuất bản và lịch sử rút gọn |
+| `GET /` | Nháp, live ID, version, việc còn thiếu trước khi xuất bản và 20 bản lưu gần nhất |
 | `PUT /draft` | Kiểm cấu hình, tạo revision mới, trả ID và version |
-| `GET /revisions/:id/preview` | Dữ liệu riêng để render trên desktop và mobile |
+| `GET /revisions/:id/preview` | Một bản lưu để xem thử tại `/stores/:storeId/preview?revision=` |
 | `POST /publish` | Nhận revisionId, trả URL, liveRevisionId, version, phát `storefront.published` |
 | `POST /unpublish` | Ngừng phục vụ công khai, giữ nguyên lịch sử và đơn |
 | `POST /restore` | Nhận revisionId cũ, trả draftRevisionId mới |

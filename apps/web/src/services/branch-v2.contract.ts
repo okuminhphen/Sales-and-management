@@ -34,8 +34,8 @@ const parseBranch = (value: unknown): V2Branch | null => {
   const managerEmployeeId = parseNullableEntityId(value.managerEmployeeId);
   const type = value.type === "central" || value.type === "branch" ? value.type : null;
   if (!id || !code || !BRANCH_CODE.test(code) || !name || !address || phone === undefined ||
-      email === undefined || managerEmployeeId === undefined || !type) return null;
-  return { id, code, name, address, phone, email, type, managerEmployeeId };
+      email === undefined || managerEmployeeId === undefined || !type || typeof value.pickupEnabled !== "boolean") return null;
+  return { id, code, name, address, phone, email, type, pickupEnabled: value.pickupEnabled, managerEmployeeId };
 };
 
 const parsePickupBranch = (value: unknown): V2PickupBranch | null => {

@@ -11,7 +11,7 @@ import { displayValue } from "../application/variant-choices.js";
 
 const price = "COALESCE(v.price_override, p.base_price)";
 /** One branch that hands over orders has a unit nobody holds. Stock spread over branches cannot be collected at once. */
-const inStock = (variant: string, atBranch: boolean) => `EXISTS (
+export const inStock = (variant: string, atBranch: boolean) => `EXISTS (
     SELECT 1 FROM inventories i JOIN branches b ON b.store_id = i.store_id AND b.id = i.branch_id AND b.pickup_enabled
     WHERE i.store_id = ${variant}.store_id AND i.product_variant_id = ${variant}.id ${atBranch ? "AND i.branch_id = ?" : ""}
       AND i.stock > COALESCE((SELECT sum(r.quantity) FROM inventory_reservations r

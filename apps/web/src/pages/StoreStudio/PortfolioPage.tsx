@@ -103,7 +103,7 @@ function StoreList({ stores, onRead }: { stores: MyStore[]; onRead: (stores: MyS
     {stores.map((store) => <article key={store.storeId}>
       <div><strong>{store.name}</strong><p>{roleLabel(store.role)} · /s/{store.slug}</p></div>
       {store.status !== "active" ? <span>Tạm ngưng</span> : store.role === "STORE_OWNER"
-        && <Link aria-label={"Mở bản nháp " + store.name} to={"/studio/" + store.storeId}>Mở bản nháp</Link>}
+        && <Link aria-label={"Soạn trang " + store.name} to={"/studio/" + store.storeId}>Soạn trang</Link>}
       <a aria-busy={opening === store.storeId || undefined} aria-disabled={opening ? true : undefined}
         aria-label={"Quản lý bán hàng " + store.name} href={backOffice(store).path}
         onClick={(event) => void open(event, store)}>{opening === store.storeId ? "Đang mở…" : "Quản lý bán hàng"}</a>

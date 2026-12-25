@@ -195,17 +195,17 @@ const ProductDetails = () => {
           {stockStatus === "error" && <FeedbackState state="error" title="Chưa kiểm tra được tồn kho" message="Vui lòng thử lại trước khi thêm vào giỏ." action={<Button onClick={() => void loadAvailability()}>Thử lại tồn kho</Button>} />}
           <div className="hs-product-detail__purchase">
             <div><span>Số lượng</span><QuantityControl disabled={limit === 0 || stockStatus !== "ready"} max={limit} onChange={setQuantity} value={quantity} /></div>
-            <div className="hs-product-detail__actions">
+            {shop.preview ? <p>Đây là trang xem thử nên chưa thể đặt hàng.</p> : <div className="hs-product-detail__actions">
               <Button disabled={stockStatus !== "ready" || !possible.some(({ inStock }) => inStock)} loading={adding} onClick={() => void handleAddToCart()} size="lg"><FaShoppingBag aria-hidden="true" /> Thêm vào giỏ hàng</Button>
               <IconButton disabled={liking || likeLoading || Boolean(currentUser && liked === null)} label={likeLoading ? "Đang tải yêu thích" : liked === null && currentUser ? "Chưa xác định yêu thích" : liked ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"} onClick={() => void handleLike()} size="lg">{liked ? <FaHeart /> : <FaRegHeart />}</IconButton>
-            </div>
+            </div>}
           </div>
           {specsFirst && description}
           {likeError && <FeedbackState state="error" title="Chưa xác định trạng thái yêu thích" message="Không thể đọc trạng thái hiện tại." action={<Button disabled={likeLoading || liking} onClick={() => void loadLike()}>Thử tải lại yêu thích</Button>} />}
         </div>
       </section>
 
-      <ProductReviews onLogin={requestLogin} productId={product.id} />
+      {!shop.preview && <ProductReviews onLogin={requestLogin} productId={product.id} />}
 
       {recommendations.length > 0 && <section aria-labelledby="recommended-title" className="hs-product-detail__recommended"><div className="hs-product-detail__section-heading"><p className="hs-product-detail__eyebrow">{shop.name}</p><h2 id="recommended-title">Sản phẩm gợi ý</h2></div><div>{recommendations.map((item) => <ProductCard key={item.id} product={item} />)}</div></section>}
     </article>

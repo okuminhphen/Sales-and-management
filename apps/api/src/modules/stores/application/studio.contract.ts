@@ -14,19 +14,22 @@ export const createShop = z.strictObject({
     slug: z.string().trim().toLowerCase().min(3).max(48)
         .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).refine((s) => !reserved.has(s)),
 });
+/** Version 1 of a page. It is only read: every page saved now is version 2, see storefront-config.ts. */
 export const draftConfig = z.strictObject({
     schemaVersion: z.literal(1),
     palette: z.enum(["rose", "blue", "cream", "green"]),
     layout: z.enum(["hero", "categories", "list"]),
     headline: caption,
 });
-export const editDraft = z.strictObject({ expectedVersion: entityId, config: draftConfig });
+/** The page itself is checked against the solution of the shop, which only the server knows. */
+export const editDraft = z.strictObject({ expectedVersion: entityId, config: z.unknown() });
+export const chooseRevision = z.strictObject({ expectedVersion: entityId, revisionId: entityId });
+export const closeShop = z.strictObject({ expectedVersion: entityId });
+export const changeStatus = z.strictObject({ reason: z.enum(["policy", "fraud", "payment", "owner_request"]) });
 export const industryManifest = z.strictObject({
     label: caption, categories: z.array(z.strictObject({ name: caption, profile: industryCode })).min(1).max(20),
 });
 export type NewShop = z.infer<typeof createShop>;
 export type DraftEdit = z.infer<typeof editDraft>;
-
-export class StudioError extends Error {
-    constructor(readonly status: 403 | 404 | 409, readonly code: string) { super(code); }
-}
+export type RevisionChoice = z.infer<typeof chooseRevision>;
+export type StatusChange = z.infer<typeof changeStatus>;

@@ -5,13 +5,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StoreStudio from "../../src/pages/StoreStudio/StoreStudio";
 import { directions, examples, intake, preferences, refine } from "../../src/pages/StoreStudio/designGuide";
-import { storeStudio, type StoreDraft } from "../../src/services/storeStudio";
+import { storeStudio, type DesignChoice } from "../../src/services/storeStudio";
+import { draftOf } from "./studioDraft";
 
-const sample: StoreDraft = {
-  storeId: "42", industryCode: "furniture", name: "Nếp", slug: "nep",
-  status: "active", categories: ["Sofa", "Bàn ghế"], draftRevisionId: "123", version: "1",
-  config: { schemaVersion: 1, layout: "hero", palette: "green", headline: "Góc của bạn" },
-};
+const sample = draftOf();
+const choice: DesignChoice = { layout: "hero", palette: "green", headline: "Góc của bạn" };
 const shop = { name: sample.name, slug: sample.slug, industryCode: sample.industryCode };
 const store = () => configureStore({ reducer: { user: (state = { sessionEpoch: 1 }) => state } });
 function open(path: string) {
@@ -21,7 +19,7 @@ function open(path: string) {
     { code: "general", label: "Tổng hợp", categories: [] },
   ] });
   vi.spyOn(storeStudio, "create").mockResolvedValue(sample);
-  const save = vi.spyOn(storeStudio, "save").mockResolvedValue({ storeId: "42", version: "2", draftRevisionId: "124" });
+  const save = vi.spyOn(storeStudio, "save").mockResolvedValue();
   render(<Provider store={store()}><MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true }}>
     <Routes><Route path="/studio/:storeId?" element={<StoreStudio />} /></Routes>
   </MemoryRouter></Provider>);
@@ -37,7 +35,6 @@ describe("Local shop design guide", () => {
     expect(guess.solution).toBe(industryCode);
     const options = directions({ ...sample, industryCode }, preferences(text));
     expect(new Set(options.map(({ config }) => config.layout)).size).toBe(3);
-    expect(options.map(({ config }) => config.schemaVersion)).toEqual([1, 1, 1]);
   });
   it.each([
     ["bán giày và điện thoại", "general"], ["đồng hồ và điện thoại", "electronics"],
@@ -48,10 +45,10 @@ describe("Local shop design guide", () => {
     expect(intake(text).solution).toBe(solution);
   });
   it("applies only known edits, protects locked fields and refuses unavailable actions", () => {
-    expect(refine(sample.config, "Giữ màu xanh biển, dùng danh sách")).toEqual({ ...sample.config, layout: "list" });
+    expect(refine(choice, "Giữ màu xanh biển, dùng danh sách")).toEqual({ ...choice, layout: "list" });
     for (const instruction of ["Đăng luôn đi", "Đổi tiêu đề thành <script>", "sửa giá, nền kem", "bật thanh toán",
       "Đổi tiêu đề thành Giảm giá 90%", "Đừng dùng nền kem"]) {
-      expect(refine(sample.config, instruction)).toBeUndefined();
+      expect(refine(choice, instruction)).toBeUndefined();
     }
   });
   it("uses one confirmation to create, explores samples and sends only the accepted config on save", async () => {
@@ -79,7 +76,8 @@ describe("Local shop design guide", () => {
     click("Áp dụng thử");
     expect(screen.getByRole("heading", { name: "Căn hộ đẹp" })).toBeVisible();
     click("Xem bản trước");
-    expect(screen.getByRole("heading", { name: "Góc của bạn" })).toBeVisible();
+    // What was there before is the real page and not a sample.
+    expect(screen.getByTitle("Trang cửa hàng xem thử")).toHaveAttribute("src", "/stores/42/preview");
     expect(screen.getByRole("button", { name: "Dùng bản này và lưu nháp" })).toBeDisabled();
     click("Xem phương án");
     click("Hoàn tác");
@@ -89,13 +87,13 @@ describe("Local shop design guide", () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith("42", {
       expectedVersion: "1",
-      config: { layout: "list", headline: "Vừa vặn từng mét vuông", palette: "cream", schemaVersion: 1 },
+      config: { ...sample.arrangements.list, palette: "cream", home: [
+        { type: "hero", style: "plain", title: "Vừa vặn từng mét vuông" }, sample.arrangements.list.home[1]] },
     }, expect.any(String), expect.any(AbortSignal));
-    expect(screen.getByLabelText("Bố cục")).toHaveValue("list");
   });
   it("preserves manual work when discarded and blocks outdated choices until reload", async () => {
     const save = open("/studio/42");
-    await screen.findByLabelText("Tiêu đề");
+    fireEvent.click(await screen.findByRole("button", { name: /^Phần mở đầu/ }));
     fill("Tiêu đề", "Tiêu đề đang sửa");
     click("Gợi ý 3 phương án");
     click("Bỏ đề xuất");
@@ -107,7 +105,7 @@ describe("Local shop design guide", () => {
     await screen.findByRole("alert");
     expect(screen.getByRole("button", { name: "Dùng bản này và lưu nháp" })).toBeDisabled();
     click("Tải bản mới nhất");
-    expect(await screen.findByLabelText("Tiêu đề")).toHaveValue(sample.config.headline);
+    expect(await screen.findByLabelText("Tiêu đề")).toHaveValue("Góc của bạn");
     expect(save).toHaveBeenCalledTimes(1);
   });
 });

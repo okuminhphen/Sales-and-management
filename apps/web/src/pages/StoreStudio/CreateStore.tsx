@@ -22,7 +22,7 @@ const check = ({ name, slug, industryCode }: StoreInput): Errors => ({
 const refusal = (cause: unknown): Errors => {
   const { code, message } = studioError(cause);
   if (code === "SLUG_TAKEN") return { slug: message };
-  if (code === "INVALID_STUDIO_INPUT") return { slug: "Địa chỉ này dành riêng cho hệ thống. Hãy chọn địa chỉ khác." };
+  if (code === "INVALID_INPUT") return { slug: "Địa chỉ này dành riêng cho hệ thống. Hãy chọn địa chỉ khác." };
   return code === "SOLUTION_UNAVAILABLE" ? { industryCode: message } : { form: message };
 };
 

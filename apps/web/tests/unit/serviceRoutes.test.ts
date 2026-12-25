@@ -190,11 +190,11 @@ describe("typed service routes", () => {
   it("normalizes branch form values to the strict V2 mutation contract", async () => {
     vi.mocked(axios.post).mockResolvedValue({ data: { EC: 0, EM: "created", DT: {
       id: "3", code: "HN_01", name: "Hà Nội", address: "1 Tràng Tiền", phone: null,
-      email: null, type: "branch", managerEmployeeId: null,
+      email: null, type: "branch", pickupEnabled: true, managerEmployeeId: null,
     } } } as never);
     vi.mocked(axios.put).mockResolvedValue({ data: { EC: 0, EM: "updated", DT: {
       id: "2", code: "HN_01", name: "Hà Nội", address: "1 Tràng Tiền", phone: null,
-      email: null, type: "central", managerEmployeeId: null,
+      email: null, type: "central", pickupEnabled: true, managerEmployeeId: null,
     } } } as never);
 
     await Promise.all([

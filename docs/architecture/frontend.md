@@ -48,6 +48,13 @@ vào UI; design system có primitive riêng; lazy-load route khách hàng.
 - Mỗi khối tự tải dữ liệu bằng `useLoaded`. Hết hàng thì khối tự ẩn, lỗi thì chỉ khối đó báo và có nút tải lại.
 - Màu và chữ của shop nằm trong `_themes.scss`, bật bằng `data-palette` và `data-font-pair` trên `<html>` để hộp thoại cũng theo. Component chỉ dùng token, không viết mã màu.
 
+## Soạn trang và xem thử
+
+- `/stores/{storeId}/preview` là trang mua hàng thật, đọc qua API quản trị nên xem được cả shop chưa mở bán. Nó dùng phiên của Studio nhưng không bao giờ kết thúc phiên đó, và không có giỏ, đăng nhập hay chat.
+- Studio đặt trang này trong một khung và gửi bản đang sửa bằng `postMessage`. Hai bên chỉ nhận tin cùng origin và đúng cửa sổ. `nginx.conf` chặn site khác nhúng trang.
+- Luật soạn khối nằm ở [`pageEditing.ts`](../../apps/web/src/pages/StoreStudio/pageEditing.ts), không có React. Máy chủ kiểm lại mọi thứ.
+- Thêm loại khối cần: hợp đồng, `BlockPage.tsx`, `pageEditing.ts` và `BlockFields.tsx`.
+
 ## Form dài trong khu quản trị
 
 [`ManageProducts`](../../apps/web/src/components/ManageProducts) là mẫu cho form mới:
