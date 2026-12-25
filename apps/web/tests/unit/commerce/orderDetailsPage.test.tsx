@@ -48,7 +48,6 @@ vi.mock("../../../src/store/hooks", () => ({
 }));
 vi.mock("../../../src/store/slices/orderSlice", () => ({
   fetchOrderDetailThunk: vi.fn((id) => ({ type: "orders/fetch-detail", payload: id })),
-  updateOrderStatusThunk: vi.fn((payload) => ({ type: "orders/update", payload })),
 }));
 vi.mock("react-toastify", () => ({ toast: { success: vi.fn() } }));
 

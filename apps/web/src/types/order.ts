@@ -14,8 +14,3 @@ export interface FetchOrdersInput {
   role: string;
   branchId?: string | null;
 }
-
-export interface UpdateOrderStatusInput {
-  orderId: number | string;
-  updatedData: { status: OrderStatus };
-}

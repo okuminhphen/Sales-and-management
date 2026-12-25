@@ -4,7 +4,7 @@ Cập nhật 2026-12-18 · Đề xuất P0 · PL-07…09, PL-13, PL-15 · Module
 
 ## Mục tiêu và lựa chọn thử nghiệm
 
-Khách đặt đúng biến thể tại một điểm nhận của một shop. Nhân viên xử lý được cả đơn thành công và đơn bỏ dở. Cả bốn giải pháp hỗ trợ VNPay riêng theo shop như trong [ma trận tính năng](online-retail.md). Đề xuất thêm tùy chọn trả tiền mặt khi đến lấy đơn online. Đây là thay đổi nghiệp vụ cần duyệt vì [xác nhận hiện tại](../../../apps/api/src/modules/commerce/persistence/order-confirmation-v2.repository.ts) yêu cầu đã thanh toán đủ. [ADR-0006](../../adr/0006-order-lifecycle.md) đã duyệt thay đổi này, [spec 027](../../../specs/027-quote-checkout/spec.md) đã làm báo giá và đặt hàng. POS tiếp tục đóng. Đơn VNPay cũ được đối soát đến hết vòng đời.
+Khách đặt đúng biến thể tại một điểm nhận của một shop. Nhân viên xử lý được cả đơn thành công và đơn bỏ dở. Cả bốn giải pháp hỗ trợ VNPay riêng theo shop như trong [ma trận tính năng](online-retail.md). Đề xuất thêm tùy chọn trả tiền mặt khi đến lấy đơn online. Đây là thay đổi nghiệp vụ cần duyệt vì [xác nhận hiện tại](../../../apps/api/src/modules/commerce/persistence/order-lifecycle.repository.ts) yêu cầu đã thanh toán đủ. [ADR-0006](../../adr/0006-order-lifecycle.md) đã duyệt thay đổi này, [spec 027](../../../specs/027-quote-checkout/spec.md) đã làm báo giá và đặt hàng. POS tiếp tục đóng. Đơn VNPay cũ được đối soát đến hết vòng đời.
 
 ## Luật
 

@@ -5,13 +5,10 @@ import { env } from "../../src/config/env.js";
 import { createV2Sequelize } from "../../src/database/v2/connection.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
-import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
-import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
+import { createTestLifecycle, type TestLifecycle } from "./support/lifecycle.js";
 import { createTestCheckout, type TestCheckout } from "./support/checkout.js";
-import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
-import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
-import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
+import { SequelizeOrderExpiryRepository } from "../../src/modules/commerce/persistence/order-expiry.repository.js";
 import { VnPayAttemptV2Service } from "../../src/modules/payment/application/vnpay-attempt-v2.service.js";
 import { VnPayPaymentCallbackV2Service } from "../../src/modules/payment/application/vnpay-payment-callback-v2.service.js";
 import { VnPayGatewayV2 } from "../../src/infrastructure/payment/vnpay-gateway-v2.js";
@@ -27,12 +24,11 @@ const happyshop = { storeId: "1" };
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup hold lifecycle on PostgreSQL", () => {
     let db: Sequelize;
     let checkout: TestCheckout;
-    let confirmation: OrderConfirmationV2Service;
-    let cancellation: OrderCancellationV2Service;
+    let lifecycle: TestLifecycle;
     let signedCallbacks: VnPayPaymentCallbackV2Service;
     let attempts: VnPayAttemptV2Service;
     let callbacks: SequelizeVnPayPaymentCallbackV2Repository;
-    let expiry: SequelizeInventoryReservationExpiryV2Repository;
+    let expiry: SequelizeOrderExpiryRepository;
     let buyer: V2AccessContext;
     let manager: V2AccessContext;
     let branchId: string;
@@ -160,8 +156,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(Number((await one<{ zone: string }>("SELECT EXTRACT(TIMEZONE FROM now()) AS zone")).zone)).toBe(0);
         const persistence = createSalesV2Persistence(db);
         checkout = createTestCheckout(persistence);
-        confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
-        cancellation = new OrderCancellationV2Service({ repository: new SequelizeOrderCancellationV2Repository(persistence) });
+        lifecycle = createTestLifecycle(persistence);
         attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });
         callbacks = new SequelizeVnPayPaymentCallbackV2Repository(persistence);
         signedCallbacks = new VnPayPaymentCallbackV2Service({ repository: callbacks, gateway: new VnPayGatewayV2({
@@ -169,7 +164,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             paymentUrl: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
             returnUrl: "http://localhost/aord02-test-return",
         }) });
-        expiry = new SequelizeInventoryReservationExpiryV2Repository(persistence);
+        expiry = new SequelizeOrderExpiryRepository(persistence);
 
         const email = `paid-hold-${suffix}@example.test`;
         await db.query("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())",
@@ -222,7 +217,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
                     "DELETE FROM order_items oi USING orders o WHERE o.id = oi.order_id AND o.checkout_key LIKE ?",
                     "DELETE FROM orders WHERE checkout_key LIKE ?",
                 ]) await db.query(sql, { replacements, transaction });
-                await db.query("DELETE FROM vouchers WHERE code IN (?, ?)", { replacements: [voucherCode, `${voucherCode}-ZERO`], transaction });
+                await db.query("DELETE FROM vouchers WHERE code = ?", { replacements: [voucherCode], transaction });
                 await db.query("DELETE FROM inventories i USING branches b WHERE b.id = i.branch_id AND b.code = ?",
                     { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
                 await db.query("DELETE FROM product_variants WHERE sku = ?", { replacements: [`PH-${suffix.toUpperCase()}`], transaction });
@@ -237,35 +232,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         } finally { await db.close(); }
     });
 
-    it("keeps a fully discounted pickup reserved beyond the payment deadline without a provider payment", async () => {
-        const zeroVoucherCode = `${voucherCode}-ZERO`;
-        await db.query(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount,
-            applies_to_channel, branch_scope, starts_at, ends_at, status, created_at, updated_at)
-            VALUES (${HAPPYSHOP}, ?, 'fixed', '100.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
-            statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
-        { replacements: [zeroVoucherCode] });
-        const result = await checkout.order(buyer, {
-            checkoutKey: `paid-hold:${suffix}:zero`, branchId, voucherCode: zeroVoucherCode,
-            recipientName: "Zero total test buyer", recipientPhone: "0900000000",
-            items: [{ variantId, quantity: 1 }],
-        });
-        expect(result.kind).toBe("created");
-        if (!("orderId" in result)) throw new Error(`Zero total fixture failed: ${result.kind}`);
-        const { orderId } = result;
-        expect((await one<{ total: string }>("SELECT total_amount AS total FROM orders WHERE id = ?", [orderId])).total).toBe("0.0000");
-        const holdId = serializeEntityId((await one<{ id: string }>(`SELECT r.id FROM inventory_reservations r
-            JOIN order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = ?`, [orderId])).id);
-        await advancePastPaymentDeadline(holdId);
-        expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
-        await assertPendingActive(orderId, holdId);
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
-        expect(await one<{ status: string; confirmedAt: Date | null; expiresAt: Date | null }>(
-            "SELECT status, confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\" FROM inventory_reservations WHERE id = ?", [holdId]))
-            .toEqual({ status: "active", confirmedAt: expect.any(Date), expiresAt: null });
-        expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payments WHERE order_id = ?", [orderId])).n)).toBe(0);
-        expect((await one<{ stock: number }>("SELECT stock FROM inventories WHERE branch_id = ? AND product_variant_id = ?", [branchId, variantId])).stock).toBe(100);
-    });
-
     it("confirms a fully verified paid pickup after its deadline and replays without duplicate history or events", async () => {
         const { orderId, holdId } = await createPickup("paid");
         const payment = await reservePayment(orderId);
@@ -273,8 +239,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect(await callbacks.apply(callback)).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
         await advancePastPaymentDeadline(holdId);
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "replayed", orderId });
+        expect(await lifecycle.confirm(manager, orderId)).toBe("confirmed/preparing");
+        expect(await lifecycle.confirm(manager, orderId)).toBe("confirmed/preparing");
         expect(await callbacks.apply(callback)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
         const hold = await one<{ status: string; confirmedAt: Date | null; expiresAt: Date | null }>(
             "SELECT status, confirmed_at AS \"confirmedAt\", expires_at AS \"expiresAt\" FROM inventory_reservations WHERE id = ?", [holdId]);
@@ -291,9 +257,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const payment = await reservePayment(orderId);
         const payload = signedPayload(payment, "completed");
         const [cancelled, paid] = await Promise.all([
-            cancellation.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(payload),
+            lifecycle.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(payload),
         ]);
-        expect(cancelled).toEqual({ kind: "payment_unresolved" });
+        expect(cancelled).toBe("PAYMENT_UNRESOLVED");
         expect(paid).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
         expect(await signedCallbacks.handle(payload)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
         expect(await one<{ status: string; amount: string; paidAt: Date | null }>(
@@ -308,13 +274,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const payment = await reservePayment(orderId);
         const payload = signedPayload(payment, "failed");
         const [cancelled, failed] = await Promise.all([
-            cancellation.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(payload),
+            lifecycle.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(payload),
         ]);
-        expect(["payment_unresolved", "cancelled"]).toContain(cancelled.kind);
+        expect(["PAYMENT_UNRESOLVED", "cancelled/cancelled"]).toContain(cancelled);
         expect(failed).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "failed" });
-        expect(await cancellation.cancel(manager, orderId, "AORD02 cancellation"))
-            .toEqual({ kind: cancelled.kind === "cancelled" ? "replayed" : "cancelled", orderId });
-        expect(await cancellation.cancel(manager, orderId, "AORD02 cancellation")).toEqual({ kind: "replayed", orderId });
+        for (let again = 0; again < 2; again += 1) {
+            expect(await lifecycle.cancel(manager, orderId, "AORD02 cancellation")).toBe("cancelled/cancelled");
+        }
         expect(await signedCallbacks.handle(payload)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "failed" });
         expect(await one<{ status: string; paidAt: Date | null }>(
             "SELECT status, paid_at AS \"paidAt\" FROM payments WHERE id = ?", [payment.paymentId]))
@@ -330,21 +296,21 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             expect(await signedCallbacks.handle(signedPayload(payment, "failed")))
                 .toMatchObject({ kind: "processed", status: "failed" });
             const success = signedPayload(payment, "completed");
-            let cancelled: Awaited<ReturnType<typeof cancellation.cancel>>;
+            let cancelled: string;
             let paid: Awaited<ReturnType<typeof signedCallbacks.handle>>;
             if (ordering === "cancel-first") {
-                cancelled = await cancellation.cancel(manager, orderId, "AORD02 cancellation");
+                cancelled = await lifecycle.cancel(manager, orderId, "AORD02 cancellation");
                 paid = await signedCallbacks.handle(success);
-                expect(cancelled.kind).toBe("cancelled");
+                expect(cancelled).toBe("cancelled/cancelled");
             } else if (ordering === "success-first") {
                 paid = await signedCallbacks.handle(success);
-                cancelled = await cancellation.cancel(manager, orderId, "AORD02 cancellation");
-                expect(cancelled.kind).toBe("payment_unresolved");
+                cancelled = await lifecycle.cancel(manager, orderId, "AORD02 cancellation");
+                expect(cancelled).toBe("PAYMENT_UNRESOLVED");
             } else {
                 [cancelled, paid] = await Promise.all([
-                    cancellation.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(success),
+                    lifecycle.cancel(manager, orderId, "AORD02 cancellation"), signedCallbacks.handle(success),
                 ]);
-                expect(["cancelled", "payment_unresolved"]).toContain(cancelled.kind);
+                expect(["cancelled/cancelled", "PAYMENT_UNRESOLVED"]).toContain(cancelled);
             }
             expect(paid).toEqual({ kind: "processed", paymentId: payment.paymentId, status: "completed" });
             expect(await signedCallbacks.handle(success)).toEqual({ kind: "replayed", paymentId: payment.paymentId, status: "completed" });
@@ -353,7 +319,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM payment_events WHERE payment_id = ?", [payment.paymentId])).n)).toBe(2);
             // Provider facts never implicitly uncancel an order, reclaim a released
             // voucher/hold, move stock or invent a refund under the existing policy.
-            await assertCancellationInvariants(orderId, cancelled.kind === "cancelled");
+            await assertCancellationInvariants(orderId, cancelled === "cancelled/cancelled");
         });
 
     it("serializes expired paid confirmation against the expiry worker without releasing the hold", async () => {
@@ -362,9 +328,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await callbacks.apply(verifiedSuccess(payment));
         await advancePastPaymentDeadline(holdId);
         const [confirmed, expired] = await Promise.all([
-            confirmation.confirm(manager, orderId), expiry.expireCandidate(happyshop, holdId),
+            lifecycle.confirm(manager, orderId), expiry.expireCandidate(happyshop, holdId),
         ]);
-        expect(confirmed).toEqual({ kind: "confirmed", orderId });
+        expect(confirmed).toBe("confirmed/preparing");
         expect(expired).toEqual({ kind: "skipped" });
         expect((await one<{ status: string }>("SELECT status FROM inventory_reservations WHERE id = ?", [holdId])).status).toBe("active");
     });
@@ -375,13 +341,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await advancePastPaymentDeadline(holdId);
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         expect(await callbacks.apply(verifiedSuccess(payment))).toMatchObject({ kind: "processed", status: "completed" });
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "confirmed", orderId });
+        expect(await lifecycle.confirm(manager, orderId)).toBe("confirmed/preparing");
     });
 
-    it("does not confirm an unpaid overdue pickup and expires its hold once without moving stock", async () => {
+    it("does not confirm an unpaid overdue pickup and cancels it once without moving stock", async () => {
         const { orderId, holdId } = await createPickup("unpaid");
         await advancePastPaymentDeadline(holdId);
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
+        expect(await lifecycle.confirm(manager, orderId)).toBe("PAYMENT_NOT_SETTLED");
         await assertPendingActive(orderId, holdId);
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "expired" });
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
@@ -394,7 +360,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const { orderId, holdId } = await createPickup("partial");
         await addPayment(orderId, "completed", "40.0000");
         await advancePastPaymentDeadline(holdId);
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
+        expect(await lifecycle.confirm(manager, orderId)).toBe("PAYMENT_NOT_SETTLED");
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         await assertPendingActive(orderId, holdId);
     });
@@ -403,7 +369,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         const { orderId, holdId } = await createPickup(`unknown-${status}`);
         await addPayment(orderId, status, "100.0000");
         await advancePastPaymentDeadline(holdId);
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
+        expect(await lifecycle.confirm(manager, orderId)).toBe("PAYMENT_NOT_SETTLED");
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
         await assertPendingActive(orderId, holdId);
     });
@@ -415,7 +381,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         // Explicit inconsistent legacy/provider state: confirmation must fail closed,
         // even though normal attempt allocation prevents creating this combination.
         await addPayment(orderId, status, "1.0000");
-        expect(await confirmation.confirm(manager, orderId)).toEqual({ kind: "payment_not_settled" });
+        expect(await lifecycle.confirm(manager, orderId)).toBe("PAYMENT_NOT_SETTLED");
         await assertPendingActive(orderId, holdId);
         await advancePastPaymentDeadline(holdId);
         expect(await expiry.expireCandidate(happyshop, holdId)).toEqual({ kind: "skipped" });
@@ -428,8 +394,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await advancePastPaymentDeadline(holdId);
         await db.query("UPDATE inventory_reservations SET status = ?, released_at = statement_timestamp() WHERE id = ?",
             { replacements: [status, holdId] });
-        const result = await confirmation.confirm(manager, orderId);
-        expect(["confirmed", "replayed"]).not.toContain(result.kind);
+        expect(await lifecycle.confirm(manager, orderId)).toBe("HOLD_EXPIRED");
         expect((await one<{ status: string }>("SELECT status FROM orders WHERE id = ?", [orderId])).status).toBe("pending");
         expect((await one<{ status: string }>("SELECT status FROM inventory_reservations WHERE id = ?", [holdId])).status).toBe(status);
         expect(Number((await one<{ n: string }>("SELECT COUNT(*) AS n FROM order_status_history WHERE order_id = ? AND to_status = 'confirmed'", [orderId])).n)).toBe(0);

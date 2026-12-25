@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { FaEye, FaSync, FaTimes } from "react-icons/fa";
 
 import {
@@ -6,34 +6,28 @@ import {
   AdminFormField,
   AdminPageHeader,
   AdminToolbar,
-  ConfirmDialog,
   DataTableShell,
 } from "../admin/AdminOperations";
 import { Button, StatusBadge, Surface, type UiStatus } from "../ui";
 import { isAdminRole, isShopWideRole } from "../AdminShell/adminNavigation";
-import { formatV2Money } from "../../services/database-v2.contract";
 import { choiceText } from "../../utils/choices";
+import { fulfillmentStatusText } from "../../utils/fulfillmentText";
+import { formatMoney, paymentModeText } from "../PaymentPage/checkoutText";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { deleteAdminOrderThunk, fetchOrdersThunk, updateAdminOrderStatusThunk } from "../../store/slices/orderSlice";
+import { fetchOrdersThunk } from "../../store/slices/orderSlice";
 import type { OrderDto, OrderStatus } from "../../types/order";
+import { canCancel, nextStep, stepText, type StepAction } from "./orderSteps";
+import { OrderStepDialog } from "./OrderStepDialog";
 import "./ManageOrdersOperations.scss";
 
 type OrderFilter = "ALL" | OrderStatus;
 type OrderStatusView = { label: string; status: UiStatus };
 
-export const ORDER_STATUS_VIEW: Record<OrderStatus, OrderStatusView> = {
+const ORDER_STATUS_VIEW: Record<OrderStatus, OrderStatusView> = {
   CANCELLED: { label: "Đã hủy", status: "danger" },
   COMPLETED: { label: "Hoàn tất", status: "success" },
   CONFIRMED: { label: "Đã xác nhận", status: "info" },
   PENDING: { label: "Chờ xác nhận", status: "warning" },
-};
-
-export const allowedAdminTransitions = (order: Pick<OrderDto, "status">): OrderStatus[] =>
-  order.status === "PENDING" ? ["CONFIRMED", "CANCELLED"] : [];
-
-const formatMoney = (value: unknown): string => {
-  const money = formatV2Money(value);
-  return money ? `${money} ₫` : "—";
 };
 
 const formatDate = (value: string): string => {
@@ -47,12 +41,6 @@ const fulfillmentLabel = (order: OrderDto): string => {
   return `Tại quầy chi nhánh #${order.branchId}`;
 };
 
-const mutationMessage = (value: unknown, fallback: string): string => {
-  if (typeof value === "string" && value) return value;
-  if (value instanceof Error && value.message) return value.message;
-  return fallback;
-};
-
 const ManageOrders = () => {
   const dispatch = useAppDispatch();
   const adminInfo = useAppSelector((state) => state.admin.adminInfo);
@@ -60,12 +48,8 @@ const ManageOrders = () => {
   const [filter, setFilter] = useState<OrderFilter>("ALL");
   const [search, setSearch] = useState("");
   const [detailOrder, setDetailOrder] = useState<OrderDto | null>(null);
-  const [transitionOrder, setTransitionOrder] = useState<OrderDto | null>(null);
-  const [nextStatus, setNextStatus] = useState<OrderStatus>("CONFIRMED");
-  const [cancelOrder, setCancelOrder] = useState<OrderDto | null>(null);
-  const [mutationError, setMutationError] = useState<string | null>(null);
-  const [mutating, setMutating] = useState(false);
-  const mutationBusy = useRef(false);
+  const [step, setStep] = useState<{ order: OrderDto; action: StepAction } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     if (!adminInfo || !isAdminRole(adminInfo.role)) return;
@@ -88,47 +72,8 @@ const ManageOrders = () => {
     ...Object.entries(ORDER_STATUS_VIEW).map(([value, view]) => ({ label: view.label, value })),
   ], []);
 
-  const openTransition = (order: OrderDto) => {
-    if (mutationBusy.current) return;
-    const transitions = allowedAdminTransitions(order);
-    if (transitions.length === 0) return;
-    setTransitionOrder(order);
-    setNextStatus(transitions[0]);
-    setMutationError(null);
-  };
-
-  const updateStatus = async () => {
-    if (mutationBusy.current || !transitionOrder || !allowedAdminTransitions(transitionOrder).includes(nextStatus)) return;
-    mutationBusy.current = true;
-    setMutating(true);
-    setMutationError(null);
-    try {
-      await dispatch(updateAdminOrderStatusThunk({ orderId: transitionOrder.id, updatedData: { status: nextStatus } })).unwrap();
-      setTransitionOrder(null);
-    } catch (updateError) {
-      setMutationError(mutationMessage(updateError, "Không thể cập nhật trạng thái đơn hàng."));
-    } finally {
-      mutationBusy.current = false;
-      setMutating(false);
-    }
-  };
-
-  const cancel = async () => {
-    if (!cancelOrder || mutationBusy.current) return;
-    mutationBusy.current = true;
-    setMutating(true);
-    setMutationError(null);
-    try {
-      await dispatch(deleteAdminOrderThunk(cancelOrder.id)).unwrap();
-      setCancelOrder(null);
-    } catch (cancelError) {
-      setMutationError(mutationMessage(cancelError, "Không thể hủy đơn hàng."));
-      setCancelOrder(null);
-    } finally {
-      mutationBusy.current = false;
-      setMutating(false);
-    }
-  };
+  const openStep = (order: OrderDto, action: StepAction) => { setNotice(null); setStep({ order, action }); };
+  const showStale = (message: string) => { setStep(null); setNotice(message); refresh(); };
 
   const handleFilter = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setFilter(event.target.value as OrderFilter);
@@ -136,8 +81,8 @@ const ManageOrders = () => {
 
   return (
     <section className="hs-manage-orders">
-      <AdminPageHeader action={<Button onClick={refresh} variant="secondary"><FaSync /> Làm mới</Button>} description="Theo dõi đơn theo phạm vi được cấp quyền và thực hiện các chuyển trạng thái có kiểm soát." eyebrow="Fulfillment" title="Quản lý đơn hàng" />
-      {mutationError && <div className="hs-manage-orders__error" role="alert">{mutationError}</div>}
+      <AdminPageHeader action={<Button onClick={refresh} variant="secondary"><FaSync /> Làm mới</Button>} description="Theo dõi đơn theo phạm vi được cấp quyền và đưa từng đơn qua các bước tới khi khách nhận hàng." eyebrow="Fulfillment" title="Quản lý đơn hàng" />
+      {notice && <div className="hs-manage-orders__error" role="alert">{notice}</div>}
       <AdminToolbar onClear={() => { setSearch(""); setFilter("ALL"); }} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Mã đơn hoặc khách hàng" searchValue={search}>
         <AdminFormField label="Trạng thái" name="status" onChange={handleFilter} options={statusOptions} type="select" value={filter} />
       </AdminToolbar>
@@ -145,20 +90,29 @@ const ManageOrders = () => {
         <thead><tr><th scope="col">Đơn hàng</th><th scope="col">Khách hàng</th><th scope="col">Nhận hàng</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
         <tbody>{filtered.map((order) => {
           const statusView = ORDER_STATUS_VIEW[order.status];
-          const canTransition = allowedAdminTransitions(order).length > 0;
-          return <tr key={order.id}><td><strong>{order.code}</strong><small>{formatDate(order.orderDate)}</small></td><td><span>{order.customerName || "Khách tại quầy"}</span><small>{order.customerPhone || order.customerEmail || "Không có liên hệ"}</small></td><td>{fulfillmentLabel(order)}</td><td><strong>{formatMoney(order.totalPrice)}</strong></td><td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge></td><td><div className="hs-manage-orders__actions"><Button aria-label={`Xem ${order.code}`} onClick={() => setDetailOrder(order)} size="sm" variant="secondary"><FaEye /></Button>{canTransition && <Button onClick={() => openTransition(order)} size="sm" variant="secondary">Cập nhật</Button>}{order.status === "PENDING" && <Button aria-label={`Hủy ${order.code}`} onClick={() => setCancelOrder(order)} size="sm" variant="danger"><FaTimes /></Button>}</div></td></tr>;
+          const next = nextStep(order);
+          return <tr key={order.id}>
+            <td><strong>{order.code}</strong><small>{formatDate(order.orderDate)}</small></td>
+            <td><span>{order.customerName || "Khách tại quầy"}</span><small>{order.customerPhone || order.customerEmail || "Không có liên hệ"}</small></td>
+            <td>{fulfillmentLabel(order)}</td>
+            <td><strong>{formatMoney(order.totalPrice)}</strong>{order.paymentMode && <small>{paymentModeText[order.paymentMode].label}</small>}</td>
+            <td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge>
+              {order.status === "CONFIRMED" && <small>{fulfillmentStatusText[order.fulfillmentStatus]}</small>}
+              {order.status === "CONFIRMED" && order.pickupDueAt && <small>Giữ đến {formatDate(order.pickupDueAt)}</small>}</td>
+            <td><div className="hs-manage-orders__actions">
+              {next && <Button aria-label={`${stepText[next].button} ${order.code}`} onClick={() => openStep(order, next)} size="sm">{stepText[next].button}</Button>}
+              <Button aria-label={`Xem ${order.code}`} onClick={() => setDetailOrder(order)} size="sm" variant="secondary"><FaEye /></Button>
+              {canCancel(order) && <Button aria-label={`Hủy ${order.code}`} onClick={() => openStep(order, "cancel")} size="sm" variant="danger"><FaTimes /></Button>}
+            </div></td>
+          </tr>;
         })}</tbody>
       </DataTableShell>
 
       <AdminDialog onClose={() => setDetailOrder(null)} open={Boolean(detailOrder)} title={detailOrder ? `Chi tiết ${detailOrder.code}` : "Chi tiết đơn hàng"}>
-        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge></div></div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.choices.length > 0 && `${choiceText(item.choices)} · `}{item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface></div>}
+        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge></div>{detailOrder.paymentMode && <div><span>Cách trả tiền</span><strong>{paymentModeText[detailOrder.paymentMode].label}</strong></div>}{detailOrder.pickupDueAt && <div><span>Hạn đến lấy</span><strong>{formatDate(detailOrder.pickupDueAt)}</strong></div>}</div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.choices.length > 0 && `${choiceText(item.choices)} · `}{item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface></div>}
       </AdminDialog>
 
-      <AdminDialog description="Chỉ các transition được backend cho phép mới xuất hiện." footer={<><Button data-autofocus disabled={mutating} onClick={() => setTransitionOrder(null)} variant="secondary">Hủy</Button><Button loading={mutating} onClick={updateStatus}>Xác nhận</Button></>} onClose={() => !mutating && setTransitionOrder(null)} open={Boolean(transitionOrder)} title="Cập nhật trạng thái đơn">
-        {transitionOrder && <div className="hs-manage-orders__transition"><p>Đơn <strong>{transitionOrder.code}</strong> hiện đang ở trạng thái {ORDER_STATUS_VIEW[transitionOrder.status].label}.</p><AdminFormField label="Trạng thái mới" name="nextStatus" onChange={(event) => setNextStatus(event.target.value as OrderStatus)} options={allowedAdminTransitions(transitionOrder).map((value) => ({ label: ORDER_STATUS_VIEW[value].label, value }))} type="select" value={nextStatus} />{mutationError && <div className="hs-manage-orders__error" role="alert">{mutationError}</div>}</div>}
-      </AdminDialog>
-
-      <ConfirmDialog confirmLabel="Hủy đơn hàng" description={`Hủy đơn ${cancelOrder?.code ?? "đã chọn"}? Thao tác tạo transition có audit và không xóa bản ghi.`} loading={mutating} onCancel={() => setCancelOrder(null)} onConfirm={cancel} open={Boolean(cancelOrder)} title="Xác nhận hủy đơn" />
+      {step && <OrderStepDialog action={step.action} key={`${step.order.id}:${step.action}`} onClose={() => setStep(null)} onStale={showStale} order={step.order} />}
     </section>
   );
 };

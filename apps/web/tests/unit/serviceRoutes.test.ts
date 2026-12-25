@@ -13,7 +13,7 @@ import {
   fetchOrdersByBranch,
   getOrder,
   getOrdersByUserId,
-  updateOrderStatus,
+  takeOrderStep,
 } from "../../src/services/orderService";
 import { getActiveBannerService, getAllBannersService } from "../../src/services/bannerService";
 import { creatPayment } from "../../src/services/paymentService";
@@ -335,7 +335,7 @@ describe("typed service routes", () => {
       .toThrow("Invalid review product ID");
   });
 
-  it("maps order cancellation to the guarded V2 transition then refreshes the order", async () => {
+  it("takes a step of an order and then reads the order again", async () => {
     vi.mocked(axios.post).mockResolvedValue({ data: { EC: 0, DT: { orderId: "7" } } } as never);
     vi.mocked(axios.get).mockResolvedValue({ data: {
       EC: 0,
@@ -344,11 +344,10 @@ describe("typed service routes", () => {
         ordersDetails: [{ ...v2Order.ordersDetails[0], orderId: "7" }] },
     } } as never);
 
-    await updateOrderStatus("7", { status: "CANCELLED" });
-
-    expect(axios.post).toHaveBeenCalledWith("/order/7/cancel", {
-      reason: "Cancelled by an authorized user",
-    });
+    await takeOrderStep("7", { action: "cancel", reason: "Khách đổi ý" });
+    expect(axios.post).toHaveBeenLastCalledWith("/orders/7/cancel", { reason: "Khách đổi ý" });
+    await takeOrderStep("7", { action: "handover", cashReceived: null });
+    expect(axios.post).toHaveBeenLastCalledWith("/orders/7/handover", { cashReceived: null });
     expect(axios.get).toHaveBeenCalledWith("/order/7");
   });
 });

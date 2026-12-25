@@ -138,13 +138,13 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         return { kind: "confirmed" };
     }
 
-    /** Release only after cancellation, while no payment attempt can still succeed. */
-    async releaseCancelledOrderReservation(scope: StoreScope, reservationId: string): Promise<ReservationReleaseOutcome> {
-        const work = (transaction: Transaction) => this.releaseCancelledLocked(scope, reservationId, transaction);
+    /** Release only after cancellation, while no payment attempt can still succeed. `as` tells a decision from a deadline. */
+    async releaseCancelledOrderReservation(scope: StoreScope, reservationId: string, as: "released" | "expired" = "released"): Promise<ReservationReleaseOutcome> {
+        const work = (transaction: Transaction) => this.releaseCancelledLocked(scope, reservationId, as, transaction);
         return this.transaction ? work(this.transaction) : this.persistence.inTransaction(work);
     }
 
-    private async releaseCancelledLocked(scope: StoreScope, reservationId: string, transaction: Transaction): Promise<ReservationReleaseOutcome> {
+    private async releaseCancelledLocked(scope: StoreScope, reservationId: string, as: "released" | "expired", transaction: Transaction): Promise<ReservationReleaseOutcome> {
         const identity = await this.findOrderReservationIdentity(scope, reservationId, transaction);
         if (!identity) return { kind: "reservation_not_found" };
         const { orderId, inventoryId, orderItemId } = identity;
@@ -183,11 +183,11 @@ export class SequelizeInventoryReservationV2Repository implements InventoryReser
         const inventory = inventories[0];
         const hold = holds[0];
         this.assertOrderReservationSource(order, item, inventory, hold, orderItemId);
-        if (hold.status === "released") return { kind: "replayed" };
+        if (hold.status === as) return { kind: "replayed" };
         if (hold.status !== "active") return { kind: "reservation_finalized" };
         await this.persistence.sequelize.query(
-            "UPDATE inventory_reservations SET status = 'released', released_at = CURRENT_TIMESTAMP(3), updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
-            { replacements: [scope.storeId, reservationId], transaction },
+            "UPDATE inventory_reservations SET status = ?, released_at = CURRENT_TIMESTAMP(3), updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+            { replacements: [as, scope.storeId, reservationId], transaction },
         );
         return { kind: "released" };
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import inventoryReducer, { clearInventoryState, fetchInventoryByBranch, setSelectedBranchId } from "../../src/store/slices/inventorySlice";
 import employeeReducer, { createEmployeeThunk, fetchEmployeesByBranchThunk } from "../../src/store/slices/employeeSlice";
-import orderReducer, { fetchOrderDetailThunk, fetchOrdersThunk, updateAdminOrderStatusThunk } from "../../src/store/slices/orderSlice";
+import orderReducer, { fetchOrderDetailThunk, fetchOrdersThunk, takeOrderStepThunk } from "../../src/store/slices/orderSlice";
 import transferReducer, { clearSelectedReceipt, fetchTransferReceiptDetail } from "../../src/store/slices/transferReceiptSlice";
 import stockReducer, { approveStockRequestThunk, fetchPendingStockRequests } from "../../src/store/slices/stockRequestSlice";
 import type { EmployeeDto } from "../../src/types/organization";
@@ -84,20 +84,20 @@ describe("resource context races in inventory, employees, orders and transfers",
   });
 
   it("AORD03 does not replace a confirmed order with a detail snapshot requested before confirmation", () => {
-    const update = { orderId: "7", updatedData: { status: "CONFIRMED" as const } };
+    const update = { orderId: "7", step: { action: "confirm" as const } };
     let state = orderReducer(undefined, fetchOrderDetailThunk.pending("detail-before-update", "7"));
-    state = orderReducer(state, updateAdminOrderStatusThunk.pending("update", update));
-    state = orderReducer(state, updateAdminOrderStatusThunk.fulfilled(order("7", "CONFIRMED"), "update", update));
+    state = orderReducer(state, takeOrderStepThunk.pending("update", update));
+    state = orderReducer(state, takeOrderStepThunk.fulfilled(order("7", "CONFIRMED"), "update", update));
     state = orderReducer(state, fetchOrderDetailThunk.fulfilled(order("7", "PENDING"), "detail-before-update", "7"));
     expect(state.orders.find(value => value.id === "7")?.status).toBe("CONFIRMED");
   });
 
   it("AORD03 does not resurrect a pending order from a list snapshot requested before its cancellation", () => {
     const query = { role: "SUPER_ADMIN", branchId: null };
-    const update = { orderId: "7", updatedData: { status: "CANCELLED" as const } };
+    const update = { orderId: "7", step: { action: "cancel" as const, reason: "x" } };
     let state = orderReducer(undefined, fetchOrdersThunk.pending("list-before-update", query));
-    state = orderReducer(state, updateAdminOrderStatusThunk.pending("cancel", update));
-    state = orderReducer(state, updateAdminOrderStatusThunk.fulfilled(order("7", "CANCELLED"), "cancel", update));
+    state = orderReducer(state, takeOrderStepThunk.pending("cancel", update));
+    state = orderReducer(state, takeOrderStepThunk.fulfilled(order("7", "CANCELLED"), "cancel", update));
     state = orderReducer(state, fetchOrdersThunk.fulfilled([order("7", "PENDING")], "list-before-update", query));
     expect(state.orders.find(value => value.id === "7")?.status).toBe("CANCELLED");
   });

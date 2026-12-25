@@ -99,9 +99,9 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 **Mốc 5a** · Một SKU cuối chỉ giữ cho một khách.
 
-- [ ] **T28 ← 26** · API commerce. Thêm nhánh cash_pickup, xác nhận và sẵn sàng. Kiểm đơn cũ chưa phân loại bị chặn an toàn.
-- [ ] **T29 ← 28** · API commerce, payment, inventory-transfer. Thu tiền và bàn giao nguyên tử. Thử O3, cả tổng 0đ.
-- [ ] **T30 ← 28** · Worker expiry. Tự hủy đơn bỏ dở và nhả voucher. Thử O4, tranh chấp xác nhận và hết hạn.
+- [x] **T28 ← 26** · API commerce. Thêm nhánh cash_pickup, xác nhận và sẵn sàng. Kiểm đơn cũ chưa phân loại bị chặn an toàn.
+- [x] **T29 ← 28** · API commerce, payment, inventory-transfer. Thu tiền và bàn giao nguyên tử. Thử O3, cả tổng 0đ.
+- [x] **T30 ← 28** · Worker expiry. Tự hủy đơn bỏ dở và nhả voucher. Thử O4, tranh chấp xác nhận và hết hạn.
 
 **Mốc 5b** · Đối chiếu order, payment, hold và movement sau cả thành công lẫn lỗi.
 

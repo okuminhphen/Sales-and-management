@@ -6,7 +6,7 @@ import { env } from "../../src/config/env.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { InventoryReservationV2Service } from "../../src/modules/inventory-transfer/application/inventory-reservation-v2.service.js";
-import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
+import { SequelizeOrderExpiryRepository } from "../../src/modules/commerce/persistence/order-expiry.repository.js";
 import { SequelizeInventoryReturnRestockV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-return-restock-v2.repository.js";
 import { SequelizeInventoryReservationV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
@@ -199,7 +199,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
-        const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
+        const repository = new SequelizeOrderExpiryRepository(createSalesV2Persistence(sequelize));
         expect(await repository.findNextCandidate(serializeEntityId(BigInt(reserved.reservationId) - 1n)))
             .toEqual({ storeId: "1", reservationId: reserved.reservationId });
         expect(await repository.expireCandidate(happyshop, serializeEntityId(reserved.reservationId))).toEqual({ kind: "expired" });
@@ -221,7 +221,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const methodId = await insert("INSERT INTO payment_methods (code, name, created_at, updated_at) VALUES (?, 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))", [`WORKER-${data.token.toUpperCase()}`]);
         const paymentId = await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'pending', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [data.firstOrderId, methodId, `worker-${data.token}`]);
-        const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
+        const repository = new SequelizeOrderExpiryRepository(createSalesV2Persistence(sequelize));
         const candidateId = serializeEntityId(reserved.reservationId);
         expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "skipped" });
         await sequelize.query("UPDATE payments SET status = 'processing' WHERE id = ?", { replacements: [paymentId] });
@@ -240,7 +240,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const methodId = await insert("INSERT INTO payment_methods (code, name, created_at, updated_at) VALUES (?, 'Test', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))", [`WORKER-FAILED-${data.token.toUpperCase()}`]);
         await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, 'test', ?, '100.0000', 'failed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3))`,
             [data.firstOrderId, methodId, `worker-failed-${data.token}`]);
-        const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
+        const repository = new SequelizeOrderExpiryRepository(createSalesV2Persistence(sequelize));
         const candidateId = serializeEntityId(reserved.reservationId);
         await sequelize.query("UPDATE orders SET status = 'confirmed' WHERE id = ?", { replacements: [data.firstOrderId] });
         expect(await repository.expireCandidate(happyshop, candidateId)).toEqual({ kind: "skipped" });
@@ -255,7 +255,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         if (reserved.kind !== "reserved") throw Error("Reservation fixture failed.");
         await sequelize.query("UPDATE inventory_reservations SET expires_at = CURRENT_TIMESTAMP(3) - INTERVAL '1 SECOND' WHERE id = ?",
             { replacements: [reserved.reservationId] });
-        const repository = new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize));
+        const repository = new SequelizeOrderExpiryRepository(createSalesV2Persistence(sequelize));
         const id = serializeEntityId(reserved.reservationId);
         const outcomes = await Promise.all([repository.expireCandidate(happyshop, id), repository.expireCandidate(happyshop, id)]);
         expect(outcomes.map((outcome) => outcome.kind).sort()).toEqual(["expired", "skipped"]);

@@ -719,6 +719,8 @@ worker đã đổi hold thành `expired`: voucher được release, order đổi
 order. Auto-cancel order sau expiry vẫn là policy riêng chưa được bật. Checkpoint
 mới nhất: full API suite 529 pass, 6 skip; typecheck/build đạt.
 
+> Từ 2026-12-26 hai đường dưới đây được thay bằng [bốn lệnh của spec 028](../../specs/028-pickup-handover/plan.md), và đơn quá hạn được tự hủy.
+
 HTTP lifecycle V2 riêng giữ hai action nội bộ `POST /order/:orderId/confirm`
 và `POST /order/:orderId/cancel`; chưa mount runtime legacy. Cả hai yêu cầu JWT
 V2 và branch/global grant lấy lại từ DB. Confirm không nhận body; cancel chỉ

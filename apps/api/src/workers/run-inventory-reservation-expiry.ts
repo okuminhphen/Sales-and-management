@@ -2,7 +2,7 @@ import { createV2Sequelize } from "../database/v2/connection.js";
 import { parseWorkerEnv } from "../config/worker-env.js";
 import { createSalesV2Persistence } from "../database/v2/models.js";
 import { InventoryReservationExpiryV2Worker } from "../modules/inventory-transfer/application/inventory-reservation-expiry-v2.worker.js";
-import { SequelizeInventoryReservationExpiryV2Repository } from "../modules/inventory-transfer/persistence/inventory-reservation-expiry-v2.repository.js";
+import { SequelizeOrderExpiryRepository } from "../modules/commerce/persistence/order-expiry.repository.js";
 import { logger } from "../observability/logger.js";
 
 const workerEnv = parseWorkerEnv(process.env, "expiry");
@@ -17,7 +17,7 @@ const run = async (): Promise<void> => {
     await sequelize.authenticate();
     logger.info("inventory_reservation.expiry_worker_started");
     const worker = new InventoryReservationExpiryV2Worker({
-        repository: new SequelizeInventoryReservationExpiryV2Repository(createSalesV2Persistence(sequelize)),
+        repository: new SequelizeOrderExpiryRepository(createSalesV2Persistence(sequelize)),
     });
     while (!stopping) {
         try {

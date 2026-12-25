@@ -1,7 +1,7 @@
 # Spec: Đơn hàng và giao nhận
 
-Cập nhật: 2026-12-22 · Trạng thái: Một phần · PRD: C-11, C-14, C-15, C-22, A-06, A-07
-Code: `modules/commerce` (order-query/confirmation/cancellation, delivery-shipment), `modules/address`
+Cập nhật: 2026-12-26 · Trạng thái: Một phần · PRD: C-11, C-14, C-15, C-22, A-06, A-07
+Code: `modules/commerce` (order-query, order-lifecycle, order-expiry, delivery-shipment), `modules/address`
 
 ## 1. Trạng thái
 
@@ -19,15 +19,22 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 
 - **BR-1** Khách xem đơn của mình (`order.read.own`); nhân viên xem theo chi nhánh
   (`order.read.branch`) hoặc toàn shop (`order.read.global`). Phân trang tối đa 100.
-- **BR-2** Xác nhận đơn: chỉ đơn `pending`; cần `order.manage.branch` đúng chi nhánh hoặc
-  `order.manage.global`. Điều kiện: tổng payment `completed` ≥ tổng tiền đơn, không còn payment
-  `pending/processing`, không có refund đang mở (nếu không: `payment_not_settled`). Reservation
-  đã quá hạn vẫn xác nhận được nếu đơn đã trả đủ (worker không cho hết hạn khi còn payment
-  đang chờ); đơn chưa trả đủ mà hết hạn thì `reservation_expired`. Trong cùng transaction: chuyển đơn sang
-  `confirmed`, voucher `reserved → redeemed`, xác nhận reservation.
-- **BR-3** Hủy đơn (nhân viên): lý do bắt buộc ≤ 500 ký tự; chỉ khi `pending`, `unfulfilled`,
-  `store_pickup` và không có thanh toán thành công; nhả voucher và reservation trong cùng
-  transaction. Khách **chưa** tự hủy được.
+- **BR-2** Đơn nhận tại cửa hàng đi qua bốn lệnh của nhân viên, cần `order.manage.branch` đúng chi nhánh hoặc `order.manage.global`:
+
+  | Lệnh | Từ | Đến | Điều kiện |
+  | --- | --- | --- | --- |
+  | `confirm` | `pending/unfulfilled` | `confirmed/preparing` | Hàng còn được giữ. Đơn VNPay hoặc đơn cũ đã trả đủ thì được xác nhận muộn |
+  | `ready` | `confirmed/preparing`, đơn cũ `confirmed/unfulfilled` | `confirmed/ready_for_pickup` | Hàng còn được giữ và đã xác nhận |
+  | `handover` | `confirmed/ready_for_pickup` | `completed/fulfilled` | Tiền mặt nhận đúng bằng tổng đơn. Đơn khác phải gửi `null` |
+  | `cancel` | mọi bước trước bàn giao | `cancelled/cancelled` | Có lý do, shop không giữ tiền của khách |
+
+  Ba lệnh đầu cần tiền rõ ràng: không có giao dịch hoặc khoản hoàn đang chờ, và đã trả đủ nếu không phải đơn tiền mặt.
+  Lệnh đã làm rồi thì gửi lại vẫn trả 200 và không đổi gì.
+- **BR-3** Bàn giao ghi khoản thu tiền mặt kèm người thu, trừ kho từng dòng, voucher `redeemed` và lịch sử trong một transaction.
+  Một đơn không thể có hai khoản thu tiền mặt. Voucher của đơn VNPay được dùng từ lúc xác nhận.
+  Xác nhận xong khách có 48 giờ để đến lấy. Quá hạn thì đơn giữ nguyên để nhân viên gọi khách.
+- **BR-3a** Đơn chưa xác nhận, chưa trả tiền mà hết hạn giữ hàng thì worker `inventory-reservation:expire` hủy cả đơn, trả hàng và voucher.
+  Đơn có tiền hoặc giao dịch chưa rõ thì không tự hủy. Khách **chưa** tự hủy được.
 - **BR-4** Giao hàng: service tạo shipment GHN cho đơn `delivery` `pending` (COD hợp lệ) đã có
   nhưng chưa có route/checkout gọi tới. Chỉ tạo được cho đơn của shop. Mã yêu cầu gửi hãng duy nhất trên mọi shop.
 - **BR-5** Địa chỉ: `GET /address/provinces|districts|wards` proxy master-data GHN, cache 12 giờ,
@@ -39,20 +46,19 @@ Mọi chuyển trạng thái ghi `order_status_history` (from/to + actor).
 ## 3. API
 
 `GET /order/read`, `/order/read/:userId`, `/order/branch/:branchId`, `/order/:orderId`,
-`POST /order/:orderId/confirm`, `POST /order/:orderId/cancel`, `GET /address/*`.
+`POST /orders/:orderId/{confirm,ready,handover,cancel}`, `GET /address/*`. [Hợp đồng](../../specs/028-pickup-handover/plan.md#hợp-đồng).
 
 ## 4. Tiêu chí chấp nhận
 
 - Given nhân viên chi nhánh A, when xác nhận đơn của chi nhánh B, then 403.
 - Given chủ shop A, when mở hoặc hủy đơn của shop B, then nhận kết quả như đơn không tồn tại và đơn B không đổi.
-- Given đơn đã thanh toán VNPay, when nhân viên hủy, then 409 (`payment_unresolved`).
+- Given đơn đã thanh toán VNPay, when nhân viên hủy, then 409 (`PAYMENT_UNRESOLVED`).
+- Given hai nhân viên cùng bấm bàn giao, then đơn có một khoản thu và kho trừ một lần.
 - Given GHN timeout, when gọi `/address/provinces`, then 502 và log `application.dependency_failed`.
 
 ## 5. Việc còn lại
 
-0. **Chưa có bước giao hàng/hoàn tất đơn.** Không route nào chuyển đơn sang
-   `ready_for_pickup`/`fulfilled`/`completed`; `consumeOrderReservation` (trừ kho) chưa được gọi.
-   Xem [business-review](../quality/business-review-2026-12-17.md#b1).
+0. Đơn đã trả mà không giao được, hoàn tiền thủ công và đối soát: T31. Danh sách đơn quá hạn lấy: T32.
 1. Mở checkout `delivery`: chọn địa chỉ → phí GHN → COD/VNPay → tạo shipment sau xác nhận.
 2. Cho khách hủy đơn `pending` chưa thanh toán.
 3. API trả hàng/hoàn tiền theo schema `returns` và quyền `return.manage.branch`, `refund.approve.global`.
