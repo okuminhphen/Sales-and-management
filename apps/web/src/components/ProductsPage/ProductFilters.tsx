@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 
 import type { ShopFilters } from "../../services/shopProductService";
 import { moneyText, readMoney } from "../../utils/money";
@@ -14,7 +14,9 @@ const NumberFilter = ({ label, hint, value, read, show, onChange }: {
   const id = useId();
   const [typed, setTyped] = useState(show(value));
   const [wrong, setWrong] = useState(false);
-  useEffect(() => { setTyped(show(value)); setWrong(false); }, [value]);
+  const [shown, setShown] = useState(value);
+  // While rendering and not in an effect, which would also run after the first render and wipe what was typed until then.
+  if (shown !== value) { setShown(value); setTyped(show(value)); setWrong(false); }
   const commit = () => {
     const next = typed.trim() ? read(typed) : "";
     setWrong(next === null);
