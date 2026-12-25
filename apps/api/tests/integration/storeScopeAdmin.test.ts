@@ -164,16 +164,17 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
             expect((await get("/catalog/products").expect(200)).body.data.items.map(({ id }: { id: string }) => id)).toEqual([mine.shop.product]);
             expect(ids((await get("/branch/read").expect(200)).body)).toEqual([mine.shop.outlet]);
             expect((await get(`/inventory/${mine.shop.outlet}`).expect(200)).body.DT).toHaveLength(1);
-            for (const path of ["/order/read", "/banner/read", "/voucher/read", "/transfer-receipts", "/admin/stock-requests/pending"]) {
+            for (const path of ["/banner/read", "/voucher/read", "/transfer-receipts", "/admin/stock-requests/pending"]) {
                 expect((await get(path).expect(200)).body.DT).toEqual([]);
             }
+            expect((await get("/orders").expect(200)).body.data).toMatchObject({ orders: [], totalItems: 0 });
 
             await get(`/catalog/products/${other.shop.product}`).expect(404);
             await get(`/branch/${other.shop.outlet}`).expect(404);
-            for (const path of ["/inventory", "/employee/read", "/order/branch"]) {
-                const [theirs, nobodys] = [await get(`${path}/${other.shop.outlet}`), await get(`${path}/${unknownStore}`)];
+            for (const path of ["/inventory/", "/employee/read/", "/orders?branchId="]) {
+                const [theirs, nobodys] = [await get(`${path}${other.shop.outlet}`), await get(`${path}${unknownStore}`)];
                 expect([theirs.status, theirs.body]).toEqual([nobodys.status, nobodys.body]);
-                expect(theirs.body.DT ?? []).toEqual([]);
+                expect(theirs.body.data?.orders ?? theirs.body.DT ?? []).toEqual([]);
             }
             await as(mine.owner.accountId, request(app).delete(at(mine.owner.storeId, `/product/${other.shop.product}/images`))).expect(404);
             // Roles belong to every shop.
@@ -195,7 +196,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         await get("").expect(200);
         await get(`/inventory/${a.shop.outlet}`).expect(200);
         await get(`/inventory/${warehouse}`).expect(403);
-        await get("/order/read").expect(403);
+        await get("/orders").expect(403);
         for (const base of [at(b.owner.storeId), "/api/v1"]) await signIn(base, email).expect(401);
         await request(app).get(at(b.owner.storeId)).set("Authorization", `Bearer ${session.token}`).expect(401);
 

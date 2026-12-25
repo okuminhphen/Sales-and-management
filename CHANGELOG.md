@@ -30,6 +30,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Shop bán trọn một đơn trả tiền mặt: xác nhận, báo sẵn sàng, thu tiền và bàn giao trong khu quản trị. Bàn giao ghi khoản thu, trừ kho và voucher một lần. [Spec](specs/028-pickup-handover/spec.md).
 - Mỗi shop nhận tiền bằng tài khoản VNPay riêng, tự kết nối ở mục **Nhận tiền** trong khu quản trị. VNPay phải xác nhận trước khi bật, chuỗi bí mật được mã hóa. Schema revision 15. Khi cập nhật: đặt `PAYMENT_CONFIG_KEY`, dừng API và worker, chạy `db:migrate`, rồi triển khai API và web cùng lúc. [Spec](specs/029-shop-vnpay/spec.md).
 - Đơn đã trả mà không giao được: nhân viên báo sự cố, chủ shop tạo khoản hoàn, chuyển tiền rồi nhập mã giao dịch. Hoàn xong thì đơn hủy, hàng và voucher quay lại. Worker mới `payment:reconcile` hỏi VNPay về khoản chưa có kết quả, nên đơn khách bỏ dở không giữ hàng mãi. Schema revision 16. Khi cập nhật: dừng API và worker, chạy `db:migrate`, triển khai API và web cùng lúc, rồi chạy worker mới. [Spec](specs/030-refund-reconcile/spec.md).
+- Mục **Đơn hàng** mở ra bằng các đơn đang chờ shop, kèm lý do và số đếm. Lọc, tìm và phân trang ở máy chủ. Mục **Báo cáo** cho chủ shop và quản lý chi nhánh xem doanh số, số đơn đã giao và tiền hoàn theo ngày hoặc tháng. Mã đơn mới gồm 8 ký tự dễ đọc. Schema revision 17. Khi cập nhật: dừng API và worker, chạy `db:migrate` rồi `db:seed` để có quyền xem báo cáo, triển khai API và web cùng lúc. [Spec](specs/031-orders-reports/spec.md).
 - Đơn chưa trả tiền quá hạn giữ hàng được hủy cả đơn, hàng và voucher quay lại ngay. Worker `inventory-reservation:expire` phải chạy đều.
 - Xem thử của shop chưa có sản phẩm dùng hàng minh họa có nhãn ở cả trang chủ, danh sách và chi tiết.
 - Schema revision 13: ba bảng phiên, lượt và phương án của trợ lý. Khi cập nhật: chạy `db:migrate` rồi khởi động lại API.
@@ -42,6 +43,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- **Breaking:** bỏ `GET /order/read` (không kèm mã khách) và `GET /order/branch/:branchId`. Dùng `GET /orders`. Doanh thu ở trang tổng quan tính theo ngày giao thay vì ngày đặt. Nhân viên bán hàng không còn thấy doanh thu.
 - **Breaking:** shop khác HappyShop không còn dùng tài khoản VNPay trong biến môi trường. Shop chưa kết nối tài khoản riêng chỉ nhận tiền mặt. Khoản đã mở trước đó vẫn được ghi nhận. Production không còn bắt buộc `VNP_TMN_CODE` và `VNP_HASH_SECRET`.
 - **Breaking:** bỏ `POST /order/:orderId/confirm` và `/cancel`. Dùng `POST /orders/:orderId/confirm`, `ready`, `handover`, `cancel`. Hủy đơn phải ghi lý do. Triển khai API, worker và web cùng lúc. [Hợp đồng](specs/028-pickup-handover/plan.md).
 - **Breaking:** bỏ `POST /order/create`. Dùng `POST /checkout/quotes` rồi `POST /orders`. Schema revision 14 ghi cách trả tiền của đơn. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi triển khai API và web cùng lúc.

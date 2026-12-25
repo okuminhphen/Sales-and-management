@@ -213,14 +213,15 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
     await request(app).get(`/api/v1/inventory/${b.branchId}`).set("Authorization", b.bearer).expect(200);
     await request(app).get(`/api/v1/inventory/${b.branchId}?branchId=${a.branchId}&accountId=${a.accountId}`)
       .set("Authorization", a.bearer).expect(403).expect(response => { expect(response.body.DT).toBeNull(); });
-    await request(app).get(`/api/v1/order/branch/${a.branchId}?branchId=${b.branchId}`)
-      .set("Authorization", a.bearer).expect(200).expect(response => { expect(response.body.DT).toEqual([]); });
-    await request(app).get(`/api/v1/order/branch/${b.branchId}`).set("Authorization", b.bearer).expect(200)
-      .expect(response => { expect(response.body.DT).toEqual([expect.objectContaining({ id: order.id })]); });
-    await request(app).get(`/api/v1/order/branch/${b.branchId}?branchId=${a.branchId}`)
+    await request(app).get(`/api/v1/orders?branchId=${a.branchId}`)
+      .set("Authorization", a.bearer).expect(200).expect(response => { expect(response.body.data.orders).toEqual([]); });
+    await request(app).get(`/api/v1/orders?branchId=${b.branchId}`).set("Authorization", b.bearer).expect(200)
+      .expect(response => { expect(response.body.data.orders).toEqual([expect.objectContaining({ id: order.id })]); });
+    await request(app).get(`/api/v1/orders?branchId=${b.branchId}`)
       .set("Authorization", a.bearer).expect(403);
     await request(app).get(`/api/v1/order/${order.id}?branchId=${a.branchId}`).set("Authorization", a.bearer).expect(404);
-    await request(app).get("/api/v1/order/read").set("Authorization", a.bearer).expect(403);
+    await request(app).get("/api/v1/orders").set("Authorization", a.bearer).expect(200)
+      .expect(response => { expect(response.body.data).toMatchObject({ orders: [], totalItems: 0 }); });
     await request(app).post(`/api/v1/orders/${order.id}/cancel`).set("Authorization", a.bearer)
       .send({ reason: "Unauthorized cancellation" }).expect(403);
 

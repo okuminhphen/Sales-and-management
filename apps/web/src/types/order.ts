@@ -9,8 +9,3 @@ export interface OrderDetailDto extends Omit<V2OrderItem, "productImage"> {
 export interface OrderDto extends Omit<V2Order, "ordersDetails"> {
   ordersDetails: OrderDetailDto[];
 }
-
-export interface FetchOrdersInput {
-  role: string;
-  branchId?: string | null;
-}

@@ -141,7 +141,8 @@ const parseShipment = (value: unknown): V2OrderShipment | null | undefined => {
   return { id, provider, status, trackingNumber, codAmount, shippedAt, deliveredAt, returnedAt };
 };
 
-const parseOrder = (value: unknown): V2Order | null => {
+/** One order as every order read sends it. */
+export const parseV2Order = (value: unknown): V2Order | null => {
   if (!isRecord(value)) return null;
   const id = parseV2EntityId(value.id);
   const code = parseText(value.code, 50);
@@ -193,13 +194,13 @@ const parseSuccessfulData = (value: unknown): unknown | null =>
 
 /** Validates a visible V2 order detail before it can reach Web state or a view. */
 export const parseV2OrderDetailResponse = (value: unknown): V2Order | null =>
-  parseOrder(parseSuccessfulData(value));
+  parseV2Order(parseSuccessfulData(value));
 
 /** Validates a paginated own/branch/admin V2 order read response before Web consumption. */
 export const parseV2OrderListResponse = (value: unknown): V2OrderReadPage | null => {
   const data = parseSuccessfulData(value);
   if (!Array.isArray(data) || !isRecord(value)) return null;
-  const orders = data.map(parseOrder);
+  const orders = data.map(parseV2Order);
   if (!orders.every((order): order is V2Order => order !== null)) return null;
   const pagination = parseV2OffsetPagination(value.pagination, orders.length);
   return pagination ? { orders, pagination } : null;

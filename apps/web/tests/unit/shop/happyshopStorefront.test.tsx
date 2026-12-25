@@ -58,7 +58,7 @@ it("keeps the old back office, with its old calls and session keys", async () =>
   expect(screen.queryByRole("link", { name: "Đổi cửa hàng", hidden: true })).toBeNull();
   expect(window.location.pathname).toBe("/admin");
   expect(screen.getByRole("button", { name: "Vai trò và quyền" })).toBeVisible();
-  await waitFor(() => expect(urls).toContain("/api/v1/order/read"));
+  await waitFor(() => expect(urls).toContain("/api/v1/orders"));
   expect(urls.filter((url) => url.includes("/stores") || url.includes("/shops"))).toEqual([]);
   expect(document.title).toBe("HappyShop");
   act(() => { store.dispatch(logoutAdmin()); });

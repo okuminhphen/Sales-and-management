@@ -795,8 +795,8 @@ Table orders {
 
   indexes {
     (store_id, id) [pk]
-    (store_id, status, fulfilled_at)
-    (store_id, status, pickup_due_at)
+    (store_id, fulfilled_at) [name: 'idx_orders_fulfilled', note: 'Only completed orders, for reports: migration 0020']
+    (store_id, placed_at, id) [name: 'idx_orders_open', note: 'Only pending and confirmed orders: migration 0020']
     (store_id, checkout_key) [unique]
     (store_id, code) [unique]
     (store_id, placed_at, id) [name: 'idx_orders_store_placed']
@@ -1107,6 +1107,8 @@ Table refunds {
     (store_id, provider_refund_id) [unique, name: 'uq_refund_store_reference']
     (store_id, payment_id, status) [name: 'idx_refunds_payment_status']
     (store_id, return_id) [name: 'idx_refunds_return']
+    (store_id, payment_id) [name: 'idx_refunds_open', note: 'Only pending and processing refunds: migration 0020']
+    (store_id, completed_at) [name: 'idx_refunds_completed', note: 'Only completed refunds: migration 0020']
   }
   checks {
     `status <> 'completed' OR completed_at IS NOT NULL` [name: 'chk_refund_completion_time']

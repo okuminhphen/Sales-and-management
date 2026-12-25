@@ -9,12 +9,13 @@ import { createBranch, getPickupBranches, updateBranch } from "../../src/service
 import { createEmployee, updateEmployee } from "../../src/services/employeeService";
 import { createStockRequest, updateStockRequestInfo } from "../../src/services/stockRequestService";
 import {
-  fetchAllOrders,
-  fetchOrdersByBranch,
   getOrder,
   getOrdersByUserId,
+  readShopOrder,
   takeOrderStep,
 } from "../../src/services/orderService";
+import { salesReport } from "../../src/services/salesReportService";
+import { shopOrders } from "../../src/services/shopOrdersService";
 import { getActiveBannerService, getAllBannersService } from "../../src/services/bannerService";
 import { creatPayment } from "../../src/services/paymentService";
 import { createConversation, getMessages } from "../../src/services/chatService";
@@ -279,17 +280,39 @@ describe("typed service routes", () => {
 
     const detail = await getOrder("9007199254740993");
     const own = await getOrdersByUserId("8");
-    const all = await fetchAllOrders();
-    const branch = await fetchOrdersByBranch("2");
 
     expect(detail.data.DT.totalPrice).toBe("100000.0000");
     expect(own.data.DT[0]?.id).toBe("9007199254740993");
-    expect(all.data.DT[0]?.fulfillmentStatus).toBe("unfulfilled");
-    expect(branch.data.DT[0]?.ordersDetails[0]?.totalPrice).toBe("100000.0000");
     expect(axios.get).toHaveBeenNthCalledWith(1, "/order/9007199254740993");
     expect(axios.get).toHaveBeenNthCalledWith(2, "/order/read/8", { params: { page: 1, limit: 100 } });
-    expect(axios.get).toHaveBeenNthCalledWith(3, "/order/read", { params: { page: 1, limit: 100 } });
-    expect(axios.get).toHaveBeenNthCalledWith(4, "/order/branch/2", { params: { page: 1, limit: 100 } });
+  });
+
+  it("asks the server for one page of the orders of the shop, and checks what comes back", async () => {
+    const needs = { refund: 0, exception: 0, payment: 0, overdue: 0, confirm: 1, prepare: 0 };
+    const page = { page: 2, limit: 20, totalItems: 21, needs };
+    vi.mocked(axios.get).mockResolvedValue({ data: { data: { ...page, orders: [{ ...v2Order, need: "confirm" }] } } } as never);
+    const read = await shopOrders.list({ need: "any", search: "  Lan ", page: 2 });
+    expect(read).toMatchObject({ ...page, orders: [{ code: v2Order.code, need: "confirm" }] });
+    await shopOrders.list({ status: "cancelled", search: "", page: 1, limit: 5 });
+    expect(vi.mocked(axios.get).mock.calls.map(([url, options]) => [url, options?.params])).toEqual([
+      ["/orders", { need: "any", search: "Lan", page: 2 }], ["/orders", { status: "cancelled", page: 1, limit: 5 }]]);
+    for (const broken of [{ ...page, orders: [{ ...v2Order, need: "later" }] }, { ...page, orders: [{ ...v2Order, need: null, totalPrice: 1 }] },
+      { ...page, needs: { ...needs, refund: "0" }, orders: [] }, { orders: [] }]) {
+      vi.mocked(axios.get).mockResolvedValue({ data: { data: broken } } as never);
+      await expect(shopOrders.list({ search: "", page: 1 })).rejects.toThrow(TypeError);
+    }
+  });
+
+  it("reads what was sold between two days, and refuses numbers it cannot trust", async () => {
+    const amounts = { sales: "150000.0000", orders: 2, refunds: "0.0000" };
+    const report = { from: "2026-12-01", to: "2026-12-02", by: "day", ...amounts, periods: [{ start: "2026-12-01", ...amounts }] };
+    vi.mocked(axios.get).mockResolvedValue({ data: { data: report } } as never);
+    expect(await salesReport.read({ from: "2026-12-01", to: "2026-12-02", by: "day" })).toEqual(report);
+    expect(axios.get).toHaveBeenCalledWith("/reports/sales", expect.objectContaining({ params: { from: "2026-12-01", to: "2026-12-02", by: "day" } }));
+    for (const broken of [{ ...report, sales: 150000 }, { ...report, orders: -1 }, { ...report, periods: [{ start: "2026-12-01" }] }, null]) {
+      vi.mocked(axios.get).mockResolvedValue({ data: { data: broken } } as never);
+      await expect(salesReport.read({ from: "2026-12-01", to: "2026-12-02", by: "day" })).rejects.toThrow(TypeError);
+    }
   });
 
   it("rejects lossy order IDs and malformed V2 order responses", async () => {
@@ -335,7 +358,7 @@ describe("typed service routes", () => {
       .toThrow("Invalid review product ID");
   });
 
-  it("takes a step of an order and then reads the order again", async () => {
+  it("takes a step of an order, and reads one order as staff see it", async () => {
     vi.mocked(axios.post).mockResolvedValue({ data: { EC: 0, DT: { orderId: "7" } } } as never);
     vi.mocked(axios.get).mockResolvedValue({ data: {
       EC: 0,
@@ -348,6 +371,8 @@ describe("typed service routes", () => {
     expect(axios.post).toHaveBeenLastCalledWith("/orders/7/cancel", { reason: "Khách đổi ý" });
     await takeOrderStep("7", { action: "handover", cashReceived: null });
     expect(axios.post).toHaveBeenLastCalledWith("/orders/7/handover", { cashReceived: null });
+    expect(axios.get).not.toHaveBeenCalled();
+    expect((await readShopOrder("7")).status).toBe("CANCELLED");
     expect(axios.get).toHaveBeenCalledWith("/order/7");
   });
 });

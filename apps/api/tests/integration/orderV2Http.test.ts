@@ -34,6 +34,7 @@ const setup = (context: V2AccessContext) => {
             scopes.push(scope);
             return { orders: [order], page, limit, totalItems: 1 };
         },
+        search: async () => { throw new Error("not used"); },
         detail: async (_shop, id, scope) => {
             detailScopes.push({ id, scope });
             return id === order.id && (scope.customerId === order.customerId
@@ -58,15 +59,6 @@ describe("Order V2 HTTP read compatibility", () => {
             totalPrice: "90.0000", status: "PENDING", branchId: "9",
             ordersDetails: [{ productName: "Áo", priceAtOrder: "100.0000" }] }],
         pagination: { page: 1, limit: 10, totalItems: 1 } });
-    });
-
-    it("enforces current branch/global grants before any repository read", async () => {
-        const { app, scopes } = setup(staff);
-        await request(app).get("/api/v1/order/branch/10").expect(403);
-        expect(scopes).toEqual([]);
-        await request(app).get("/api/v1/order/branch/9").expect(200);
-        expect(scopes).toEqual([{ customerId: null, branchIds: ["9"] }]);
-        await request(app).get("/api/v1/order/read").expect(403);
     });
 
     it("rejects malformed BIGINT and pagination without a query", async () => {

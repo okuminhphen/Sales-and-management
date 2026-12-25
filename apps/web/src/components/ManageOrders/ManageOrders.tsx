@@ -1,124 +1,154 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from "react";
-import { FaEye, FaSync, FaTimes } from "react-icons/fa";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FaEye, FaTimes } from "react-icons/fa";
+import { useSearchParams } from "react-router-dom";
 
-import {
-  AdminDialog,
-  AdminFormField,
-  AdminPageHeader,
-  AdminToolbar,
-  DataTableShell,
-} from "../admin/AdminOperations";
-import { Button, StatusBadge, Surface, type UiStatus } from "../ui";
-import { isAdminRole, isShopWideRole } from "../AdminShell/adminNavigation";
-import { choiceText } from "../../utils/choices";
-import { fulfillmentStatusText } from "../../utils/fulfillmentText";
-import { formatMoney, paymentModeText } from "../PaymentPage/checkoutText";
-import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { fetchOrdersThunk } from "../../store/slices/orderSlice";
+import { readShopOrder } from "../../services/orderService";
+import { orderNeeds, shopOrders, type OrderNeed, type ShopOrder, type ShopOrderPage, type ShopOrderQuery } from "../../services/shopOrdersService";
+import { useAppSelector } from "../../store/hooks";
 import type { OrderDto, OrderStatus } from "../../types/order";
-import { canCancel, nextStep, stepText, type StepAction } from "./orderSteps";
-import { OrderMoney } from "./OrderMoney";
+import { fulfillmentStatusText } from "../../utils/fulfillmentText";
+import { AdminDialog, AdminFormField, AdminPageHeader, AdminToolbar, DataTableShell } from "../admin/AdminOperations";
+import { isShopWideRole } from "../AdminShell/adminNavigation";
+import { formatMoney, paymentModeText } from "../PaymentPage/checkoutText";
+import { Button, StatusBadge } from "../ui";
+import { formatDate, fulfillmentLabel, OrderDetail, orderStatusView } from "./OrderDetail";
+import { isAboutMoney, needView } from "./orderNeeds";
+import { canCancel, doneText, nextStep, stepText, type StepAction } from "./orderSteps";
 import { OrderStepDialog } from "./OrderStepDialog";
 import "./ManageOrdersOperations.scss";
 
-type OrderFilter = "ALL" | OrderStatus;
-type OrderStatusView = { label: string; status: UiStatus };
+type View = OrderNeed | "any" | "all";
+type Status = NonNullable<ShopOrderQuery["status"]>;
+const statuses = (Object.keys(orderStatusView) as OrderStatus[]).map((code) => ({ value: code.toLowerCase() as Status, label: orderStatusView[code].label }));
+const statusOptions = [{ label: "Tất cả trạng thái", value: "" }, ...statuses];
 
-const ORDER_STATUS_VIEW: Record<OrderStatus, OrderStatusView> = {
-  CANCELLED: { label: "Đã hủy", status: "danger" },
-  COMPLETED: { label: "Hoàn tất", status: "success" },
-  CONFIRMED: { label: "Đã xác nhận", status: "info" },
-  PENDING: { label: "Chờ xác nhận", status: "warning" },
-};
-
-const formatDate = (value: string): string => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
-};
-
-const fulfillmentLabel = (order: OrderDto): string => {
-  if (order.fulfillmentType === "delivery") return order.shipment?.trackingNumber ? `Giao hàng · ${order.shipment.trackingNumber}` : "Giao hàng";
-  if (order.fulfillmentType === "store_pickup") return `Nhận tại chi nhánh #${order.branchId}`;
-  return `Tại quầy chi nhánh #${order.branchId}`;
+const OrderState = ({ order }: { order: ShopOrder }) => {
+  const { need, status, fulfillmentStatus, pickupDueAt } = order;
+  const shown = need && need !== "confirm" ? needView[need] : orderStatusView[status];
+  const stopped = fulfillmentStatus === "exception" && need !== "exception";
+  const details = [shown !== orderStatusView[status] && orderStatusView[status].label,
+    (status === "CONFIRMED" && fulfillmentStatus !== "exception" || stopped) && fulfillmentStatusText[fulfillmentStatus]].filter(Boolean);
+  return <>
+    <StatusBadge status={shown.status}>{shown.label}</StatusBadge>
+    {details.length > 0 && <small>{details.join(" · ")}</small>}
+    {status === "CONFIRMED" && pickupDueAt && <small>Giữ đến {formatDate(pickupDueAt)}</small>}
+  </>;
 };
 
 const ManageOrders = () => {
-  const dispatch = useAppDispatch();
   const adminInfo = useAppSelector((state) => state.admin.adminInfo);
-  const { orders, status, error } = useAppSelector((state) => state.orders);
-  const [filter, setFilter] = useState<OrderFilter>("ALL");
+  const [params, setParams] = useSearchParams();
+  const view: View = ["all", ...orderNeeds].includes(params.get("need") ?? "") ? params.get("need") as View : "any";
+  const status = view === "all" ? statuses.find(({ value }) => value === params.get("status"))?.value : undefined;
+  // What was typed can be the name or number of a customer, so it stays out of the address.
+  const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
-  const [detailId, setDetailId] = useState<string | null>(null);
-  // The order as it is now, because giving money back moves it.
-  const detailOrder = orders.find(({ id }) => id === detailId) ?? null;
+  const filter = `${view}:${status ?? ""}:${search}`;
+  const [turned, setTurned] = useState({ filter, page: 1 });
+  const page = turned.filter === filter ? turned.page : 1;
+
+  const [found, setFound] = useState<ShopOrderPage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<OrderDto | null>(null);
   const [step, setStep] = useState<{ order: OrderDto; action: StepAction } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [stale, setStale] = useState<string | null>(null);
+  const latest = useRef(0);
 
-  const refresh = useCallback(() => {
-    if (!adminInfo || !isAdminRole(adminInfo.role)) return;
-    void dispatch(fetchOrdersThunk({ role: adminInfo.role, branchId: isShopWideRole(adminInfo.role) ? null : adminInfo.branchId }));
-  }, [adminInfo, dispatch]);
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    setLoading(true);
+    try {
+      const read = await shopOrders.list({ ...(view !== "all" && { need: view }), ...(status && { status }), search, page });
+      if (request !== latest.current) return;
+      setFound(read);
+      setFailed(false);
+    } catch {
+      if (request !== latest.current) return;
+      setFailed(true);
+    }
+    setLoading(false);
+  }, [view, status, search, page]);
+  useEffect(() => { void load(); return () => { latest.current += 1; }; }, [load]);
+  useEffect(() => { const wait = window.setTimeout(() => setSearch(typed.trim()), 300); return () => window.clearTimeout(wait); }, [typed]);
 
-  useEffect(() => { refresh(); }, [refresh]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("vi");
-    return orders.filter((order) => {
-      const matchesStatus = filter === "ALL" || order.status === filter;
-      const matchesSearch = !term || [order.code, order.customerName ?? "", order.customerPhone ?? "", order.customerEmail ?? ""].some((value) => value.toLocaleLowerCase("vi").includes(term));
-      return matchesStatus && matchesSearch;
-    });
-  }, [filter, orders, search]);
-
-  const statusOptions = useMemo(() => [
-    { label: "Tất cả trạng thái", value: "ALL" },
-    ...Object.entries(ORDER_STATUS_VIEW).map(([value, view]) => ({ label: view.label, value })),
-  ], []);
-
-  const openStep = (order: OrderDto, action: StepAction) => { setNotice(null); setStep({ order, action }); };
-  const showStale = (message: string) => { setStep(null); setNotice(message); refresh(); };
-
-  const handleFilter = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setFilter(event.target.value as OrderFilter);
+  const show = (next: { need?: View; status?: string }) => setParams((current) => {
+    const changed = new URLSearchParams(current);
+    for (const name of ["need", "status"] as const) {
+      const value = next[name];
+      if (value && value !== "any") changed.set(name, value); else changed.delete(name);
+    }
+    return changed;
+  });
+  const openStep = (order: OrderDto, action: StepAction) => { setDone(null); setStale(null); setStep({ order, action }); };
+  const finishStep = () => {
+    if (step) setDone(`${doneText[step.action]} đơn ${step.order.code}`);
+    setStep(null);
+    void load();
   };
+  const showStale = (message: string) => { setStep(null); setStale(message); void load(); };
+  /** Giving money back moves the order, perhaps out of this list, so the open one is read by itself. */
+  const refreshDetail = (id: string) => {
+    void load();
+    readShopOrder(id).then((order) => setDetail((open) => (open?.id === id ? order : open)), () => undefined);
+  };
+
+  const orders = found?.orders ?? [];
+  const waiting = found ? orderNeeds.reduce((sum, need) => sum + found.needs[need], 0) : null;
+  const pages = found ? Math.max(1, Math.ceil(found.totalItems / found.limit)) : 1;
+  const chip = (value: View, label: string, count?: number | null) => (
+    <Button aria-pressed={view === value} key={value} onClick={() => show({ need: value })} size="sm" variant={view === value ? "primary" : "secondary"}>{label}{count != null && ` ${count}`}</Button>
+  );
+  const emptyMessage = search ? "Không có đơn nào khớp từ khóa." : view === "any" ? "Không có đơn nào đang chờ bạn." : "Không có đơn nào trong mục này.";
 
   return (
     <section className="hs-manage-orders">
-      <AdminPageHeader action={<Button onClick={refresh} variant="secondary"><FaSync /> Làm mới</Button>} description="Theo dõi đơn theo phạm vi được cấp quyền và đưa từng đơn qua các bước tới khi khách nhận hàng." eyebrow="Fulfillment" title="Quản lý đơn hàng" />
-      {notice && <div className="hs-manage-orders__error" role="alert">{notice}</div>}
-      <AdminToolbar onClear={() => { setSearch(""); setFilter("ALL"); }} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Mã đơn hoặc khách hàng" searchValue={search}>
-        <AdminFormField label="Trạng thái" name="status" onChange={handleFilter} options={statusOptions} type="select" value={filter} />
+      <AdminPageHeader action={<Button loading={loading && Boolean(found)} onClick={() => void load()} variant="secondary">Làm mới</Button>} description="Bắt đầu từ các đơn đang chờ shop, rồi đưa từng đơn tới khi khách nhận hàng." eyebrow="Vận hành" title="Quản lý đơn hàng" />
+      {stale && <div className="hs-manage-orders__error" role="alert">{stale}</div>}
+      <div aria-label="Kết quả" className="hs-manage-orders__done" role="status">{done}</div>
+      <nav aria-label="Lọc đơn theo việc cần làm" className="hs-manage-orders__views">
+        {chip("any", "Cần xử lý", waiting)}
+        {orderNeeds.filter((need) => view === need || found?.needs[need]).map((need) => chip(need, needView[need].label, found?.needs[need]))}
+        {chip("all", "Tất cả đơn")}
+      </nav>
+      <AdminToolbar onClear={() => setTyped("")} onSearchChange={setTyped} resultCount={found?.totalItems ?? 0} searchPlaceholder="Mã đơn, tên hoặc số điện thoại" searchValue={typed}>
+        {view === "all" && <AdminFormField label="Trạng thái" name="status" onChange={(event) => show({ need: "all", status: event.target.value })} options={statusOptions} type="select" value={status ?? ""} />}
       </AdminToolbar>
-      <DataTableShell caption="Danh sách đơn hàng" empty={filtered.length === 0} error={error} loading={status === "loading"} onRetry={refresh}>
+      <DataTableShell caption="Danh sách đơn hàng" empty={orders.length === 0} emptyMessage={emptyMessage} error={failed ? "Chưa đọc được danh sách đơn hàng." : null} loading={!found && !failed} onRetry={() => void load()}>
         <thead><tr><th scope="col">Đơn hàng</th><th scope="col">Khách hàng</th><th scope="col">Nhận hàng</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
-        <tbody>{filtered.map((order) => {
-          const statusView = ORDER_STATUS_VIEW[order.status];
+        <tbody>{orders.map((order) => {
           const next = nextStep(order);
           return <tr key={order.id}>
             <td><strong>{order.code}</strong><small>{formatDate(order.orderDate)}</small></td>
             <td><span>{order.customerName || "Khách tại quầy"}</span><small>{order.customerPhone || order.customerEmail || "Không có liên hệ"}</small></td>
             <td>{fulfillmentLabel(order)}</td>
             <td><strong>{formatMoney(order.totalPrice)}</strong>{order.paymentMode && <small>{paymentModeText[order.paymentMode].label}</small>}</td>
-            <td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge>
-              {order.fulfillmentStatus === "exception" ? <StatusBadge status="danger">{fulfillmentStatusText.exception}</StatusBadge>
-                : order.status === "CONFIRMED" && <small>{fulfillmentStatusText[order.fulfillmentStatus]}</small>}
-              {order.status === "CONFIRMED" && order.pickupDueAt && <small>Giữ đến {formatDate(order.pickupDueAt)}</small>}</td>
+            <td><OrderState order={order} /></td>
             <td><div className="hs-manage-orders__actions">
-              {next && <Button aria-label={`${stepText[next].button} ${order.code}`} onClick={() => openStep(order, next)} size="sm">{stepText[next].button}</Button>}
-              <Button aria-label={`Xem ${order.code}`} onClick={() => setDetailId(order.id)} size="sm" variant="secondary"><FaEye /></Button>
-              {canCancel(order) && <Button aria-label={`Hủy ${order.code}`} onClick={() => openStep(order, "cancel")} size="sm" variant="danger"><FaTimes /></Button>}
+              {isAboutMoney(order.need)
+                ? <Button aria-label={`Xem tiền ${order.code}`} onClick={() => setDetail(order)} size="sm">Xem tiền</Button>
+                : <>
+                  {next && <Button aria-label={`${stepText[next].button} ${order.code}`} onClick={() => openStep(order, next)} size="sm">{stepText[next].button}</Button>}
+                  <Button aria-label={`Xem ${order.code}`} onClick={() => setDetail(order)} size="sm" variant="secondary"><FaEye /></Button>
+                  {canCancel(order) && <Button aria-label={`Hủy ${order.code}`} onClick={() => openStep(order, "cancel")} size="sm" variant="danger"><FaTimes /></Button>}
+                </>}
             </div></td>
           </tr>;
         })}</tbody>
       </DataTableShell>
+      {found && !failed && (pages > 1 || page > 1) && <nav aria-label="Trang danh sách đơn hàng" className="hs-manage-orders__pages">
+        <Button disabled={page <= 1} onClick={() => setTurned({ filter, page: page - 1 })} variant="secondary">Trang trước</Button>
+        <span>Trang {page} / {pages}</span>
+        <Button disabled={page >= pages} onClick={() => setTurned({ filter, page: page + 1 })} variant="secondary">Trang sau</Button>
+      </nav>}
 
-      <AdminDialog onClose={() => setDetailId(null)} open={Boolean(detailOrder)} title={detailOrder ? `Chi tiết ${detailOrder.code}` : "Chi tiết đơn hàng"}>
-        {detailOrder && <div className="hs-manage-orders__detail"><div className="hs-manage-orders__detail-summary"><div><span>Khách hàng</span><strong>{detailOrder.customerName || "Khách tại quầy"}</strong></div><div><span>Hình thức</span><strong>{fulfillmentLabel(detailOrder)}</strong></div><div><span>Trạng thái</span><StatusBadge status={ORDER_STATUS_VIEW[detailOrder.status].status}>{ORDER_STATUS_VIEW[detailOrder.status].label}</StatusBadge>{detailOrder.fulfillmentStatus === "exception" && <StatusBadge status="danger">{fulfillmentStatusText.exception}</StatusBadge>}</div>{detailOrder.paymentMode && <div><span>Cách trả tiền</span><strong>{paymentModeText[detailOrder.paymentMode].label}</strong></div>}{detailOrder.pickupDueAt && <div><span>Hạn đến lấy</span><strong>{formatDate(detailOrder.pickupDueAt)}</strong></div>}</div><Surface><ul>{detailOrder.ordersDetails.map((item) => <li key={item.id}><div><strong>{item.productName}</strong><span>{item.choices.length > 0 && `${choiceText(item.choices)} · `}{item.quantity} × {formatMoney(item.priceAtOrder)}</span></div><strong>{formatMoney(item.totalPrice)}</strong></li>)}</ul><dl><div><dt>Tạm tính</dt><dd>{formatMoney(detailOrder.subtotalAmount)}</dd></div><div><dt>Giảm giá</dt><dd>{formatMoney(detailOrder.discountAmount)}</dd></div><div><dt>Phí giao hàng</dt><dd>{formatMoney(detailOrder.shippingFee)}</dd></div><div><dt>Tổng cộng</dt><dd>{formatMoney(detailOrder.totalPrice)}</dd></div></dl></Surface>
-          <OrderMoney canRefund={Boolean(adminInfo && isShopWideRole(adminInfo.role))} key={detailOrder.id} onChanged={refresh}
-            onReport={() => { setDetailId(null); openStep(detailOrder, "exception"); }} order={detailOrder} /></div>}
+      <AdminDialog onClose={() => setDetail(null)} open={Boolean(detail)} title={detail ? `Chi tiết ${detail.code}` : "Chi tiết đơn hàng"}>
+        {detail && <OrderDetail canRefund={Boolean(adminInfo && isShopWideRole(adminInfo.role))} onChanged={() => refreshDetail(detail.id)}
+          onReport={() => { setDetail(null); openStep(detail, "exception"); }} order={detail} />}
       </AdminDialog>
 
-      {step && <OrderStepDialog action={step.action} key={`${step.order.id}:${step.action}`} onClose={() => setStep(null)} onStale={showStale} order={step.order} />}
+      {step && <OrderStepDialog action={step.action} key={`${step.order.id}:${step.action}`} onClose={() => setStep(null)} onDone={finishStep} onStale={showStale} order={step.order} />}
     </section>
   );
 };

@@ -7,7 +7,7 @@ import { shopSlug, type ManagedShop, type OpenShopFinder, type ShopPageReader } 
  * An order whose answer got lost may be sent again; the checkout itself refuses new ones.
  */
 const openWhileClosed: Readonly<Record<string, readonly RegExp[]>> = {
-    GET: [/^\/$/, /^\/profile$/, /^\/user\/\d+$/, /^\/order\/(read(\/\d+)?|\d+(\/payment-status)?)$/, /^\/branch\/pickup\/read$/, /^\/notifications\/(my|count)$/],
+    GET: [/^\/$/, /^\/profile$/, /^\/user\/\d+$/, /^\/order\/(read\/\d+|\d+(\/payment-status)?)$/, /^\/branch\/pickup\/read$/, /^\/notifications\/(my|count)$/],
     POST: [/^\/(login|logout|orders)$/],
 };
 

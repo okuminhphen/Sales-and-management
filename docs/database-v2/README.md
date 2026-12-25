@@ -5,9 +5,9 @@
 > làm lịch sử. Lệnh và biến môi trường hiện hành dùng `DATABASE_*`.
 
 Thư mục này là **nguồn sự thật được Git quản lý** cho hợp đồng schema Database V2 của
-HappyShop. Artifact hiện tại là revision 16, gồm đúng **61 bảng nghiệp vụ** và **180 quan hệ**.
+HappyShop. Artifact hiện tại là revision 17, gồm đúng **61 bảng nghiệp vụ** và **180 quan hệ**.
 Bảng metadata do migration runner tạo ra không thuộc 61 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
-vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm, revision 9 đưa shop vào khóa chính ([ADR-0005](../adr/0005-shop-primary-keys.md)), revision 10 thêm lựa chọn và giá theo SKU, revision 11 bỏ khóa riêng của `id` vì mọi câu truy vấn đã nêu shop, revision 12 bỏ bảng `sizes`, revision 13 thêm ba bảng của trợ lý dựng cửa hàng, revision 14 ghi cách trả tiền và hạn nhận hàng của đơn ([ADR-0006](../adr/0006-order-lifecycle.md)), revision 15 cho mỗi shop một tài khoản VNPay riêng ([ADR-0007](../adr/0007-shop-payment-secrets.md)), revision 16 ghi lúc hỏi lại VNPay của khoản chưa có kết quả; các checkpoint bên dưới mô tả revision 4.
+vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm, revision 9 đưa shop vào khóa chính ([ADR-0005](../adr/0005-shop-primary-keys.md)), revision 10 thêm lựa chọn và giá theo SKU, revision 11 bỏ khóa riêng của `id` vì mọi câu truy vấn đã nêu shop, revision 12 bỏ bảng `sizes`, revision 13 thêm ba bảng của trợ lý dựng cửa hàng, revision 14 ghi cách trả tiền và hạn nhận hàng của đơn ([ADR-0006](../adr/0006-order-lifecycle.md)), revision 15 cho mỗi shop một tài khoản VNPay riêng ([ADR-0007](../adr/0007-shop-payment-secrets.md)), revision 16 ghi lúc hỏi lại VNPay của khoản chưa có kết quả, revision 17 thêm chỉ mục cho danh sách đơn cần xử lý và báo cáo bán hàng; các checkpoint bên dưới mô tả revision 4.
 
 Trạng thái backend sau gỡ POS và sửa năm finding (2026-10-16): xem
 [backend readiness validation](backend-readiness-validation.md) để biết kết quả
@@ -612,7 +612,9 @@ mình; nhân viên đọc branch được cấp quyền; chỉ internal global g
 toàn bộ. Repository đặt bộ lọc trong SQL trước phân trang và detail, nên đơn
 ngoài phạm vi hiện như không tồn tại. HTTP adapter V2 tách biệt đã có các path
 `/order/read`, `/order/read/:userId`, `/order/branch/:branchId` và
-`/order/:orderId`, với DTO BIGINT/pagination và envelope tương thích tối đa.
+`/order/:orderId`, với DTO BIGINT/pagination và envelope tương thích tối đa. Từ revision 17,
+`GET /orders` thay cho `/order/read` và `/order/branch/:branchId`
+([spec 031](../../specs/031-orders-reports/spec.md)).
 Path `:userId` không cấp quyền theo ID trình duyệt gửi mà dùng customer trong
 access context. Test HTTP và MySQL đã kiểm tra scope; adapter **chưa mount**
 vào runtime legacy. Payment/shipment display chờ T34/T35, còn mapping Web

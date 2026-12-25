@@ -43,6 +43,8 @@ const adapter: AxiosAdapter = async (config) => {
     return reply({ EC: 0, EM: "ok", DT: { token: "may-admin", accountId: "9", adminId: "9", employeeId: null, role, roleGrants: [{ roleCode: role, scope }] } });
   }
   if (url === `${base}/catalog/products`) return reply({ data: config.method === "post" ? { id: "80" } : { page: 1, limit: 20, totalItems: 0, items: [] } });
+  if (url === `${base}/orders`) return reply({ data: { orders: [], page: 1, limit: 20, totalItems: 0, needs: { refund: 0, exception: 0, payment: 0, overdue: 0, confirm: 0, prepare: 0 } } });
+  if (url === `${base}/reports/sales`) return reply({ data: { from: "2026-12-01", to: "2026-12-02", by: "day", sales: "0.0000", orders: 0, refunds: "0.0000", periods: [] } });
   if (url === base) { const { status, data } = profile(); return reply(data, status); }
   return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
 };
@@ -159,7 +161,7 @@ describe("the back office of another shop", () => {
   });
 
   it.each([
-    ["SALES_STAFF", "Nhân viên bán hàng", "Tổng quan", ["Tồn kho", "Đơn hàng"]],
+    ["SALES_STAFF", "Nhân viên bán hàng", "Đơn hàng", ["Tồn kho"]],
     ["INVENTORY_STAFF", "Nhân viên kho", "Tồn kho", ["Yêu cầu tồn kho", "Phiếu chuyển kho"]],
   ])("opens the work of %s, at the branch of the role only", async (code, label, home, others) => {
     role = code; scope = { type: "branch", branchId: "5" };
@@ -177,8 +179,7 @@ describe("the back office of another shop", () => {
     expect(address()).toBe("/stores/7/admin");
     const paths = sent.map(({ url }) => url.slice(base.length));
     expect(paths).toContain("/inventory/5");
-    expect(paths).not.toContain("/order/read");
-    expect(paths.includes("/order/branch/5")).toBe(code === "SALES_STAFF");
+    expect(paths.includes("/orders")).toBe(code === "SALES_STAFF");
   }, 60_000);
 
   it("tells an employee without a screen so, and lets them sign out", async () => {

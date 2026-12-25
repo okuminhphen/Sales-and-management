@@ -1,0 +1,11 @@
+.hs-sales-report { display: grid; gap: var(--hs-space-6); }
+.hs-sales-report__filters { display: grid; gap: var(--hs-space-4); grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 16rem)); padding: var(--hs-space-4); }
+.hs-sales-report__totals { display: grid; gap: var(--hs-space-4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hs-sales-report__totals .hs-surface { padding: var(--hs-space-4); }
+.hs-sales-report__totals p { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); margin: 0 0 var(--hs-space-1); }
+.hs-sales-report__totals strong { font-size: var(--hs-font-size-2xl); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hs-sales-report table { min-inline-size: 0; }
+.hs-sales-report tbody th { background: none; border-block-start: 1px solid var(--hs-color-border); color: var(--hs-color-ink); font-size: inherit; font-weight: inherit; letter-spacing: normal; text-transform: none; white-space: nowrap; }
+.hs-sales-report td, .hs-sales-report thead th:not(:first-child) { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.hs-sales-report__note { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); margin: 0; }
+@media (max-width: 640px) { .hs-sales-report__totals { grid-template-columns: 1fr; } .hs-sales-report table { font-size: var(--hs-font-size-sm); } .hs-sales-report th, .hs-sales-report td { padding-inline: var(--hs-space-2); } .hs-sales-report thead th:not(:first-child) { white-space: normal; } }

@@ -55,9 +55,9 @@ const OrderDetailsPage = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [failedImages, setFailedImages] = useState<string[]>([]);
-  const { orders, status, error, cacheScope } = useAppSelector((state) => state.orders);
+  const { orders, status, error } = useAppSelector((state) => state.orders);
   const validOrderId = parseV2EntityId(orderId);
-  const order = validOrderId && cacheScope !== "admin" ? orders.find((item) => item.id === validOrderId) ?? null : null;
+  const order = validOrderId ? orders.find((item) => item.id === validOrderId) ?? null : null;
 
   useEffect(() => {
     if (validOrderId) void dispatch(fetchOrderDetailThunk(validOrderId));

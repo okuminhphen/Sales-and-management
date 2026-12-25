@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OrderQueryV2Service, type OrderQueryV2Repository } from "../../src/modules/commerce/application/order-query-v2.service.js";
+import { OrderQueryV2Service, shopOrdersQuery, type OrderQueryV2Repository } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 
 const customer: V2AccessContext = {
@@ -18,12 +18,18 @@ describe("V2 order query authorization", () => {
             scopes.push(scope);
             return { orders: [], page, limit, totalItems: 0 };
         },
+        search: async (_shop, branchIds, { page, limit }) => {
+            scopes.push(branchIds);
+            return { orders: [], page, limit, totalItems: 0, needs: { refund: 0, exception: 0, payment: 0, overdue: 0, confirm: 0, prepare: 0 } };
+        },
         detail: async (_shop, _id, scope) => {
             scopes.push(scope);
             return null;
         },
     };
     const service = new OrderQueryV2Service({ repository });
+    const listShop = (context: V2AccessContext, branchId?: string) => service.listShop(context, shopOrdersQuery.parse({ branchId }));
+    const forbidden = { status: 403, code: "FORBIDDEN" };
 
     it("allows a registered CUSTOMER without role permission seed to read only its own orders", async () => {
         scopes.length = 0;
@@ -31,8 +37,8 @@ describe("V2 order query authorization", () => {
         expect((await service.listOwn(registered, 1, 20)).kind).toBe("orders");
         expect((await service.detail(registered, "11")).kind).toBe("order_not_found");
         expect(scopes).toEqual([{ customerId: "10", branchIds: [] }, { customerId: "10", branchIds: [] }]);
-        expect((await service.listAll(registered, 1, 20)).kind).toBe("forbidden");
-        expect((await service.listBranch(registered, "20", 1, 20)).kind).toBe("forbidden");
+        await expect(listShop(registered)).rejects.toMatchObject(forbidden);
+        await expect(listShop(registered, "20")).rejects.toMatchObject(forbidden);
         expect((await service.listOwn({ ...registered, grants: [] }, 1, 20)).kind).toBe("forbidden");
     });
 
@@ -40,16 +46,17 @@ describe("V2 order query authorization", () => {
         scopes.length = 0;
         expect((await service.listOwn(customer, 1, 20)).kind).toBe("orders");
         expect(scopes).toEqual([{ customerId: "10", branchIds: [] }]);
-        expect((await service.listAll(customer, 1, 20)).kind).toBe("forbidden");
+        await expect(listShop(customer)).rejects.toMatchObject(forbidden);
         expect(await service.detail(customer, "11")).toEqual({ kind: "order_not_found" });
         expect(scopes.at(-1)).toEqual({ customerId: "10", branchIds: [] });
     });
 
     it("limits staff to its currently granted branch and rejects unsafe IDs", async () => {
         scopes.length = 0;
-        expect((await service.listBranch(staff, "20", 1, 20)).kind).toBe("orders");
-        expect(scopes).toEqual([{ customerId: null, branchIds: ["20"] }]);
-        expect((await service.listBranch(staff, "21", 1, 20)).kind).toBe("forbidden");
+        await listShop(staff, "20");
+        await listShop(staff);
+        expect(scopes).toEqual([["20"], ["20"]]);
+        await expect(listShop(staff, "21")).rejects.toMatchObject(forbidden);
         expect((await service.detail(staff, 9007199254740993)).kind).toBe("invalid_order");
     });
 
@@ -59,8 +66,8 @@ describe("V2 order query authorization", () => {
             accountId: "3", storeId: "1", customerId: null, employeeId: null,
             grants: [{ roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["order.read.global"] }],
         };
-        expect((await service.listAll(admin, 1, 10)).kind).toBe("orders");
-        expect(scopes).toEqual([{ customerId: null, branchIds: null }]);
+        await listShop(admin);
+        expect(scopes).toEqual([null]);
         expect((await service.detail(admin, "11")).kind).toBe("order_not_found");
         expect(scopes.at(-1)).toEqual({ customerId: null, branchIds: null });
     });

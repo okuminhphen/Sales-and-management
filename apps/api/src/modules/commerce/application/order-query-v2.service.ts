@@ -1,12 +1,14 @@
+import { z } from "zod";
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import {
-    canAccessBranch, hasStorePermission, hasPermission, type V2AccessContext,
+    hasStorePermission, hasPermission, type V2AccessContext,
 } from "../../identity-access/application/access-context.js";
 import {
     serializeEntityId, type EntityId, type Money,
 } from "../../../shared/contracts/database-scalars.js";
+import { visibleBranches } from "../../identity-access/application/visible-branches.js";
 import type { VariantChoice } from "../../catalog/application/variant-choices.js";
-import type { PaymentMode } from "./checkout.contract.js";
+import { entityId, type PaymentMode } from "./checkout.contract.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 /** Which orders of the shop the caller may see. Null branches mean the whole shop, never another one. */
@@ -32,8 +34,24 @@ export type OrderSummary = {
         discountAmount: Money; lineTotal: Money }[];
 };
 export type OrderPage = { orders: readonly OrderSummary[]; page: number; limit: number; totalItems: number };
+
+/** Why an order waits for somebody of the shop. */
+const orderNeed = z.enum(["refund", "exception", "payment", "overdue", "confirm", "prepare"]);
+export type OrderNeed = z.infer<typeof orderNeed>;
+export const shopOrdersQuery = z.object({
+    need: z.union([z.literal("any"), orderNeed]).optional(),
+    status: z.enum(["pending", "confirmed", "completed", "cancelled"]).optional(),
+    search: z.string().trim().max(100).default(""),
+    branchId: entityId.optional(),
+    page: z.coerce.number().int().min(1).max(100_000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
+export type ShopOrdersQuery = z.infer<typeof shopOrdersQuery>;
+/** `needs` counts everything that waits in the branches of the caller, whatever else the query asks for. */
+export type ShopOrderPage = Omit<OrderPage, "orders"> & { orders: readonly (OrderSummary & { need: OrderNeed | null })[]; needs: Readonly<Record<OrderNeed, number>> };
 export interface OrderQueryV2Repository {
     list: (scope: StoreScope, visible: OrderVisibility, page: number, limit: number) => Promise<OrderPage>;
+    search: (scope: StoreScope, branchIds: readonly EntityId[] | null, query: ShopOrdersQuery) => Promise<ShopOrderPage>;
     detail: (scope: StoreScope, id: EntityId, visible: OrderVisibility) => Promise<OrderSummary | null>;
 }
 export type OrderListV2Result = { kind: "orders"; page: OrderPage }
@@ -59,20 +77,8 @@ export class OrderQueryV2Service {
         return this.list(context, { customerId: serializeEntityId(context.customerId), branchIds: [] }, page, limit);
     }
 
-    async listBranch(context: V2AccessContext, branchIdInput: unknown,
-        page: number, limit: number): Promise<OrderListV2Result> {
-        if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
-        let branchId: EntityId;
-        try { branchId = serializeEntityId(branchIdInput); } catch { return { kind: "invalid_order" }; }
-        if (!hasStorePermission(context, "order.read.global")
-            && !canAccessBranch(context, branchId, "order.read.branch")) return { kind: "forbidden" };
-        return this.list(context, { customerId: null, branchIds: [branchId] }, page, limit);
-    }
-
-    async listAll(context: V2AccessContext, page: number, limit: number): Promise<OrderListV2Result> {
-        if (!pageIsValid(page, limit)) return { kind: "invalid_order" };
-        if (!hasStorePermission(context, "order.read.global")) return { kind: "forbidden" };
-        return this.list(context, { customerId: null, branchIds: null }, page, limit);
+    async listShop(context: V2AccessContext, query: ShopOrdersQuery): Promise<ShopOrderPage> {
+        return this.dependencies.repository.search(context, visibleBranches(context, "order.read", query.branchId), query);
     }
 
     async detail(context: V2AccessContext, idInput: unknown): Promise<OrderDetailV2Result> {

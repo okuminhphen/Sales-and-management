@@ -1,16 +1,11 @@
 import { parseV2Money } from "../../services/database-v2.contract";
-import type { OrderDto } from "../../types/order";
-import { reportingMonth } from "../../utils/reportingMonth";
-
-const MONEY_SCALE = 10_000n;
+import type { SalesPeriod } from "../../services/salesReportService";
+import { orderNeeds, type OrderNeeds } from "../../services/shopOrdersService";
 
 const moneyToUnits = (value: unknown): bigint => {
   const money = parseV2Money(value);
   return money ? BigInt(money.replace(".", "")) : 0n;
 };
-
-const unitsToMoney = (units: bigint): string =>
-  `${units / MONEY_SCALE}.${(units % MONEY_SCALE).toString().padStart(4, "0")}`;
 
 const percentageChange = (current: bigint | number, previous: bigint | number): number | null => {
   const currentUnits = typeof current === "bigint" ? current : BigInt(current);
@@ -28,26 +23,15 @@ export type DashboardMetrics = {
   revenueChange: number | null;
 };
 
-export const buildDashboardMetrics = (
-  orders: readonly OrderDto[],
-  productsCount: number,
-  now = new Date(),
-): DashboardMetrics => {
-  const currentKey = reportingMonth(now);
-  const previousKey = currentKey === null ? null : currentKey - 1;
-  const currentOrders = orders.filter((order) => currentKey !== null && reportingMonth(new Date(order.orderDate)) === currentKey);
-  const previousOrders = orders.filter((order) => previousKey !== null && reportingMonth(new Date(order.orderDate)) === previousKey);
-  const completedCurrent = currentOrders.filter((order) => order.status === "COMPLETED");
-  const completedPrevious = previousOrders.filter((order) => order.status === "COMPLETED");
-  const revenue = completedCurrent.reduce((sum, order) => sum + moneyToUnits(order.totalPrice), 0n);
-  const previousRevenue = completedPrevious.reduce((sum, order) => sum + moneyToUnits(order.totalPrice), 0n);
-
+/** This month against the one before. The last period of the report is this month. */
+export const buildDashboardMetrics = (periods: readonly SalesPeriod[], needs: OrderNeeds, productsCount: number): DashboardMetrics => {
+  const current = periods.at(-1), previous = periods.at(-2);
   return {
-    revenue: unitsToMoney(revenue),
-    revenueChange: percentageChange(revenue, previousRevenue),
+    revenue: current?.sales ?? "0.0000",
+    revenueChange: percentageChange(moneyToUnits(current?.sales), moneyToUnits(previous?.sales)),
     productsCount,
-    ordersCount: currentOrders.length,
-    ordersChange: percentageChange(currentOrders.length, previousOrders.length),
-    pendingCount: orders.filter((order) => order.status === "PENDING").length,
+    ordersCount: current?.orders ?? 0,
+    ordersChange: percentageChange(current?.orders ?? 0, previous?.orders ?? 0),
+    pendingCount: orderNeeds.reduce((sum, need) => sum + needs[need], 0),
   };
 };

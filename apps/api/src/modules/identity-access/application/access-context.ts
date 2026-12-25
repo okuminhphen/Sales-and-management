@@ -34,7 +34,7 @@ export const STORE_OWNER_PERMISSIONS: readonly string[] = [
     "inventory.manage.branch", "inventory.read.branch",
     "order.manage.branch", "order.manage.global", "order.read.branch", "order.read.global",
     "payment.manage.global", "payment.read.branch", "payment.read.global",
-    "refund.approve.global", "return.manage.branch", "shipment.manage.branch",
+    "refund.approve.global", "report.read.branch", "report.read.global", "return.manage.branch", "shipment.manage.branch",
     "stock_request.manage.branch", "stock_request.read.branch",
     "transfer.manage.branch", "transfer.read.branch",
     "voucher.manage.global", "voucher.read",
@@ -46,7 +46,7 @@ export const STORE_OWNER_PERMISSIONS: readonly string[] = [
  */
 export const STAFF_ROLE_PERMISSIONS = {
     BRANCH_MANAGER: ["branch.read", "inventory.manage.branch", "inventory.read.branch", "order.manage.branch", "order.read.branch",
-        "stock_request.manage.branch", "stock_request.read.branch", "transfer.manage.branch", "transfer.read.branch"],
+        "report.read.branch", "stock_request.manage.branch", "stock_request.read.branch", "transfer.manage.branch", "transfer.read.branch"],
     SALES_STAFF: ["branch.read", "inventory.read.branch", "order.manage.branch", "order.read.branch"],
     INVENTORY_STAFF: ["branch.read", "inventory.manage.branch", "inventory.read.branch",
         "stock_request.manage.branch", "stock_request.read.branch", "transfer.manage.branch", "transfer.read.branch"],

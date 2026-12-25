@@ -2,6 +2,7 @@ import type { IconType } from "react-icons";
 import {
   FaBoxes,
   FaBuilding,
+  FaChartBar,
   FaClipboardCheck,
   FaCreditCard,
   FaExchangeAlt,
@@ -26,6 +27,7 @@ export type AdminTab =
   | "stock-request-admin"
   | "transfer-receipt"
   | "orders"
+  | "reports"
   | "banners"
   | "vouchers"
   | "payments"
@@ -45,16 +47,19 @@ export type AdminNavigationItem = {
 const SUPER: readonly AdminRole[] = ["SUPER_ADMIN"];
 /** Work at one branch. The API gives these roles the same rights, see STAFF_ROLE_PERMISSIONS there. */
 const SALES: readonly AdminRole[] = ["BRANCH_MANAGER", "SALES_STAFF"];
+/** Mirrors `report.read` of the API. */
+const SEES_SALES: readonly AdminRole[] = [...SHOP, "BRANCH_MANAGER"];
 const STOCK: readonly AdminRole[] = ["BRANCH_MANAGER", "INVENTORY_STAFF"];
 
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
-  { id: "dashboard", label: "Tổng quan", icon: FaHome, roles: [...SHOP, ...SALES] },
+  { id: "dashboard", label: "Tổng quan", icon: FaHome, roles: SEES_SALES },
+  { id: "orders", label: "Đơn hàng", icon: FaShoppingCart, roles: [...SHOP, ...SALES] },
+  { id: "reports", label: "Báo cáo", icon: FaChartBar, roles: SEES_SALES },
   { id: "products", label: "Sản phẩm", icon: FaBoxes, roles: SHOP },
   { id: "inventory", label: "Tồn kho", icon: FaWarehouse, roles: ADMIN_ROLES },
   { id: "stock-request", label: "Yêu cầu tồn kho", icon: FaClipboardCheck, roles: STOCK },
   { id: "stock-request-admin", label: "Duyệt yêu cầu kho", icon: FaClipboardCheck, roles: SHOP },
   { id: "transfer-receipt", label: "Phiếu chuyển kho", icon: FaExchangeAlt, roles: [...SHOP, ...STOCK] },
-  { id: "orders", label: "Đơn hàng", icon: FaShoppingCart, roles: [...SHOP, ...SALES] },
   { id: "banners", label: "Banner", icon: FaImages, roles: SHOP },
   { id: "vouchers", label: "Voucher", icon: FaTicketAlt, roles: SHOP },
   { id: "payments", label: "Nhận tiền", icon: FaCreditCard, roles: SHOP },

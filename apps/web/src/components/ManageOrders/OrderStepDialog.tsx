@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
+import { isAxiosError } from "axios";
 
-import type { OrderStep } from "../../services/orderService";
-import { useAppDispatch } from "../../store/hooks";
-import { takeOrderStepThunk } from "../../store/slices/orderSlice";
+import { takeOrderStep, type OrderStep } from "../../services/orderService";
 import type { OrderDto } from "../../types/order";
 import { AdminDialog, AdminFormField } from "../admin/AdminOperations";
 import { formatMoney } from "../PaymentPage/checkoutText";
@@ -12,6 +11,7 @@ import { cashDue, refusalText, stepText, type StepAction } from "./orderSteps";
 type OrderStepDialogProps = {
   action: StepAction;
   onClose: () => void;
+  onDone: () => void;
   /** Somebody else moved the order, so what this screen shows is old. */
   onStale: (message: string) => void;
   order: OrderDto;
@@ -22,8 +22,7 @@ const paidNote = (order: OrderDto): string => {
   return order.paymentMode ? "Khách không phải trả tiền cho đơn này." : "Đã trả trước. Không thu thêm tiền.";
 };
 
-export const OrderStepDialog = ({ action, onClose, onStale, order }: OrderStepDialogProps) => {
-  const dispatch = useAppDispatch();
+export const OrderStepDialog = ({ action, onClose, onDone, onStale, order }: OrderStepDialogProps) => {
   const [reason, setReason] = useState("");
   const [reasonMissing, setReasonMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,12 +38,18 @@ export const OrderStepDialog = ({ action, onClose, onStale, order }: OrderStepDi
     busy.current = true;
     setSaving(true);
     setError(null);
-    const result = await dispatch(takeOrderStepThunk({ orderId: order.id, step }));
-    busy.current = false;
-    if (takeOrderStepThunk.fulfilled.match(result)) { onClose(); return; }
-    if (result.payload?.code === "ORDER_STATE_CHANGED") { onStale(refusalText(result.payload.code)); return; }
-    setSaving(false);
-    setError(refusalText(result.payload?.code));
+    try {
+      await takeOrderStep(order.id, step);
+      onDone();
+    } catch (problem) {
+      // Without a code nobody knows whether the step was taken.
+      const code = isAxiosError<{ error?: { code?: string } }>(problem) ? problem.response?.data?.error?.code : undefined;
+      if (code === "ORDER_STATE_CHANGED") { onStale(refusalText(code)); return; }
+      setSaving(false);
+      setError(refusalText(code));
+    } finally {
+      busy.current = false;
+    }
   };
 
   const submitLabel = {

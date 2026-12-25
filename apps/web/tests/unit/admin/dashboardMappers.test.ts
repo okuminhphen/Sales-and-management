@@ -1,30 +1,41 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { revenuePoints } from "../../../src/components/RevenueChart/RevenueChart";
 import { buildDashboardMetrics } from "../../../src/pages/AdminPage/dashboard-mappers";
-import type { OrderDto } from "../../../src/types/order";
+import type { SalesPeriod } from "../../../src/services/salesReportService";
+import { addDays, addMonths, monthStart, vietnamToday } from "../../../src/utils/vietnamDay";
 
-const order = (overrides: Record<string, unknown>): OrderDto => ({
-  id: "1", code: "ORD-1", customerId: "2", branchId: "3", channel: "online",
-  fulfillmentType: "store_pickup", fulfillmentStatus: "preparing",
-  orderDate: "2026-10-01T00:00:00.000Z", totalPrice: "100000.0000",
-  subtotalAmount: "100000.0000", discountAmount: "0.0000", shippingFee: "0.0000",
-  status: "COMPLETED", customerName: "An", customerEmail: null,
-  customerPhone: null, paymentMode: null, pickupDueAt: null, shipment: null, ordersDetails: [], ...overrides,
-} as unknown as OrderDto);
+const month = (start: string, sales: string, orders: number, refunds = "0.0000"): SalesPeriod => ({ start, sales, orders, refunds });
+const needs = { refund: 1, exception: 0, payment: 0, overdue: 2, confirm: 3, prepare: 4 };
 
-describe("dashboard mappers", () => {
-  it("aggregates decimal money exactly and scopes comparisons to calendar months", () => {
-    const metrics = buildDashboardMetrics([
-      order({ id: "1", totalPrice: "100000.5000", orderDate: "2026-10-01T00:00:00.000Z" }),
-      order({ id: "2", totalPrice: "200000.5000", orderDate: "2026-10-02T00:00:00.000Z" }),
-      order({ id: "3", totalPrice: "150000.0000", orderDate: "2026-09-15T00:00:00.000Z" }),
-      order({ id: "4", status: "PENDING", orderDate: "2026-10-03T00:00:00.000Z" }),
-    ], 12, new Date("2026-10-15T00:00:00.000Z"));
+describe("numbers of the dashboard", () => {
+  it("compares this month with the one before, on what was handed over", () => {
+    expect(buildDashboardMetrics([month("2026-09-01", "150000.0000", 4), month("2026-10-01", "300001.0000", 2)], needs, 12)).toEqual({
+      revenue: "300001.0000", revenueChange: 100, ordersCount: 2, ordersChange: -50, pendingCount: 10, productsCount: 12 });
+  });
 
-    expect(metrics.revenue).toBe("300001.0000");
-    expect(metrics.revenueChange).toBe(100);
-    expect(metrics.ordersCount).toBe(3);
-    expect(metrics.pendingCount).toBe(1);
-    expect(metrics.productsCount).toBe(12);
+  it("compares large sums exactly, and nothing with nothing", () => {
+    expect(buildDashboardMetrics([month("2026-09-01", "999999999999999.9999", 0), month("2026-10-01", "999999999999999.9999", 1)], needs, 0))
+      .toMatchObject({ revenue: "999999999999999.9999", revenueChange: 0, ordersChange: null });
+  });
+
+  it("gives the chart whole dong per month", () => {
+    expect(revenuePoints([month("2026-09-01", "0.0000", 0), month("2026-10-01", "100000.9000", 1)])).toEqual([
+      { label: "Tháng 9/2026", value: 0 }, { label: "Tháng 10/2026", value: 100000 }]);
+  });
+});
+
+describe("days in Vietnam", () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("starts the day at 17:00 UTC, whatever the clock of the computer", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    expect(vietnamToday(new Date("2026-09-30T16:59:59.000Z"))).toBe("2026-09-30");
+    expect(vietnamToday(new Date("2026-09-30T17:00:00.000Z"))).toBe("2026-10-01");
+  });
+
+  it("counts days and months over the end of a year", () => {
+    expect([addDays("2026-12-31", 1), addDays("2028-03-01", -1), monthStart("2026-12-26"), addMonths("2026-12-01", 1), addMonths("2026-01-01", -11)])
+      .toEqual(["2027-01-01", "2028-02-29", "2026-12-01", "2027-01-01", "2025-02-01"]);
   });
 });

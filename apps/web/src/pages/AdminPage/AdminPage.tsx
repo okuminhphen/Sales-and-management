@@ -11,15 +11,18 @@ import {
 } from "../../components/AdminShell/adminNavigation";
 import AdminTopNavbar from "../../components/AdminTopNavbar/AdminTopNavbar";
 import { Button, FeedbackState } from "../../components/ui";
+import { salesReport, type SalesReport as SalesReportData } from "../../services/salesReportService";
+import { shopOrders, type ShopOrderPage } from "../../services/shopOrdersService";
 import { shopProducts } from "../../services/shopProductService";
-import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { fetchOrdersThunk } from "../../store/slices/orderSlice";
+import { useAppSelector } from "../../store/hooks";
+import { addMonths, monthStart, vietnamToday } from "../../utils/vietnamDay";
 import { buildDashboardMetrics } from "./dashboard-mappers";
 import "./AdminPage.scss";
 
 const DashboardView = lazy(() => import("./DashboardView"));
 const Products = lazy(() => import("../../components/ManageProducts/Products"));
 const ManageOrders = lazy(() => import("../../components/ManageOrders/ManageOrders"));
+const SalesReport = lazy(() => import("../SalesReportPage/SalesReport"));
 const ManageBanners = lazy(() => import("../../components/ManageBanners/ManageBanners"));
 const PaymentSettings = lazy(() => import("../../components/PaymentSettings/PaymentSettings"));
 const Voucher = lazy(() => import("../VoucherPage/Voucher"));
@@ -35,14 +38,12 @@ const RolePage = lazy(() => import("../RolePage/Role"));
 
 const isAdminTab = (value: string | null): value is AdminTab => [
   "dashboard", "products", "inventory", "stock-request", "stock-request-create",
-  "stock-request-admin", "transfer-receipt", "orders", "banners", "vouchers",
+  "stock-request-admin", "transfer-receipt", "orders", "reports", "banners", "vouchers",
   "branch-manager", "branch-detail", "categorys", "roles", "payments",
 ].includes(value ?? "");
 
 const AdminPage = () => {
-  const dispatch = useAppDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { orders, status: orderStatus, error: orderError } = useAppSelector((state) => state.orders);
   const { adminInfo } = useAppSelector((state) => state.admin);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -50,27 +51,30 @@ const AdminPage = () => {
   const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("admin_theme") === "dark" ? "dark" : "light");
 
   const role: AdminRole | null = adminInfo && isAdminRole(adminInfo.role) ? adminInfo.role : null;
-  /** The first screen of the role. A stock keeper has no dashboard, which is made of orders. */
+  /** The first screen of the role. Only who may see what was sold has a dashboard. */
   const home: AdminTab = role ? getAdminNavigation(role)[0].id : "dashboard";
   const requestedTab = searchParams.get("tab");
   const activeTab: AdminTab = role && isAdminTab(requestedTab) && isAdminTabAllowed(requestedTab, role) ? requestedTab : home;
   const pageTitle = role ? getAdminNavigation(role).find((item) => item.id === activeTab)?.label ?? "Chi tiết vận hành" : "Quản trị";
 
-  const [productsOnSale, setProductsOnSale] = useState<number | null>(null);
-  const [productError, setProductError] = useState(false);
+  const [dashboard, setDashboard] = useState<{ productsOnSale: number; waiting: ShopOrderPage; report: SalesReportData } | null>(null);
+  const [dashboardFailed, setDashboardFailed] = useState(false);
   const loadDashboard = useCallback((signal?: AbortSignal) => {
-    if (!adminInfo || !role) return;
-    setProductError(false);
-    shopProducts.list({ limit: 1 }, signal).then(({ totalItems }) => { if (!signal?.aborted) setProductsOnSale(totalItems); })
-      .catch(() => { if (!signal?.aborted) setProductError(true); });
-    void dispatch(fetchOrdersThunk({ role, branchId: adminInfo.branchId }));
-  }, [adminInfo, dispatch, role]);
+    const month = monthStart(vietnamToday());
+    setDashboardFailed(false);
+    Promise.all([
+      shopProducts.list({ limit: 1 }, signal),
+      shopOrders.list({ search: "", page: 1, limit: 5 }, signal),
+      salesReport.read({ from: addMonths(month, -11), to: addMonths(month, 1), by: "month" }, signal),
+    ]).then(([{ totalItems }, waiting, report]) => { if (!signal?.aborted) setDashboard({ productsOnSale: totalItems, waiting, report }); })
+      .catch(() => { if (!signal?.aborted) setDashboardFailed(true); });
+  }, []);
   useEffect(() => {
-    if (activeTab !== "dashboard") return;
+    if (!adminInfo || activeTab !== "dashboard") return;
     const controller = new AbortController();
     loadDashboard(controller.signal);
     return () => controller.abort();
-  }, [activeTab, loadDashboard]);
+  }, [activeTab, adminInfo, loadDashboard]);
 
   useEffect(() => {
     document.documentElement.dataset.adminTheme = theme;
@@ -78,7 +82,7 @@ const AdminPage = () => {
     return () => { delete document.documentElement.dataset.adminTheme; };
   }, [theme]);
 
-  const metrics = useMemo(() => buildDashboardMetrics(orders, productsOnSale ?? 0), [orders, productsOnSale]);
+  const metrics = useMemo(() => dashboard && buildDashboardMetrics(dashboard.report.periods, dashboard.waiting.needs, dashboard.productsOnSale), [dashboard]);
   const setActiveTab = (tab: AdminTab) => setSearchParams(tab === home ? {} : { tab });
   const toggleSidebar = () => {
     if (window.matchMedia("(max-width: 900px)").matches) setIsMobileOpen((open) => !open);
@@ -95,16 +99,17 @@ const AdminPage = () => {
     }
     switch (activeTab) {
       case "dashboard":
-        if (!productError && !orderError && (productsOnSale === null || (orderStatus === "loading" && orders.length === 0))) {
+        if (dashboardFailed) {
+          return <FeedbackState action={<Button onClick={() => loadDashboard()}>Thử lại</Button>} state="error" title="Không tải được dashboard" message="Chưa đọc được đơn hàng, doanh số hoặc số sản phẩm đang bán." />;
+        }
+        if (!dashboard || !metrics) {
           return <FeedbackState state="loading" title="Đang tải dashboard" message="Dữ liệu vận hành đang được tổng hợp." />;
         }
-        if (productError || orderError) {
-          return <FeedbackState action={<Button onClick={() => loadDashboard()}>Thử lại</Button>} state="error" title="Không tải được dashboard" message={orderError || "Không đếm được sản phẩm đang bán."} />;
-        }
-        return <DashboardView metrics={metrics} orders={orders} />;
+        return <DashboardView metrics={metrics} needs={dashboard.waiting.needs} orders={dashboard.waiting.orders} periods={dashboard.report.periods} />;
       case "products": return <Products />;
       case "inventory": return <InventoryPage />;
       case "orders": return <ManageOrders />;
+      case "reports": return <SalesReport />;
       case "banners": return <ManageBanners />;
       case "payments": return <PaymentSettings />;
       case "vouchers": return <Voucher />;

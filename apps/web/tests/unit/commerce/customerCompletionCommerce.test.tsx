@@ -2,10 +2,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import orderReducer, { fetchOrdersThunk, takeOrderStepThunk } from "../../../src/store/slices/orderSlice";
-import rootStore from "../../../src/store/store";
-import { logout, setUser } from "../../../src/store/slices/userSlice";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import orderReducer from "../../../src/store/slices/orderSlice";
 import OrderDetailsPage from "../../../src/components/OrderDetailsPage/OrderDetailsPage";
 import OrdersPage from "../../../src/components/OrdersPage/OrdersPage";
 import { parseV2EntityId, parseV2Money } from "../../../src/services/database-v2.contract";
@@ -45,17 +43,10 @@ function Navigation() {
     <button onClick={() => navigate("/orders/user/7")}>Mở lịch sử</button>
   </>;
 }
-const open = (initial = "/orders/user/7", withAdminCache = false) => {
+const open = (initial = "/orders/user/7") => {
   const store = configureStore({ reducer: {
     orders: orderReducer, user: () => ({ currentUser: { userId: "7" } }),
   } });
-  if (withAdminCache) {
-    const query = { role: "SUPER_ADMIN", branchId: null };
-    store.dispatch(fetchOrdersThunk.pending("admin-list", query));
-    store.dispatch(fetchOrdersThunk.fulfilled([
-      { ...order("CONFIRMED"), customerId: entity("8"), customerName: "Khách hàng khác" },
-    ], "admin-list", query));
-  }
   render(<Provider store={store}><MemoryRouter initialEntries={[initial]}><Navigation /><Routes>
     <Route path="/orders/user/:userId" element={<OrdersPage />} />
     <Route path="/orders/details/:orderId" element={<OrderDetailsPage />} />
@@ -112,74 +103,11 @@ describe("customer order route read ownership", () => {
     expect(within(screen.getByRole("article")).getByText("Đã xác nhận")).toBeVisible();
   });
 
-  it("does not display staff-cached orders while the customer history is pending or after an empty result", async () => {
-    const list = deferred<ReturnType<typeof reply<OrderDto[]>>>();
-    boundary.list.mockReturnValue(list.promise);
-    open("/orders/user/7", true);
-    expect(screen.queryByRole("button", { name: "Xem đơn ORD-000009" })).not.toBeInTheDocument();
-    expect(screen.getByText("Đang tải đơn hàng")).toBeVisible();
-    await act(async () => { list.resolve(reply([])); });
-    expect(screen.getByText("Chưa có đơn hàng")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Xem đơn ORD-000009" })).not.toBeInTheDocument();
-  });
-
-  it("does not retain staff-cached detail when its customer request fails", async () => {
+  it("says so when the detail of an order cannot be read", async () => {
     boundary.detail.mockRejectedValue(new Error("This order is not owned by this customer"));
-    open("/orders/details/9", true);
+    open("/orders/details/9");
     expect(await screen.findByRole("button", { name: "Thử tải lại đơn hàng" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Đơn hàng ORD-000009" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Khách hàng khác")).not.toBeInTheDocument();
     expect(screen.getByText("Chưa tải được chi tiết đơn hàng")).toBeVisible();
   });
-
-  it.each(["update", "failure"])("ignores a late admin %s after switching to customer history", async outcome => {
-    const list = deferred<ReturnType<typeof reply<OrderDto[]>>>();
-    boundary.list.mockReturnValue(list.promise);
-    const store = open("/orders/user/7", true);
-    await act(async () => list.resolve(reply([order("CONFIRMED")])));
-    const command = { orderId: "9", step: { action: "cancel" as const, reason: "x" } };
-    await act(async () => {
-      if (outcome === "update") store.dispatch(takeOrderStepThunk.fulfilled({ ...order("CANCELLED"), customerId: entity("88") }, "late-admin", command));
-      else store.dispatch(takeOrderStepThunk.rejected(new Error("Staff failure"), "late-admin", command, { code: "FORBIDDEN" }));
-    });
-    expect(screen.getByRole("button", { name: "Xem đơn ORD-000009" })).toBeVisible();
-    expect(within(screen.getByRole("article")).getByText("Đã xác nhận")).toBeVisible();
-    expect(store.getState().orders.orders[0].customerId).toBe("7");
-    expect(store.getState().orders.error).toBeNull();
-  });
-});
-
-describe("order mutations after a customer session resets the shared cache", () => {
-  const customer = {
-    userId: entity("7"), customerId: entity("7"), accountId: entity("17"),
-    token: "synthetic-customer-token", email: "customer@example.test", userRole: { name: "CUSTOMER" },
-  };
-  const command = { orderId: "9", step: { action: "cancel" as const, reason: "x" } };
-  beforeEach(() => { rootStore.dispatch(logout()); });
-  afterEach(() => { rootStore.dispatch(logout()); });
-
-  it.each(["update", "failure"])("ignores an admin %s that arrives after customer login and before a customer read", outcome => {
-    rootStore.dispatch(takeOrderStepThunk.pending("admin-before-login", command));
-    rootStore.dispatch(setUser(customer));
-    expect(rootStore.getState().orders.cacheScope).toBeNull();
-    if (outcome === "update") rootStore.dispatch(takeOrderStepThunk.fulfilled({ ...order("CANCELLED"), customerId: entity("88") }, "admin-before-login", command));
-    else rootStore.dispatch(takeOrderStepThunk.rejected(new Error("Staff failure"), "admin-before-login", command, { code: "FORBIDDEN" }));
-    expect(rootStore.getState().orders).toMatchObject({ orders: [], cacheScope: null, status: "idle", error: null });
-  });
-
-  it("does not show staff detail received between customer login and a rejected detail read", async () => {
-    rootStore.dispatch(takeOrderStepThunk.pending("admin-before-login", command));
-    rootStore.dispatch(setUser(customer));
-    rootStore.dispatch(takeOrderStepThunk.fulfilled({
-      ...order("CONFIRMED"), customerId: entity("88"), customerName: "Khách hàng nội bộ khác",
-    }, "admin-before-login", command));
-    boundary.detail.mockRejectedValue(new Error("This order is not owned by this customer"));
-    render(<Provider store={rootStore}><MemoryRouter initialEntries={["/orders/details/9"]}><Routes>
-      <Route path="/orders/details/:orderId" element={<OrderDetailsPage />} />
-    </Routes></MemoryRouter></Provider>);
-    expect(await screen.findByRole("button", { name: "Thử tải lại đơn hàng" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Đơn hàng ORD-000009" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Khách hàng nội bộ khác")).not.toBeInTheDocument();
-  });
-
 });

@@ -51,9 +51,7 @@ const OrdersPage = () => {
   const [activeFilter, setActiveFilter] = useState<OrderFilter>("ALL");
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const orderState = useAppSelector((state) => state.orders);
-  const { status, error } = orderState;
-  const orders = orderState.cacheScope === "admin" ? [] : orderState.orders;
+  const { orders, status, error } = useAppSelector((state) => state.orders);
 
   useEffect(() => {
     void dispatch(fetchOrdersUserThunk());

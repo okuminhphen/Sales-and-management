@@ -37,7 +37,7 @@ Cập nhật: 2026-12-24. Nguồn: `apps/api/src/database/v2/seed.ts`,
 | Đơn, giao hàng, trả hàng | `cart.manage.own`, `order.read.own`, `order.read.branch`, `order.read.global`, `order.manage.branch`, `order.manage.global`, `shipment.manage.branch`, `return.manage.branch`, `refund.approve.global` |
 | Thanh toán | `payment.read.own`, `payment.read.branch`, `payment.read.global`, `payment.manage.global` |
 | Giao tiếp | `conversation.read.own`, `conversation.manage.branch`, `notification.read.own` |
-| Phân tích, audit | `behavior.read.global`, `audit.read.global` |
+| Phân tích, audit | `report.read.branch`, `report.read.global`, `behavior.read.global`, `audit.read.global` |
 
 ## Quyền nhân viên đang có
 
@@ -49,6 +49,7 @@ Chủ dự án duyệt ngày 2026-12-24.
 | --- | :-: | :-: | :-: |
 | `branch.read`, `inventory.read.branch` | ✓ | ✓ | ✓ |
 | `order.read.branch`, `order.manage.branch` | ✓ | ✓ |  |
+| `report.read.branch` | ✓ |  |  |
 | `inventory.manage.branch` | ✓ |  | ✓ |
 | `stock_request.read.branch`, `stock_request.manage.branch` | ✓ |  | ✓ |
 | `transfer.read.branch`, `transfer.manage.branch` | ✓ |  | ✓ |

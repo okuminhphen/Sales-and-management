@@ -1,8 +1,9 @@
 import { insertedId } from "../../../database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
-import { QueryTypes, type Transaction } from "sequelize";
+import { QueryTypes, UniqueConstraintError, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
+import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import { InventoryReservationV2Service } from "../../inventory-transfer/application/inventory-reservation-v2.service.js";
 import { SequelizeInventoryReservationV2Repository } from "../../inventory-transfer/persistence/inventory-reservation-v2.repository.js";
@@ -11,6 +12,7 @@ import { RequestProblem } from "../../../shared/http/data-endpoint.js";
 import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { Buyer, OrderInput, PickupChoice, PricedLine, Prices, QuoteInput } from "../application/checkout.contract.js";
 import { outOfStock, type CheckoutRepository, type NewOrder } from "../application/checkout.service.js";
+import { newOrderCode } from "../application/order-code.js";
 import { allocateOrderDiscountV2, roundCatalogUnitPriceV2 } from "../application/order-pricing-v2.js";
 import { SequelizeVoucherClaimV2Repository } from "./voucher-claim-v2.repository.js";
 import { VoucherTerms } from "./voucher-terms.js";
@@ -90,8 +92,13 @@ export class SequelizeCheckoutRepository implements CheckoutRepository {
     async place(scope: StoreScope, order: NewOrder, accept: (prices: Prices) => void): Promise<EntityId> {
         // Every order locks its stock in the same order, whatever order the browser sent.
         const input = { ...order, items: [...order.items].sort((a, b) => BigInt(a.variantId) < BigInt(b.variantId) ? -1 : 1) };
+        const run = () => retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.placeLocked(scope, input, accept, transaction)));
         try {
-            return await retryV2Transaction(() => this.persistence.inTransaction((transaction) => this.placeLocked(scope, input, accept, transaction)));
+            // Two orders of a shop hardly ever draw the same code. The second one then draws again.
+            return await run().catch((error: unknown) => {
+                if (error instanceof UniqueConstraintError && violatedUniqueConstraint(error) === "uq_orders_code") return run();
+                throw error;
+            });
         } catch (error) {
             // Somebody else already uses this key.
             const winner = (error as { parent?: { code?: string } })?.parent?.code === "23505" ? await this.findPlaced(scope, order) : null;
@@ -155,7 +162,7 @@ export class SequelizeCheckoutRepository implements CheckoutRepository {
                 customer_name, customer_phone, placed_at, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, 'online', 'store_pickup', 'unfulfilled', 'pending', ?,
                 'VND', ?, ?, '0.0000', ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp()) RETURNING id`,
-            { replacements: [scope.storeId, `O-${randomUUID()}`, input.checkoutKey, input.customerId, input.branchId, input.accountId, input.paymentMode,
+            { replacements: [scope.storeId, newOrderCode(), input.checkoutKey, input.customerId, input.branchId, input.accountId, input.paymentMode,
                 amounts.subtotalAmount, amounts.discountAmount, amounts.totalAmount,
                 input.recipientName, input.recipientPhone], transaction, type: QueryTypes.INSERT },
         ));
