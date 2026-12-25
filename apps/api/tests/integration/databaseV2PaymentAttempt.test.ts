@@ -12,6 +12,7 @@ import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/pay
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt reservation on PostgreSQL", () => {
     let db: Sequelize;
@@ -89,9 +90,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 VNPay attempt 
         await db.query("INSERT INTO payment_methods (code, name, is_active, created_at, updated_at) VALUES ('VNPAY', 'VNPAY', TRUE, statement_timestamp(), statement_timestamp()) ON CONFLICT (code) DO UPDATE SET is_active = TRUE");
         methodId = (await one<{ id: string }>("SELECT id FROM payment_methods WHERE code = 'VNPAY'")).id;
         service = new VnPayAttemptV2Service({ repository:
-            new SequelizeVnPayAttemptV2Repository(createSalesV2Persistence(db)) });
+            new SequelizeVnPayAttemptV2Repository(createSalesV2Persistence(db)), gateways: oneMerchant() });
         callbacks = new VnPayPaymentCallbackV2Service({
-            gateway: { verifyCallback: () => nextCallback },
+            gateways: oneMerchant({ verifyCallback: () => nextCallback }),
             repository: new SequelizeVnPayPaymentCallbackV2Repository(createSalesV2Persistence(db)),
         });
     });

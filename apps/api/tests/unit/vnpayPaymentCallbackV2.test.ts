@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 import { VnPayPaymentCallbackV2Service } from "../../src/modules/payment/application/vnpay-payment-callback-v2.service.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 describe("VnPayPaymentCallbackV2Service", () => {
     it("never invokes persistence when gateway verification fails", async () => {
         const apply = vi.fn();
         const service = new VnPayPaymentCallbackV2Service({
-            gateway: { verifyCallback: () => ({ kind: "invalid", reason: "invalid_signature" }) },
+            gateways: oneMerchant({ verifyCallback: () => ({ kind: "invalid", reason: "invalid_signature" }) }),
             repository: { apply },
         });
 
@@ -28,7 +29,7 @@ describe("VnPayPaymentCallbackV2Service", () => {
         };
         const apply = vi.fn().mockResolvedValue({ kind: "processed", paymentId: "42", status: "completed" });
         const service = new VnPayPaymentCallbackV2Service({
-            gateway: { verifyCallback: () => verified },
+            gateways: oneMerchant({ verifyCallback: () => verified }),
             repository: { apply },
         });
 

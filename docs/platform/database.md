@@ -1,6 +1,6 @@
 # Database · Từ một cửa hàng sang nhiều shop
 
-Cập nhật 2026-12-25 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Schema đang chạy](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
+Cập nhật 2026-12-26 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Schema đang chạy](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
 
 **Phân biệt các mốc schema.** PostgreSQL 17 là nguồn chuẩn. Bảng metadata migration do runner quản lý riêng.
 
@@ -17,8 +17,9 @@ Cập nhật 2026-12-25 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | V2 revision 11 | 58 / 168 | [Migration 0014](../../apps/api/src/database/v2/migrations/0014-shop-in-every-query.ts) bỏ unique riêng của `id` ở 42 bảng, vì mọi câu truy vấn đã nêu shop. Hàng đợi sự kiện có index theo loại, chỉ gồm sự kiện đang chờ. |
 | V2 revision 12 | 57 / 167 | [Migration 0015](../../apps/api/src/database/v2/migrations/0015-drop-sizes.ts) bỏ bảng `sizes` và `product_variants.size_id`. Dừng lại nếu còn SKU có cỡ mà chưa có lựa chọn. |
 | V2 revision 13 | 60 / 177 | [Migration 0016](../../apps/api/src/database/v2/migrations/0016-store-assistant.ts) thêm `design_sessions`, `design_runs`, `design_candidates`. Bảng lượt cũng là hàng đợi của worker. Xóa phiên thì xóa hết lượt và phương án. |
-| **V2 revision 14 (đang chạy)** | 60 / 177 | [Migration 0017](../../apps/api/src/database/v2/migrations/0017-order-payment-mode.ts) thêm `payment_mode` và `pickup_due_at` vào `orders`. Đơn cũ để trống cách trả tiền. |
-| Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chỉ còn thiếu `store_assets`. Ba bảng `design_*` lấy theo migration 0016, khác bản phác trong DBML đích ở vài cột. Không gồm các bảng kênh ngoài P1. |
+| V2 revision 14 | 60 / 177 | [Migration 0017](../../apps/api/src/database/v2/migrations/0017-order-payment-mode.ts) thêm `payment_mode` và `pickup_due_at` vào `orders`. Đơn cũ để trống cách trả tiền. |
+| **V2 revision 15 (đang chạy)** | 61 / 180 | [Migration 0018](../../apps/api/src/database/v2/migrations/0018-shop-payment-config.ts) thêm `store_payment_configs` và `payments.payment_config_id`, bỏ `stores.vnpay_binding_ref` chưa từng dùng. |
+| Đích P0 sau M5, bản phác | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chỉ còn thiếu `store_assets`. `store_payment_configs` lấy theo migration 0018 và chưa có trong DBML đích. Ba bảng `design_*` lấy theo migration 0016, khác bản phác trong DBML đích ở vài cột. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.
 
@@ -97,7 +98,7 @@ ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian
 
 **Cửa hàng tổng hợp.** `stores.industry_profile_id` chốt giải pháp cho toàn shop, ví dụ `general@1`. `categories.catalog_profile_id` trỏ đúng phiên bản hồ sơ dữ liệu danh mục. Manifest của giải pháp khai báo danh sách hồ sơ tương thích. Với shop chuyên ngành, dùng hồ sơ cùng ngành. Với shop tổng hợp, cho phép fashion, electronics, furniture và general cho tạp hóa. `products.product_kind` phân biệt loại chi tiết như giày, áo, túi, đồng hồ, điện thoại, sofa hoặc hàng đóng gói. API kiểm quan hệ này khi tạo, di chuyển, kích hoạt sản phẩm và đổi danh mục. Chặn thay hồ sơ đã có hàng cho đến khi có mapping và kiểm lại thuộc tính, SKU và tồn. Không phát sinh shop hoặc giỏ thứ hai. Bảng `storefront_revisions` tiếp tục khớp mẫu của shop.
 
-**Cấu hình nhận tiền.** `stores.vnpay_binding_ref` chỉ được gắn khi đã xác minh merchant riêng. Lưu `payments.provider_binding_ref` cố định cho lần thu qua cổng, không lưu bí mật. Không gắn FK đến cấu hình hiện hành vì callback có thể về sau khi đổi khóa. Đọc [quy tắc VNPay](specs/online-retail.md).
+**Cấu hình nhận tiền.** Mỗi lần shop kết nối VNPay là một dòng mới trong `store_payment_configs`, và chỉ một dòng đang dùng. Chuỗi bí mật được mã hóa. `payments.payment_config_id` trỏ tới đúng dòng đã ký khoản đó, nên callback về sau khi đổi khóa vẫn kiểm được. Dòng cũ không bị xóa. Đọc [ADR-0007](../adr/0007-shop-payment-secrets.md) và [quy tắc VNPay](specs/online-retail.md).
 
 **Ví dụ kiểm chứng.** A có variant 501, B có cart 77. Chèn dòng (B,77,501) phải thất bại ngay ở FK dù 501 tồn tại. Hai shop có thể đặt cùng SKU `SP01`. Bảng `payments.merchant_reference` và UUID outbox vẫn duy nhất toàn hệ thống để định tuyến callback và chống xử lý trùng. Mã giao dịch và khóa event ngoài có unique theo (store_id, provider, mã ngoài).
 

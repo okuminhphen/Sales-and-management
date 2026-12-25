@@ -26,6 +26,8 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 | API không khởi động, báo schema | `npm run db:migrate:status --workspace @sales/api` | Chạy migration job đã review; **không** reset DB production |
 | Đăng nhập trả 503 `RATE_LIMIT_UNAVAILABLE` | Redis | Khôi phục Redis (rate limit auth fail-closed có chủ đích) |
 | Khách trả tiền VNPay nhưng đơn chưa cập nhật | Log `/vnpay/ipn` theo `vnp_TxnRef`, bảng `payment_events` | Kiểm tra IPN URL cấu hình ở cổng VNPay, firewall; IPN idempotent nên có thể yêu cầu VNPay gửi lại |
+| IPN trả `99`, log có `payment.vnpay-payment-callback` | `PAYMENT_CONFIG_KEY` có còn khóa đã mã hóa cấu hình của khoản đó không | Đặt lại khóa cũ vào danh sách rồi khởi động lại. VNPay tự gửi lại IPN |
+| Shop mất lựa chọn VNPay, log có `payment.shop-merchant` | Như trên | Như trên, hoặc chủ shop kết nối lại |
 | Tồn kho bị "kẹt" ở trạng thái giữ | Worker expiry có chạy không; `inventory_reservations` `active` quá hạn | Bật worker `V2_INVENTORY_RESERVATION_EXPIRY_ENABLED=true` |
 | Bot trả lời không có sản phẩm mới | Outbox publisher, RabbitMQ queue, indexer | Chạy lại `sales-ai-sync-catalog` để dựng lại Qdrant từ PostgreSQL |
 | Log `outbox.v2.publish_retry_scheduled` lặp lại | Queue `ai.catalog-indexer` có tồn tại không; cột `attempts`, `last_error` của `outbox_events` | Chạy AI catalog indexer một lần để tạo queue, rồi `sales-ai-sync-catalog` để bù sự kiện đã thử đủ 20 lần |

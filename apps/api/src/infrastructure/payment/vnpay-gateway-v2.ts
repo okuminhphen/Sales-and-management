@@ -19,7 +19,7 @@ export type VnPayGatewayConfig = {
     returnUrl: string;
 };
 
-const formatVnPayDate = (date: Date): string => {
+export const formatVnPayDate = (date: Date): string => {
     if (!Number.isFinite(date.getTime())) throw new TypeError("VNPay payment timestamp is invalid.");
     const values = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
         timeZone: VNPAY_TIME_ZONE,

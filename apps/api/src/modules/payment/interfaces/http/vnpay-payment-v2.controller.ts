@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Response } from "express";
+import type { EntityId } from "../../../../shared/contracts/database-scalars.js";
 import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces/http/v2-auth.middleware.js";
 import type { VnPayPaymentCallbackResult, VnPayPaymentCallbackV2Service } from "../../application/vnpay-payment-callback-v2.service.js";
 import type { VnPayPaymentRequestV2Service } from "../../application/vnpay-payment-request-v2.service.js";
@@ -40,7 +41,7 @@ export interface PaymentBrowserRedirect {
     /** Origin of the web app. */
     url: string;
     /** The sold order and the page of its shop. The gateway knows one return address for all shops. */
-    orderForReturn: (payload: Readonly<Record<string, string>>) => Promise<{ orderId: string; page: string } | null>;
+    orderForReturn: (paymentId: EntityId) => Promise<{ orderId: string; page: string } | null>;
 }
 
 /** HTTP adapter preserving the legacy URL-creation response while isolating V2 protocol rules. */
@@ -84,10 +85,10 @@ export const createVnPayPaymentV2Controller = (dependencies: {
         const payload = callbackPayload(request);
         if (!payload) return void callbackFailure(response);
         try {
-            const result = dependencies.returns.handle(payload);
+            const result = await dependencies.returns.handle(payload);
             if (result.kind === "invalid_callback") return void callbackFailure(response);
             if (dependencies.browserRedirect) {
-                const order = await dependencies.browserRedirect.orderForReturn(payload);
+                const order = await dependencies.browserRedirect.orderForReturn(result.paymentId);
                 const destination = new URL(order?.page ?? "/payment-status", dependencies.browserRedirect.url);
                 if (order) destination.searchParams.set("orderId", order.orderId);
                 response.redirect(303, destination.href);

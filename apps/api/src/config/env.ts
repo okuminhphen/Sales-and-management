@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSecretKeyList } from "../security/secret-box.js";
 import { databaseEnvSchema } from "./database-env.js";
 import { usableServiceToken } from "./worker-env.js";
 
@@ -42,6 +43,9 @@ const envSchema = databaseEnvSchema
     EMAIL_TIMEOUT_MS: z.coerce.number().int().positive().max(30_000).default(5_000),
     VNP_TMN_CODE: z.string().default(""),
     VNP_HASH_SECRET: z.string().default(""),
+    /** Seals the VNPay secrets of shops. Base64 of 32 bytes. While changing it: the new key, a comma, the old one. */
+    PAYMENT_CONFIG_KEY: z.string().default("").refine(isSecretKeyList, "Every key must be 32 bytes, written in base64"),
+    VNP_API_URL: z.url().default("https://sandbox.vnpayment.vn/merchant_webapi/api/transaction"),
     VNP_URL: z
       .string()
       .url()
@@ -135,13 +139,19 @@ const envSchema = databaseEnvSchema
       });
     }
     if (
-      value.NODE_ENV === "production" &&
-      (!value.VNP_TMN_CODE || !value.VNP_HASH_SECRET)
+      Boolean(value.VNP_TMN_CODE) !== Boolean(value.VNP_HASH_SECRET)
     ) {
       context.addIssue({
         code: "custom",
         path: ["VNP_TMN_CODE"],
-        message: "VNPay credentials must be set in production"
+        message: "Set both VNP_TMN_CODE and VNP_HASH_SECRET, or neither"
+      });
+    }
+    if (value.NODE_ENV === "production" && !value.VNP_API_URL.startsWith("https://")) {
+      context.addIssue({
+        code: "custom",
+        path: ["VNP_API_URL"],
+        message: "VNP_API_URL must use HTTPS in production"
       });
     }
     if (value.NODE_ENV === "production" && !value.PAYMENT_WEBHOOK_SECRET) {

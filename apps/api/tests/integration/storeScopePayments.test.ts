@@ -27,10 +27,11 @@ import type { ApplyVnPayCallback } from "../../src/modules/payment/application/v
 import { SequelizePaymentStatusV2Repository } from "../../src/modules/payment/persistence/payment-status-v2.repository.js";
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
-import { createPaymentV2Router } from "../../src/routes/payment-v2.js";
+import { createPaymentV2Router, createShopGateways } from "../../src/routes/payment-v2.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 import { joinTestShop, need, openTestBuyer, openTestShop, stockTestShop, type StockedShop } from "./support/testShop.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 type Side = { owner: V2AccessContext; buyer: V2AccessContext; shop: StockedShop; total: string };
 const tables = ["orders", "payments", "payment_events", "refunds", "returns", "return_items", "shipments",
@@ -117,7 +118,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
         checkout = createTestCheckout(persistence);
         lifecycle = createTestLifecycle(persistence);
         consume = new InventoryReservationConsumeV2Service({ repository: holds });
-        attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });
+        attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence), gateways: oneMerchant() });
         callbacks = new SequelizeVnPayPaymentCallbackV2Repository(persistence);
         status = new PaymentStatusV2Service({ repository: new SequelizePaymentStatusV2Repository(persistence),
             orders: new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) }) });
@@ -192,7 +193,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
         expect(await attempts.reserve(a.buyer, { orderId: waiting, requestKey: "k" })).toEqual(kind("forbidden"));
         // The customer id of the other shop opens nothing either.
         expect(await new SequelizeVnPayAttemptV2Repository(persistence).reserve(a.owner,
-            { orderId: eid(waiting), customerId: eid(b.buyer.customerId), requestKey: "k" })).toEqual(kind("forbidden"));
+            { orderId: eid(waiting), customerId: eid(b.buyer.customerId), requestKey: "k", merchant: { configId: null } })).toEqual(kind("forbidden"));
         expect(await snapshot()).toEqual(before);
     });
 
@@ -235,7 +236,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Payments, returns
         const gateway: VnPayGatewayPort = { verifyCallback: () => verified, createPaymentUrl: () => { throw new Error("Not used."); } };
         const app = express();
         app.use(express.json());
-        app.use(createPaymentV2Router({ persistence, gateway }));
+        app.use(createPaymentV2Router({ persistence, secretBox: null, gateways: createShopGateways(persistence, { platform: gateway, secretBox: null }) }));
         const orderId = await placed(b);
         verified = paidCallback(await opened(b, orderId), b.total);
 

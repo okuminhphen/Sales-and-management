@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
 import { VnPayPaymentRequestV2Service } from "../../src/modules/payment/application/vnpay-payment-request-v2.service.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 const context: V2AccessContext = {
     accountId: "10",
@@ -28,7 +29,7 @@ describe("VnPayPaymentRequestV2Service", () => {
         });
         const service = new VnPayPaymentRequestV2Service({
             attempts: { reserve },
-            gateway: { createPaymentUrl },
+            gateways: oneMerchant({ createPaymentUrl }),
             now: () => new Date("2026-09-25T00:05:00.000Z"),
         });
 
@@ -68,7 +69,7 @@ describe("VnPayPaymentRequestV2Service", () => {
             createdAt: new Date("2026-09-25T00:00:00.000Z"),
         });
         const createPaymentUrl = vi.fn();
-        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateway: { createPaymentUrl } });
+        const service = new VnPayPaymentRequestV2Service({ attempts: { reserve }, gateways: oneMerchant({ createPaymentUrl }) });
 
         await expect(service.create(context, {
             orderId: "99", requestKey: "payment-key-a", clientIp: "not-an-ip",

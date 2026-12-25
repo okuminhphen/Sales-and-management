@@ -57,6 +57,7 @@ const associateCrossModuleRelations = (registry: V2ModelRegistry): void => {
     belongsTo("Return", "Account", "approvedByAccountId", "approvedBy");
     belongsTo("Return", "Account", "processedByAccountId", "processedBy");
     belongsTo("ReturnItem", "OrderItem", "orderItemId", "orderItem");
+    belongsTo("StorePaymentConfig", "Account", "createdByAccountId", "author");
     belongsTo("Refund", "Account", "requestedByAccountId", "requestedBy");
     belongsTo("Refund", "Account", "approvedByAccountId", "approvedBy");
     belongsTo("Refund", "Account", "processedByAccountId", "processedBy");

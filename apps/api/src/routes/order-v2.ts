@@ -17,12 +17,13 @@ import { SequelizeOrderQueryV2Repository } from "../modules/commerce/persistence
 import { SequelizeVoucherDirectoryV2Repository } from "../modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { createV2AuthMiddleware } from "../modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import { SequelizeV2AccessContextRepository } from "../modules/identity-access/persistence/v2-access-context.repository.js";
+import type { StoreScope } from "../modules/stores/application/store-scope.js";
 import { actorOf } from "../modules/stores/interfaces/http/studio.routes.js";
 import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-store.js";
 import { createManagedShopFinder } from "../modules/stores/persistence/open-shop.repository.js";
 
 /** V2-only composition. The legacy app does not mount this before the cutover. */
-export const createOrderV2Router = (persistence: V2Persistence, { vnPayEnabled }: { vnPayEnabled: boolean }): Router => {
+export const createOrderV2Router = (persistence: V2Persistence, { takesVnPay }: { takesVnPay: (scope: StoreScope) => Promise<boolean> }): Router => {
     const router = Router();
     const auth = createV2AuthMiddleware({
         accessContexts: new SequelizeV2AccessContextRepository(persistence),
@@ -34,7 +35,7 @@ export const createOrderV2Router = (persistence: V2Persistence, { vnPayEnabled }
         query: new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) }) }));
     const findShop = createManagedShopFinder(persistence);
     router.use(createCheckoutRouter({ auth,
-        limit: rateLimit({ keyPrefix: "rate-limit:checkout", maxRequests: 60, windowSeconds: 60, keyGenerator: actorOf }), checkout: new CheckoutService({ vnPayEnabled,
+        limit: rateLimit({ keyPrefix: "rate-limit:checkout", maxRequests: 60, windowSeconds: 60, keyGenerator: actorOf }), checkout: new CheckoutService({ takesVnPay,
         checkout: new SequelizeCheckoutRepository(persistence), quotes: new QuoteSigner(env.JWT_SECRET),
         isOpen: async (storeId) => (await findShop(storeId))?.open === true }) }));
     router.use(createOrderLifecycleRouter({ auth,

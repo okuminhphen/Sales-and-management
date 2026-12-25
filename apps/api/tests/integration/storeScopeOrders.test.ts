@@ -152,7 +152,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         app = express();
         app.use(express.json());
         app.use(createIdentityV2Router({ persistence, loginRateLimit: pass, emailVerificationRequired: false }));
-        app.use(createOrderV2Router(persistence, { vnPayEnabled: true }));
+        app.use(createOrderV2Router(persistence, { takesVnPay: async () => true }));
         app.use(createCatalogCommerceV2Router({ persistence, mediaProvider: {} as CatalogMediaProvider }));
     }, 60_000);
     beforeEach(async () => {

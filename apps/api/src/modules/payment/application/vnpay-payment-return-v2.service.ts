@@ -1,7 +1,8 @@
-import type { VnPayGatewayPort } from "./vnpay-gateway.port.js";
+import type { EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { ShopGateways } from "./shop-gateways.js";
 
 export type VnPayPaymentReturnV2Result =
-    | { kind: "awaiting_confirmation" | "payment_failed" }
+    | { kind: "awaiting_confirmation" | "payment_failed"; paymentId: EntityId }
     | { kind: "invalid_callback" };
 
 /**
@@ -10,13 +11,11 @@ export type VnPayPaymentReturnV2Result =
  * not change payment state.
  */
 export class VnPayPaymentReturnV2Service {
-    constructor(private readonly dependencies: { gateway: Pick<VnPayGatewayPort, "verifyCallback"> }) {}
+    constructor(private readonly dependencies: { gateways: Pick<ShopGateways, "verifyCallback"> }) {}
 
-    handle(payload: Readonly<Record<string, string>>): VnPayPaymentReturnV2Result {
-        const callback = this.dependencies.gateway.verifyCallback(payload);
+    async handle(payload: Readonly<Record<string, string>>): Promise<VnPayPaymentReturnV2Result> {
+        const callback = await this.dependencies.gateways.verifyCallback(payload);
         if (callback.kind === "invalid") return { kind: "invalid_callback" };
-        return callback.outcome === "failed"
-            ? { kind: "payment_failed" }
-            : { kind: "awaiting_confirmation" };
+        return { kind: callback.outcome === "failed" ? "payment_failed" : "awaiting_confirmation", paymentId: callback.paymentId };
     }
 }

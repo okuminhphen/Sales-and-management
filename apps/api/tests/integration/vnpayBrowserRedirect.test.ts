@@ -6,6 +6,10 @@ import { VnPayPaymentCallbackV2Service } from "../../src/modules/payment/applica
 import { VnPayPaymentRequestV2Service } from "../../src/modules/payment/application/vnpay-payment-request-v2.service.js";
 import { VnPayPaymentReturnV2Service } from "../../src/modules/payment/application/vnpay-payment-return-v2.service.js";
 import { createVnPayPaymentV2Router } from "../../src/modules/payment/interfaces/http/vnpay-payment-v2.routes.js";
+import { oneMerchant } from "../support/oneMerchant.js";
+import { serializeEntityId, type EntityId } from "../../src/shared/contracts/database-scalars.js";
+
+const paymentId = serializeEntityId("42");
 
 const payload = { vnp_TxnRef: "V242", vnp_SecureHash: "signature" };
 const destination = "http://localhost:3000/payment-status";
@@ -17,20 +21,19 @@ const setup = (options: {
     resolverFailure?: boolean;
     page?: string;
 } = {}) => {
-    const gateway = { verifyCallback: () => ({ kind: "invalid" as const, reason: "invalid_signature" as const }) };
-    const returns = new VnPayPaymentReturnV2Service({ gateway });
-    const returnHandle = vi.spyOn(returns, "handle").mockReturnValue({
-        kind: options.invalid ? "invalid_callback" : "awaiting_confirmation",
-    });
+    const gateways = oneMerchant({ verifyCallback: () => ({ kind: "invalid", reason: "invalid_signature" }) });
+    const returns = new VnPayPaymentReturnV2Service({ gateways });
+    const returnHandle = vi.spyOn(returns, "handle").mockResolvedValue(
+        options.invalid ? { kind: "invalid_callback" } : { kind: "awaiting_confirmation", paymentId });
     const callbacks = new VnPayPaymentCallbackV2Service({
-        gateway, repository: { apply: async () => ({ kind: "callback_unavailable" as const }) },
+        gateways, repository: { apply: async () => ({ kind: "callback_unavailable" as const }) },
     });
     const callbackHandle = vi.spyOn(callbacks, "handle");
     const requests = new VnPayPaymentRequestV2Service({
         attempts: { reserve: async () => ({ kind: "forbidden" as const }) },
-        gateway: { createPaymentUrl: () => { throw new Error("Unexpected payment creation"); } },
+        gateways,
     });
-    const orderForReturn = vi.fn(async (_verifiedPayload: Readonly<Record<string, string>>) => {
+    const orderForReturn = vi.fn(async (_paymentId: EntityId) => {
         if (options.resolverFailure) throw new Error("Database connection secret must not leak");
         return options.resolvedOrderId === null ? null
             : { orderId: options.resolvedOrderId ?? "9", page: options.page ?? "/payment-status" };
@@ -50,7 +53,7 @@ describe("VNPay browser return redirect", () => {
         const { app, orderForReturn, callbackHandle } = setup();
         const response = await request(app).get("/api/v1/payment-return").query(payload).expect(303);
         expect(response.headers.location).toBe(`${destination}?orderId=9`);
-        expect(orderForReturn).toHaveBeenCalledWith(payload);
+        expect(orderForReturn).toHaveBeenCalledWith(paymentId);
         expect(callbackHandle).not.toHaveBeenCalled();
     });
 
@@ -73,7 +76,7 @@ describe("VNPay browser return redirect", () => {
         const { app, orderForReturn, callbackHandle } = setup({ resolvedOrderId: null });
         const response = await request(app).get("/api/v1/payment-return").query(payload).expect(303);
         expect(response.headers.location).toBe(destination);
-        expect(orderForReturn).toHaveBeenCalledWith(payload);
+        expect(orderForReturn).toHaveBeenCalledWith(paymentId);
         expect(callbackHandle).not.toHaveBeenCalled();
     });
 

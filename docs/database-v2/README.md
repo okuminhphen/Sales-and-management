@@ -5,9 +5,9 @@
 > làm lịch sử. Lệnh và biến môi trường hiện hành dùng `DATABASE_*`.
 
 Thư mục này là **nguồn sự thật được Git quản lý** cho hợp đồng schema Database V2 của
-HappyShop. Artifact hiện tại là revision 14, gồm đúng **60 bảng nghiệp vụ** và **177 quan hệ**.
-Bảng metadata do migration runner tạo ra không thuộc 60 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
-vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm, revision 9 đưa shop vào khóa chính ([ADR-0005](../adr/0005-shop-primary-keys.md)), revision 10 thêm lựa chọn và giá theo SKU, revision 11 bỏ khóa riêng của `id` vì mọi câu truy vấn đã nêu shop, revision 12 bỏ bảng `sizes`, revision 13 thêm ba bảng của trợ lý dựng cửa hàng, revision 14 ghi cách trả tiền và hạn nhận hàng của đơn ([ADR-0006](../adr/0006-order-lifecycle.md)); các checkpoint bên dưới mô tả revision 4.
+HappyShop. Artifact hiện tại là revision 15, gồm đúng **61 bảng nghiệp vụ** và **180 quan hệ**.
+Bảng metadata do migration runner tạo ra không thuộc 61 bảng nghiệp vụ này. Revision 5 gắn mỗi bản ghi
+vào một shop ([ADR-0003](../adr/0003-multi-store-platform.md)), revision 6 buộc mọi lệnh ghi nêu shop, revision 7 gắn hồ sơ hàng cho từng danh mục, revision 8 xếp lại index cho danh sách đơn và sản phẩm, revision 9 đưa shop vào khóa chính ([ADR-0005](../adr/0005-shop-primary-keys.md)), revision 10 thêm lựa chọn và giá theo SKU, revision 11 bỏ khóa riêng của `id` vì mọi câu truy vấn đã nêu shop, revision 12 bỏ bảng `sizes`, revision 13 thêm ba bảng của trợ lý dựng cửa hàng, revision 14 ghi cách trả tiền và hạn nhận hàng của đơn ([ADR-0006](../adr/0006-order-lifecycle.md)), revision 15 cho mỗi shop một tài khoản VNPay riêng ([ADR-0007](../adr/0007-shop-payment-secrets.md)); các checkpoint bên dưới mô tả revision 4.
 
 Trạng thái backend sau gỡ POS và sửa năm finding (2026-10-16): xem
 [backend readiness validation](backend-readiness-validation.md) để biết kết quả

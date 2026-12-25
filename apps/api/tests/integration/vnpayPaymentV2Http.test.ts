@@ -10,6 +10,7 @@ import { createV2AuthMiddleware } from "../../src/modules/identity-access/interf
 import { createVnPayPaymentV2Router } from "../../src/modules/payment/interfaces/http/vnpay-payment-v2.routes.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { serializeEntityId, serializeMoney } from "../../src/shared/contracts/database-scalars.js";
+import { oneMerchant } from "../support/oneMerchant.js";
 
 const context: V2AccessContext = { accountId: "1", storeId: "1", customerId: "3", employeeId: null, grants: [] };
 const verifiedCallback = {
@@ -46,6 +47,7 @@ const setup = (options: {
         amount: serializeMoney("999000.0000"),
         status: options.attemptStatus ?? "pending" as const,
         createdAt: new Date("2026-09-25T00:00:00.000Z"),
+        configId: null,
     }));
     const apply = vi.fn(async () => ({
         kind: options.callbackResult ?? "processed",
@@ -61,12 +63,12 @@ const setup = (options: {
                 customerId: serializeEntityId("3"), employeeId: null, roleGrants: [] }),
         }),
         requests: new VnPayPaymentRequestV2Service({
-            attempts: { reserve }, gateway: { createPaymentUrl },
+            attempts: { reserve }, gateways: oneMerchant({ createPaymentUrl }),
             now: () => new Date(options.expired ? "2026-09-25T00:15:00.000Z" : "2026-09-25T00:05:00.000Z"),
         }),
-        returns: new VnPayPaymentReturnV2Service({ gateway: { verifyCallback } }),
+        returns: new VnPayPaymentReturnV2Service({ gateways: oneMerchant({ verifyCallback }) }),
         callbacks: new VnPayPaymentCallbackV2Service({
-            gateway: { verifyCallback }, repository: { apply },
+            gateways: oneMerchant({ verifyCallback }), repository: { apply },
         }),
     }));
     return { app, apply, createPaymentUrl, reserve, verifyCallback };

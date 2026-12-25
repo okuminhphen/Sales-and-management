@@ -20,7 +20,7 @@ export type TestOrderResult = { kind: "created" | "replayed"; orderId: string } 
 export const createTestCheckout = (persistence: V2Persistence) => {
     const checkout = new SequelizeCheckoutRepository(persistence);
     const quotes = new QuoteSigner("test-quotes");
-    const service = new CheckoutService({ checkout, quotes, vnPayEnabled: true, isOpen: async () => true });
+    const service = new CheckoutService({ checkout, quotes, takesVnPay: async () => true, isOpen: async () => true });
     return {
         async order(buyer: V2AccessContext, { paymentMode, ...rest }: TestOrder): Promise<TestOrderResult> {
             const order = orderBody.parse({ ...rest, paymentMode: paymentMode ?? "vnpay", quoteToken: `1000000000.${"A".repeat(43)}` });

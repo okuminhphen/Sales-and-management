@@ -12,7 +12,7 @@ import type {
 type OrderRow = { customerId: unknown | null; branchId: unknown; channel: string; status: string;
     fulfillmentStatus: string; totalAmount: string; paymentMode: string | null };
 type PaymentRow = { id: unknown; merchantReference: string; amount: string; status: string;
-    provider: string; methodId: unknown; createdAt: Date | string; definitiveFailure?: unknown };
+    provider: string; methodId: unknown; configId: string | null; createdAt: Date | string; definitiveFailure?: unknown };
 const scaled = (value: string): bigint => BigInt(serializeMoney(value).replace(".", ""));
 const moneyFromScaled = (value: bigint): Money => {
     const digits = value.toString().padStart(5, "0");
@@ -59,7 +59,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         const merchantReference = `vnpay:${input.orderId}:${input.requestKey}`;
         const payments = await sql.query<PaymentRow>(
             `SELECT id, payment_method_id AS "methodId", provider, merchant_reference AS "merchantReference",
-                    amount, status, created_at AS "createdAt",
+                    amount, status, created_at AS "createdAt", payment_config_id AS "configId",
                     EXISTS (SELECT 1 FROM payment_events e WHERE e.store_id = payments.store_id AND e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
                         AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
@@ -95,9 +95,10 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
             }
             return { kind: "replayed", paymentId: serializeDatabaseEntityId(existing.id), merchantReference,
                 amount: serializeMoney(existing.amount), status: existing.status as Extract<VnPayAttemptV2Result,
-                    { kind: "created" | "replayed" }>["status"], createdAt: serializeCreatedAt(existing.createdAt) };
+                    { kind: "created" | "replayed" }>["status"], createdAt: serializeCreatedAt(existing.createdAt),
+                configId: existing.configId === null ? null : serializeDatabaseEntityId(existing.configId) };
         }
-        if (!(method.isActive === true || method.isActive === 1 || method.isActive === "1")) {
+        if (!input.merchant || !(method.isActive === true || method.isActive === 1 || method.isActive === "1")) {
             return { kind: "payment_unavailable" };
         }
         // Never allocate a second attempt while any provider outcome remains uncertain, even for a partial amount.
@@ -110,9 +111,9 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         const amount = moneyFromScaled(remaining);
         const id = insertedId(await sql.query(
             `INSERT INTO payments (store_id, order_id, payment_method_id, collected_by_account_id,
-                provider, merchant_reference, amount, status, created_at, updated_at)
-             VALUES (?, ?, ?, NULL, 'vnpay', ?, ?, 'pending', statement_timestamp(), statement_timestamp()) RETURNING id`,
-            { replacements: [scope.storeId, input.orderId, methodId, merchantReference, amount],
+                provider, merchant_reference, amount, payment_config_id, status, created_at, updated_at)
+             VALUES (?, ?, ?, NULL, 'vnpay', ?, ?, ?, 'pending', statement_timestamp(), statement_timestamp()) RETURNING id`,
+            { replacements: [scope.storeId, input.orderId, methodId, merchantReference, amount, input.merchant.configId],
                 transaction, type: QueryTypes.INSERT },
         ));
         const created = (await sql.query<{ createdAt: Date | string }>(
@@ -121,7 +122,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         ))[0];
         if (!created) throw new Error("Created VNPay attempt could not be read.");
         return { kind: "created", paymentId: serializeDatabaseEntityId(id), merchantReference,
-            amount, status: "pending", createdAt: serializeCreatedAt(created.createdAt) };
+            amount, status: "pending", createdAt: serializeCreatedAt(created.createdAt), configId: input.merchant.configId };
     }
 
     private async hasPayableHolds(scope: StoreScope, orderId: string, branchId: string, transaction: Transaction): Promise<boolean> {

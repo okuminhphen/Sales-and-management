@@ -1,0 +1,14 @@
+.hs-payment-settings { display: grid; gap: var(--hs-space-6); max-inline-size: 48rem; }
+.hs-payment-settings p { margin: 0; }
+.hs-payment-settings__card { align-content: start; display: grid; gap: var(--hs-space-4); justify-items: start; padding: var(--hs-space-6); }
+.hs-payment-settings__card h2 { font-size: var(--hs-font-size-lg); font-weight: var(--hs-font-weight-semibold); margin: 0; }
+.hs-payment-settings__card h3 { font-size: var(--hs-font-size-md); font-weight: var(--hs-font-weight-semibold); margin: 0; }
+.hs-payment-settings__heading { align-items: center; display: flex; flex-wrap: wrap; gap: var(--hs-space-3); }
+.hs-payment-settings__card dl { display: flex; flex-wrap: wrap; gap: var(--hs-space-3) var(--hs-space-8); margin: 0; }
+.hs-payment-settings__card dt { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); font-weight: var(--hs-font-weight-regular); }
+.hs-payment-settings__card dd { font-weight: var(--hs-font-weight-semibold); margin: 0; }
+.hs-payment-settings__ipn, .hs-payment-settings form { display: grid; gap: var(--hs-space-3); inline-size: 100%; justify-items: start; }
+.hs-payment-settings form .hs-admin-form-field { inline-size: 100%; max-inline-size: 28rem; }
+.hs-payment-settings__ipn code { background: var(--hs-color-canvas-subtle); border: 1px solid var(--hs-color-border); border-radius: var(--hs-radius-sm); color: var(--hs-color-ink); max-inline-size: 100%; overflow-wrap: anywhere; padding: var(--hs-space-2) var(--hs-space-3); user-select: all; }
+.hs-payment-settings__note { color: var(--hs-color-success); font-weight: var(--hs-font-weight-semibold); }
+.hs-payment-settings__problem { color: var(--hs-color-danger-text); }

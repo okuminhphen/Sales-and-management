@@ -2,6 +2,8 @@ import { Router } from "express";
 import type { V2Persistence } from "../database/v2/persistence.js";
 import type { CatalogMediaCleanupLog } from "../modules/catalog/application/catalog-media-cleanup-log.js";
 import type { CatalogMediaProvider } from "../modules/catalog/application/catalog-media-provider.js";
+import type { Merchant, MerchantVerdict } from "../modules/payment/application/payment-config.service.js";
+import type { SecretBox } from "../security/secret-box.js";
 import type { VnPayGatewayPort } from "../modules/payment/application/vnpay-gateway.port.js";
 import type { V2HttpAuditWriter } from "../observability/v2-http-audit.js";
 import { createChatbotRouter } from "../modules/chatbot/chatbot.routes.js";
@@ -17,7 +19,7 @@ import { createInventoryV2Router } from "./inventory-v2.js";
 import { createInventoryTransferV2Router } from "./inventory-transfer-v2.js";
 import { createNotificationV2Router } from "./notification-v2.js";
 import { createOrderV2Router } from "./order-v2.js";
-import { configuredGateway, createPaymentV2Router } from "./payment-v2.js";
+import { createPaymentV2Router, createShopGateways } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
 import { rateLimit } from "../middlewares/rateLimit.js";
 import { env } from "../config/env.js";
@@ -40,7 +42,10 @@ export const createApiV2Router = (dependencies: {
     persistence: V2Persistence;
     mediaProvider?: CatalogMediaProvider;
     cleanupLog?: CatalogMediaCleanupLog;
+    /** The merchant in the environment, which belongs to happyshop. */
     paymentGateway?: VnPayGatewayPort;
+    secretBox?: SecretBox | null;
+    checkMerchant?: (merchant: Merchant) => Promise<MerchantVerdict>;
     audit?: V2HttpAuditWriter;
 }): Router => {
     const { persistence, audit } = dependencies;
@@ -61,11 +66,12 @@ export const createApiV2Router = (dependencies: {
     api.use(createCatalogV2Router({ persistence, audit, mediaProvider: dependencies.mediaProvider }));
     api.use(createCatalogCommerceV2Router({ persistence, audit,
         mediaProvider: dependencies.mediaProvider, cleanupLog: dependencies.cleanupLog }));
-    const gateway = dependencies.paymentGateway ?? configuredGateway();
-    api.use(createOrderV2Router(persistence, { vnPayEnabled: Boolean(gateway) }));
+    const { secretBox, checkMerchant } = dependencies;
+    const gateways = createShopGateways(persistence, { platform: dependencies.paymentGateway, secretBox });
+    api.use(createOrderV2Router(persistence, gateways));
     api.use(createInventoryV2Router(persistence, audit));
     api.use(createInventoryTransferV2Router({ persistence, audit }));
-    api.use(createPaymentV2Router({ persistence, audit, gateway }));
+    api.use(createPaymentV2Router({ persistence, audit, gateways, secretBox, checkMerchant }));
     api.use(createBehaviorV2Router({ persistence, audit }));
     api.use(createNotificationV2Router({ persistence }));
     api.use(createConversationV2Router({ persistence }));
