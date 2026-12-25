@@ -162,7 +162,8 @@ export class CustomerAuthV2Service {
         }
     }
 
-    async login(scope: StoreScope, input: CustomerLoginInput): Promise<CustomerLoginResult> {
+    /** A closed shop takes no new customers, so there only an existing profile signs in. */
+    async login(scope: StoreScope, input: CustomerLoginInput, mayJoin = true): Promise<CustomerLoginResult> {
         let credential: CustomerCredential | null;
         try {
             credential = await this.dependencies.repository.findCredentialByEmailOrPhone(
@@ -188,6 +189,7 @@ export class CustomerAuthV2Service {
             || !passwordMatches
         ) return { kind: "invalid_credentials" };
 
+        if (!credential.profile && !mayJoin) return { kind: "invalid_credentials" };
         // The first sign-in to a shop is the first personal use of it. Nothing from other shops is copied.
         let profile: CustomerProfile;
         try {

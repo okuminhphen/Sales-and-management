@@ -23,7 +23,7 @@ import { customerReturnPath, customerReturnState } from "../../utils/customerRet
 interface FieldErrors { emailOrPhone?: string; password?: string }
 
 const Login = () => {
-  const { isHappyshop, name } = useShop();
+  const { isHappyshop, name, closed } = useShop();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,6 +46,8 @@ const Login = () => {
   const completeLogin = async (userId: string, token: string) => {
     const ownsSession = () => active.current && sessionStorage.getItem(shopKey("token")) === token;
     if (!ownsSession()) return;
+    // A closed shop has no cart to merge into. The guest cart waits on this device.
+    if (closed) { navigate(returnPath, { replace: true }); return; }
     try { await mergeGuestCart(userId); }
     catch { if (ownsSession()) toast.warning("Đã đăng nhập. Một phần giỏ khách chưa gộp được và vẫn được giữ trên thiết bị; kiểm tra lại giỏ hàng."); }
     if (!ownsSession()) return;
@@ -111,14 +113,15 @@ const Login = () => {
     <div className="hs-auth-page">
       <aside className="hs-auth-page__story">
         <Link aria-label={`${name} — Trang chủ`} className="hs-auth-page__brand" to="/"><ShopBrand /></Link>
-        <div><p className="hs-auth-page__eyebrow">Welcome back</p><h2>{isHappyshop ? "Phong cách của bạn đang chờ" : `Mua sắm tại ${name}`}</h2><p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p></div>
-        <ul><li><FaCheck aria-hidden="true" /> Theo dõi đơn hàng rõ ràng</li><li><FaCheck aria-hidden="true" /> Mua sắm nhanh hơn</li><li><FaCheck aria-hidden="true" /> Trải nghiệm cá nhân hóa</li></ul>
+        <div><p className="hs-auth-page__eyebrow">Welcome back</p><h2>{isHappyshop ? "Phong cách của bạn đang chờ" : closed ? `Đơn của bạn tại ${name}` : `Mua sắm tại ${name}`}</h2>{!closed && <p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p>}</div>
+        {!closed && <ul><li><FaCheck aria-hidden="true" /> Theo dõi đơn hàng rõ ràng</li><li><FaCheck aria-hidden="true" /> Mua sắm nhanh hơn</li><li><FaCheck aria-hidden="true" /> Trải nghiệm cá nhân hóa</li></ul>}
       </aside>
       <main className="hs-auth-page__panel">
         <div className="hs-auth-page__form-wrap">
           <p className="hs-auth-page__eyebrow">Tài khoản {name}</p>
           <h1>Đăng nhập</h1>
           <p className="hs-auth-page__intro">{returnPath.startsWith("/studio") ? "Đăng nhập để tiếp tục với cửa hàng của bạn."
+            : closed ? "Cửa hàng đang tạm đóng. Đăng nhập để xem các đơn bạn đã đặt ở đây."
             : isHappyshop ? "Chào mừng bạn trở lại."
             : "Nếu đã có tài khoản ở cửa hàng khác, hãy đăng nhập bằng email và mật khẩu đó."}</p>
           {(submitError || storeError) && <div className="hs-auth-page__error" role="alert">{submitError || storeError}</div>}
@@ -128,7 +131,7 @@ const Login = () => {
             <Button loading={loading || submitting} size="lg" type="submit"><FaShoppingBag aria-hidden="true" /> Đăng nhập</Button>
           </form>
           {GOOGLE_OAUTH_ENABLED && <div className="hs-auth-page__oauth"><span>Hoặc</span><GoogleOAuthButton errorMessage="Không thể đăng nhập bằng Google." label="Đăng nhập bằng Google" onSuccess={handleGoogleSuccess} /></div>}
-          <p className="hs-auth-page__switch">Chưa có tài khoản? <Link to="/register" state={customerReturnState(location.state)}>Tạo tài khoản <FaArrowRight aria-hidden="true" /></Link></p>
+          {!closed && <p className="hs-auth-page__switch">Chưa có tài khoản? <Link to="/register" state={customerReturnState(location.state)}>Tạo tài khoản <FaArrowRight aria-hidden="true" /></Link></p>}
         </div>
       </main>
     </div>

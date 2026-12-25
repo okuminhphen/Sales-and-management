@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import cartReducer, { addToCartAsync, fetchCart, updateCartItemQuantityAsync } from "../../src/store/slices/cartSlice";
 import { cartLineTotal, cartTotal } from "../../src/utils/cartMoney";
 
-const api = vi.hoisted(() => ({ readCompleteCart: vi.fn(), addItemToCart: vi.fn(), updateItemInCart: vi.fn(), deleteItemInCart: vi.fn() }));
+const api = vi.hoisted(() => ({ readCompleteCart: vi.fn(), setCartLine: vi.fn(), deleteItemInCart: vi.fn() }));
 vi.mock("../../src/services/cartRead", () => ({ readCompleteCart: api.readCompleteCart }));
 vi.mock("../../src/services/cartService", () => api);
 const line = (quantity = 1) => ({ id: "10", productId: "1", productVariantId: "11", choices: [{ code: "size", label: "Cỡ", value: "M" }], quantity, name: "Áo", price: "0.1001", images: [], catalogActive: true });
@@ -18,42 +18,63 @@ describe("cart consistency and retry", () => {
   it("reconciles a committed add after refresh fails without repeating the increment", async () => {
     const store = makeStore();
     api.readCompleteCart.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("refresh offline")).mockResolvedValue([line(2)]);
-    api.addItemToCart.mockResolvedValue({ data: { EC: 0 } });
     await store.dispatch(addToCartAsync(input));
     await store.dispatch(addToCartAsync(input)).unwrap();
-    expect(api.addItemToCart).toHaveBeenCalledTimes(1);
+    expect(api.setCartLine).toHaveBeenCalledExactlyOnceWith({ variantId: "11", quantity: 2, from: 0 });
     expect(store.getState().cart.cartItems[0].quantity).toBe(2);
   });
-  it("does not resend an uncertain POST, even after the service module is reloaded", async () => {
+  it("sends the same command again after a lost answer, even after the page is reloaded", async () => {
     const store = makeStore();
     api.readCompleteCart.mockResolvedValue([]);
-    api.addItemToCart.mockRejectedValue(new Error("lost acknowledgement"));
+    api.setCartLine.mockRejectedValueOnce(new Error("lost acknowledgement"));
     await store.dispatch(addToCartAsync(input));
+    expect(store.getState().cart.error).toMatch(/không cộng hai lần/i);
     vi.resetModules();
     const reloaded = await import("../../src/store/slices/cartSlice");
     await store.dispatch(reloaded.addToCartAsync(input));
-    expect(api.addItemToCart).toHaveBeenCalledTimes(1);
-    expect(store.getState().cart.error).toMatch(/chưa rõ|chưa xác nhận/i);
+    expect(api.setCartLine.mock.calls).toEqual([1, 2].map(() => [{ variantId: "11", quantity: 2, from: 0 }]));
+    expect(store.getState().cart.error).toBeNull();
+  });
+  it("shows the newest cart when another tab changed the line first", async () => {
+    const store = makeStore();
+    api.readCompleteCart.mockResolvedValueOnce([line(1)]).mockResolvedValue([line(4)]);
+    await store.dispatch(fetchCart());
+    api.setCartLine.mockRejectedValue({ response: { status: 409 } });
+    await store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 2 }));
+    expect(api.setCartLine).toHaveBeenCalledExactlyOnceWith({ variantId: "11", quantity: 2, from: 1 });
+    expect(store.getState().cart.cartItems[0].quantity).toBe(4);
+    expect(store.getState().cart.error).toMatch(/đã được đổi ở nơi khác/);
+  });
+  it.each([[404, /ngừng bán/], [503, /chưa cập nhật được/i]])("says why a line could not be changed (%i)", async (status, message) => {
+    const store = makeStore();
+    api.readCompleteCart.mockResolvedValue([line(1)]);
+    await store.dispatch(fetchCart());
+    api.setCartLine.mockRejectedValue({ response: { status } });
+    await store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 2 }));
+    expect(store.getState().cart.error).toMatch(message);
   });
   it("serializes cart writes and reads so a late read cannot restore the old quantity", async () => {
     const store = makeStore(); let resolveRead!: (rows: ReturnType<typeof line>[]) => void;
+    api.readCompleteCart.mockResolvedValueOnce([line(1)]);
+    await store.dispatch(fetchCart());
     api.readCompleteCart.mockImplementationOnce(() => new Promise(resolve => { resolveRead = resolve; })).mockResolvedValue([line(5)]);
-    api.updateItemInCart.mockResolvedValue({ data: { EC: 0 } });
     const read = store.dispatch(fetchCart());
     await vi.waitFor(() => expect(resolveRead).toBeTypeOf("function"));
     const write = store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 5 }));
-    expect(api.updateItemInCart).not.toHaveBeenCalled();
+    expect(api.setCartLine).not.toHaveBeenCalled();
     resolveRead([line(1)]); await read; await write;
     expect(store.getState().cart.cartItems[0].quantity).toBe(5);
   });
   it("does not send a queued command after its session changes", async () => {
     const store = makeStore(); let resolveRead!: (rows: ReturnType<typeof line>[]) => void;
     sessionStorage.setItem("token", "first");
+    api.readCompleteCart.mockResolvedValueOnce([line(1)]);
+    await store.dispatch(fetchCart());
     api.readCompleteCart.mockImplementationOnce(() => new Promise(resolve => { resolveRead = resolve; }));
     const first = store.dispatch(fetchCart());
     await vi.waitFor(() => expect(resolveRead).toBeTypeOf("function"));
     const second = store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 5 }));
     sessionStorage.setItem("token", "second"); resolveRead([]); await first; await second;
-    expect(api.updateItemInCart).not.toHaveBeenCalled();
+    expect(api.setCartLine).not.toHaveBeenCalled();
   });
 });

@@ -378,12 +378,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Products with the
         const buyer = await openTestBuyer(persistence);
         await joinTestShop(persistence, buyer, shop.id);
         const at = `/api/v1/shops/${shop.slug}`;
-        const add = (productVariantId: string, quantity = 1) => call(buyer, "post", `${at}/cart/add`, { productVariantId, quantity });
+        const add = (variantId: string, quantity = 1) => call(buyer, "put", `${at}/cart/items/${variantId}`, { quantity, from: 0 });
         const big = nova.variants[1]!;
         await add(desk.variants[0]!.id).expect(200);
         await add(big.id, 2).expect(200);
         await add(other.variants[0]!.id).expect(404);
-        await call(buyer, "post", `${at}/cart/add`, { id: nova.id, quantity: 1 }).expect(400);
         const chosen = [{ code: "storageGb", label: "Dung lượng", value: "256 GB" }];
         const cart = (await call(buyer, "get", `${at}/cart/read/1`).expect(200)).body.DT;
         expect(cart).toMatchObject([

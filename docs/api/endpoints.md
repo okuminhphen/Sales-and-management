@@ -6,8 +6,9 @@ rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [convent
 - **Công khai**: không cần đăng nhập (có thể vẫn bị rate limit hoặc reCAPTCHA).
 - **Đăng nhập**: cần cookie hợp lệ; permission cụ thể được kiểm trong service, xem spec tương ứng
   và [vai trò](../product/roles-and-permissions.md).
-- **Theo shop**: mọi route bên dưới, trừ Store Studio, cũng có ở `/shops/:slug/…`. `GET /shops/:slug` là công khai, trả tên, ID và [trang đã xuất bản](../../specs/021-storefront-blocks/contracts/shop-page.md) của shop
+- **Theo shop**: mọi route bên dưới, trừ Store Studio, cũng có ở `/shops/:slug/…`. `GET /shops/:slug` là công khai, trả tên, ID, `open` và [trang đã xuất bản](../../specs/021-storefront-blocks/contracts/shop-page.md) của shop
   đang mở bán. Xem [hợp đồng](../../specs/007-store-scope-web/contracts/shop-address.md).
+  Shop đã đóng mà từng có khách chỉ còn đường đăng nhập và đọc đơn, route khác trả 404 `STORE_CLOSED`. Xem [kế hoạch](../../specs/026-shop-cart/plan.md).
 - **Khu quản trị theo shop**: các route đó cũng có ở `/stores/:storeId/…`, chỉ dành cho chủ và nhân viên của shop, kể cả route ghi là công khai.
   `GET /stores/:storeId` trả tên, slug và shop đã mở bán hay chưa. Xem [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 - **Store Studio**: `/stores/:storeId/storefront` chỉ dành cho chủ shop, gồm nháp, lịch sử, mở bán và ngừng bán. `/platform/stores/:storeId/suspend|resume` chỉ dành cho quản trị nền tảng.
@@ -72,10 +73,9 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 
 | Method | Path | Truy cập |
 | --- | --- | --- |
-| POST | `/cart/add` | Đăng nhập |
 | DELETE | `/cart/delete/:cartItemId` | Đăng nhập |
 | GET | `/cart/read/:userId` | Đăng nhập |
-| PUT | `/cart/update` | Đăng nhập |
+| PUT | `/cart/items/:variantId` | Đăng nhập |
 | GET | `/order/:orderId` | Đăng nhập |
 | POST | `/order/:orderId/cancel` | Đăng nhập |
 | POST | `/order/:orderId/confirm` | Đăng nhập |

@@ -6,7 +6,7 @@ import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces
 export const createCartV2Controller = (dependencies: {
     query: CartQueryV2Service;
     mutation: CartMutationV2Service;
-}): { read: RequestHandler; add: RequestHandler; update: RequestHandler; remove: RequestHandler } => {
+}): { read: RequestHandler; remove: RequestHandler } => {
     const contextOf = (request: Parameters<RequestHandler>[0]) =>
         (request as V2AuthenticatedRequest).v2AccessContext;
 
@@ -36,49 +36,6 @@ export const createCartV2Controller = (dependencies: {
                     response.status(400).json({ EM: "Invalid cart query", EC: 1, DT: [] }); return;
                 case "cart_unavailable":
                     response.status(503).json({ EM: "Cart service unavailable", EC: -1, DT: [] }); return;
-            }
-        },
-        add: async (request, response) => {
-            const context = contextOf(request);
-            if (!context) return void response.status(401).json({ EM: "Authentication required", EC: 3, DT: null });
-            const result = await dependencies.mutation.add(context, {
-                productVariantId: request.body.productVariantId, quantity: request.body.quantity,
-            });
-            switch (result.kind) {
-                case "added":
-                    response.status(200).json({ EM: "Add to cart successfully", EC: 0, DT: { quantity: result.quantity } }); return;
-                case "variant_unavailable":
-                    response.status(404).json({ EM: "Product unavailable", EC: 1, DT: null }); return;
-                case "quantity_limit_exceeded":
-                    response.status(409).json({ EM: "Quantity limit exceeded", EC: 1, DT: null }); return;
-                case "customer_profile_required":
-                    response.status(403).json({ EM: "Customer identity required", EC: 3, DT: null }); return;
-                case "invalid_cart_item":
-                    response.status(400).json({ EM: "Invalid cart item", EC: 1, DT: null }); return;
-                case "cart_unavailable":
-                    response.status(503).json({ EM: "Cart service unavailable", EC: -1, DT: null }); return;
-            }
-        },
-        update: async (request, response) => {
-            response.locals.auditResourceId = request.body.cartItemId;
-            const context = contextOf(request);
-            if (!context) return void response.status(401).json({ EM: "Authentication required", EC: 3, DT: null });
-            const result = await dependencies.mutation.update(context, {
-                cartItemId: request.body.cartItemId, quantity: request.body.quantity,
-            });
-            switch (result.kind) {
-                case "updated":
-                    response.status(200).json({ EM: "Update cart successfully", EC: 0, DT: { quantity: result.quantity } }); return;
-                case "item_not_found":
-                    response.status(404).json({ EM: "Cart item not found", EC: 1, DT: null }); return;
-                case "variant_unavailable":
-                    response.status(409).json({ EM: "Product unavailable", EC: 1, DT: null }); return;
-                case "customer_profile_required":
-                    response.status(403).json({ EM: "Customer identity required", EC: 3, DT: null }); return;
-                case "invalid_cart_item":
-                    response.status(400).json({ EM: "Invalid cart item", EC: 1, DT: null }); return;
-                case "cart_unavailable":
-                    response.status(503).json({ EM: "Cart service unavailable", EC: -1, DT: null }); return;
             }
         },
         remove: async (request, response) => {

@@ -246,15 +246,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
             [cartId, cartVariantId])).quantity).toBe(1);
         const cartMutation = new CartMutationV2Service({ repository:
             new SequelizeCartMutationV2Repository(createSalesV2Persistence(db)) });
-        const [add, concurrentCheckout] = await Promise.all([
-            cartMutation.add(actor, { productVariantId: cartVariantId, quantity: 1 }),
+        const [change, concurrentCheckout] = await Promise.all([
+            cartMutation.set(actor, { variantId: cartVariantId, quantity: 2, from: 1 }),
             service.checkoutOnlinePickup(actor, { ...input, checkoutKey: `checkout-cart-race-${suffix}`,
                 items: [{ variantId: cartVariantId, quantity: 1 }] }),
         ]);
-        expect(add.kind).toBe("added");
         expect(concurrentCheckout.kind).toBe("created");
-        expect((await one<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
-            [cartId, cartVariantId])).quantity).toBe(1);
+        // Either the change came first and one unit is left, or the checkout emptied the line and the change was refused.
+        const left = await db.query<{ quantity: number }>("SELECT quantity FROM cart_items WHERE cart_id = ? AND product_variant_id = ?",
+            { replacements: [cartId, cartVariantId], type: QueryTypes.SELECT });
+        expect([change.kind, left]).toEqual(change.kind === "set" ? ["set", [{ quantity: 1 }]] : ["cart_changed", []]);
         const consumeLast = await service.checkoutOnlinePickup(actor, { ...input,
             checkoutKey: `checkout-cart-last-${suffix}`, items: [{ variantId: cartVariantId, quantity: 1 }] });
         expect(consumeLast.kind).toBe("created");

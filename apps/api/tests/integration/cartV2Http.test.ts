@@ -23,13 +23,10 @@ const setup = () => {
         },
     } });
     const mutation = new CartMutationV2Service({ repository: {
-        add: async (_scope, customerId, variantId, quantity) => {
-            calls.push(`add:${customerId}:${variantId}:${quantity}`);
-            return variantId === "9" ? { kind: "added", quantity } : { kind: "variant_unavailable" };
-        },
-        update: async (_scope, customerId, itemId, quantity) => {
-            calls.push(`update:${customerId}:${itemId}:${quantity}`);
-            return { kind: "updated", quantity };
+        set: async (_scope, customerId, variantId, quantity, from) => {
+            calls.push(`set:${customerId}:${variantId}:${from}>${quantity}`);
+            if (variantId !== "9") return { kind: "variant_unavailable" };
+            return from === 7 ? { kind: "cart_changed" } : { kind: "set", quantity };
         },
         remove: async (_scope, customerId, itemId) => {
             calls.push(`remove:${customerId}:${itemId}`);
@@ -65,31 +62,36 @@ describe("Cart V2 HTTP compatibility", () => {
         expect(calls).toEqual(["read:3"]);
     });
 
-    it("adds a SKU and ignores a forged userId", async () => {
-        const { app, calls } = setup();
-        const response = await request(app).post("/api/v1/cart/add")
-            .set("Authorization", "Bearer token")
-            .send({ productVariantId: "9", quantity: 3, userId: 999 });
-        expect(response.status).toBe(200);
-        expect(response.body.EC).toBe(0);
-        expect(calls).toEqual(["add:3:9:3"]);
-    });
+    const put = (app: express.Express, variantId: string, body: object) => request(app).put(`/api/v1/cart/items/${variantId}`)
+        .set("Authorization", "Bearer token").send(body);
 
-    it("updates and removes only the authenticated customer's item", async () => {
+    it("sets and removes a line of the authenticated customer only", async () => {
         const { app, calls } = setup();
-        await request(app).put("/api/v1/cart/update").set("Authorization", "Bearer token")
-            .send({ cartItemId: "11", quantity: 4, userId: "999" }).expect(200);
+        expect((await put(app, "9", { quantity: 3, from: 1 }).expect(200)).body).toEqual({ data: { quantity: 3 } });
         await request(app).delete("/api/v1/cart/delete/11")
             .set("Authorization", "Bearer token").expect(200);
-        expect(calls).toEqual(["update:3:11:4", "remove:3:11"]);
+        expect(calls).toEqual(["set:3:9:1>3", "remove:3:11"]);
+        await request(app).put("/api/v1/cart/items/9").send({ quantity: 3, from: 1 }).expect(401);
+    });
+
+    it("says when the cart is not the one the customer was looking at", async () => {
+        const { app } = setup();
+        expect((await put(app, "9", { quantity: 3, from: 7 }).expect(409)).body.error.code).toBe("CART_CHANGED");
+    });
+
+    it("no longer offers the two commands that count twice when sent twice", async () => {
+        const { app, calls } = setup();
+        await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token").send({ productVariantId: "9", quantity: 1 }).expect(404);
+        await request(app).put("/api/v1/cart/update").set("Authorization", "Bearer token").send({ cartItemId: "11", quantity: 1 }).expect(404);
+        expect(calls).toEqual([]);
     });
 
     it("rejects malformed IDs and quantity before looking up data", async () => {
         const { app, calls } = setup();
-        await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token")
-            .send({ productVariantId: "9", quantity: 0 }).expect(400);
-        await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token")
-            .send({ id: 7, quantity: 1 }).expect(400);
+        for (const [variantId, body] of [["9", { quantity: 0, from: 0 }], ["9", { quantity: 1 }], ["9", { quantity: 1, from: -1 }],
+            ["9", { quantity: 1, from: 0, userId: "999" }], ["9", { quantity: 2_147_483_648, from: 0 }], ["x", { quantity: 1, from: 0 }]] as const) {
+            expect((await put(app, variantId, body).expect(400)).body.error.code).toBe("INVALID_INPUT");
+        }
         await request(app).delete("/api/v1/cart/delete/900719925474099300000")
             .set("Authorization", "Bearer token").expect(400);
         expect(calls).toEqual([]);
@@ -97,10 +99,7 @@ describe("Cart V2 HTTP compatibility", () => {
 
     it("says when a SKU is not on sale", async () => {
         const { app, calls } = setup();
-        const response = await request(app).post("/api/v1/cart/add")
-            .set("Authorization", "Bearer token")
-            .send({ productVariantId: "8", quantity: 1 });
-        expect(response.status).toBe(404);
-        expect(calls).toEqual(["add:3:8:1"]);
+        expect((await put(app, "8", { quantity: 1, from: 0 }).expect(404)).body.error.code).toBe("VARIANT_UNAVAILABLE");
+        expect(calls).toEqual(["set:3:8:0>1"]);
     });
 });

@@ -12,7 +12,6 @@ const first: CartItem = {
 const second: CartItem = {
   id: "guest-second", productId: "12", productVariantId: "112", quantity: 1,
 };
-const acknowledged = () => ({ data: { EC: 0, EM: "OK" } });
 
 describe("guest cart merge recovery", () => {
   beforeEach(() => {
@@ -29,7 +28,7 @@ describe("guest cart merge recovery", () => {
     const unavailable = new Error("Cart API unavailable");
     let persistedWhenSecondStarted: CartItem[] | undefined;
     const add = vi.fn()
-      .mockImplementationOnce(async () => acknowledged())
+      .mockResolvedValueOnce(undefined)
       .mockImplementationOnce(async () => {
         persistedWhenSecondStarted = getLocalStorageCart();
         throw unavailable;
@@ -42,21 +41,21 @@ describe("guest cart merge recovery", () => {
     expect(getLocalStorageCart()).toEqual([second]);
     expect(outcome).toBe(unavailable);
 
-    add.mockClear().mockResolvedValueOnce(acknowledged());
+    add.mockClear().mockResolvedValueOnce(undefined);
     await mergeLocalStorageCartWithServer(getLocalStorageCart(), add);
 
-    expect(add.mock.calls).toEqual([[{ productVariantId: "112", quantity: 1 }]]);
+    expect(add.mock.calls).toEqual([[second]]);
     expect(getLocalStorageCart()).toEqual([]);
   });
 
-  it("keeps an item and rejects when a resolved API response reports failure", async () => {
-    saveLocalStorageCart([first]);
-    const add = vi.fn().mockResolvedValue({ data: { EC: 1, EM: "Variant unavailable" } });
+  it("keeps a product that is off sale and still merges the ones after it", async () => {
+    saveLocalStorageCart([first, second]);
+    const offSale = { response: { status: 404 } };
+    const add = vi.fn().mockRejectedValueOnce(offSale).mockResolvedValueOnce(undefined);
 
-    let rejected = false;
-    await mergeLocalStorageCartWithServer([first], add).catch(() => { rejected = true; });
+    await expect(mergeLocalStorageCartWithServer([first, second], add)).rejects.toBe(offSale);
 
-    expect(rejected).toBe(true);
+    expect(add).toHaveBeenCalledTimes(2);
     expect(getLocalStorageCart()).toEqual([first]);
   });
 

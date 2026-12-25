@@ -18,6 +18,8 @@ export interface Shop {
   page?: StorefrontPage;
   /** Address of the storefront, known in the back office once customers can visit it. */
   storefront?: string;
+  /** The shop no longer sells. Its customers may still sign in and read their orders. */
+  closed?: true;
   /** Only its owner sees this page, and nothing can be bought on it. */
   preview?: true;
   /** The shop has no goods on sale, so the preview shows examples. They exist in this browser only. */
@@ -53,7 +55,9 @@ const PageStyle = ({ page: { palette, fontPair } }: { page: StorefrontPage }) =>
 type Loader = (signal: AbortSignal) => Promise<Shop | null>;
 const visited: Loader = async (signal) => {
   const shop = await getShop(signal);
-  return shop && { ...shop, isHappyshop: false };
+  if (!shop) return null;
+  const { storeId, name, page } = shop;
+  return { storeId, name, isHappyshop: false, ...(page ? { page } : { closed: true }) };
 };
 const managed: Loader = async (signal) => {
   const { storeId, slug, name, open } = await getManagedShop(signal);

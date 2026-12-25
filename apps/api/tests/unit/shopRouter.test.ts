@@ -2,19 +2,23 @@ import { Router } from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
-import type { OpenShop, ShopPageReader } from "../../src/modules/stores/application/open-shop.js";
+import type { ManagedShop, ShopPageReader } from "../../src/modules/stores/application/open-shop.js";
 import { createShopRouter } from "../../src/modules/stores/interfaces/http/shop.routes.js";
 
-const setup = (find: (slug: string) => Promise<OpenShop | null>, page: ShopPageReader = async () => null) => {
+const setup = (find: (slug: string) => Promise<ManagedShop | null>, page: ShopPageReader = async () => null) => {
     const api = Router();
     const reached = vi.fn();
-    api.get("/thing", (incoming, response) => { reached(incoming.storeScope); response.json({ ok: true }); });
+    api.use((incoming, response, next) => {
+        if (incoming.path === "/nothing") return next();
+        reached(incoming.storeScope);
+        response.json({ ok: true, shopClosed: incoming.shopClosed });
+    });
     return { app: createApp({ apiRouter: createShopRouter(find, page, api) }), reached };
 };
 
 describe("Shop addresses", () => {
     it("hands the found shop to the routes below and never the name the client sent", async () => {
-        const { app, reached } = setup(async (slug) => ({ storeId: "7", slug, name: "Mây" }));
+        const { app, reached } = setup(async (slug) => ({ storeId: "7", slug, name: "Mây", open: true }));
         await request(app).get("/api/v1/shops/may-wear/thing").expect(200);
         expect(reached).toHaveBeenCalledExactlyOnceWith({ storeId: "7" });
         await request(app).get("/api/v1/shops/may-wear/nothing").expect(404)
@@ -41,9 +45,27 @@ describe("Shop addresses", () => {
     });
 
     it("answers 503 when only the page cannot be read, and still serves the shop", async () => {
-        const { app } = setup(async (slug) => ({ storeId: "7", slug, name: "Mây" }), async () => { throw new Error("database details"); });
+        const { app } = setup(async (slug) => ({ storeId: "7", slug, name: "Mây", open: true }), async () => { throw new Error("database details"); });
         const { body } = await request(app).get("/api/v1/shops/may-wear").expect(503);
         expect(body.error.code).toBe("STORE_UNAVAILABLE");
         await request(app).get("/api/v1/shops/may-wear/thing").expect(200);
+    });
+
+    it("lets customers of a closed shop sign in and read their orders, and nothing else", async () => {
+        const readPage = vi.fn(async () => null);
+        const { app, reached } = setup(async (slug) => ({ storeId: "7", slug, name: "Mây", open: false }), readPage);
+        const at = (path: string) => `/api/v1/shops/may-wear${path}`;
+        expect((await request(app).get(at("")).expect(200)).body).toEqual({ data: { storeId: "7", slug: "may-wear", name: "Mây", open: false, page: null } });
+        expect(readPage).not.toHaveBeenCalled();
+        for (const path of ["/profile", "/user/3", "/order/read", "/order/read/3", "/order/12", "/order/12/payment-status", "/branch/pickup/read", "/notifications/my"]) {
+            await request(app).get(at(path)).expect(200);
+        }
+        for (const path of ["/login", "/logout"]) expect((await request(app).post(at(path)).expect(200)).body.shopClosed).toBe(true);
+        reached.mockClear();
+        for (const [method, path] of [["get", "/catalog/products"], ["get", "/cart/read/3"], ["put", "/cart/items/9"], ["post", "/order/create"], ["post", "/order/12/cancel"],
+            ["post", "/create-payment-url"], ["post", "/register"], ["post", "/admin/login"], ["get", "/order/branch/4"], ["get", "/voucher/read"], ["get", "/order/12/other"], ["get", "/LOGIN"]] as const) {
+            expect((await request(app)[method](at(path)).expect(404)).body.error.code).toBe("STORE_CLOSED");
+        }
+        expect(reached).not.toHaveBeenCalled();
     });
 });

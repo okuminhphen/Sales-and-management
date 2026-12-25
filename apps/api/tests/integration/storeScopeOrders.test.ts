@@ -175,7 +175,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         const before = await snapshot(happyshop.storeId);
         const handover = `handover-${randomUUID()}`;
         for (const [owner, buyer, shop, total] of [[a, lanInA, inA, "90.0000"], [b, lanInB, inB, "160.0000"]] as const) {
-            expect(await cart.add(buyer, { productVariantId: shop.variant, quantity: 4 })).toEqual({ kind: "added", quantity: 4 });
+            expect(await cart.set(buyer, { variantId: shop.variant, quantity: 4, from: 0 })).toEqual({ kind: "set", quantity: 4 });
             const sold = await placed(buyer, shop);
             expect(await orders.detail(owner, sold.id)).toMatchObject({ order: { totalAmount: total } });
             await pay(sold.id);
@@ -205,12 +205,11 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
     });
 
     it("keeps a cart in its shop", async () => {
-        expect(await cart.add(lanInB, { productVariantId: inB.variant, quantity: 2 })).toEqual({ kind: "added", quantity: 2 });
+        expect(await cart.set(lanInB, { variantId: inB.variant, quantity: 2, from: 0 })).toEqual({ kind: "set", quantity: 2 });
         const [line] = await rows<{ id: string }>("SELECT id FROM cart_items WHERE store_id = ?", [b.storeId]);
         const before = [await snapshot(a.storeId), await snapshot(b.storeId)];
         expect(await carts.getOwnCart(lanInA)).toMatchObject({ page: { totalItems: 0, items: [] } });
-        expect(await cart.add(lanInA, { productVariantId: inB.variant, quantity: 1 })).toEqual(kind("variant_unavailable"));
-        expect(await cart.update(lanInA, { cartItemId: line!.id, quantity: 9 })).toEqual(kind("item_not_found"));
+        expect(await cart.set(lanInA, { variantId: inB.variant, quantity: 1, from: 0 })).toEqual(kind("variant_unavailable"));
         expect(await cart.remove(lanInA, { cartItemId: line!.id })).toEqual(kind("item_not_found"));
 
         // A customer id of the other shop opens nothing either.
@@ -218,8 +217,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         const customer = eid(lanInB.customerId);
         expect(await new SequelizeCartQueryV2Repository(persistence).listByCustomerId(a, customer, { page: 1, limit: 20 }))
             .toMatchObject({ totalItems: 0, items: [] });
-        await expect(repository.add(a, customer, eid(inA.variant), 1)).rejects.toThrow("Cart was not created.");
-        expect(await repository.update(a, customer, eid(line!.id), 9)).toEqual(kind("item_not_found"));
+        await expect(repository.set(a, customer, eid(inA.variant), 1, 0)).rejects.toThrow("Cart was not created.");
         expect(await repository.remove(a, customer, eid(line!.id))).toEqual(kind("item_not_found"));
         expect([await snapshot(a.storeId), await snapshot(b.storeId)]).toEqual(before);
     });
@@ -371,6 +369,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
             .toEqual([{ storeId: a.storeId }]);
         expect(await auth.login(a, { emailOrPhone: email, password })).toMatchObject(kind("authenticated"));
         // The account is shared, so her first sign-in to another shop opens a second profile.
+        // Not while that shop is closed: a profile there would let anyone in later.
+        expect(await auth.login(b, { emailOrPhone: email, password }, false)).toEqual(kind("invalid_credentials"));
+        expect(await rows("SELECT id FROM customers WHERE account_id = ? AND store_id = ?", [need(joined, "accountId"), b.storeId])).toEqual([]);
         const elsewhere = await auth.login(b, { emailOrPhone: email, password });
         expect(need(elsewhere, "customerId")).not.toBe(need(joined, "customerId"));
     });
@@ -392,7 +393,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         await request(app).post("/login").send({ emailOrPhone: lanPhones.b, password: "lan-password" }).expect(401);
 
         const customer = (test: request.Test) => test.set("Authorization", `Bearer ${token}`);
-        await customer(request(app).post("/cart/add")).send({ productVariantId: inB.variant, quantity: 1 }).expect(404);
+        await customer(request(app).put(`/cart/items/${inB.variant}`)).send({ quantity: 1, from: 0 }).expect(404);
         const staff = (test: request.Test) => test.set("Authorization", platformAdmin);
         await staff(request(app).get(`/order/${order.id}`)).expect(404);
         await staff(request(app).post(`/order/${order.id}/confirm`)).expect(404);

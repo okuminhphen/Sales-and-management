@@ -58,7 +58,8 @@ const open = async (start?: Start) => {
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(button(name));
 const fill = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const options = () => screen.findByRole("group", { name: "Các phương án" });
+// The studio waits about a second before it asks again, as long as findBy waits on its own.
+const options = () => screen.findByRole("group", { name: "Các phương án" }, { timeout: 5_000 });
 const looks = () => sent.filter(({ method, path }) => method === "get" && path === `${root}/9`).length;
 /** The page the studio sends to its frame. */
 const shown = async () => {

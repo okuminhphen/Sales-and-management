@@ -1,6 +1,6 @@
 # Spec: Giỏ hàng và checkout
 
-Cập nhật: 2026-12-22 · Trạng thái: Đã triển khai (nhận tại cửa hàng) · PRD: C-08…C-10, A-05
+Cập nhật: 2026-12-25 · Trạng thái: Đã triển khai (nhận tại cửa hàng) · PRD: C-08…C-10, A-05
 Code: `modules/commerce` (cart, `order-checkout-v2`, `voucher-*`), web `Cart`, `PaymentPage`, `guestCartMerge.ts`
 
 ## 1. Mục tiêu
@@ -11,6 +11,7 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
 
 - **BR-1** Khách vãng lai lưu giỏ trong `localStorage`; khi đăng nhập, giỏ local được gộp vào
   giỏ server rồi xóa local.
+  Gộp bị ngắt giữa chừng thì lần sau gộp nốt, không cộng hai lần. Món đã ngừng bán ở lại trên thiết bị và không chặn món khác.
 - **BR-2** Giỏ server theo customer, mỗi dòng là một biến thể + số lượng; cần `cart.manage.own`.
 - **BR-3** Checkout hiện hỗ trợ **online + nhận tại cửa hàng** (`fulfillmentType=store_pickup`).
   Body: `checkoutKey`, `branchId`, `recipientName`, `recipientPhone`, `voucherCode | null`,
@@ -31,9 +32,13 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
 - **BR-10** Khách thêm hàng bằng mã SKU. Giỏ và đơn trả từng lựa chọn kèm tên, rỗng với hàng một phiên bản
   ([hợp đồng](../../specs/019-shop-by-sku/contracts/shop-api.md)).
 
+- **BR-11** Đổi giỏ là đặt số lượng muốn có kèm số lượng khách đang thấy. Gửi lại không đổi kết quả. Giỏ đã đổi ở nơi khác thì trả 409 `CART_CHANGED`,
+  web tải lại giỏ và báo khách kiểm tra ([kế hoạch 026](../../specs/026-shop-cart/plan.md)).
+- **BR-12** Shop đã đóng không nhận giỏ và đơn. Khách cũ vẫn đăng nhập và xem đơn của mình ở địa chỉ của shop.
+
 ## 3. API
 
-`GET /cart/read/:userId`, `POST /cart/add`, `PUT /cart/update`, `DELETE /cart/delete/:cartItemId`,
+`GET /cart/read/:userId`, `PUT /cart/items/:variantId`, `DELETE /cart/delete/:cartItemId`,
 `GET /voucher/read`, `POST /order/create`.
 
 ## 4. Tiêu chí chấp nhận
@@ -42,6 +47,8 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
 - Given gửi lại `POST /order/create` cùng `checkoutKey` do mạng chập chờn, then không tạo đơn thứ hai.
 - Given voucher `percent` 50% trần 100.000đ trên đơn 1.000.000đ, then giảm 100.000đ.
 - Given hai shop có cùng mã voucher và cùng `checkoutKey`, when đặt đơn ở cả hai, then mỗi shop có một đơn và chỉ trừ lượt voucher của mình.
+- Given mất câu trả lời khi thêm hàng, when khách bấm lại, then giỏ có đúng số lượng đã chọn.
+- Given hai tab cùng đổi một dòng, then tab gửi sau dựa trên giỏ cũ bị từ chối và thấy số lượng mới.
 - Given 15 phút trôi qua chưa thanh toán, then số lượng giữ được trả lại kho.
 
 ## 5. Câu hỏi mở
