@@ -63,6 +63,7 @@ const migrationNames = [
     "0018-shop-payment-config",
     "0019-unsettled-payments",
     "0020-order-reports",
+    "0021-cancelled-orders",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -140,7 +141,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", ()
         const designed = [...designSource.matchAll(/^Table (\w+) \{([\s\S]*?)^\}/gm)].flatMap(([, tableName, body]) =>
             [...body.matchAll(/^ {4}(\([^)]*\)|\w+) \[[^\]]*name: '(\w+)'/gm)].map(([, columns, name]) =>
                 ({ tableName, name, columns: columnList(columns) })));
-        expect(designed).toHaveLength(100);
+        expect(designed).toHaveLength(101);
         const actual = await sequelize.query<(typeof designed)[number]>(
             `SELECT x.indrelid::regclass::text AS "tableName", x.indexrelid::regclass::text AS name,
                     (SELECT string_agg(pg_get_indexdef(x.indexrelid, k, true), ',' ORDER BY k) FROM generate_series(1, x.indnkeyatts) k) AS columns

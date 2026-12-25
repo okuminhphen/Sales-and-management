@@ -41,6 +41,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
 - Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
 - Lệnh `db:rehearse` sao lưu database, phục hồi, nâng cấp bản sao và đối soát từng cột trước khi phát hành.
+- Lệnh `ops:check` báo khoản VNPay chưa rõ, tiền của đơn đã hủy và hàng giữ quá hạn, để bộ lập lịch gọi mỗi 5 phút. [Runbook](docs/operations/runbook.md#cảnh-báo-cho-người-trực).
+- Bộ thử tải với 200 shop và 200.000 đơn. [Cách chạy](docs/quality/testing-strategy.md#thử-tải).
 
 ### Changed
 
@@ -72,6 +74,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Danh sách đơn cần xử lý không còn đọc khoản thu và đơn đã hủy của shop khác, nên không chậm đi khi nền tảng có thêm shop. Schema revision 18 thêm một chỉ mục. Khi cập nhật: chạy `db:migrate`.
 - Khu quản trị, đơn hàng và thanh toán có lại khoảng cách lề. Trước đây trình duyệt bỏ các dòng CSS dùng token chưa khai báo.
 - Nền tối của khu quản trị: chữ báo lỗi và nút phụ đọc được. Ô tìm kiếm không còn cao bất thường trên điện thoại.
 - Gỡ hoặc đổi tài khoản của nhân viên thu hồi luôn quyền của tài khoản cũ. Trước đây quyền nằm lại và chặn việc liên kết lại.

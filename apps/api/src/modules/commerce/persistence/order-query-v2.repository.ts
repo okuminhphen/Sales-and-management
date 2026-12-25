@@ -77,14 +77,17 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         const source = query.need ? `${waiting} w JOIN orders o ON o.id = w.id` : "orders o";
         const before = query.need ? waitingValues : [];
         const where = clauses.join(" AND ");
-        const [count] = await this.persistence.sequelize.query<{ total: string }>(`SELECT count(*) AS total FROM ${source} WHERE ${where}`,
-            { replacements: [...before, ...values], type: QueryTypes.SELECT });
+        const count = async () => Number((await this.persistence.sequelize.query<{ total: string }>(`SELECT count(*) AS total FROM ${source} WHERE ${where}`,
+            { replacements: [...before, ...values], type: QueryTypes.SELECT }))[0]!.total);
+        const counts = query.need === "any" ? Object.values(needs) : query.need ? [needs[query.need]] : null;
+        // The list of what waits, without another filter, was just counted.
+        const totalItems = counts && !query.status && !query.search ? counts.reduce((sum, waits) => sum + waits, 0) : await count();
         const urgency = NEEDS_BY_URGENCY.map((need) => `'${need}'`).join(", ");
         const rows = await this.orderRows<OrderRow & { need: OrderNeed | null }>(
             `${where} ORDER BY ${query.need ? `array_position(ARRAY[${urgency}], w.need), o.placed_at, o.id` : "o.placed_at DESC, o.id DESC"} LIMIT ? OFFSET ?`,
             [...before, ...values, query.limit, (query.page - 1) * query.limit], { source, more: `, ${query.need ? "w.need" : orderNeedSql} AS need` });
         const orders = await this.attachItems(scope, rows);
-        return { orders: orders.map((order, index) => ({ ...order, need: rows[index]!.need })), needs, page: query.page, limit: query.limit, totalItems: Number(count!.total) };
+        return { orders: orders.map((order, index) => ({ ...order, need: rows[index]!.need })), needs, page: query.page, limit: query.limit, totalItems };
     }
 
     async detail(scope: StoreScope, id: EntityId, visible: OrderVisibility): Promise<OrderSummary | null> {

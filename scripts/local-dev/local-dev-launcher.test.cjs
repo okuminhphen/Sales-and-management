@@ -5,9 +5,11 @@ const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 
 const root = path.resolve(__dirname, "../..");
+// The launchers are for Windows PowerShell. CI runs on Linux and checks the rest.
+const onWindows = { skip: process.platform !== "win32" };
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
 
-test("PowerShell launch scripts parse without syntax errors", () => {
+test("PowerShell launch scripts parse without syntax errors", onWindows, () => {
   for (const relativePath of [
     "scripts/local-dev/start-local.ps1",
     "scripts/local-dev/run-service.ps1",
@@ -58,7 +60,7 @@ test("clickable wrappers call only their matching PowerShell entrypoints", () =>
   assert.match(read("stop-infrastructure.cmd"), /scripts\\local-dev\\stop-infrastructure\.ps1/i);
 });
 
-test("managed workers expose readiness even when the inherited log level suppresses info", () => {
+test("managed workers expose readiness even when the inherited log level suppresses info", onWindows, () => {
   const script = path.join(root, "scripts/local-dev/run-service.ps1").replaceAll("'", "''");
   for (const service of ["Outbox", "InventoryExpiry"]) {
     for (const level of ["warn", "error"]) {

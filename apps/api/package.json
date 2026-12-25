@@ -23,6 +23,8 @@
     "db:seed": "tsx src/database/v2/seed.ts",
     "db:claim-store": "tsx src/database/v2/claim-store.ts",
     "db:rehearse": "tsx src/database/v2/rehearse.ts",
+    "ops:check": "tsx src/database/v2/check-operations.ts",
+    "ops:check:prod": "node dist/database/v2/check-operations.js",
     "db:migrate:prod": "node dist/database/v2/migrate.js up",
     "db:seed:prod": "node dist/database/v2/seed.js",
     "db:claim-store:prod": "node dist/database/v2/claim-store.js",
