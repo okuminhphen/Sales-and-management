@@ -49,7 +49,7 @@ export const createApiV2Router = (dependencies: {
     api.use(createCatalogCommerceV2Router({ persistence, audit,
         mediaProvider: dependencies.mediaProvider, cleanupLog: dependencies.cleanupLog }));
     api.use(createOrderV2Router(persistence));
-    api.use(createInventoryV2Router(persistence));
+    api.use(createInventoryV2Router(persistence, audit));
     api.use(createInventoryTransferV2Router({ persistence, audit }));
     api.use(createPaymentV2Router({ persistence, audit, gateway: dependencies.paymentGateway }));
     api.use(createBehaviorV2Router({ persistence, audit }));

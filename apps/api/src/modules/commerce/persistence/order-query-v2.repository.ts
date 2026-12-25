@@ -6,6 +6,7 @@ import {
 import type {
     OrderPage, OrderQueryV2Repository, OrderSummary, OrderVisibility, ShipmentSummary,
 } from "../application/order-query-v2.service.js";
+import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type OrderRow = {
@@ -17,7 +18,7 @@ type OrderRow = {
 };
 type ItemRow = {
     id: unknown; orderId: unknown; productId: unknown | null; skuSnapshot: string;
-    productNameSnapshot: string; sizeNameSnapshot: string; imageSnapshotText: string | null;
+    productNameSnapshot: string; optionsSnapshot: readonly VariantChoice[]; imageSnapshotText: string | null;
     quantity: number; unitPrice: string;
     discountAmount: string; lineTotal: string;
 };
@@ -99,7 +100,7 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         const items = await this.persistence.sequelize.query<ItemRow>(
             `SELECT id, order_id AS "orderId", product_id AS "productId", sku_snapshot AS "skuSnapshot",
                     product_name_snapshot AS "productNameSnapshot",
-                    size_name_snapshot AS "sizeNameSnapshot", CAST(image_snapshot AS TEXT) AS "imageSnapshotText", quantity,
+                    options_snapshot AS "optionsSnapshot", CAST(image_snapshot AS TEXT) AS "imageSnapshotText", quantity,
                     unit_price AS "unitPrice", discount_amount AS "discountAmount",
                     line_total AS "lineTotal" FROM order_items
              WHERE order_id IN (${orderIds.map(() => "?").join(", ")}) ORDER BY id ASC`,
@@ -119,7 +120,7 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
             values.push({ id: serializeDatabaseEntityId(item.id),
                 productId: item.productId === null ? null : serializeDatabaseEntityId(item.productId),
                 skuSnapshot: item.skuSnapshot,
-                productNameSnapshot: item.productNameSnapshot, sizeNameSnapshot: item.sizeNameSnapshot,
+                productNameSnapshot: item.productNameSnapshot, sizeNameSnapshot: choiceLabel(item.optionsSnapshot),
                 imageSnapshot: item.imageSnapshotText === null ? null : JSON.parse(item.imageSnapshotText) as unknown,
                 quantity: item.quantity, unitPrice: serializeMoney(item.unitPrice),
                 discountAmount: serializeMoney(item.discountAmount), lineTotal: serializeMoney(item.lineTotal) });

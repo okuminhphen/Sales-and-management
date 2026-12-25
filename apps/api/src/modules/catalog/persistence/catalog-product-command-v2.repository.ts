@@ -16,6 +16,10 @@ const slugFor = (name: string): string => {
     return `${prefix}-${randomUUID().replace(/-/g, "")}`;
 };
 
+/** Every change to what a product form saves moves the version on, whichever form made it. Pictures are saved on their own. Call it with the row locked. */
+export const nextProductVersion = (product: ProductAttributes): { version: string; updatedAt: Date } =>
+    ({ version: String(BigInt(product.version) + 1n), updatedAt: new Date() });
+
 export const appendCatalogProductEvent = async (
     persistence: V2Persistence, transaction: Transaction, product: ProductAttributes,
     eventType: "catalog.product.upserted" | "catalog.product.deleted",
@@ -53,7 +57,7 @@ export class SequelizeCatalogProductCommandV2Repository implements CatalogProduc
             if (!category) return { kind: "category_not_found" };
             const now = new Date();
             const product = await this.product.create({
-                ...input, storeId: scope.storeId, slug: slugFor(input.name), images: null,
+                ...input, storeId: scope.storeId, slug: slugFor(input.name), images: null, productKind: null, attributes: {}, version: "1",
                 createdAt: now, updatedAt: now,
             }, { transaction });
             await appendCatalogProductEvent(this.persistence, transaction, product.dataValues, "catalog.product.upserted");
@@ -71,7 +75,7 @@ export class SequelizeCatalogProductCommandV2Repository implements CatalogProduc
                     where: { storeId: scope.storeId, id: patch.categoryId }, transaction });
                 if (!category) return { kind: "category_not_found" };
             }
-            await product.update({ ...patch, updatedAt: new Date() }, { transaction });
+            await product.update({ ...patch, ...nextProductVersion(product.dataValues) }, { transaction });
             await appendCatalogProductEvent(this.persistence, transaction, product.dataValues, "catalog.product.upserted");
             return { kind: "updated", id };
         });
@@ -83,7 +87,7 @@ export class SequelizeCatalogProductCommandV2Repository implements CatalogProduc
                 where: { storeId: scope.storeId, id }, transaction, lock: transaction.LOCK.UPDATE });
             if (!product) return { kind: "product_not_found" };
             if (product.dataValues.status !== "inactive") {
-                await product.update({ status: "inactive", updatedAt: new Date() }, { transaction });
+                await product.update({ status: "inactive", ...nextProductVersion(product.dataValues) }, { transaction });
                 await appendCatalogProductEvent(this.persistence, transaction, product.dataValues, "catalog.product.deleted");
             }
             return { kind: "deactivated" };

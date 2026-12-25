@@ -75,9 +75,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 order read scope on PostgreSQL
             createdIds.push(orderId);
             await sequelize.query(
                 `INSERT INTO order_items (store_id, order_id, product_id, product_variant_id,
-                    sku_snapshot, product_name_snapshot, size_name_snapshot, image_snapshot, unit_price,
+                    sku_snapshot, product_name_snapshot, options_snapshot, image_snapshot, unit_price,
                     discount_amount, quantity, line_total, created_at)
-                 VALUES (${HAPPYSHOP}, ?, NULL, NULL, ?, 'Snapshot product', 'M', ?, '25.0000', '0.0000', 1,
+                 VALUES (${HAPPYSHOP}, ?, NULL, NULL, ?, 'Snapshot product', '[{"code":"size","label":"Cỡ","value":"M"}]', ?, '25.0000', '0.0000', 1,
                     '25.0000', statement_timestamp())`,
                 { replacements: [orderId, `SKU-${index}-${suffix}`, JSON.stringify([`/snapshot-${index}.jpg`])] },
             );

@@ -62,7 +62,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
             [`SIZE-${token.toUpperCase()}`], transaction,
         );
         const variantId = await insert(
-            `INSERT INTO "product_variants" (store_id, "product_id", "size_id", "sku", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO "product_variants" (store_id, "product_id", "option_key", "sku", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`,
             [productId, sizeId, `SKU-${token.toUpperCase()}`], transaction,
         );
         const orderId = await insert(
@@ -70,7 +70,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
             [`ORDER-${token.toUpperCase()}`, `checkout-${randomUUID()}`, branchId, accountId], transaction,
         );
         const orderItemId = await insert(
-            `INSERT INTO "order_items" (store_id, "order_id", "sku_snapshot", "product_name_snapshot", "size_name_snapshot", "unit_price", "quantity", "line_total", "created_at") VALUES (${HAPPYSHOP}, ?, 'SKU', 'Product', 'M', '100.0000', 1, '100.0000', statement_timestamp())`,
+            `INSERT INTO "order_items" (store_id, "order_id", "sku_snapshot", "product_name_snapshot", "options_snapshot", "unit_price", "quantity", "line_total", "created_at") VALUES (${HAPPYSHOP}, ?, 'SKU', 'Product', '[{"code":"size","label":"Cỡ","value":"M"}]', '100.0000', 1, '100.0000', statement_timestamp())`,
             [orderId], transaction,
         );
         const requestId = await insert(

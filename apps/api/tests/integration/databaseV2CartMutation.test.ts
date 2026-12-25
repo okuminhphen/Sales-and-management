@@ -66,7 +66,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", 
         const activeSize = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`Mutation active ${suffix}`]);
         const inactiveSize = await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`Mutation inactive ${suffix}`]);
         await sequelize.query(
-            `INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             { replacements: [product.id, activeSize.id, `MUT-A-${suffix.toUpperCase()}`, product.id, inactiveSize.id, `MUT-I-${suffix.toUpperCase()}`] },
         );
         activeVariantId = (await one<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", [`MUT-A-${suffix.toUpperCase()}`])).id;

@@ -37,7 +37,7 @@ export type CustomerAddressAttributes = Timestamps & { storeId: BigIntId;
 };
 export type BranchAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; code: string; name: string; address: string; phone: string | null;
-    email: string | null; type: "central" | "branch"; managerEmployeeId: BigIntId | null;
+    email: string | null; type: "central" | "branch"; pickupEnabled: boolean; managerEmployeeId: BigIntId | null;
 };
 export type EmployeeAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; accountId: BigIntId | null; branchId: BigIntId; code: string;
@@ -112,6 +112,7 @@ export const createIdentityAccessPersistenceModule = (sequelize: Sequelize): V2P
         name: { type: DataTypes.STRING(255), allowNull: false }, address: { type: DataTypes.STRING(500), allowNull: false },
         phone: { type: DataTypes.STRING(30), allowNull: true }, email: { type: DataTypes.STRING(255), allowNull: true },
         type: { type: DataTypes.ENUM("central", "branch"), allowNull: false },
+        pickupEnabled: { type: DataTypes.BOOLEAN, allowNull: false, field: "pickup_enabled" },
         managerEmployeeId: { type: DataTypes.BIGINT, allowNull: true, field: "manager_employee_id" }, ...timestamps,
     }, v2ModelOptions("branches"));
     const Employee = sequelize.define<Model<EmployeeAttributes, New<EmployeeAttributes>>>("Employee", {

@@ -12,6 +12,7 @@ import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
 import { SequelizeCatalogMediaCleanupV2Repository } from "../../src/modules/catalog/persistence/catalog-media-cleanup-v2.repository.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
+import { giveSizes } from "./support/sizeOption.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -73,12 +74,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Catalog V2 HTTP o
         productId = products.find((product) => product.slug === productSlug)!.id;
         inactiveProductId = products.find((product) => product.slug === inactiveSlug)!.id;
         const sku = `HTTP-SKU-${suffix.toUpperCase()}`;
-        await sequelize.query(`INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, {
+        await sequelize.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`, {
             replacements: [productId, sizeId, sku],
         });
-        variantId = (await sequelize.query<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?", {
-            replacements: [sku], type: QueryTypes.SELECT,
-        }))[0]!.id;
+        const variant = (await sequelize.query<{ id: string; storeId: string }>(
+            "SELECT id, store_id AS \"storeId\" FROM product_variants WHERE sku = ?", { replacements: [sku], type: QueryTypes.SELECT }))[0]!;
+        variantId = variant.id;
+        await giveSizes(sequelize, variant.storeId, productId, { [variantId]: sizeName });
         app = express();
         app.use(express.json());
         app.use("/api/v1", createCatalogV2Router({ persistence: createSalesV2Persistence(sequelize), mediaProvider }));

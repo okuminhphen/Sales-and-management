@@ -27,7 +27,6 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
     repository = PostgresProductRepository(settings.database_url)
     category_code = f"AI-{token[:20]}".upper()
     category_slug = f"ai-{token}"
-    size_name = f"ai-size-{token}"
     product_slug_prefix = f"ai-product-{token}"
 
     try:
@@ -53,23 +52,6 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                     )
                 ).scalar_one()
             )
-            await connection.execute(
-                text(
-                    """
-                    INSERT INTO sizes (name, created_at, updated_at)
-                    VALUES (:name, statement_timestamp(), statement_timestamp())
-                    """
-                ),
-                {"name": size_name},
-            )
-            size_id = int(
-                (
-                    await connection.execute(
-                        text("SELECT id FROM sizes WHERE name = :name"), {"name": size_name}
-                    )
-                ).scalar_one()
-            )
-
             async def insert_product(status: str, suffix: str) -> int:
                 await connection.execute(
                     text(
@@ -111,15 +93,14 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
                     text(
                         """
                         INSERT INTO product_variants
-                        (store_id, product_id, size_id, sku, status, created_at, updated_at)
+                        (store_id, product_id, option_key, sku, status, created_at, updated_at)
                         VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
-                                :product_id, :size_id, :sku, :status,
+                                :product_id, 'default', :sku, :status,
                                 statement_timestamp(), statement_timestamp())
                         """
                     ),
                     {
                         "product_id": product_id,
-                        "size_id": size_id,
                         "sku": f"AI-{token}-{suffix}",
                         "status": status,
                     },
@@ -152,9 +133,6 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
             await connection.execute(
                 text("DELETE FROM products WHERE slug LIKE :slug_prefix"),
                 {"slug_prefix": f"{product_slug_prefix}-%"},
-            )
-            await connection.execute(
-                text("DELETE FROM sizes WHERE name = :name"), {"name": size_name}
             )
             await connection.execute(
                 text("DELETE FROM categories WHERE code = :code"), {"code": category_code}

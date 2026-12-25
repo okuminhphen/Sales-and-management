@@ -12,6 +12,8 @@ import type {
     CartQueryV2Repository,
 } from "../application/cart-query-v2.service.js";
 import { toCatalogPublicImages } from "../../catalog/application/catalog-public-media.js";
+import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
+import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type CartItemRow = {
@@ -20,7 +22,7 @@ type CartItemRow = {
     productVariantId: unknown;
     sizeId: unknown;
     productName: unknown;
-    sizeName: unknown;
+    choices: readonly VariantChoice[];
     unitPrice: unknown;
     quantity: unknown;
     productStatus: unknown;
@@ -40,7 +42,6 @@ const toPublicImages = (value: unknown) => {
 const toCartItem = (row: CartItemRow): CartItemView => {
     if (
         typeof row.productName !== "string"
-        || typeof row.sizeName !== "string"
         || typeof row.quantity !== "number"
         || !Number.isSafeInteger(row.quantity)
         || row.quantity <= 0
@@ -49,9 +50,9 @@ const toCartItem = (row: CartItemRow): CartItemView => {
         id: serializeDatabaseEntityId(row.id),
         productId: serializeDatabaseEntityId(row.productId),
         productVariantId: serializeDatabaseEntityId(row.productVariantId),
-        sizeId: serializeDatabaseEntityId(row.sizeId),
+        sizeId: row.sizeId === null ? null : serializeDatabaseEntityId(row.sizeId),
         productName: row.productName,
-        sizeName: row.sizeName,
+        sizeName: choiceLabel(row.choices),
         unitPrice: serializeMoney(row.unitPrice),
         quantity: row.quantity,
         catalogActive: row.productStatus === "active" && row.variantStatus === "active",
@@ -79,10 +80,10 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
             `SELECT cart_items.id AS id,
                     products.id AS "productId",
                     product_variants.id AS "productVariantId",
-                    sizes.id AS "sizeId",
+                    product_variants.size_id AS "sizeId",
                     products.name AS "productName",
-                    sizes.name AS "sizeName",
-                    products.base_price AS "unitPrice",
+                    ${variantChoicesSql("product_variants")} AS choices,
+                    COALESCE(product_variants.price_override, products.base_price) AS "unitPrice",
                     products.images AS images,
                     cart_items.quantity AS quantity,
                     products.status AS "productStatus",
@@ -91,7 +92,6 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
              INNER JOIN carts ON carts.id = cart_items.cart_id
              INNER JOIN product_variants ON product_variants.id = cart_items.product_variant_id
              INNER JOIN products ON products.id = product_variants.product_id
-             INNER JOIN sizes ON sizes.id = product_variants.size_id
              WHERE carts.customer_id = ? AND carts.store_id = ?
              ORDER BY cart_items.id ASC
              LIMIT ? OFFSET ?`,

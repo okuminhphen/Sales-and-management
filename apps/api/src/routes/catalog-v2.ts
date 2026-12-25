@@ -29,6 +29,9 @@ import { CatalogProductMediaV2Service } from "../modules/catalog/application/cat
 import { SequelizeCatalogProductMediaV2Repository } from "../modules/catalog/persistence/catalog-product-media-v2.repository.js";
 import { createCatalogProductMediaV2Router } from "../modules/catalog/interfaces/http/catalog-product-media-v2.routes.js";
 import { CloudinaryCatalogMediaProvider } from "../modules/catalog/infrastructure/cloudinary-catalog-media.provider.js";
+import { createStoreProductRouter } from "../modules/catalog/interfaces/http/store-product.routes.js";
+import { ShopProductsRepository } from "../modules/catalog/persistence/shop-products.repository.js";
+import { StoreProductRepository } from "../modules/catalog/persistence/store-product.repository.js";
 import type { CatalogMediaProvider } from "../modules/catalog/application/catalog-media-provider.js";
 
 /** Standalone T27 composition; legacy app mounting waits for T38-T44 cutover. */
@@ -52,6 +55,8 @@ export const createCatalogV2Router = (dependencies: {
         products: new CatalogProductQueryV2Service({ repository: new SequelizeCatalogProductV2Repository(persistence) }),
         variants: new CatalogProductVariantQueryV2Service({ repository: new SequelizeCatalogProductVariantV2Repository(persistence) }),
     }));
+    router.use(createStoreProductRouter({ auth, store: createStoreScopeResolver(persistence), audit: dependencies.audit,
+        office: new StoreProductRepository(persistence), shop: new ShopProductsRepository(persistence) }));
     router.use(createCatalogCategoryCommandV2Router({
         auth,
         command: new CatalogCategoryCommandV2Service({ repository: new SequelizeCatalogCategoryCommandV2Repository(persistence) }),

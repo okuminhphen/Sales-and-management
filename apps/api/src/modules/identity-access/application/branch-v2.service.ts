@@ -14,6 +14,8 @@ export type BranchProfile = {
     phone: string | null;
     email: string | null;
     type: "central" | "branch";
+    /** Customers may collect their orders here. */
+    pickupEnabled: boolean;
     managerEmployeeId: EntityId | null;
 };
 
@@ -24,6 +26,7 @@ export type CreateBranchInput = {
     phone?: string | null;
     email?: string | null;
     type?: "central" | "branch";
+    pickupEnabled?: boolean;
 };
 
 export type UpdateBranchInput = {
@@ -32,6 +35,7 @@ export type UpdateBranchInput = {
     phone?: string | null;
     email?: string | null;
     type?: "central" | "branch";
+    pickupEnabled?: boolean;
 };
 
 export type NewBranch = {
@@ -41,6 +45,7 @@ export type NewBranch = {
     phone: string | null;
     email: string | null;
     type: "central" | "branch";
+    pickupEnabled: boolean;
 };
 
 export type BranchPatch = Omit<Partial<NewBranch>, "code">;
@@ -84,6 +89,8 @@ export type BranchMutationResult =
 export interface BranchV2Repository {
     findById: (scope: StoreScope, branchId: EntityId) => Promise<BranchProfile | null>;
     listBranches: (scope: StoreScope, query: BranchListQuery) => Promise<BranchPage>;
+    /** Only the branches customers may collect from. */
+    listPickupBranches: (scope: StoreScope, query: BranchListQuery) => Promise<BranchPage>;
     createBranch: (scope: StoreScope, input: NewBranch) => Promise<BranchMutationResult>;
     updateBranch: (scope: StoreScope, branchId: EntityId, patch: BranchPatch) => Promise<BranchMutationResult>;
     assignManager: (scope: StoreScope, branchId: EntityId, employeeId: EntityId | null) => Promise<BranchMutationResult>;
@@ -190,7 +197,7 @@ export class BranchV2Service {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_branch_input" };
         try {
-            const page = await this.dependencies.repository.listBranches(scope, query);
+            const page = await this.dependencies.repository.listPickupBranches(scope, query);
             return {
                 kind: "pickup_branches",
                 page: {
@@ -261,7 +268,8 @@ export class BranchV2Service {
         if (!branchCodePattern.test(code) || !name || !address || phone === undefined || email === undefined || !type) {
             return null;
         }
-        return { code, name, address, phone, email, type };
+        // A warehouse is not a place for customers unless the owner says so.
+        return { code, name, address, phone, email, type, pickupEnabled: input.pickupEnabled ?? type === "branch" };
     }
 
     private normalizePatch(input: UpdateBranchInput): BranchPatch | null {
@@ -277,7 +285,9 @@ export class BranchV2Service {
             || email === undefined && input.email !== undefined
             || type === undefined && input.type !== undefined
         ) return null;
-        if (name === undefined && address === undefined && phone === undefined && email === undefined && type === undefined) {
+        const { pickupEnabled } = input;
+        if (name === undefined && address === undefined && phone === undefined && email === undefined && type === undefined
+            && pickupEnabled === undefined) {
             return null;
         }
         return {
@@ -286,6 +296,7 @@ export class BranchV2Service {
             ...(phone === undefined ? {} : { phone }),
             ...(email === undefined ? {} : { email }),
             ...(type === undefined ? {} : { type }),
+            ...(pickupEnabled === undefined ? {} : { pickupEnabled }),
         };
     }
 

@@ -8,7 +8,9 @@ import type { StoreScope } from "../../stores/application/store-scope.js";
 export type CatalogProductVariant = {
     id: EntityId;
     productId: EntityId;
-    sizeId: EntityId;
+    /** Null for a SKU that was not made with the old product form. */
+    sizeId: EntityId | null;
+    /** Every choice of the SKU, for example "M / Kem". */
     sizeName: string;
 };
 

@@ -17,6 +17,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
 - Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
 - Hợp đồng cho trình dựng cửa hàng: biểu mẫu của 18 loại hàng, cấu hình trang phiên bản 2 với tám loại khối, 12 bố cục dựng sẵn và bốn shop mẫu. Chưa có màn hình hoặc API nào dùng.
+- API sản phẩm theo ngành: đọc và lưu cả sản phẩm một lần, nhập tồn, danh sách và chi tiết công khai với bộ lọc theo nhóm hàng. Giao diện dùng API này ở bước sau. [Hợp đồng](specs/016-product-options/contracts/product-api.md).
 - Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
 - Form tạo shop dùng thẻ ngành, báo lỗi tại từng ô và giữ nội dung khi phải đăng nhập lại.
 - Shop mới có sẵn danh mục của giải pháp đã chọn, chủ shop sửa hoặc xóa được. **Cửa hàng của tôi** hiện cả shop bạn làm nhân viên, kèm vai trò.
@@ -26,6 +27,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- Schema revision 10: sản phẩm có lựa chọn riêng như cỡ, màu, dung lượng. SKU có giá riêng, đơn giữ mọi lựa chọn lúc đặt. Khách chỉ nhận hàng ở chi nhánh bật nhận hàng, chi nhánh đang có giữ như cũ, kho mới mặc định tắt. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 9: khóa chính của dữ liệu bán hàng gồm cả shop, để sau này tách được dữ liệu theo shop. Tốc độ và API không đổi. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - Schema revision 8: danh sách đơn của shop, chi nhánh và khách, cùng danh sách sản phẩm, đọc nhanh cả khi shop có hàng trăm nghìn đơn. Khi cập nhật: dừng API, worker và AI service, chạy `db:migrate`, rồi khởi động lại bằng phiên bản mới.
 - **Breaking:** chuyển từ MySQL 8.4 sang PostgreSQL 17. Biến `MYSQL_*` đổi thành `DATABASE_*`.

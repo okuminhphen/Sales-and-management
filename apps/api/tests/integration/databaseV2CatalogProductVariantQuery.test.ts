@@ -8,6 +8,7 @@ import { CatalogProductVariantQueryV2Service } from "../../src/modules/catalog/a
 import { SequelizeCatalogProductVariantV2Repository } from "../../src/modules/catalog/persistence/catalog-product-variant-query-v2.repository.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
+import { giveSizes } from "./support/sizeOption.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -67,7 +68,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
         const activeSizeId = sizes.find((size) => size.name === firstSizeName)!.id;
         const inactiveSizeId = sizes.find((size) => size.name === inactiveSizeName)!.id;
         await sequelize.query(
-            `INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [
                     productId, activeSizeId, `ACTIVE-${suffix.toUpperCase()}`,
@@ -79,6 +80,9 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
 
         const persistence = createSalesV2Persistence(sequelize);
         const happyshop = { storeId: await legacyStoreId(persistence) };
+        const [active] = await sequelize.query<{ id: string }>("SELECT id FROM product_variants WHERE sku = ?",
+            { replacements: [`ACTIVE-${suffix.toUpperCase()}`], type: QueryTypes.SELECT });
+        await giveSizes(sequelize, happyshop.storeId, productId, { [active!.id]: firstSizeName });
         const service = new CatalogProductVariantQueryV2Service({
             repository: new SequelizeCatalogProductVariantV2Repository(persistence),
         });

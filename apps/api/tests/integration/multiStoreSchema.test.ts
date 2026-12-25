@@ -64,11 +64,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
             ...own, catalog_profile_id: profile, code, name: "Sofa", slug: code.toLowerCase(), ...stamps });
         const product = await insert(tx, "products", { ...own, category_id: category, name: "Sofa",
             slug: code.toLowerCase(), base_price: "100", ...stamps });
-        const [size] = await rows<{ id: string }>(`INSERT INTO sizes (name, created_at, updated_at)
-            VALUES (?, ?, ?) ON CONFLICT (lower(name)) DO UPDATE SET updated_at = EXCLUDED.updated_at RETURNING id`,
-        [`size-${code}`, now, now], tx);
         const variant = await insert(tx, "product_variants", {
-            ...own, product_id: product, size_id: size.id, sku: code, ...stamps });
+            ...own, product_id: product, option_key: "default", sku: code, ...stamps });
         const customer = await insert(tx, "customers", { ...own, account_id: buyer, ...stamps });
         const cart = await insert(tx, "carts", { ...own, customer_id: customer, ...stamps });
         const order = await insert(tx, "orders", { ...own, code, checkout_key: code, customer_id: customer,
@@ -76,7 +73,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
             subtotal_amount: "100", discount_amount: "0", shipping_fee: "0", total_amount: "100", placed_at: now, ...stamps });
         const voucher = await insert(tx, "vouchers", { ...own, code, discount_type: "fixed",
             discount_value: "10", starts_at: now, ends_at: new Date(now.getTime() + 86_400_000), ...stamps });
-        return { profile, branch, employee, category, product, variant, customer, cart, order, voucher, size: size.id };
+        return { profile, branch, employee, category, product, variant, customer, cart, order, voucher };
     };
     const uniqueCode = () => `SP-${randomUUID().slice(0, 8).toUpperCase()}`;
     const twoShops = async (tx: Transaction) => {
@@ -129,11 +126,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
     });
 
     it("still finds a row by its id alone, and never gives two shops the same id", async () => {
+        // Newer tables are only ever read together with their shop, so they carry no second key.
+        const withShopOnly = ["product_options", "product_option_values"];
         const slow = await rows<{ table: string }>(`SELECT a.attrelid::regclass::text AS "table" FROM pg_attribute a
             JOIN pg_class t ON t.oid = a.attrelid AND t.relkind = 'r' AND t.relnamespace = current_schema()::regnamespace
             WHERE a.attname = 'id' AND NOT a.attisdropped AND NOT EXISTS (SELECT 1 FROM pg_index i
                 WHERE i.indrelid = a.attrelid AND i.indisunique AND i.indpred IS NULL AND i.indnkeyatts = 1 AND i.indkey[0] = a.attnum)`);
-        expect(slow).toEqual([]);
+        expect(slow.map((row) => row.table).sort()).toEqual(withShopOnly.sort());
         await inRollback(async (tx) => {
             const { b, inA } = await twoShops(tx);
             const reuse = () => insert(tx, "customers", { id: inA.customer, store_id: b, ...stamps })
@@ -184,7 +183,50 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Multi-store schem
         const otherProduct = await insert(tx, "products", { ...own, category_id: inA.category, name: "x",
             slug: uniqueCode().toLowerCase(), base_price: "1", ...stamps });
         await expectRejectsInSavepoint(tx, () => insert(tx, "product_variants", {
-            ...own, product_id: otherProduct, size_id: inA.size, sku: code.toLowerCase(), ...stamps }));
+            ...own, product_id: otherProduct, option_key: "default", sku: code.toLowerCase(), ...stamps }));
+    }));
+
+    /** One product with two sizes, and its first SKU on size M. */
+    const sized = async (tx: Transaction, own: { store_id: string }, product: string, variant: string) => {
+        const option = await insert(tx, "product_options", { ...own, product_id: product, code: "size", label: "Cỡ", sort_order: 0 });
+        const value = (code: string) => insert(tx, "product_option_values",
+            { ...own, product_id: product, option_id: option, code, label: code.toUpperCase(), sort_order: 0 });
+        const m = await value("m"), l = await value("l");
+        const pick = (values: Record<string, string>) => db.query(
+            "INSERT INTO variant_values (store_id, product_id, variant_id, option_id, value_id) VALUES (?, ?, ?, ?, ?)",
+            { transaction: tx, replacements: [values.store ?? own.store_id, values.product ?? product, values.variant ?? variant,
+                values.option ?? option, values.value ?? m] });
+        await pick({});
+        return { option, m, l, pick };
+    };
+
+    it("gives a SKU one value of each choice, and only of its own product and shop", () => inRollback(async (tx) => {
+        const { a, b, inA, inB } = await twoShops(tx);
+        const own = { store_id: a };
+        const { option, l, pick } = await sized(tx, own, inA.product, inA.variant);
+        const otherProduct = await insert(tx, "products", { ...own, category_id: inA.category, name: "Bàn", slug: "ban", base_price: "1", ...stamps });
+        const otherVariant = await insert(tx, "product_variants", { ...own, product_id: otherProduct, option_key: "default", sku: uniqueCode(), ...stamps });
+        const elsewhere = await sized(tx, { store_id: b }, inB.product, inB.variant);
+        await expectRejectsInSavepoint(tx, () => pick({ value: l }), /variant_values_pkey|Validation error/);
+        const foreignKey = /foreign key/i;
+        await expectRejectsInSavepoint(tx, () => pick({ variant: otherVariant }), foreignKey);
+        await expectRejectsInSavepoint(tx, () => pick({ product: otherProduct, variant: otherVariant }), foreignKey);
+        await expectRejectsInSavepoint(tx, () => pick({ option: elsewhere.option, value: elsewhere.m }), foreignKey);
+        await expectRejectsInSavepoint(tx, () => pick({ store: b }), foreignKey);
+        // The same name twice, for the choice or for one of its values.
+        await expectRejectsInSavepoint(tx, () => insert(tx, "product_options",
+            { ...own, product_id: inA.product, code: "size", label: "x", sort_order: 1 }));
+        await expectRejectsInSavepoint(tx, () => insert(tx, "product_option_values",
+            { ...own, product_id: inA.product, option_id: option, code: "m", label: "x", sort_order: 1 }));
+    }));
+
+    it("keeps one SKU for each combination, and no SKU that costs nothing", () => inRollback(async (tx) => {
+        const { a, inA } = await twoShops(tx);
+        const sku = (values: Record<string, unknown>) => insert(tx, "product_variants",
+            { store_id: a, product_id: inA.product, option_key: "1=1", sku: uniqueCode(), ...stamps, ...values });
+        await expectRejectsInSavepoint(tx, () => sku({ option_key: "default" }));
+        for (const price of ["0", "-1"]) await expectRejectsInSavepoint(tx, () => sku({ price_override: price }), /chk_product_variants_price/);
+        await sku({ price_override: "120.5" });
     }));
 
     it("refuses a category that names no product form, or one that does not exist", () => inRollback(async (tx) => {

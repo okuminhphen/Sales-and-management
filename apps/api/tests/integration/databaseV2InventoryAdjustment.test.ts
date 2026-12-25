@@ -44,7 +44,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Adjust', ?, statement_timestamp(), statement_timestamp())`, [`ADJCAT-${token.toUpperCase()}`, `adjcat-${token}`]);
         const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Adjust', ?, '100.0000', statement_timestamp(), statement_timestamp())`, [categoryId, `adjproduct-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`ADJSIZE-${token.toUpperCase()}`]);
-        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `ADJSKU-${token.toUpperCase()}`]);
+        const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, option_key, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `ADJSKU-${token.toUpperCase()}`]);
         const context: V2AccessContext = { accountId, storeId: "1", customerId: null, employeeId: null, grants: [
             { roleCode: "SUPER_ADMIN", scope: { type: "global" }, permissions: ["inventory.manage.branch"] },
         ] };
@@ -70,7 +70,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         const data = await fixture();
         expect((await adjuster.adjust(data.context, data.input("open", 3))).kind).toBe("adjusted");
         const orderId = await insert(`INSERT INTO orders (store_id, code, checkout_key, fulfillment_branch_id, created_by_account_id, channel, fulfillment_type, subtotal_amount, total_amount, placed_at, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, ?, 'in_store', 'carry_out', '200.0000', '200.0000', statement_timestamp(), statement_timestamp(), statement_timestamp())`, [`ADJORD-${data.token}`, `adjcheckout-${data.token}`, data.branchId, data.accountId]);
-        const itemId = await insert(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot, product_name_snapshot, size_name_snapshot, unit_price, quantity, line_total, created_at) VALUES (${HAPPYSHOP}, ?, ?, 'SKU', 'Product', 'M', '100.0000', 2, '200.0000', statement_timestamp())`, [orderId, data.variantId]);
+        const itemId = await insert(`INSERT INTO order_items (store_id, order_id, product_variant_id, sku_snapshot, product_name_snapshot, options_snapshot, unit_price, quantity, line_total, created_at) VALUES (${HAPPYSHOP}, ?, ?, 'SKU', 'Product', '[{"code":"size","label":"Cỡ","value":"M"}]', '100.0000', 2, '200.0000', statement_timestamp())`, [orderId, data.variantId]);
         const expiresAt = new Date(Math.ceil((Date.now() + 3_600_000) / 1000) * 1000);
         expect((await reserver.reserveOrderItem(happyshop, { orderItemId: itemId, idempotencyKey: `hold-${data.token}`, expiresAt })).kind).toBe("reserved");
         expect(await adjuster.adjust(data.context, data.input("blocked", -2))).toEqual({ kind: "insufficient_stock" });

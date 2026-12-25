@@ -35,7 +35,7 @@ async def insert(connection: AsyncConnection, statement: str, **values: object) 
     return int(result.scalar_one())
 
 
-async def open_shop(connection: AsyncConnection, account_id: int, size_id: int) -> Shop:
+async def open_shop(connection: AsyncConnection, account_id: int) -> Shop:
     """The codes repeat in both shops. The customer viewed, liked, carted and bought the product."""
     token = uuid4().hex
     store = await insert(
@@ -72,12 +72,11 @@ async def open_shop(connection: AsyncConnection, account_id: int, size_id: int) 
     )
     variant = await insert(
         connection,
-        f"""INSERT INTO product_variants (store_id, product_id, size_id, sku, status,
+        f"""INSERT INTO product_variants (store_id, product_id, option_key, sku, status,
                 created_at, updated_at)
-            VALUES (:store, :product, :size, :sku, 'active', {NOW})""",
+            VALUES (:store, :product, 'default', :sku, 'active', {NOW})""",
         store=store,
         product=product,
-        size=size_id,
         sku=f"AO-{token}",
     )
     customer = await insert(
@@ -126,9 +125,9 @@ async def open_shop(connection: AsyncConnection, account_id: int, size_id: int) 
     await insert(
         connection,
         """INSERT INTO order_items (store_id, order_id, product_id, product_variant_id,
-                product_name_snapshot, size_name_snapshot, sku_snapshot, quantity, unit_price,
+                product_name_snapshot, options_snapshot, sku_snapshot, quantity, unit_price,
                 line_total, created_at)
-            VALUES (:store, :order, :product, :variant, 'Áo thun', 'M', 'AO', 1, 100, 100,
+            VALUES (:store, :order, :product, :variant, 'Áo thun', '[]', 'AO', 1, 100, 100,
                 statement_timestamp())""",
         store=store,
         order=order,
@@ -153,13 +152,8 @@ async def world() -> AsyncIterator[World]:
                 VALUES (:email, 'active', {NOW})""",
             email=f"{uuid4().hex}@example.test",
         )
-        size = await insert(
-            connection,
-            f"INSERT INTO sizes (name, created_at, updated_at) VALUES (:name, {NOW})",
-            name=f"size-{uuid4().hex}",
-        )
-        first = await open_shop(connection, account, size)
-        second = await open_shop(connection, account, size)
+        first = await open_shop(connection, account)
+        second = await open_shop(connection, account)
     yield World(repository, account, (first, second))
     await repository.close()
 

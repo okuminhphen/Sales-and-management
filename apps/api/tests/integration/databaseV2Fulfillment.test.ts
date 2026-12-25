@@ -54,7 +54,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 fulfillment on PostgreSQL", ()
             [`ORDER-${token.toUpperCase()}`, `checkout-${randomUUID()}`, customerId, branchId], transaction,
         );
         const orderItemId = await insert(
-            `INSERT INTO "order_items" (store_id, "order_id", "sku_snapshot", "product_name_snapshot", "size_name_snapshot", "unit_price", "quantity", "line_total", "created_at") VALUES (${HAPPYSHOP}, ?, 'SKU-SNAPSHOT', 'Product snapshot', 'M', '100.0000', 1, '100.0000', statement_timestamp())`,
+            `INSERT INTO "order_items" (store_id, "order_id", "sku_snapshot", "product_name_snapshot", "options_snapshot", "unit_price", "quantity", "line_total", "created_at") VALUES (${HAPPYSHOP}, ?, 'SKU-SNAPSHOT', 'Product snapshot', '[{"code":"size","label":"Cỡ","value":"M"}]', '100.0000', 1, '100.0000', statement_timestamp())`,
             [orderId], transaction,
         );
         const paymentMethodId = await insert(

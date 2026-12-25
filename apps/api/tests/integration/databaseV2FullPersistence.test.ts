@@ -45,7 +45,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
 
     it("maps all enabled tables with matching columns, logical types and nullability", async () => {
         const persistence = createSalesV2Persistence(sequelize);
-        expect(persistence.models.names()).toHaveLength(55);
+        expect(persistence.models.names()).toHaveLength(58);
 
         for (const name of persistence.models.names()) {
             const model = persistence.models.get(name);
@@ -79,7 +79,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
                   THEN cardinality(c.conkey) = 1 ELSE a.attname <> 'store_id' END
             ORDER BY 1, 2
         `, { type: QueryTypes.SELECT });
-        expect(foreignKeys).toHaveLength(112);
+        expect(foreignKeys).toHaveLength(116);
 
         const modelsByTable = new Map<string, ModelStatic<Model>>(
             persistence.models.names().map((name) => {

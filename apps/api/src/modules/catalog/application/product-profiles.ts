@@ -112,12 +112,22 @@ export const solutionProfiles: Readonly<Record<Solution, readonly ProductProfile
     fashion: ["fashion"], electronics: ["electronics"], furniture: ["furniture"], general: profiles,
 };
 
-const kindsOf = (solution: Solution) => solutionProfiles[solution].flatMap((profile) => Object.entries(productProfiles[profile]));
+const kindsOf = (allowed: readonly ProductProfile[]) => allowed.flatMap((profile) => Object.entries(productProfiles[profile]));
+const kindsByCode = new Map(kindsOf(profiles));
+export const kindByCode = (code: string | null): Kind | null => (code && kindsByCode.get(code)) || null;
 
-/** Fields a customer of this solution can filter by, in the order the kinds declare them. */
-export const filterFields = (solution: Solution): string[] => [...new Set(kindsOf(solution).flatMap(([, kind]) =>
-    Object.entries({ ...kind.required, ...kind.optional, ...kind.axes })
-        .flatMap(([code, field]) => field.filter ? [code] : [])))];
+/** A filter reads what the product is (its attributes) or what one SKU of it is (its choices). */
+export type FilterField = Readonly<{ field: Field; on: "attribute" | "choice" }>;
+
+/** Fields a customer can filter these profiles by, in the order the kinds declare them. */
+export const filtersOf = (allowed: readonly ProductProfile[]): ReadonlyMap<string, FilterField> =>
+    new Map(kindsOf(allowed).flatMap(([, kind]) => {
+        const on = (fields: Fields, place: FilterField["on"]) => Object.entries(fields)
+            .flatMap(([code, field]): [string, FilterField][] => field.filter ? [[code, { field, on: place }]] : []);
+        return [...on({ ...kind.required, ...kind.optional }, "attribute"), ...on(kind.axes, "choice")];
+    }));
+
+export const filterFields = (solution: Solution): string[] => [...filtersOf(solutionProfiles[solution]).keys()];
 
 export const comparableKinds = (solution: Solution): string[] =>
-    kindsOf(solution).flatMap(([code, kind]) => kind.comparable ? [code] : []);
+    kindsOf(solutionProfiles[solution]).flatMap(([code, kind]) => kind.comparable ? [code] : []);

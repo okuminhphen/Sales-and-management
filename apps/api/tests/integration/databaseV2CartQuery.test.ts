@@ -10,6 +10,7 @@ import { SequelizeCartVariantV2Resolver } from "../../src/modules/commerce/persi
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
+import { giveSizes } from "./support/sizeOption.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -81,18 +82,21 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const activeSizeId = sizes.find((size) => size.name === `Cart active ${suffix}`)!.id;
         const inactiveSizeId = sizes.find((size) => size.name === `Cart inactive ${suffix}`)!.id;
         await sequelize.query(
-            `INSERT INTO product_variants (store_id, product_id, size_id, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, ?, ?, 'inactive', statement_timestamp(), statement_timestamp())`,
             {
                 replacements: [product[0]!.id, activeSizeId, `CART-A-${suffix.toUpperCase()}`, product[0]!.id, inactiveSizeId, `CART-I-${suffix.toUpperCase()}`],
                 type: QueryTypes.INSERT,
             },
         );
-        const variants = await sequelize.query<{ id: string; sizeId: string }>(
-            "SELECT id, size_id AS \"sizeId\" FROM product_variants WHERE sku IN (?, ?)",
+        const variants = await sequelize.query<{ id: string; sku: string }>(
+            "SELECT id, sku FROM product_variants WHERE sku IN (?, ?)",
             { replacements: [`CART-A-${suffix.toUpperCase()}`, `CART-I-${suffix.toUpperCase()}`], type: QueryTypes.SELECT },
         );
-        const activeVariantId = variants.find((variant) => variant.sizeId === activeSizeId)!.id;
-        const inactiveVariantId = variants.find((variant) => variant.sizeId === inactiveSizeId)!.id;
+        const activeVariantId = variants.find((variant) => variant.sku.startsWith("CART-A"))!.id;
+        const inactiveVariantId = variants.find((variant) => variant.sku.startsWith("CART-I"))!.id;
+        await giveSizes(sequelize, happyshop.storeId, product[0]!.id,
+            { [activeVariantId]: `Cart active ${suffix}`, [inactiveVariantId]: `Cart inactive ${suffix}` });
+        await sequelize.query("UPDATE product_variants SET price_override = 1350000 WHERE id = ?", { replacements: [inactiveVariantId] });
         await sequelize.query(
             `INSERT INTO carts (store_id, customer_id, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp()), (${HAPPYSHOP}, ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [ownerId, otherId], type: QueryTypes.INSERT },
@@ -118,8 +122,10 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         if (result.kind !== "cart") return;
         expect(result.page.items).toEqual(expect.arrayContaining([
             expect.objectContaining({ productVariantId: activeVariantId, quantity: 2, catalogActive: true,
+                sizeId: activeSizeId, sizeName: `Cart active ${suffix}`,
                 unitPrice: "1299000.0000", images: [{ url: "https://example.com/cart.jpg" }] }),
-            expect.objectContaining({ productVariantId: inactiveVariantId, quantity: 1, catalogActive: false }),
+            expect.objectContaining({ productVariantId: inactiveVariantId, quantity: 1, catalogActive: false,
+                unitPrice: "1350000.0000" }),
         ]));
         expect(result.page.items.some((item) => item.quantity === 9)).toBe(false);
 

@@ -1,6 +1,6 @@
 # Spec · Danh mục, thuộc tính và biến thể theo ngành
 
-Cập nhật 2026-12-25 · Hợp đồng dữ liệu đã chốt, API và form chưa làm · PL-03, PL-15 · Module `industry-catalog` · [Bốn giải pháp](../templates.md)
+Cập nhật 2026-12-25 · Dữ liệu và API đã làm, form và trang khách chưa làm · PL-03, PL-15 · Module `industry-catalog` · [Bốn giải pháp](../templates.md)
 
 ## Mục tiêu
 
@@ -25,7 +25,7 @@ Chủ dự án chốt ngày 2026-12-25: 18 loại hàng, chỉ bán hàng mới.
 
 ## API, UI và nghiệm thu
 
-Dưới `/api/v1`, `GET /industries` trả mô tả ngành và mẫu hỗ trợ. `GET /stores/:storeId/catalog-schema?categoryId=…&productKind=…` trả phiên bản và trường cho form. `POST /stores/:storeId/products` nhận tên, slug, categoryId, productKind, attributes, basePrice, options, variants và assetIds. `PATCH /stores/:storeId/products/:id` kiểm phiên bản sửa, `POST /stores/:storeId/stock-adjustments` nhận branchId, variantId, delta, reason và khóa chống trùng. `GET /shops/:slug/products` nhận bộ lọc theo hồ sơ, page, limit, sort, trả khoảng giá khớp. `GET /shops/:slug/products/:productSlug` trả thông số, lựa chọn, tồn và giá công khai.
+API đọc hồ sơ, lưu sản phẩm, nhập tồn và danh sách công khai nằm ở [hợp đồng API sản phẩm](../../../specs/016-product-options/contracts/product-api.md). `GET /industries` trả mô tả ngành và mẫu hỗ trợ.
 
 Form sinh từ hồ sơ, gắn đơn vị tại trường, hiện lỗi cạnh giá trị. Có chế độ xem tổ hợp trước khi tạo, cảnh báo SKU trùng, lưu nháp và nút nhập tồn. Khách đổi cấu hình thì đọc lại giá, không giữ tồn nếu chưa đặt. Chi tiết so sánh điện tử dùng dữ liệu từ hai trang sản phẩm cùng loại.
 

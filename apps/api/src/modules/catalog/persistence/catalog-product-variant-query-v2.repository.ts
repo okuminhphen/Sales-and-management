@@ -5,26 +5,23 @@ import type {
     CatalogProductVariant,
     CatalogProductVariantV2Repository,
 } from "../application/catalog-product-variant-query-v2.service.js";
+import { choiceLabel, type VariantChoice } from "../application/variant-choices.js";
+import { variantChoicesSql } from "./variant-choices.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type VariantRow = {
     id: unknown | null;
     productId: unknown;
     sizeId: unknown;
-    sizeName: unknown;
+    choices: readonly VariantChoice[];
 };
 
-const toCatalogProductVariant = (variant: VariantRow): CatalogProductVariant => {
-    if (typeof variant.sizeName !== "string") {
-        throw new TypeError("Database product variant size name is invalid.");
-    }
-    return {
-        id: serializeDatabaseEntityId(variant.id),
-        productId: serializeDatabaseEntityId(variant.productId),
-        sizeId: serializeDatabaseEntityId(variant.sizeId),
-        sizeName: variant.sizeName,
-    };
-};
+const toCatalogProductVariant = (variant: VariantRow): CatalogProductVariant => ({
+    id: serializeDatabaseEntityId(variant.id),
+    productId: serializeDatabaseEntityId(variant.productId),
+    sizeId: variant.sizeId === null ? null : serializeDatabaseEntityId(variant.sizeId),
+    sizeName: choiceLabel(variant.choices),
+});
 
 /**
  * PostgreSQL adapter for selectable variants. One status-constrained query makes
@@ -39,17 +36,16 @@ export class SequelizeCatalogProductVariantV2Repository implements CatalogProduc
                 product_variants.id AS id,
                 products.id AS "productId",
                 product_variants.size_id AS "sizeId",
-                sizes.name AS "sizeName"
+                ${variantChoicesSql("product_variants")} AS choices
             FROM products
             LEFT JOIN product_variants
               ON product_variants.store_id = products.store_id
              AND product_variants.product_id = products.id
              AND product_variants.status = 'active'
-            LEFT JOIN sizes ON sizes.id = product_variants.size_id
             WHERE products.store_id = ?
               AND products.id = ?
               AND products.status = 'active'
-            ORDER BY sizes.name ASC, product_variants.id ASC`,
+            ORDER BY product_variants.id ASC`,
             { replacements: [scope.storeId, productId], type: QueryTypes.SELECT },
         );
         if (rows.length === 0) return null;

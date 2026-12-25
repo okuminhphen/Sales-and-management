@@ -12,8 +12,10 @@ export type CartItemView = {
     id: EntityId;
     productId: EntityId;
     productVariantId: EntityId;
-    sizeId: EntityId;
+    /** Null for a SKU that was not made with the old product form. */
+    sizeId: EntityId | null;
     productName: string;
+    /** Every choice of the SKU, for example "M / Kem". */
     sizeName: string;
     unitPrice: Money;
     quantity: number;

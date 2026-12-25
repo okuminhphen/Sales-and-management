@@ -15,6 +15,7 @@ export const createBranchV2Body = z.object({
     phone: nullablePhone.optional(),
     email: nullableEmail.optional(),
     type: z.enum(["central", "branch"]).optional(),
+    pickupEnabled: z.boolean().optional(),
 }).strict();
 export const updateBranchV2Body = createBranchV2Body.omit({ code: true }).partial().strict()
     .refine((body) => Object.keys(body).length > 0);

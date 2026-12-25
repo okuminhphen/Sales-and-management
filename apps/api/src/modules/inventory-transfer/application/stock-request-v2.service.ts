@@ -28,7 +28,7 @@ export type StockRequestSummary = {
     fromBranch: { id: EntityId; name: string }; toBranch: { id: EntityId; name: string };
     items: readonly { id: EntityId; productSizeId: EntityId; quantity: number; note: string | null;
         productSize: { id: EntityId; product: { id: EntityId; name: string };
-            size: { id: EntityId; name: string } } }[];
+            size: { id: EntityId | null; name: string } } }[];
     histories: readonly { id: EntityId; action: string; performedBy: EntityId;
         note: string | null; createdAt: string }[];
 };

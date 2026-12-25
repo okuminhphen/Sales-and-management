@@ -12,6 +12,7 @@ import type {
     OrderCheckoutV2Repository, OnlinePickupCheckoutResult, PreparedOnlinePickupCheckout,
 } from "../application/order-checkout-v2.service.js";
 import { SequelizeVoucherClaimV2Repository } from "./voucher-claim-v2.repository.js";
+import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 type ExistingOrder = {
@@ -21,7 +22,7 @@ type ExistingOrder = {
 };
 type ProductRow = {
     variantId: unknown; productId: unknown; sku: string; productName: string;
-    sizeName: string; basePrice: string; imagesText: string | null;
+    optionsText: string; price: string; imagesText: string | null;
 };
 type VoucherQuote = { discountType: "fixed" | "percent"; discountValue: string; maxDiscountAmount: string | null };
 type CartItemRow = { id: unknown; variantId: unknown; quantity: number };
@@ -95,16 +96,16 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             { replacements: [input.customerId, scope.storeId, input.accountId], transaction, type: QueryTypes.SELECT },
         );
         if (!customer[0]) return { kind: "checkout_unavailable" };
-        const branch = await sql.query<{ id: unknown }>("SELECT id FROM branches WHERE id = ? AND store_id = ?",
+        const branch = await sql.query<{ id: unknown }>("SELECT id FROM branches WHERE id = ? AND store_id = ? AND pickup_enabled",
             { replacements: [input.branchId, scope.storeId], transaction, type: QueryTypes.SELECT });
         if (!branch[0]) reject("branch_unavailable");
 
         const placeholders = input.items.map(() => "?").join(", ");
         const products = await sql.query<ProductRow>(
             `SELECT pv.id AS "variantId", p.id AS "productId", pv.sku, p.name AS "productName",
-                    s.name AS "sizeName", p.base_price AS "basePrice", CAST(p.images AS TEXT) AS "imagesText"
+                    CAST(${variantChoicesSql("pv")} AS TEXT) AS "optionsText",
+                    COALESCE(pv.price_override, p.base_price) AS price, CAST(p.images AS TEXT) AS "imagesText"
              FROM product_variants pv JOIN products p ON p.id = pv.product_id
-             JOIN sizes s ON s.id = pv.size_id
              WHERE pv.id IN (${placeholders}) AND pv.store_id = ? AND pv.status = 'active' AND p.status = 'active'`,
             { replacements: [...input.items.map((item) => item.variantId), scope.storeId], transaction, type: QueryTypes.SELECT },
         );
@@ -112,7 +113,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         const byVariant = new Map(products.map((product) => [serializeDatabaseEntityId(product.variantId), product]));
         const ordered = input.items.map((item) => byVariant.get(item.variantId));
         if (ordered.some((product) => !product)) reject("product_unavailable");
-        const priced = input.items.map((item, index) => ({ unitPrice: ordered[index]!.basePrice, quantity: item.quantity }));
+        const priced = input.items.map((item, index) => ({ unitPrice: ordered[index]!.price, quantity: item.quantity }));
         const gross = allocateOrderDiscountV2(priced, "0.0000");
         let discount = "0.0000";
         if (input.voucherCode !== null) {
@@ -144,13 +145,13 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             const product = ordered[index]!;
             const itemId = insertedId(await sql.query(
                 `INSERT INTO order_items (store_id, order_id, product_id, product_variant_id, sku_snapshot,
-                    product_name_snapshot, size_name_snapshot, image_snapshot, unit_price,
+                    product_name_snapshot, options_snapshot, image_snapshot, unit_price,
                     discount_amount, quantity, line_total, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, statement_timestamp()) RETURNING id`,
                 { replacements: [scope.storeId, orderId, product.productId, item.variantId, product.sku,
                     // A JSON document is one SQL scalar, not an expanded array replacement.
-                    product.productName, product.sizeName, product.imagesText,
-                    roundCatalogUnitPriceV2(product.basePrice), amounts.lines[index]!.discountAmount,
+                    product.productName, product.optionsText, product.imagesText,
+                    roundCatalogUnitPriceV2(product.price), amounts.lines[index]!.discountAmount,
                     item.quantity, amounts.lines[index]!.lineTotal], transaction, type: QueryTypes.INSERT },
             ));
             itemIds.set(item.variantId, serializeDatabaseEntityId(itemId));
