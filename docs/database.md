@@ -114,10 +114,10 @@ khi bị drop hoặc volume bị xóa.
 
 Fresh local cutover không chứng minh migration dữ liệu production. Trước release phải:
 
-- chạy [`sql/inspect_database.sql`](sql/inspect_database.sql) trên bản sao môi trường thật;
-- backup và kiểm thử restore;
-- rehearsal forward migration với kích thước dữ liệu tương đương;
-- đối soát row count, tiền, inventory ledger, order/payment và orphan rows;
+- chạy [diễn tập](operations/runbook.md#diễn-tập-trước-khi-phát-hành) trên bản sao môi trường thật. Lệnh sao lưu, phục hồi, nâng cấp
+  và đối soát số dòng, tiền, tồn kho, lượt giữ hàng, voucher và quyền;
+- xử lý từng trường hợp trong [`sql/open_exceptions.sql`](sql/open_exceptions.sql);
+- xem [`sql/inspect_database.sql`](sql/inspect_database.sql): kích thước bảng, ràng buộc chưa kiểm và index hỏng;
 - ghi owner phê duyệt, maintenance/compatibility window và rollback runbook.
 
 Không tự động down-migration dữ liệu production. Khi cần thay đổi breaking schema, dùng

@@ -120,6 +120,14 @@ export const assertConfiguredV2MigrationTarget = (
     }
 };
 
+/** A rehearsal upgrades only the copy it made. A real database never has this ending. */
+export const REHEARSAL_SUFFIX = "_rehearsal";
+export const assertRehearsalCopy = (target: V2MigrationTarget): void => {
+    if (!assertReviewedV2MigrationTarget(target).endsWith(REHEARSAL_SUFFIX)) {
+        throw new V2MigrationTargetError("V2_TARGET_DATABASE_INVALID", `A rehearsal upgrades only a database ending in ${REHEARSAL_SUFFIX}.`);
+    }
+};
+
 /**
  * This guard is exclusively for the explicit local fresh-database cutover command.
  * The ordinary V2 migration runner remains restricted to a dedicated `_test` database.

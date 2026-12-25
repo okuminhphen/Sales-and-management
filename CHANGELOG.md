@@ -40,6 +40,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Schema revision 7: mỗi danh mục gắn một hồ sơ hàng. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi khởi động lại.
 - Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
 - Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
+- Lệnh `db:rehearse` sao lưu database, phục hồi, nâng cấp bản sao và đối soát từng cột trước khi phát hành.
 
 ### Changed
 

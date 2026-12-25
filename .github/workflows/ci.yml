@@ -81,7 +81,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The rehearsal test backs a database up and restores it, with the tools of the server's own version.
       - run: npm run test:integration --workspace @sales/api
+        env:
+          PG_TOOLS_CONTAINER: ${{ job.services.postgres.id }}
       # The AI service reads the same tables, so its queries run on the schema this branch creates.
       - uses: actions/setup-python@v7
         with:

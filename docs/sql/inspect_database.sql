@@ -1,29 +1,22 @@
--- Run against the target MySQL schema. This script is read-only.
-SELECT table_name, table_rows, engine, table_collation
-FROM information_schema.tables
-WHERE table_schema = DATABASE()
-ORDER BY table_name;
+-- Structure and size of a PostgreSQL database. Read-only, no customer data in the output.
+-- psql -d <database> -f docs/sql/inspect_database.sql
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY;
 
-SELECT table_name, ordinal_position, column_name, column_type, is_nullable,
-       column_default, column_key, extra
-FROM information_schema.columns
-WHERE table_schema = DATABASE()
-ORDER BY table_name, ordinal_position;
+SELECT current_database() AS database, current_setting('server_version') AS server, pg_size_pretty(pg_database_size(current_database())) AS size,
+       statement_timestamp() AS measured_at;
 
-SELECT table_name, index_name, non_unique,
-       GROUP_CONCAT(column_name ORDER BY seq_in_index) AS columns_in_index
-FROM information_schema.statistics
-WHERE table_schema = DATABASE()
-GROUP BY table_name, index_name, non_unique
-ORDER BY table_name, index_name;
+SELECT name, executed_at, checksum FROM database_v2_migrations ORDER BY name;
 
-SELECT table_name, constraint_name, constraint_type
-FROM information_schema.table_constraints
-WHERE table_schema = DATABASE()
-ORDER BY table_name, constraint_type, constraint_name;
+-- Rows are the estimate of the last ANALYZE.
+SELECT relname AS table_name, reltuples::bigint AS estimated_rows, pg_size_pretty(pg_total_relation_size(oid)) AS size_with_indexes
+FROM pg_class WHERE relkind = 'r' AND relnamespace = current_schema()::regnamespace
+ORDER BY pg_total_relation_size(oid) DESC, relname;
 
-SELECT table_name, column_name, referenced_table_name, referenced_column_name,
-       constraint_name
-FROM information_schema.key_column_usage
-WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL
-ORDER BY table_name, constraint_name, ordinal_position;
+-- Both lists must be empty before a release.
+SELECT conrelid::regclass AS table_name, conname AS unchecked_constraint
+FROM pg_constraint WHERE NOT convalidated AND connamespace = current_schema()::regnamespace;
+SELECT indrelid::regclass AS table_name, indexrelid::regclass AS broken_index
+FROM pg_index JOIN pg_class ON pg_class.oid = indexrelid
+WHERE NOT indisvalid AND relnamespace = current_schema()::regnamespace;
+
+COMMIT;

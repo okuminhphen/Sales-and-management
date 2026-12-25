@@ -22,6 +22,7 @@ import {
     APPROVED_V2_SCHEMA_FILE,
     assertApprovedLocalV2CutoverTarget,
     assertConfiguredV2MigrationTarget,
+    assertRehearsalCopy,
     assertV2MigrationTarget,
     type LocalV2CutoverTarget,
     type V2MigrationTarget,
@@ -78,16 +79,17 @@ const readSchemaManifest = (): SchemaManifest => {
     return parsed as SchemaManifest;
 };
 
-const loadV2MigrationTarget = (manifest: SchemaManifest): V2MigrationTarget => {
+const loadV2MigrationTarget = (manifest: SchemaManifest, rehearsalCopy?: string): V2MigrationTarget => {
     const schemaSource = readFileSync(
         path.join(repositoryRoot, APPROVED_V2_SCHEMA_FILE),
         "utf8",
     );
 
     return {
-        enabled: env.V2_MIGRATIONS_ENABLED,
+        // The rehearsal made the copy a moment ago, so it needs no confirmation in the environment.
+        enabled: rehearsalCopy !== undefined || env.V2_MIGRATIONS_ENABLED,
         nodeEnvironment: env.NODE_ENV,
-        targetDatabase: env.V2_MIGRATIONS_TARGET_DATABASE,
+        targetDatabase: rehearsalCopy ?? env.V2_MIGRATIONS_TARGET_DATABASE,
         schemaFile: manifest.schemaFile,
         schemaSource,
         expectedChecksum: manifest.sha256,
@@ -244,9 +246,10 @@ const loadMigrations = (checksums: ReadonlyMap<string, string>) => {
 export const runV2Migrations = async (
     command: "status" | "up",
     validateTarget: (target: V2MigrationTarget) => void = assertV2MigrationTarget,
-): Promise<void> => {
+    rehearsalCopy?: string,
+): Promise<string[]> => {
     const schemaManifest = readSchemaManifest();
-    const target = loadV2MigrationTarget(schemaManifest);
+    const target = loadV2MigrationTarget(schemaManifest, rehearsalCopy);
     validateTarget(target);
     const checksums = loadMigrationChecksums(schemaManifest.schemaRevision);
 
@@ -264,8 +267,7 @@ export const runV2Migrations = async (
         await assertV2MigrationMetadata(queryInterface);
 
         if (command === "up") {
-            await migrator.up();
-            return;
+            return (await migrator.up()).map((migration) => migration.name);
         }
 
         const [executed, pending] = await Promise.all([
@@ -276,6 +278,7 @@ export const runV2Migrations = async (
             executed: executed.map((migration) => migration.name),
             pending: pending.map((migration) => migration.name),
         });
+        return [];
     } finally {
         await sequelize.close();
     }
@@ -283,7 +286,7 @@ export const runV2Migrations = async (
 
 export const runApprovedLocalV2CutoverMigrations = async (
     command: "status" | "up",
-): Promise<void> => runV2Migrations(command, (target) => {
+): Promise<string[]> => runV2Migrations(command, (target) => {
     assertApprovedLocalV2CutoverTarget({
         ...target,
         configuredDatabase: env.DATABASE_NAME,
@@ -293,12 +296,16 @@ export const runApprovedLocalV2CutoverMigrations = async (
 
 export const runConfiguredV2Migrations = async (
     command: "status" | "up",
-): Promise<void> => runV2Migrations(command, (target) => {
+): Promise<string[]> => runV2Migrations(command, (target) => {
     assertConfiguredV2MigrationTarget({
         ...target,
         configuredDatabase: env.DATABASE_NAME,
     });
 });
+
+/** Upgrades the copy that a rehearsal restored, and names the migrations it needed. */
+export const upgradeRehearsalCopy = (database: string): Promise<string[]> =>
+    runV2Migrations("up", assertRehearsalCopy, database);
 
 const runFromCli = async (): Promise<void> => {
     const command = process.argv[2] ?? "status";
