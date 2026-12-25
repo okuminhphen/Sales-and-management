@@ -1,6 +1,6 @@
 # Spec · Trình dựng, bản nháp và xuất bản
 
-Cập nhật 2026-12-25 · Đã có soạn trang, xuất bản, gỡ, khôi phục và trang công khai. Còn khối so sánh (T17), điểm nhận (T16) và kho ảnh của trang · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
+Cập nhật 2026-12-25 · Đã có soạn trang, xuất bản, gỡ, khôi phục và trang công khai. Đủ tám loại khối. Còn kho ảnh của trang · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
 
 ## Mục tiêu và luật
 

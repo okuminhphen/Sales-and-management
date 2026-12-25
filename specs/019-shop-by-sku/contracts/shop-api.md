@@ -6,9 +6,11 @@ Bổ sung cho [hợp đồng sản phẩm](../../016-product-options/contracts/p
 
 | Lệnh | Trả về |
 | --- | --- |
-| `GET /products` | Thêm `q` và `sort=name_asc` |
+| `GET /products` | Thêm `q`, `sort=name_asc` và `productKind` (một mã loại hàng, ví dụ `phone`) |
 | `GET /products/:productId?branchId=` | Chi tiết. Đổi từ địa chỉ theo `slug` sang `id`, vì giỏ, đơn, yêu thích và gợi ý đều giữ `id` |
 | `GET /catalog/filters?categoryId=` | Bộ lọc của nhóm đang xem, lấy từ hàng đang bán |
+
+`kind` của chi tiết là `{ code, label, comparable, selfTransport }`. `selfTransport` nghĩa là khách tự bố trí vận chuyển. Thông số không khai thì không có trong `specs`, khác với `0 tháng`.
 
 `q` tối đa 100 ký tự. Mọi từ phải có trong tên, không phân biệt thứ tự, hoa thường và dấu.
 

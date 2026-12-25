@@ -53,6 +53,7 @@ vào UI; design system có primitive riêng; lazy-load route khách hàng.
 - `/stores/{storeId}/preview` là trang mua hàng thật, đọc qua API quản trị nên xem được cả shop chưa mở bán. Nó dùng phiên của Studio nhưng không bao giờ kết thúc phiên đó, và không có giỏ, đăng nhập hay chat.
 - Studio đặt trang này trong một khung và gửi bản đang sửa bằng `postMessage`. Hai bên chỉ nhận tin cùng origin và đúng cửa sổ. `nginx.conf` chặn site khác nhúng trang.
 - Luật soạn khối nằm ở [`pageEditing.ts`](../../apps/web/src/pages/StoreStudio/pageEditing.ts), không có React. Máy chủ kiểm lại mọi thứ.
+- `CompareBlock` đọc hai sản phẩm riêng, nên một bên lỗi thì bên kia vẫn hiện. Hàng tên máy đứng yên khi cuộn. Nếu đầu trang cũng đứng yên, đặt `--hs-sticky-top` bằng chiều cao của nó.
 - Thêm loại khối cần: hợp đồng, `BlockPage.tsx`, `pageEditing.ts` và `BlockFields.tsx`.
 
 ## Form dài trong khu quản trị

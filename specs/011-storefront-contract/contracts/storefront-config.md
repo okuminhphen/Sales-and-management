@@ -35,7 +35,7 @@ Giải pháp của shop do server truyền vào khi kiểm, không nằm trong c
 | `search` | `title` | Ô tìm kiếm |
 | `categories` | `title`, `style` `tiles` hoặc `chips`, `categoryIds?` 1–12 | Lối vào nhóm hàng. Không chọn thì hiện mọi nhóm |
 | `products` | `title`, `source`: `newest` hoặc `available` kèm `limit`, `category` kèm `categoryId` và `limit`, `picked` kèm `productIds` 1–12 | Lưới hàng. `limit` là 4, 8 hoặc 12 |
-| `finder` | `title`, `field` | Tìm theo cỡ, bề ngang, hãng |
+| `finder` | `title`, `field`, `categoryId?` | Tìm theo cỡ, bề ngang, hãng. Shop tổng hợp bắt buộc có `categoryId`, vì danh sách chung không lọc theo thuộc tính |
 | `compare` | `title`, `productKind` | So sánh hai máy cùng loại. Chỉ có ở điện tử và tổng hợp |
 | `story` | `title`, `text`, `imageAssetId?` | Giới thiệu shop |
 | `pickup` | `title` | Điểm nhận hàng, dữ liệu lấy từ chi nhánh |

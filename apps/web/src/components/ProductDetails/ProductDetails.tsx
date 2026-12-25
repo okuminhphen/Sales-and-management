@@ -15,6 +15,7 @@ import { sizeGuideMeasures } from "../../utils/sizeGuide";
 import ProductCard, { type CardProduct } from "../storefront/ProductCard/ProductCard";
 import QuantityControl from "../storefront/QuantityControl/QuantityControl";
 import { Button, FeedbackState, IconButton } from "../ui";
+import CollectNote from "./CollectNote";
 import ProductReviews from "./ProductReviews";
 import { firstChoices, fitting, type Picked, valueState } from "./skuChoice";
 import "./ProductDetails.scss";
@@ -36,6 +37,14 @@ const SizeGuide = ({ rows }: { rows: NonNullable<ShopProduct["sizeGuide"]> }) =>
       </div>
     </details>
   );
+};
+
+/** Three measures read as one size. Goods that name fewer keep them apart. */
+const withSize = (specs: ShopProduct["specs"]): ShopProduct["specs"] => {
+  const sides = ["widthCm", "depthCm", "heightCm"].map((code) => specs.find((spec) => spec.code === code)?.value.replace(/ cm$/, ""));
+  if (sides.includes(undefined)) return specs;
+  const size = { code: "size", label: "Kích thước", value: `${sides.join(" × ")} cm (rộng × sâu × cao)` };
+  return specs.flatMap((spec) => spec.code === "widthCm" ? [size] : spec.code === "depthCm" || spec.code === "heightCm" ? [] : [spec]);
 };
 
 const ProductDetails = () => {
@@ -176,7 +185,7 @@ const ProductDetails = () => {
             {prices.length > 0 && prices[0].price !== prices.at(-1)!.price && "Từ "}{formatV2Money(prices[0]?.price ?? product.minPrice)} ₫
           </p>
           {!specsFirst && description}
-          {specs.length > 0 && <div className="hs-product-detail__specs"><h2>Thông số</h2><dl>{specs.map(({ code, label, value }) => <div key={code}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>}
+          {specs.length > 0 && <div className="hs-product-detail__specs"><h2>Thông số</h2><dl>{withSize(specs).map(({ code, label, value }) => <div key={code}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>}
           {options.map(({ code, label, values }) => (
             <fieldset className="hs-product-detail__options" key={code}>
               <legend>Chọn {label.toLowerCase()}</legend>
@@ -193,6 +202,7 @@ const ProductDetails = () => {
               : <p>{choices.length > 0 && `${choiceText(choices)}. `}Tối đa {available.get(sku.id)} sản phẩm tại một điểm nhận. Tồn kho được kiểm tra lại theo điểm nhận khi đặt hàng.</p>)}
           </div>
           {stockStatus === "error" && <FeedbackState state="error" title="Chưa kiểm tra được tồn kho" message="Vui lòng thử lại trước khi thêm vào giỏ." action={<Button onClick={() => void loadAvailability()}>Thử lại tồn kho</Button>} />}
+          {product.kind?.selfTransport && <CollectNote />}
           <div className="hs-product-detail__purchase">
             <div><span>Số lượng</span><QuantityControl disabled={limit === 0 || stockStatus !== "ready"} max={limit} onChange={setQuantity} value={quantity} /></div>
             {shop.preview ? <p>Đây là trang xem thử nên chưa thể đặt hàng.</p> : <div className="hs-product-detail__actions">

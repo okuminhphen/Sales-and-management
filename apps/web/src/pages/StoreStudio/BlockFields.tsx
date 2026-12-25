@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from "react";
+import { useLoaded } from "../../components/storefront/blocks/useLoaded";
 import FormField from "../../components/storefront/FormField";
 import type { ProductCategoryOption } from "../../services/productService";
+import { shopProducts } from "../../services/shopProductService";
 import type { StoreDraft } from "../../services/storeStudio";
 import type { BlockOf, StorefrontBlock } from "../../services/storefrontPage";
 import { OrderedPicks, ProductPicker } from "./GoodsPicker";
@@ -77,6 +79,18 @@ const ProductsFields = ({ block, index, draft, groups, problems, onChange }: Pro
 
 const codes = (items: StoreDraft["fields"]) => Object.fromEntries(items.map(({ code, label }) => [code, label]));
 
+const FinderFields = ({ block, index, draft, groups, problems, onChange }: Props<BlockOf<"finder">>) => {
+  const { categoryId } = block;
+  // Inside one group only what its goods can be found by is worth offering.
+  const { data } = useLoaded(categoryId ?? "", async (signal) => categoryId ? shopProducts.filters(categoryId, signal, `/stores/${encodeURIComponent(draft.storeId)}`) : null);
+  const useful = !data || data.filters.some(({ code }) => code === block.field);
+  return <>
+    {categoryId !== undefined && <GroupChoice error={problemAt(problems, "home", index, "categoryId")} groups={groups} onChange={(id) => onChange({ ...block, categoryId: id })} value={categoryId} />}
+    <Choice error={useful ? undefined : "Hàng đang bán trong nhóm chưa có thông tin này, nên khối sẽ không hiện."} label="Khách tìm theo"
+      onChange={(field) => onChange({ ...block, field })} options={codes(data?.filters.length ? data.filters : draft.fields)} value={block.field} />
+  </>;
+};
+
 /** The fields of one block after its title. */
 export function BlockFields(props: Props) {
   const { block, index, draft, problems, onChange } = props;
@@ -85,7 +99,7 @@ export function BlockFields(props: Props) {
       case "hero": return <HeroFields {...props} block={block} />;
       case "categories": return <CategoriesFields {...props} block={block} />;
       case "products": return <ProductsFields {...props} block={block} />;
-      case "finder": return <Choice label="Khách tìm theo" onChange={(field) => onChange({ ...block, field })} options={codes(draft.fields)} value={block.field} />;
+      case "finder": return <FinderFields {...props} block={block} />;
       case "compare": return <Choice label="Loại hàng" onChange={(productKind) => onChange({ ...block, productKind })} options={codes(draft.kinds)} value={block.productKind} />;
       case "story": return <Words error={problemAt(problems, "home", index, "text")} label="Nội dung" onChange={(text) => onChange({ ...block, text })} rows={5} value={block.text} />;
       default: return null;

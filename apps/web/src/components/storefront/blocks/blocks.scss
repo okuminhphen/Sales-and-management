@@ -127,6 +127,52 @@
   }
 }
 
+.hs-block-compare__sides {
+  display: grid;
+  gap: var(--hs-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  margin-block-end: var(--hs-space-6);
+
+  label { display: grid; font-size: var(--hs-font-size-sm); font-weight: var(--hs-font-weight-semibold); gap: var(--hs-space-2); }
+
+  select {
+    background: var(--hs-color-surface);
+    border: 1px solid var(--hs-color-ink-muted);
+    border-radius: var(--hs-radius-sm);
+    color: var(--hs-color-ink);
+    font: inherit;
+    font-weight: var(--hs-font-weight-regular);
+    inline-size: 100%;
+    min-block-size: var(--hs-control-height-lg);
+    padding-inline: var(--hs-space-3);
+  }
+}
+
+.hs-block-compare {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  inline-size: 100%;
+  table-layout: fixed;
+
+  th, td {
+    border-block-end: 1px solid var(--hs-color-border);
+    overflow-wrap: anywhere;
+    padding: var(--hs-space-3) var(--hs-space-3) var(--hs-space-3) 0;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  :is(tr) > :first-child { inline-size: 28%; }
+  tbody th { color: var(--hs-color-ink-muted); font-weight: var(--hs-font-weight-regular); }
+
+  /* The names stay in sight while the rows go by. A header that stays on top sets --hs-sticky-top to its height. */
+  thead > tr > * { background: var(--hs-color-canvas); inset-block-start: var(--hs-sticky-top); position: sticky; z-index: 1; }
+  thead a { color: var(--hs-color-ink); font-weight: var(--hs-font-weight-semibold); }
+  thead .hs-button { display: flex; margin-block-start: var(--hs-space-2); }
+}
+
+.hs-block-compare__more { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); margin: var(--hs-space-3) 0 0; }
+
 .hs-block__problem { color: var(--hs-color-danger-text); font-size: var(--hs-font-size-sm); margin: var(--hs-space-2) 0 0; }
 
 .hs-block-groups {

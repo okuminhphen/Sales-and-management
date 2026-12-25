@@ -10,7 +10,7 @@ import { useLoaded } from "./useLoaded";
 const shown = 12;
 
 /** "How much room do you have?" The answer is the widest thing that fits. */
-const Room = ({ filter }: { filter: Extract<ShopFilter, { how: "atMost" }> }) => {
+const Room = ({ filter, to }: { filter: Extract<ShopFilter, { how: "atMost" }>; to: (value: string) => string }) => {
   const id = useId();
   const navigate = useNavigate();
   const [typed, setTyped] = useState("");
@@ -19,7 +19,7 @@ const Room = ({ filter }: { filter: Extract<ShopFilter, { how: "atMost" }> }) =>
     event.preventDefault();
     const value = readNumber(typed);
     setWrong(value === null);
-    if (value !== null) navigate(`/products?${new URLSearchParams({ [filter.code]: value })}`);
+    if (value !== null) navigate(to(value));
   };
   return (
     <form noValidate onSubmit={find}>
@@ -35,18 +35,20 @@ const Room = ({ filter }: { filter: Extract<ShopFilter, { how: "atMost" }> }) =>
 };
 
 /** One question that leads to the list with its filter already set. */
-const FinderBlock = ({ block: { title, field } }: { block: BlockOf<"finder"> }) => {
-  const { data, failed, loading, retry } = useLoaded(field, (signal) => shopProducts.filters("", signal));
+const FinderBlock = ({ block: { title, field, categoryId } }: { block: BlockOf<"finder"> }) => {
+  const { data, failed, loading, retry } = useLoaded(`${categoryId}:${field}`, (signal) => shopProducts.filters(categoryId ?? "", signal));
+  const inGroup = categoryId ? { category: categoryId } : undefined;
+  const to = (value: string) => `/products?${new URLSearchParams({ ...inGroup, [field]: value })}`;
   const filter = data?.filters.find(({ code }) => code === field);
   if (data && !filter) return null;
   return (
     <BlockSection loading={loading} name="finder" retry={failed ? retry : undefined} title={title}>
-      {filter?.how === "atMost" && <Room filter={filter} />}
+      {filter?.how === "atMost" && <Room filter={filter} to={to} />}
       {filter?.how === "match" && <ul className="hs-block-groups hs-block-groups--chips">
         {filter.values.slice(0, shown).map(({ code, label }) => (
-          <li key={code}><Link aria-label={`${filter.label} ${label}`} to={`/products?${new URLSearchParams({ [field]: code })}`}>{label}</Link></li>
+          <li key={code}><Link aria-label={`${filter.label} ${label}`} to={to(code)}>{label}</Link></li>
         ))}
-        {filter.values.length > shown && <li><Link to="/products">Xem tất cả</Link></li>}
+        {filter.values.length > shown && <li><Link to={inGroup ? `/products?${new URLSearchParams(inGroup)}` : "/products"}>Xem tất cả</Link></li>}
       </ul>}
     </BlockSection>
   );

@@ -113,6 +113,25 @@ describe("Editing a page", () => {
     expect(commands()[0].body.config).toMatchObject({ home: [{}, { source: "picked", productIds: ["5", "6"] }] });
   });
 
+  it("asks a general shop for the group of a finder, and offers what is sold there", async () => {
+    draft = draftOf({ industryCode: "general", fields: [{ code: "size", label: "Cỡ" }, { code: "ramGb", label: "RAM" }] });
+    answer = ({ path }) => path === "/stores/42/catalog/filters" ? { data: { data: { categories: [], minPrice: null, maxPrice: null,
+      filters: [{ code: "ramGb", label: "RAM", how: "match", values: [{ code: "8", label: "8 GB" }] }] } } } : undefined;
+    await open();
+    fireEvent.change(screen.getByLabelText("Thêm khối"), { target: { value: "finder" } });
+    click("Lưu bản nháp");
+    expect(screen.getByLabelText("Nhóm hàng")).toHaveAccessibleDescription("Hãy chọn một nhóm hàng.");
+    await screen.findByRole("option", { name: "Ghế" });
+    fill("Nhóm hàng", "3");
+    // The first field was a guess. Nothing in this group has it.
+    await waitFor(() => expect(screen.getByLabelText("Khách tìm theo")).toHaveAccessibleDescription(/chưa có thông tin này/));
+    fill("Khách tìm theo", "ramGb");
+    expect(screen.queryByText(/chưa có thông tin này/)).toBeNull();
+    click("Lưu bản nháp");
+    await screen.findByText("Đã lưu bản nháp.");
+    expect(commands()[0].body.config).toMatchObject({ home: [{}, {}, { type: "finder", field: "ramGb", categoryId: "3" }] });
+  });
+
   it("shows at the field what the server did not accept", async () => {
     draft = draftOf({ config: pageWith([{ type: "search", title: "Tìm" }, { type: "products", title: "Chọn", source: "category", categoryId: "3", limit: 4 }]) });
     await open();
@@ -125,8 +144,10 @@ describe("Editing a page", () => {
 
   it("keeps the rules of the page format", () => {
     const { home } = draft.config;
-    expect(addable(draft.config, draft)).toEqual(["search", "categories", "products", "finder", "story"]);
-    expect(addable(draft.config, { fields: [] })).not.toContain("finder");
+    expect(addable(draft.config, draft)).toEqual(["search", "categories", "products", "finder", "story", "pickup"]);
+    expect(addable(draft.config, { ...draft, fields: [] })).not.toContain("finder");
+    expect(addable(draft.config, { ...draft, kinds: [{ code: "phone", label: "Điện thoại" }] })).toContain("compare");
+    expect(addable(pageWith([{ type: "pickup", title: "Điểm nhận" }]), draft)).not.toContain("pickup");
     expect(addable({ ...draft.config, home: Array(8).fill(home[1]) }, draft)).toEqual([]);
     expect(move(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
     expect(move(["a", "b"], 0, -1)).toEqual(["a", "b"]);
@@ -149,7 +170,7 @@ describe("Edits that are not saved", () => {
     expect(title()).toHaveValue("Đang sửa");
     expect(screen.getByText("Đã giữ lại phần bạn sửa mà chưa lưu.")).toBeVisible();
     click("Lưu bản nháp"); await screen.findByText("Đã lưu bản nháp.");
-    expect(Object.keys(sessionStorage)).toEqual([]);
+    await waitFor(() => expect(Object.keys(sessionStorage)).toEqual([]));
   });
 
   it("wait for a decision when another tab has saved first", async () => {

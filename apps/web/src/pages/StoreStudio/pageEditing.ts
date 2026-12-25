@@ -21,20 +21,22 @@ export const maxBlocks = 8;
 export const maxPicked = 12;
 
 const once = new Set<BlockType>(["hero", "search", "compare", "pickup"]);
-const offered: BlockType[] = ["hero", "search", "categories", "products", "finder", "story"];
+const offered: BlockType[] = ["hero", "search", "categories", "products", "finder", "compare", "story", "pickup"];
 
 /** Blocks that can still be added. */
-export const addable = (page: StorefrontPage, { fields }: Pick<StoreDraft, "fields">): BlockType[] =>
+export const addable = (page: StorefrontPage, { fields, kinds }: Pick<StoreDraft, "fields" | "kinds">): BlockType[] =>
   page.home.length >= maxBlocks ? [] : offered.filter((type) =>
-    !(once.has(type) && page.home.some((block) => block.type === type)) && (type !== "finder" || fields.length > 0));
+    !(once.has(type) && page.home.some((block) => block.type === type)) && (type !== "finder" || fields.length > 0) && (type !== "compare" || kinds.length > 0));
 
-export const newBlock = (type: BlockType, { name, fields, kinds }: Pick<StoreDraft, "name" | "fields" | "kinds">): StorefrontBlock => {
+export const newBlock = (type: BlockType, { name, industryCode, fields, kinds }: Pick<StoreDraft, "name" | "industryCode" | "fields" | "kinds">): StorefrontBlock => {
   switch (type) {
     case "hero": return { type, style: "photo", title: name };
     case "search": return { type, title: "Bạn cần tìm gì?" };
     case "categories": return { type, title: "Chọn theo nhóm", style: "tiles" };
     case "products": return { type, title: "Hàng mới", source: "newest", limit: 8 };
-    case "finder": return { type, title: `Tìm theo ${fields[0].label.toLowerCase()}`, field: fields[0].code };
+    case "finder": return { type, title: `Tìm theo ${fields[0].label.toLowerCase()}`, field: fields[0].code,
+      // The list of a general shop has no fields until a group is chosen.
+      ...(industryCode === "general" && { categoryId: "" }) };
     case "compare": return { type, title: "So sánh", productKind: kinds[0].code };
     case "story": return { type, title: "Về chúng tôi", text: "" };
     case "pickup": return { type, title: "Điểm nhận hàng" };
@@ -92,6 +94,7 @@ export const problemsOf = (page: StorefrontPage): Problem[] => page.home.flatMap
     case "products":
       if (block.source === "category" && !block.categoryId) return [...title, ...at("Hãy chọn một nhóm hàng.", "categoryId")];
       return block.source === "picked" && block.productIds.length === 0 ? [...title, ...at("Hãy chọn ít nhất một sản phẩm.", "productIds")] : title;
+    case "finder": return [...title, ...(block.categoryId === "" ? at("Hãy chọn một nhóm hàng.", "categoryId") : [])];
     case "story": return [...title, ...at(wording(block.text, 2, 600), "text")];
     default: return title;
   }
