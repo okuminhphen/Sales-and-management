@@ -7,6 +7,7 @@ import { BACKEND_URL } from "../../config/constants";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
 import { choiceText } from "../../utils/choices";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { paymentModeText } from "../PaymentPage/checkoutText";
 import { fetchOrderDetailThunk, updateOrderStatusThunk } from "../../store/slices/orderSlice";
 import type { OrderStatus } from "../../types/order";
 import type { V2FulfillmentStatus, V2FulfillmentType } from "../../types/order-v2";
@@ -180,7 +181,9 @@ const OrderDetailsPage = () => {
             <div><dt>Phí vận chuyển</dt><dd>{formatPrice(order.shippingFee)}</dd></div>
             <div className="hs-order-detail__total"><dt>Tổng cộng</dt><dd>{formatPrice(order.totalPrice)}</dd></div>
           </dl>
-          {order.channel === "online" && <Button onClick={() => navigate(`/payment-status?orderId=${order.id}`)} variant="secondary">Kiểm tra thanh toán</Button>}
+          {order.paymentMode && <p>Cách trả tiền: <strong>{paymentModeText[order.paymentMode].label}</strong></p>}
+          {order.status === "PENDING" && order.paymentMode && order.paymentMode !== "vnpay" && <p>Cửa hàng sẽ xem và xác nhận đơn này.{order.paymentMode === "cash_pickup" && ` Bạn trả ${formatPrice(order.totalPrice)} tại quầy khi đến lấy hàng.`}</p>}
+          {order.channel === "online" && (order.paymentMode ?? "vnpay") === "vnpay" && <Button onClick={() => navigate(`/payment-status?orderId=${order.id}`)} variant="secondary">Kiểm tra thanh toán</Button>}
           {order.status === "PENDING" && <p>Muốn hủy đơn, vui lòng liên hệ hỗ trợ để kiểm tra thanh toán và hàng đã giữ.</p>}
         </Surface>
       </div>

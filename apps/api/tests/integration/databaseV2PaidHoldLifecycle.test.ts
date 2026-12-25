@@ -5,10 +5,9 @@ import { env } from "../../src/config/env.js";
 import { createV2Sequelize } from "../../src/database/v2/connection.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
-import { OrderCheckoutV2Service } from "../../src/modules/commerce/application/order-checkout-v2.service.js";
 import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
 import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
-import { SequelizeOrderCheckoutV2Repository } from "../../src/modules/commerce/persistence/order-checkout-v2.repository.js";
+import { createTestCheckout, type TestCheckout } from "./support/checkout.js";
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
@@ -27,7 +26,7 @@ const happyshop = { storeId: "1" };
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup hold lifecycle on PostgreSQL", () => {
     let db: Sequelize;
-    let checkout: OrderCheckoutV2Service;
+    let checkout: TestCheckout;
     let confirmation: OrderConfirmationV2Service;
     let cancellation: OrderCancellationV2Service;
     let signedCallbacks: VnPayPaymentCallbackV2Service;
@@ -49,13 +48,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
     };
 
     const createPickup = async (label: string, useVoucher = false) => {
-        const result = await checkout.checkoutOnlinePickup(buyer, {
+        const result = await checkout.order(buyer, {
             checkoutKey: `paid-hold:${suffix}:${label}`, branchId, voucherCode: useVoucher ? voucherCode : null,
             recipientName: "Paid hold test buyer", recipientPhone: "0900000000",
             items: [{ variantId, quantity: 1 }],
         });
         expect(result.kind).toBe("created");
-        if (result.kind !== "created") throw new Error(`Pickup fixture failed: ${result.kind}`);
+        if (!("orderId" in result)) throw new Error(`Pickup fixture failed: ${result.kind}`);
         const hold = await one<{ id: string }>(`SELECT r.id FROM inventory_reservations r
             JOIN order_items oi ON oi.id = r.order_item_id WHERE oi.order_id = ?`, [result.orderId]);
         return { orderId: result.orderId, holdId: serializeEntityId(hold.id) };
@@ -160,7 +159,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         expect((await one<{ name: string }>("SELECT current_database() AS name")).name).toBe(target);
         expect(Number((await one<{ zone: string }>("SELECT EXTRACT(TIMEZONE FROM now()) AS zone")).zone)).toBe(0);
         const persistence = createSalesV2Persistence(db);
-        checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
+        checkout = createTestCheckout(persistence);
         confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
         cancellation = new OrderCancellationV2Service({ repository: new SequelizeOrderCancellationV2Repository(persistence) });
         attempts = new VnPayAttemptV2Service({ repository: new SequelizeVnPayAttemptV2Repository(persistence) });
@@ -245,13 +244,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             VALUES (${HAPPYSHOP}, ?, 'fixed', '100.0000', '0.0000', 'online', 'all', statement_timestamp() - INTERVAL '1 DAY',
             statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
         { replacements: [zeroVoucherCode] });
-        const result = await checkout.checkoutOnlinePickup(buyer, {
+        const result = await checkout.order(buyer, {
             checkoutKey: `paid-hold:${suffix}:zero`, branchId, voucherCode: zeroVoucherCode,
             recipientName: "Zero total test buyer", recipientPhone: "0900000000",
             items: [{ variantId, quantity: 1 }],
         });
         expect(result.kind).toBe("created");
-        if (result.kind !== "created") throw new Error(`Zero total fixture failed: ${result.kind}`);
+        if (!("orderId" in result)) throw new Error(`Zero total fixture failed: ${result.kind}`);
         const { orderId } = result;
         expect((await one<{ total: string }>("SELECT total_amount AS total FROM orders WHERE id = ?", [orderId])).total).toBe("0.0000");
         const holdId = serializeEntityId((await one<{ id: string }>(`SELECT r.id FROM inventory_reservations r

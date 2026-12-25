@@ -48,14 +48,14 @@ describe("payment status V2 HTTP boundary", () => {
     it("publishes only payment availability and no provider configuration without requiring login", async () => {
         const { app, read } = setup();
         const response = await request(app).get("/api/v1/payment-capabilities").expect(200);
-        expect(response.body).toEqual({ EC: 0, EM: "OK", DT: { vnPayEnabled: false, payAtPickupEnabled: false } });
+        expect(response.body).toEqual({ EC: 0, EM: "OK", DT: { vnPayEnabled: false } });
         expect(read).not.toHaveBeenCalled();
     });
 
     it("reports VNPay enabled while cash-at-pickup remains unavailable", async () => {
         const { app } = setup(paymentState("paid"), true);
         const response = await request(app).get("/api/v1/payment-capabilities").expect(200);
-        expect(response.body.DT).toEqual({ vnPayEnabled: true, payAtPickupEnabled: false });
+        expect(response.body.DT).toEqual({ vnPayEnabled: true });
     });
 
     it("requires authentication before calling the payment use case", async () => {

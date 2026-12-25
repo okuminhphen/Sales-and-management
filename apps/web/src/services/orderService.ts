@@ -4,16 +4,12 @@ import type { ApiEnvelope, EntityId } from "../types/http";
 import { parseV2EntityId } from "./database-v2.contract";
 import { parseV2OrderDetailResponse, parseV2OrderListResponse } from "./order-v2.contract";
 import type {
-  CreatedOrderDto,
-  CreateOrderInput,
   OrderDto,
   UpdateOrderStatusInput,
 } from "../types/order";
 import type { V2Order } from "../types/order-v2";
 import { loadAllPages } from "./pagination";
 
-const CHECKOUT_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
-const VOUCHER_CODE_PATTERN = /^[A-Za-z0-9_-]{1,50}$/;
 type OrderListEnvelope = ApiEnvelope<unknown> & { pagination?: unknown };
 
 const requireOrderId = (value: EntityId, label = "order ID"): string => {
@@ -49,44 +45,6 @@ const adaptOrderListResponse = (
 const getOrderList = (path: string, client: AxiosInstance) =>
   loadAllPages((page, limit) => client.get<OrderListEnvelope>(path, { params: { page, limit } })
     .then(adaptOrderListResponse));
-
-const assertCheckoutItems = (items: unknown): void => {
-  if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
-    throw new TypeError("Checkout requires between 1 and 100 items");
-  }
-  for (const item of items) {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) {
-      throw new TypeError("Invalid checkout item");
-    }
-    const { variantId, quantity } = item as Record<string, unknown>;
-    if (!parseV2EntityId(variantId)) {
-      throw new TypeError("Invalid checkout entity ID");
-    }
-    if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > 2_147_483_647) {
-      throw new TypeError("Invalid checkout quantity");
-    }
-  }
-};
-
-const assertCheckoutBase = (data: { checkoutKey: string; branchId: string; items: unknown }): void => {
-  if (!CHECKOUT_KEY_PATTERN.test(data.checkoutKey)) {
-    throw new TypeError("Invalid checkout key");
-  }
-  if (!parseV2EntityId(data.branchId)) {
-    throw new TypeError("Invalid checkout entity ID");
-  }
-  assertCheckoutItems(data.items);
-};
-
-const createOrder = (orderData: CreateOrderInput) => {
-  assertCheckoutBase(orderData);
-  if (orderData.recipientName.trim().length === 0 || orderData.recipientName.length > 255 ||
-      orderData.recipientPhone.trim().length === 0 || orderData.recipientPhone.length > 30 ||
-      (orderData.voucherCode !== null && !VOUCHER_CODE_PATTERN.test(orderData.voucherCode))) {
-    throw new TypeError("Invalid online pickup checkout");
-  }
-  return customerApi.post<ApiEnvelope<CreatedOrderDto>>("/order/create", orderData);
-};
 
 const updateOrderStatus = (
   orderId: EntityId,
@@ -130,7 +88,6 @@ const fetchOrdersByBranch = (branchId: EntityId) => {
   return getOrderList(`/order/branch/${id}`, adminApi);
 };
 export {
-  createOrder,
   getOrder,
   updateOrderStatus,
   getOrdersByUserId,

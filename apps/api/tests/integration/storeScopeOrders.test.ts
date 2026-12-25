@@ -13,7 +13,6 @@ import type { CatalogMediaProvider } from "../../src/modules/catalog/application
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { CartQueryV2Service } from "../../src/modules/commerce/application/cart-query-v2.service.js";
 import { OrderCancellationV2Service } from "../../src/modules/commerce/application/order-cancellation-v2.service.js";
-import { OrderCheckoutV2Service, type OnlinePickupCheckoutInput } from "../../src/modules/commerce/application/order-checkout-v2.service.js";
 import { OrderConfirmationV2Service } from "../../src/modules/commerce/application/order-confirmation-v2.service.js";
 import { OrderQueryV2Service } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import { VoucherDirectoryV2Service } from "../../src/modules/commerce/application/voucher-directory-v2.service.js";
@@ -21,7 +20,7 @@ import { createVoucherDirectoryV2Router } from "../../src/modules/commerce/inter
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
 import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persistence/cart-query-v2.repository.js";
 import { SequelizeOrderCancellationV2Repository } from "../../src/modules/commerce/persistence/order-cancellation-v2.repository.js";
-import { SequelizeOrderCheckoutV2Repository } from "../../src/modules/commerce/persistence/order-checkout-v2.repository.js";
+import { createTestCheckout, type TestCheckout, type TestOrder } from "./support/checkout.js";
 import { SequelizeOrderConfirmationV2Repository } from "../../src/modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import { SequelizeVoucherClaimV2Repository } from "../../src/modules/commerce/persistence/voucher-claim-v2.repository.js";
@@ -76,7 +75,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
     let contexts: SequelizeV2AccessContextRepository;
     let balances: InventoryBalanceV2Service;
     let cart: CartMutationV2Service, carts: CartQueryV2Service;
-    let vouchers: VoucherDirectoryV2Service, checkout: OrderCheckoutV2Service, orders: OrderQueryV2Service;
+    let vouchers: VoucherDirectoryV2Service, checkout: TestCheckout, orders: OrderQueryV2Service;
     let confirmation: OrderConfirmationV2Service, cancellation: OrderCancellationV2Service;
     let holds: SequelizeInventoryReservationV2Repository, expiry: SequelizeInventoryReservationExpiryV2Repository;
     let reserve: InventoryReservationV2Service, consume: InventoryReservationConsumeV2Service;
@@ -104,10 +103,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         await addVoucher(owner.storeId, code, percent);
         return shop;
     };
-    const buy = (buyer: V2AccessContext, shop: Shop, checkoutKey: string, over: Partial<OnlinePickupCheckoutInput> = {}) =>
-        checkout.checkoutOnlinePickup(buyer, { checkoutKey, branchId: shop.outlet, items: [{ variantId: shop.variant, quantity: 1 }],
+    const buy = (buyer: V2AccessContext, shop: Shop, checkoutKey: string, over: Partial<TestOrder> = {}) =>
+        checkout.order(buyer, { checkoutKey, branchId: shop.outlet, items: [{ variantId: shop.variant, quantity: 1 }],
             recipientName: "Lan", recipientPhone: "0900000000", voucherCode: code, ...over });
-    const placed = async (buyer: V2AccessContext, shop: Shop, over: Partial<OnlinePickupCheckoutInput> = {}): Promise<Order> => {
+    const placed = async (buyer: V2AccessContext, shop: Shop, over: Partial<TestOrder> = {}): Promise<Order> => {
         const id = need(await buy(buyer, shop, randomUUID(), over), "orderId");
         const [line] = await rows<{ item: string; hold: string }>(`SELECT oi.id AS item, r.id AS hold FROM order_items oi
             JOIN inventory_reservations r ON r.order_item_id = oi.id WHERE oi.order_id = ?`, [id]);
@@ -142,7 +141,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         cart = new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) });
         carts = new CartQueryV2Service({ repository: new SequelizeCartQueryV2Repository(persistence) });
         vouchers = new VoucherDirectoryV2Service(new SequelizeVoucherDirectoryV2Repository(persistence));
-        checkout = new OrderCheckoutV2Service({ repository: new SequelizeOrderCheckoutV2Repository(persistence) });
+        checkout = createTestCheckout(persistence);
         orders = new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) });
         confirmation = new OrderConfirmationV2Service({ repository: new SequelizeOrderConfirmationV2Repository(persistence) });
         cancellation = new OrderCancellationV2Service({ repository: new SequelizeOrderCancellationV2Repository(persistence) });
@@ -156,7 +155,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         app = express();
         app.use(express.json());
         app.use(createIdentityV2Router({ persistence, loginRateLimit: pass, emailVerificationRequired: false }));
-        app.use(createOrderV2Router(persistence));
+        app.use(createOrderV2Router(persistence, { vnPayEnabled: true }));
         app.use(createCatalogCommerceV2Router({ persistence, mediaProvider: {} as CatalogMediaProvider }));
     }, 60_000);
     beforeEach(async () => {
@@ -234,16 +233,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         const onlyInB = `ONLY-B-${suffix}`;
         await addVoucher(b.storeId, onlyInB, 50);
         const before = [await snapshot(a.storeId), await snapshot(b.storeId)];
-        const attempt = (over: Partial<OnlinePickupCheckoutInput>) => buy(lanInA, inA, randomUUID(), over);
-        expect(await attempt({ items: [{ variantId: inB.variant, quantity: 1 }] })).toEqual(kind("product_unavailable"));
+        const attempt = (over: Partial<TestOrder>) => buy(lanInA, inA, randomUUID(), over);
+        expect(await attempt({ items: [{ variantId: inB.variant, quantity: 1 }] })).toEqual(kind("PRODUCT_UNAVAILABLE"));
         expect(await attempt({ items: [{ variantId: inA.variant, quantity: 1 }, { variantId: inB.variant, quantity: 1 }] }))
-            .toEqual(kind("product_unavailable"));
-        expect(await attempt({ branchId: inB.outlet })).toEqual(kind("branch_unavailable"));
-        expect(await attempt({ voucherCode: onlyInB })).toEqual(kind("voucher_not_eligible"));
-        expect(await new SequelizeOrderCheckoutV2Repository(persistence).checkoutOnlinePickup(a, {
-            checkoutKey: randomUUID(), accountId: eid(lan), customerId: eid(lanInB.customerId), branchId: eid(inA.outlet),
-            items: [{ variantId: eid(inA.variant), quantity: 1 }], recipientName: "Lan", recipientPhone: "0900000000",
-            voucherCode: null, expiresAt: new Date(Date.now() + 60_000) })).toEqual(kind("checkout_unavailable"));
+            .toEqual(kind("PRODUCT_UNAVAILABLE"));
+        expect(await attempt({ branchId: inB.outlet })).toEqual(kind("BRANCH_UNAVAILABLE"));
+        expect(await attempt({ voucherCode: onlyInB })).toEqual(kind("VOUCHER_NOT_ELIGIBLE"));
+        expect(await buy({ ...lanInA, customerId: lanInB.customerId }, inA, randomUUID(), { voucherCode: null })).toEqual(kind("CUSTOMER_PROFILE_REQUIRED"));
         expect([await snapshot(a.storeId), await snapshot(b.storeId)]).toEqual(before);
     });
 

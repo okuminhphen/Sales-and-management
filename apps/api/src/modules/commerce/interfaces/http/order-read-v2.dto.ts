@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EntityId, Money } from "../../../../shared/contracts/database-scalars.js";
+import type { PaymentMode } from "../../application/checkout.contract.js";
 import type { VariantChoice } from "../../../catalog/application/variant-choices.js";
 
 /** Transitional legacy-envelope payload; payment/shipment fields join at T34/T35. */
@@ -9,7 +10,7 @@ export type OrderReadDtoV2 = {
     fulfillmentStatus: string; orderDate: string; totalPrice: Money;
     subtotalAmount: Money; discountAmount: Money; shippingFee: Money;
     status: string; customerName: string | null; customerEmail: string | null;
-    customerPhone: string | null;
+    customerPhone: string | null; paymentMode: PaymentMode | null; pickupDueAt: string | null;
     shipment: {
         id: EntityId; provider: string; status: string; trackingNumber: string | null;
         codAmount: Money; shippedAt: string | null; deliveredAt: string | null; returnedAt: string | null;

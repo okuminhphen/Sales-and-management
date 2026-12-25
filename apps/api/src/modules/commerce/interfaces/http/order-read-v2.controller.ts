@@ -11,7 +11,7 @@ const displayOrder = (order: OrderSummary): OrderReadDtoV2 => ({
     subtotalAmount: order.subtotalAmount, discountAmount: order.discountAmount,
     shippingFee: order.shippingFee, status: order.status.toUpperCase(),
     customerName: order.customerName, customerEmail: order.customerEmail,
-    customerPhone: order.customerPhone,
+    customerPhone: order.customerPhone, paymentMode: order.paymentMode, pickupDueAt: order.pickupDueAt,
     shipment: order.shipment,
     ordersDetails: order.items.map((item) => ({
         id: item.id, orderId: order.id, productId: item.productId,

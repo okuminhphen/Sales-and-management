@@ -20,7 +20,7 @@ const order = {
   status: "PENDING",
   customerName: "Nguyễn An",
   customerEmail: null,
-  customerPhone: "0900000000",
+  customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
   shipment: null,
   ordersDetails: [{
     id: "10",
@@ -69,5 +69,13 @@ describe("OrderDetailsPage", () => {
 
     expect(screen.queryByRole("button", { name: "Hủy đơn hàng" })).not.toBeInTheDocument();
     await waitFor(() => expect(mockDispatch).toHaveBeenCalledTimes(1));
+  });
+
+  it("tells what happens next with an order paid at the counter, and sends nobody to VNPay", () => {
+    Object.assign(order, { paymentMode: "cash_pickup", status: "PENDING", channel: "online" });
+    render(<OrderDetailsPage />);
+    expect(screen.getByText("Tiền mặt khi nhận hàng")).toBeVisible();
+    expect(screen.getByText(/Cửa hàng sẽ xem và xác nhận đơn này\. Bạn trả .* tại quầy/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Kiểm tra thanh toán" })).not.toBeInTheDocument();
   });
 });

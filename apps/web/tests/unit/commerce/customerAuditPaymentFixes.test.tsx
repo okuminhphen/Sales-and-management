@@ -1,14 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ dispatch: vi.fn(), navigate: vi.fn(), branches: vi.fn(), capabilities: vi.fn(), payment: vi.fn(), status: vi.fn(), create: vi.fn(),
+const api = vi.hoisted(() => ({ dispatch: vi.fn(), navigate: vi.fn(), quote: vi.fn(), capabilities: vi.fn(), payment: vi.fn(), status: vi.fn(), create: vi.fn(),
   state: { cart: { cartItems: [{ id: "1", productId: "11", productVariantId: "22", name: "Áo", price: "100000.0000", quantity: 1, images: [], catalogActive: true }], status: "ready", error: null }, user: { currentUser: { userId: "7" } } },
 }));
 vi.mock("../../../src/store/hooks", () => ({ useAppDispatch: () => api.dispatch, useAppSelector: (select: (value: typeof api.state) => unknown) => select(api.state) }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => api.navigate, useLocation: () => ({ search: "?orderId=9" }) }));
-vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: api.branches }));
+vi.mock("../../../src/services/checkoutService", async (original) => ({ ...await original<object>(), readQuote: api.quote, placeOrder: api.create }));
 vi.mock("../../../src/services/paymentService", () => ({ getPaymentCapabilities: api.capabilities, creatPayment: api.payment, getOrderPaymentStatus: api.status }));
-vi.mock("../../../src/store/slices/orderSlice", () => ({ createOrderThunk: api.create }));
 import PaymentPage from "../../../src/components/PaymentPage/PaymentPage";
 import PaymentStatus from "../../../src/components/PaymentStatusPage/PaymentStatus";
 
@@ -18,15 +17,16 @@ const fill = async () => {
   fireEvent.change(screen.getByLabelText(/Số điện thoại/), { target: { value: "0901234567" } });
   await screen.findByRole("option", { name: /Chi nhánh A/ });
   fireEvent.change(screen.getByLabelText(/Điểm nhận hàng/), { target: { value: "2" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Tiếp tục tới VNPay" })).toBeEnabled());
+  fireEvent.click(await screen.findByRole("radio", { name: /VNPay/ }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Đặt hàng và tới VNPay" })).toBeEnabled());
 };
-const submit = () => fireEvent.submit(screen.getByLabelText(/Họ và tên/).closest("form")!);
+const submit = () => fireEvent.submit(document.querySelector("form")!);
 beforeEach(() => {
   vi.resetAllMocks(); sessionStorage.clear(); localStorage.clear();
-  api.branches.mockResolvedValue([{ id: "2", name: "Chi nhánh A", address: "Địa chỉ" }]);
-  api.capabilities.mockResolvedValue({ vnPayEnabled: true, payAtPickupEnabled: false });
-  api.create.mockImplementation(payload => ({ type: "order/create", payload }));
-  api.dispatch.mockReturnValue({ unwrap: async () => ({ DT: { orderId: "9" } }) });
+  api.quote.mockResolvedValue({ quoteToken: "token", expiresAt: "2099-01-01T00:00:00.000Z", items: [], subtotalAmount: "100000.0000", discountAmount: "0.0000",
+    totalAmount: "100000.0000", paymentModes: ["cash_pickup", "vnpay"], branches: [{ id: "2", name: "Chi nhánh A", address: "Địa chỉ", missing: [] }] });
+  api.capabilities.mockResolvedValue({ vnPayEnabled: true });
+  api.create.mockResolvedValue({ id: "9", paymentMode: "vnpay" });
   api.status.mockResolvedValue(state());
   api.payment.mockRejectedValue(new Error("Lost response"));
 });

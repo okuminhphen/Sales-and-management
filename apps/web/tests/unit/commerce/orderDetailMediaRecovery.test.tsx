@@ -18,7 +18,7 @@ describe("order detail media recovery", () => {
       id: "9", code: "ORD-9", customerId: "3", branchId: "2", channel: "online",
       fulfillmentType: "store_pickup", fulfillmentStatus: "preparing", orderDate: "2026-10-19T00:00:00Z",
       totalPrice: "150000.0000", subtotalAmount: "150000.0000", discountAmount: "0.0000", shippingFee: "0.0000",
-      status: "CONFIRMED", customerName: "Customer", customerEmail: null, customerPhone: null, shipment: null,
+      status: "CONFIRMED", customerName: "Customer", customerEmail: null, customerPhone: null, paymentMode: null, pickupDueAt: null, shipment: null,
       ordersDetails: [{ id: "10", orderId: "9", productId: "11", skuSnapshot: "SKU-1", productName: "Áo linen",
         choices: [{ code: "size", label: "Cỡ", value: "M" }], productImage: [{ url: "/missing-order-image.jpg" }], quantity: 1,
         priceAtOrder: "150000.0000", discountAmount: "0.0000", totalPrice: "150000.0000" }],

@@ -26,6 +26,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Trợ lý dựng cửa hàng ở server: đọc mô tả để gợi ý giải pháp và tên shop, đề xuất ba trang, sửa một trang theo lời. Mọi kết quả được kiểm lại và không tự đổi trang của shop. Tắt mặc định, [cách bật](docs/operations/configuration.md). [Spec](specs/024-store-assistant/spec.md).
 - Trợ lý trong Studio: chủ shop mô tả một lần, xem ba trang, sửa bằng lời, khóa phần muốn giữ và dùng một bản làm nháp. Mở lại Studio thì thấy tiếp phiên đang dở. Khi cập nhật: triển khai API trước web. [Spec](specs/025-assistant-studio/spec.md).
 - Khách của shop đã đóng vẫn đăng nhập và xem được đơn cũ ở địa chỉ của shop. [Spec](specs/026-shop-cart/spec.md).
+- Khách thấy tổng tiền thật, điểm nhận nào đủ hàng và voucher giảm bao nhiêu trước khi đặt. Khách chọn trả tiền mặt khi nhận hoặc VNPay. [Spec](specs/027-quote-checkout/spec.md).
 - Xem thử của shop chưa có sản phẩm dùng hàng minh họa có nhãn ở cả trang chủ, danh sách và chi tiết.
 - Schema revision 13: ba bảng phiên, lượt và phương án của trợ lý. Khi cập nhật: chạy `db:migrate` rồi khởi động lại API.
 - Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
@@ -37,6 +38,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- **Breaking:** bỏ `POST /order/create`. Dùng `POST /checkout/quotes` rồi `POST /orders`. Schema revision 14 ghi cách trả tiền của đơn. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi triển khai API và web cùng lúc.
 - **Breaking:** bỏ `POST /cart/add` và `PUT /cart/update`. Dùng `PUT /cart/items/:variantId` với số lượng muốn có và số lượng đang thấy, gửi lại không cộng hai lần. `GET /shops/:slug` thêm `open`. Triển khai API và web cùng lúc. [Hợp đồng](specs/026-shop-cart/plan.md).
 - **Breaking:** `PUT /stores/{id}/storefront/draft` chỉ nhận cấu hình trang phiên bản 2. Lỗi dữ liệu của Studio có mã `INVALID_INPUT` thay cho `INVALID_STUDIO_INPUT`. [Hợp đồng](specs/022-publish-shop/contracts/storefront-http.md).
 - **Breaking:** bỏ `/size/*`, `/product/create`, `/product/update`, `/product/read` và các đường sản phẩm theo cỡ khác. Dùng `/catalog/products` để quản lý, `/products` để bán. Tồn kho, yêu cầu nhập hàng và phiếu chuyển trả `productVariantId` và `choices` thay cho `productSizeId` và `size`. Giỏ dùng `cartItemId`. [Bảng đổi tên](specs/020-remove-sizes/contracts/stock-api.md).

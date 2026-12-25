@@ -1,25 +1,30 @@
 import { Router } from "express";
 import type { V2Persistence } from "../database/v2/persistence.js";
-import { OrderCheckoutV2Service } from "../modules/commerce/application/order-checkout-v2.service.js";
+import { env } from "../config/env.js";
+import { rateLimit } from "../middlewares/rateLimit.js";
+import { CheckoutService } from "../modules/commerce/application/checkout.service.js";
+import { QuoteSigner } from "../modules/commerce/application/quote-signature.js";
 import { OrderCancellationV2Service } from "../modules/commerce/application/order-cancellation-v2.service.js";
 import { OrderConfirmationV2Service } from "../modules/commerce/application/order-confirmation-v2.service.js";
 import { OrderQueryV2Service } from "../modules/commerce/application/order-query-v2.service.js";
 import { VoucherDirectoryV2Service } from "../modules/commerce/application/voucher-directory-v2.service.js";
-import { createOnlinePickupCheckoutV2Router } from "../modules/commerce/interfaces/http/online-pickup-checkout-v2.routes.js";
+import { createCheckoutRouter } from "../modules/commerce/interfaces/http/checkout.routes.js";
 import { createOrderLifecycleV2Router } from "../modules/commerce/interfaces/http/order-lifecycle-v2.routes.js";
 import { createOrderReadV2Router } from "../modules/commerce/interfaces/http/order-read-v2.routes.js";
 import { createVoucherDirectoryV2Router } from "../modules/commerce/interfaces/http/voucher-directory-v2.routes.js";
-import { SequelizeOrderCheckoutV2Repository } from "../modules/commerce/persistence/order-checkout-v2.repository.js";
+import { SequelizeCheckoutRepository } from "../modules/commerce/persistence/checkout.repository.js";
 import { SequelizeOrderCancellationV2Repository } from "../modules/commerce/persistence/order-cancellation-v2.repository.js";
 import { SequelizeOrderConfirmationV2Repository } from "../modules/commerce/persistence/order-confirmation-v2.repository.js";
 import { SequelizeOrderQueryV2Repository } from "../modules/commerce/persistence/order-query-v2.repository.js";
 import { SequelizeVoucherDirectoryV2Repository } from "../modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { createV2AuthMiddleware } from "../modules/identity-access/interfaces/http/v2-auth.middleware.js";
 import { SequelizeV2AccessContextRepository } from "../modules/identity-access/persistence/v2-access-context.repository.js";
+import { actorOf } from "../modules/stores/interfaces/http/studio.routes.js";
 import { createStoreScopeResolver } from "../modules/stores/persistence/legacy-store.js";
+import { createManagedShopFinder } from "../modules/stores/persistence/open-shop.repository.js";
 
 /** V2-only composition. The legacy app does not mount this before the cutover. */
-export const createOrderV2Router = (persistence: V2Persistence): Router => {
+export const createOrderV2Router = (persistence: V2Persistence, { vnPayEnabled }: { vnPayEnabled: boolean }): Router => {
     const router = Router();
     const auth = createV2AuthMiddleware({
         accessContexts: new SequelizeV2AccessContextRepository(persistence),
@@ -29,10 +34,11 @@ export const createOrderV2Router = (persistence: V2Persistence): Router => {
     ), createStoreScopeResolver(persistence)));
     router.use(createOrderReadV2Router({ auth,
         query: new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) }) }));
-    router.use(createOnlinePickupCheckoutV2Router({ auth,
-        checkout: new OrderCheckoutV2Service({
-            repository: new SequelizeOrderCheckoutV2Repository(persistence),
-        }) }));
+    const findShop = createManagedShopFinder(persistence);
+    router.use(createCheckoutRouter({ auth,
+        limit: rateLimit({ keyPrefix: "rate-limit:checkout", maxRequests: 60, windowSeconds: 60, keyGenerator: actorOf }), checkout: new CheckoutService({ vnPayEnabled,
+        checkout: new SequelizeCheckoutRepository(persistence), quotes: new QuoteSigner(env.JWT_SECRET),
+        isOpen: async (storeId) => (await findShop(storeId))?.open === true }) }));
     router.use(createOrderLifecycleV2Router({ auth,
         confirmation: new OrderConfirmationV2Service({
             repository: new SequelizeOrderConfirmationV2Repository(persistence),

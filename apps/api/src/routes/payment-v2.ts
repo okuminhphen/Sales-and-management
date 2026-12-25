@@ -23,7 +23,7 @@ import { SequelizeVnPayPaymentCallbackV2Repository } from "../modules/payment/pe
 import { shopPage } from "../modules/stores/persistence/legacy-store.js";
 import type { V2HttpAuditWriter } from "../observability/v2-http-audit.js";
 
-const configuredGateway = (): VnPayGatewayPort | undefined => {
+export const configuredGateway = (): VnPayGatewayPort | undefined => {
     if (!env.VNP_TMN_CODE || !env.VNP_HASH_SECRET) return undefined;
     return new VnPayGatewayV2({
         tmnCode: env.VNP_TMN_CODE,
@@ -36,10 +36,10 @@ const configuredGateway = (): VnPayGatewayPort | undefined => {
 /** Payment methods always remain readable; VNPay endpoints are exposed only with a configured adapter. */
 export const createPaymentV2Router = (dependencies: {
     persistence: V2Persistence;
-    gateway?: VnPayGatewayPort;
+    gateway: VnPayGatewayPort | undefined;
     audit?: V2HttpAuditWriter;
 }): Router => {
-    const { persistence, audit } = dependencies;
+    const { persistence, audit, gateway } = dependencies;
     const auth = createV2AuthMiddleware({
         accessContexts: new SequelizeV2AccessContextRepository(persistence),
     });
@@ -49,7 +49,6 @@ export const createPaymentV2Router = (dependencies: {
         methods: new PaymentMethodV2Service({ repository: new SequelizePaymentMethodV2Repository(persistence) }),
     }));
 
-    const gateway = dependencies.gateway ?? configuredGateway();
     router.use(createPaymentStatusV2Router({ auth, vnPayEnabled: Boolean(gateway), status: new PaymentStatusV2Service({
         orders: new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) }),
         repository: new SequelizePaymentStatusV2Repository(persistence),

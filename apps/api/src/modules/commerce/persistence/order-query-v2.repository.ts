@@ -14,7 +14,7 @@ type OrderRow = {
     channel: string; fulfillmentType: string; fulfillmentStatus: string; status: string;
     subtotalAmount: string; discountAmount: string; shippingFee: string; totalAmount: string;
     customerName: string | null; customerEmail: string | null; customerPhone: string | null;
-    placedAt: Date | string;
+    placedAt: Date | string; paymentMode: OrderSummary["paymentMode"]; pickupDueAt: Date | string | null;
 };
 type ItemRow = {
     id: unknown; orderId: unknown; productId: unknown | null; skuSnapshot: string;
@@ -88,7 +88,8 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
                     o.subtotal_amount AS "subtotalAmount", o.discount_amount AS "discountAmount",
                     o.shipping_fee AS "shippingFee", o.total_amount AS "totalAmount",
                     o.customer_name AS "customerName", o.customer_email AS "customerEmail",
-                    o.customer_phone AS "customerPhone", o.placed_at AS "placedAt"
+                    o.customer_phone AS "customerPhone", o.placed_at AS "placedAt",
+                    o.payment_mode AS "paymentMode", o.pickup_due_at AS "pickupDueAt"
              FROM orders o WHERE ${whereAndTail}`,
             { replacements: [...replacements], type: QueryTypes.SELECT },
         );
@@ -152,6 +153,7 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
                 shippingFee: serializeMoney(row.shippingFee), totalAmount: serializeMoney(row.totalAmount),
                 customerName: row.customerName, customerEmail: row.customerEmail,
                 customerPhone: row.customerPhone, placedAt: timestamp(row.placedAt),
+                paymentMode: row.paymentMode, pickupDueAt: timestampOrNull(row.pickupDueAt),
                 shipment: shipmentByOrder.get(id) ?? null,
                 items: itemsByOrder.get(id) ?? [] };
         });

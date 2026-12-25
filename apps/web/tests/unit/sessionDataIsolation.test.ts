@@ -25,7 +25,7 @@ const order = {
   id: "9", code: "ORD-9", customerId: "21", branchId: "2", channel: "online",
   fulfillmentType: "store_pickup", fulfillmentStatus: "cancelled", orderDate: "2026-09-30T00:00:00.000Z",
   totalPrice: "100.0000", subtotalAmount: "100.0000", discountAmount: "0.0000", shippingFee: "0.0000",
-  status: "CANCELLED", customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000",
+  status: "CANCELLED", customerName: "Nguyễn An", customerEmail: null, customerPhone: "0900000000", paymentMode: null, pickupDueAt: null,
   shipment: null, ordersDetails: [{
     id: "10", orderId: "9", productId: "11", skuSnapshot: "SKU-1", productName: "Áo", choices: [{ code: "size", label: "Cỡ", value: "M" }],
     productImage: null, quantity: 1, priceAtOrder: "100.0000", discountAmount: "0.0000", totalPrice: "100.0000",

@@ -60,9 +60,9 @@ describe("Shop addresses", () => {
         for (const path of ["/profile", "/user/3", "/order/read", "/order/read/3", "/order/12", "/order/12/payment-status", "/branch/pickup/read", "/notifications/my"]) {
             await request(app).get(at(path)).expect(200);
         }
-        for (const path of ["/login", "/logout"]) expect((await request(app).post(at(path)).expect(200)).body.shopClosed).toBe(true);
+        for (const path of ["/login", "/logout", "/orders"]) expect((await request(app).post(at(path)).expect(200)).body.shopClosed).toBe(true);
         reached.mockClear();
-        for (const [method, path] of [["get", "/catalog/products"], ["get", "/cart/read/3"], ["put", "/cart/items/9"], ["post", "/order/create"], ["post", "/order/12/cancel"],
+        for (const [method, path] of [["get", "/catalog/products"], ["get", "/cart/read/3"], ["put", "/cart/items/9"], ["post", "/checkout/quotes"], ["post", "/order/12/cancel"],
             ["post", "/create-payment-url"], ["post", "/register"], ["post", "/admin/login"], ["get", "/order/branch/4"], ["get", "/voucher/read"], ["get", "/order/12/other"], ["get", "/LOGIN"]] as const) {
             expect((await request(app)[method](at(path)).expect(404)).body.error.code).toBe("STORE_CLOSED");
         }
