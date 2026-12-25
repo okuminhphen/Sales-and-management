@@ -19,7 +19,7 @@ const AdminLayout = ({ children, allowedRoles = [] }: AdminLayoutProps) => {
   // chưa login
   if (!isAuthenticated || !adminInfo) {
     return (
-      <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
+      <Navigate to="/admin/login" replace state={{ from: { pathname: location.pathname, search: location.search } }} />
     );
   }
 

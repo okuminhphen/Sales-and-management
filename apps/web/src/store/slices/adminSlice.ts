@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { shopKey } from "../../config/shop";
@@ -82,11 +82,12 @@ const adminSlice = createSlice({
   name: "admin",
   initialState,
   reducers: {
-    logoutAdmin: (state) => {
+    /** The reason is shown at the sign-in, when the person did not ask to leave. */
+    logoutAdmin: (state, { payload: reason }: PayloadAction<string | undefined>) => {
       state.adminInfo = null;
       state.token = null;
       state.isAuthenticated = false;
-      state.error = null;
+      state.error = reason ?? null;
       sessionStorage.removeItem(shopKey("adminInfo"));
       sessionStorage.removeItem(shopKey("adminToken"));
     },

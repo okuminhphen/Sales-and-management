@@ -38,8 +38,9 @@ nhập backoffice với quyền theo chi nhánh.
   trong địa chỉ, không nêu shop là `happyshop`. Không xác định được shop thì trả 503.
 - **BR-10** Tài khoản khách đăng nhập đúng bằng email ở shop chưa từng dùng thì được tạo hồ sơ khách trống ở đó. Sai mật khẩu không tạo gì. Hồ sơ
   đã bị shop ngừng thì không được mở lại. Số điện thoại chỉ đăng nhập được ở shop đã lưu số đó.
-- **BR-11** Phiên trên trình duyệt tách theo shop. Đăng xuất ở một shop không đăng xuất shop khác. Phiên quản trị cũng vậy.
-- **BR-12** Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`. Chỉ chủ và nhân viên của shop đăng nhập được. Sai mật khẩu, không làm ở
+- **BR-11** Phiên trên trình duyệt tách theo shop. Đăng xuất ở một shop không đăng xuất shop đã đăng nhập ở lần khác. Các khu quản trị mở từ **Cửa hàng của tôi**
+  dùng chung một lần đăng nhập nên đóng cùng nhau. Xem [hợp đồng](../../specs/013-store-switcher/contracts/browser-session.md).
+- **BR-12** Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`. Chỉ chủ và nhân viên của shop vào được, bằng form ở đó hoặc từ danh sách cửa hàng. Sai mật khẩu, không làm ở
   shop này và shop không tồn tại nhận cùng câu trả lời. `/admin` là của `happyshop`. Xem
   [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 

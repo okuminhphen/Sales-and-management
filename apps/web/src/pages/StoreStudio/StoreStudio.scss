@@ -18,6 +18,8 @@
     margin-top: 24px;
     article { padding: 14px 0; border-bottom: 1px solid var(--hs-color-border); column-gap: 24px; }
     article > :first-child { margin-inline-end: auto; }
+    a { padding-block: 6px; }
+    @media (max-width: 480px) { article > :first-child { flex-basis: 100%; } }
   }
   &__grid {
     margin-top: 24px;
@@ -86,6 +88,33 @@
     span { margin-left: 12px; font-weight: 600; color: var(--hs-color-success); }
     small { display: block; margin-top: 2px; font-size: .9rem; color: var(--hs-color-ink-muted); }
   }
+}
+
+/* One card per solution. The radio stays visible, so the choice does not depend on color. */
+.studio-industries {
+  display: grid;
+  gap: var(--hs-space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  > span, > p { grid-column: 1 / -1; }
+  > span { font-weight: 600; }
+  label {
+    align-content: start;
+    align-items: start;
+    border: 1px solid var(--hs-color-border-strong);
+    border-radius: var(--hs-radius-sm);
+    column-gap: var(--hs-space-2);
+    cursor: pointer;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--hs-space-3);
+    row-gap: var(--hs-space-1);
+    &:hover { border-color: var(--hs-color-brand); }
+    &:has(:checked) { background: var(--hs-color-canvas-subtle); border-color: var(--hs-color-brand); box-shadow: inset 3px 0 var(--hs-color-brand); }
+  }
+  &[aria-invalid="true"] label { border-color: var(--hs-color-danger); }
+  input { accent-color: var(--hs-color-brand); margin: .2rem 0 0; min-height: 0; }
+  strong { font-size: .95rem; line-height: 1.35; }
+  small { color: var(--hs-color-ink-muted); font-size: .8125rem; font-weight: 400; grid-column: 2; }
+  @media (max-width: 480px) { grid-template-columns: minmax(0, 1fr); }
 }
 
 .studio-sample {

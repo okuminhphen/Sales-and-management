@@ -68,8 +68,8 @@ Lệnh tạo tài khoản chủ shop, gán shop và tạo bản nháp đầu ti�
 và đã xác minh thì dùng luôn tài khoản đó, không đổi mật khẩu. Chạy lại không thay đổi gì. Lệnh từ
 chối tài khoản `SUPER_ADMIN` và không thay chủ hiện có. Xóa mật khẩu khỏi `.env` sau khi xong.
 
-Chủ shop đăng nhập tại `/admin/login`. Để dùng cả Studio trên Web, hãy đăng ký tài khoản khách trước
-rồi mới chạy lệnh với email đó, vì `/studio` hiện dùng phiên đăng nhập của khách.
+Chủ shop đăng nhập tại `/admin/login`, hoặc tại `/login` như khách để vào `/studio` khi Studio được bật.
+Nếu đã gán chủ bằng bản cũ của lệnh, chạy lại một lần để tài khoản đó đăng nhập được ở `/login`.
 
 Cutover/reset local chỉ dành cho database development mới và có target guard riêng:
 

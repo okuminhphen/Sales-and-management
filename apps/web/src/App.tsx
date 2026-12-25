@@ -34,7 +34,7 @@ const AppContent = () => {
     const expire = (event: Event) => {
       const scope = (event as CustomEvent<{ scope: string }>).detail?.scope;
       if (scope === "customer") { dispatch(logout()); setOpenWidget(null); }
-      if (scope === "admin") dispatch(logoutAdmin());
+      if (scope === "admin") dispatch(logoutAdmin("Phiên đã kết thúc hoặc quyền của bạn đã thay đổi. Hãy đăng nhập lại."));
     };
     window.addEventListener("sales:session-expired", expire);
     return () => window.removeEventListener("sales:session-expired", expire);

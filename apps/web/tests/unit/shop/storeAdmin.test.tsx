@@ -90,6 +90,9 @@ describe("the back office of another shop", () => {
     expect(within(screen.getByRole("complementary")).getByText("Mây")).toBeVisible();
     expect(screen.getAllByText("Mây")).toHaveLength(2);
     expect(document.title).toBe("Mây · Quản trị");
+    expect(within(screen.getAllByRole("banner")[0]).getByText("/s/may-wear")).toBeVisible();
+    // The Studio is off here, so there is no list of shops to go to.
+    expect(screen.queryByRole("link", { name: "Đổi cửa hàng", hidden: true })).toBeNull();
     expect(mine()).toEqual(["store:7:adminInfo", "store:7:adminToken"]);
     for (const name of ["Sản phẩm", "Tồn kho", "Duyệt yêu cầu kho", "Phiếu chuyển kho", "Đơn hàng", "Banner", "Voucher", "Chi nhánh", "Danh mục"]) {
       fireEvent.click(within(screen.getByRole("complementary")).getByRole("button", { name }));

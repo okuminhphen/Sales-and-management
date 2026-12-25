@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button, FeedbackState } from "../../components/ui";
 import { layouts, palettes, storeStudio, studioError, type DraftConfig, type StoreDraft } from "../../services/storeStudio";
 
@@ -61,6 +62,11 @@ export function DraftEditor({ storeId, start }: { storeId: string; start?: Prefe
     setSuggestions(undefined);
     setAttempt(attempt + 1);
   }}>Tải bản mới nhất</Button>;
+  // The server does not tell a shop of someone else from one that does not exist, and neither does this page.
+  if (!draft && (error?.code === "STORE_NOT_FOUND" || error?.code === "INVALID_STUDIO_INPUT")) {
+    return <FeedbackState state="error" title="Không tìm thấy cửa hàng" message="Địa chỉ này không thuộc cửa hàng nào của bạn, hoặc quyền của bạn đã thay đổi."
+      action={<Link to="/studio">Về danh sách cửa hàng</Link>} />;
+  }
   if (!draft) return error
     ? <FeedbackState state="error" title="Không mở được bản nháp" message={error.message} action={reload} />
     : <FeedbackState state="loading" title="Studio" message="Đang tải bản nháp…" />;

@@ -57,9 +57,9 @@ describe("Local shop design guide", () => {
   it("uses one confirmation to create, explores samples and sends only the accepted config on save", async () => {
     const save = open("/studio");
     await screen.findByLabelText("Mô tả cửa hàng");
-    click("Tổng hợp");
+    click("Góc Phố");
     expect(screen.getByLabelText("Tên cửa hàng")).toHaveValue("Góc Phố");
-    click("Nội thất");
+    click("Nếp");
     expect(screen.getByLabelText("Tên cửa hàng")).toHaveValue("Nếp");
     expect(screen.getByLabelText("Địa chỉ dự kiến")).toHaveValue("nep");
     expect(storeStudio.create).not.toHaveBeenCalled();

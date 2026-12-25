@@ -1,27 +1,33 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { FaEye, FaEyeSlash, FaLock, FaShieldAlt } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import FormField from "../../components/storefront/FormField";
 import { Button, IconButton } from "../../components/ui";
+import { managedStoreId } from "../../config/shop";
 import { useShop } from "../../providers/ShopProvider";
+import { storeStudioEnabled } from "../../services/storeStudio";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { clearAdminError, loginAdmin } from "../../store/slices/adminSlice";
+import { adminReturnPath } from "../../utils/adminReturnPath";
 import "./AdminLoginPage.scss";
 
 const AdminLoginPage = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const returnPath = adminReturnPath(useLocation().state);
   const { name, isHappyshop } = useShop();
   const { loading, error, isAuthenticated } = useAppSelector((state) => state.admin);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Why the last session ended. Kept here, because the store forgets its error with every form that closes.
+  const [ended, setEnded] = useState(error);
 
   useEffect(() => {
-    if (isAuthenticated) navigate("/admin", { replace: true });
-  }, [isAuthenticated, navigate]);
+    if (isAuthenticated) navigate(returnPath, { replace: true });
+  }, [isAuthenticated, navigate, returnPath]);
 
   useEffect(() => () => { dispatch(clearAdminError()); }, [dispatch]);
 
@@ -31,6 +37,7 @@ const AdminLoginPage = () => {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitted(true);
+    setEnded(null);
     const trimmedUsername = username.trim();
     if (!trimmedUsername || !password) return;
     dispatch(loginAdmin({ username: trimmedUsername, password }));
@@ -60,7 +67,7 @@ const AdminLoginPage = () => {
           <p className="hs-admin-login__intro">{isHappyshop ? "Sử dụng tài khoản được cấp để tiếp tục." : "Dùng tài khoản của chủ cửa hàng hoặc tài khoản nhân viên được cấp."}</p>
 
           <form noValidate onSubmit={handleSubmit}>
-            {error && !usernameError && !passwordError && <p className="hs-admin-login__error" role="alert">{error}</p>}
+            {(error || ended) && !usernameError && !passwordError && <p className="hs-admin-login__error" role="alert">{error || ended}</p>}
             <FormField
               autoComplete="username"
               error={usernameError}
@@ -86,6 +93,7 @@ const AdminLoginPage = () => {
             <Button loading={loading} type="submit"><FaLock aria-hidden="true" /> Đăng nhập</Button>
           </form>
           <p className="hs-admin-login__help">Liên hệ {isHappyshop ? "quản trị hệ thống" : "chủ cửa hàng"} nếu bạn cần cấp lại quyền truy cập.</p>
+          {storeStudioEnabled && managedStoreId !== null && <p className="hs-admin-login__help"><a href="/studio">Chọn cửa hàng khác</a></p>}
         </div>
       </section>
     </main>

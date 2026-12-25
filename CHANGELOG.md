@@ -17,6 +17,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
 - Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
 - Hợp đồng cho trình dựng cửa hàng: biểu mẫu của 18 loại hàng, cấu hình trang phiên bản 2 với tám loại khối, 12 bố cục dựng sẵn và bốn shop mẫu. Chưa có màn hình hoặc API nào dùng.
+- Đăng nhập một lần rồi mở khu quản trị của mọi shop trong **Cửa hàng của tôi**. Đầu trang quản trị luôn có tên và địa chỉ shop, menu có **Đổi cửa hàng**. Đăng xuất ở một nơi thì đóng mọi shop đã mở bằng lần đăng nhập đó.
+- Form tạo shop dùng thẻ ngành, báo lỗi tại từng ô và giữ nội dung khi phải đăng nhập lại.
 - Shop mới có sẵn danh mục của giải pháp đã chọn, chủ shop sửa hoặc xóa được. **Cửa hàng của tôi** hiện cả shop bạn làm nhân viên, kèm vai trò.
 - Schema revision 7: mỗi danh mục gắn một hồ sơ hàng. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi khởi động lại.
 - Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
@@ -40,6 +42,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 ### Fixed
 
 - Gỡ hoặc đổi tài khoản của nhân viên thu hồi luôn quyền của tài khoản cũ. Trước đây quyền nằm lại và chặn việc liên kết lại.
+- Chủ `happyshop` do `db:claim-store` tạo đăng nhập được ở trang khách nên vào được **Cửa hàng của tôi**. Nếu đã chạy bản cũ của lệnh thì chạy lại một lần.
 - Ba nhóm test Web chạy lúc được lúc không.
 - Worker phát sự kiện không còn thử gửi sự kiện đơn hàng khi chưa có nơi nhận. Trước đây mỗi sự kiện lỗi tới 20 lần và làm chậm sự kiện sản phẩm.
 - Bộ lập chỉ mục AI không còn lặp mãi với sự kiện hỏng. Sự kiện đó vào hàng cách ly. Sản phẩm bị ẩn cũng rời khỏi chỉ mục.
