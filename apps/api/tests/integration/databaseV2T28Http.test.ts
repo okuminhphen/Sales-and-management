@@ -33,7 +33,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
     let adminId: string;
     let ownerId: string;
     let productId: string;
-    let sizeId: string;
+    let variantId: string;
     const audits: V2HttpAuditEntry[] = [];
     const deleted: string[] = [];
     let uploadMode: "ok" | "fail" | "reservation_claimed" = "ok";
@@ -91,12 +91,13 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`t28-product-${suffix}`])).id;
         await sequelize.query("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())",
             { replacements: [`T28 ${suffix}`] });
-        sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`T28 ${suffix}`])).id;
+        const sizeId = (await one<{ id: string }>("SELECT id FROM sizes WHERE name = ?", [`T28 ${suffix}`])).id;
         await sequelize.query(`INSERT INTO product_variants (store_id, product_id, option_key, sku, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, 'active', statement_timestamp(), statement_timestamp())`,
             { replacements: [productId, sizeId, `T28-${suffix.toUpperCase()}`] });
         const variant = await one<{ id: string; storeId: string }>("SELECT id, store_id AS \"storeId\" FROM product_variants WHERE sku = ?",
             [`T28-${suffix.toUpperCase()}`]);
-        await giveSizes(sequelize, variant.storeId, productId, { [variant.id]: `T28 ${suffix}` });
+        variantId = variant.id;
+        await giveSizes(sequelize, variant.storeId, productId, { [variantId]: `T28 ${suffix}` });
         app = express();
         app.use(requestContext, express.json());
         app.use("/api/v1", createCatalogCommerceV2Router({ persistence, mediaProvider: provider,
@@ -188,7 +189,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
 
     it("uses DB ownership for cart and review despite forged JWT hints and browser IDs", async () => {
         await request(app).post("/api/v1/cart/add").set("Authorization", `Bearer ${ownerToken}`)
-            .send({ id: productId, sizeId, quantity: 2, userId: "999" }).expect(200);
+            .send({ productVariantId: variantId, quantity: 2, userId: "999" }).expect(200);
         const read = await request(app).get("/api/v1/cart/read/999").set("Authorization", `Bearer ${ownerToken}`).expect(200);
         expect(read.body.DT).toHaveLength(1);
         expect(read.body.DT[0]).toMatchObject({ price: "125000.0000", quantity: 2, productId });
@@ -243,7 +244,7 @@ describe.skipIf(!run)("T28 HTTP with signed V2 JWT and real PostgreSQL", () => {
         await sequelize.query("UPDATE accounts SET status = 'locked' WHERE id = ?", { replacements: [ownerId] });
         try {
             await request(app).post("/api/v1/cart/add").set("Authorization", `Bearer ${ownerToken}`)
-                .send({ id: productId, sizeId, quantity: 1 }).expect(401);
+                .send({ productVariantId: variantId, quantity: 1 }).expect(401);
         } finally {
             await sequelize.query("UPDATE accounts SET status = 'active' WHERE id = ?", { replacements: [ownerId] });
         }

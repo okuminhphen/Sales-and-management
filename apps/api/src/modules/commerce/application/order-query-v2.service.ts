@@ -5,6 +5,7 @@ import {
 import {
     serializeEntityId, type EntityId, type Money,
 } from "../../../shared/contracts/database-scalars.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
 /** Which orders of the shop the caller may see. Null branches mean the whole shop, never another one. */
@@ -23,7 +24,7 @@ export type OrderSummary = {
     customerEmail: string | null; customerPhone: string | null; placedAt: string;
     shipment: ShipmentSummary | null;
     items: readonly { id: EntityId; productId: EntityId | null; skuSnapshot: string;
-        productNameSnapshot: string; sizeNameSnapshot: string; imageSnapshot: unknown | null;
+        productNameSnapshot: string; choices: readonly VariantChoice[]; imageSnapshot: unknown | null;
         quantity: number; unitPrice: Money;
         discountAmount: Money; lineTotal: Money }[];
 };

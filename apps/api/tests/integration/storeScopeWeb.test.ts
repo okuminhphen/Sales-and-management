@@ -153,10 +153,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             await as(lan, request(app).get(at(side, `/user/${self.customerId}`))).expect(200);
             await as(lan, request(app).get(at(side, `/user/${other.customerId}`))).expect(403);
         }
-        const add = (side: Side, product: string) => as(lan, request(app).post(at(side, "/cart/add")))
-            .send({ id: product, sizeId: size, quantity: 2 });
-        await add(a, a.shop.product).expect(200);
-        await add(b, a.shop.product).expect(404);
+        const add = (side: Side, productVariantId: string) => as(lan, request(app).post(at(side, "/cart/add")))
+            .send({ productVariantId, quantity: 2 });
+        await add(a, a.shop.variant).expect(200);
+        await add(b, a.shop.variant).expect(404);
         expect((await as(lan, request(app).get(at(a, `/cart/read/${lanInA.customerId}`))).expect(200)).body.DT).toHaveLength(1);
         expect((await as(lan, request(app).get(at(b, `/cart/read/${lanInB.customerId}`))).expect(200)).body.DT).toEqual([]);
 

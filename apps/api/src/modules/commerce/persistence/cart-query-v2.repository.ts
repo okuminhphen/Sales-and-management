@@ -12,7 +12,7 @@ import type {
     CartQueryV2Repository,
 } from "../application/cart-query-v2.service.js";
 import { toCatalogPublicImages } from "../../catalog/application/catalog-public-media.js";
-import { choiceLabel, type VariantChoice } from "../../catalog/application/variant-choices.js";
+import type { VariantChoice } from "../../catalog/application/variant-choices.js";
 import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 
@@ -20,7 +20,6 @@ type CartItemRow = {
     id: unknown;
     productId: unknown;
     productVariantId: unknown;
-    sizeId: unknown;
     productName: unknown;
     choices: readonly VariantChoice[];
     unitPrice: unknown;
@@ -50,9 +49,8 @@ const toCartItem = (row: CartItemRow): CartItemView => {
         id: serializeDatabaseEntityId(row.id),
         productId: serializeDatabaseEntityId(row.productId),
         productVariantId: serializeDatabaseEntityId(row.productVariantId),
-        sizeId: row.sizeId === null ? null : serializeDatabaseEntityId(row.sizeId),
         productName: row.productName,
-        sizeName: choiceLabel(row.choices),
+        choices: row.choices,
         unitPrice: serializeMoney(row.unitPrice),
         quantity: row.quantity,
         catalogActive: row.productStatus === "active" && row.variantStatus === "active",
@@ -80,7 +78,6 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
             `SELECT cart_items.id AS id,
                     products.id AS "productId",
                     product_variants.id AS "productVariantId",
-                    product_variants.size_id AS "sizeId",
                     products.name AS "productName",
                     ${variantChoicesSql("product_variants")} AS choices,
                     COALESCE(product_variants.price_override, products.base_price) AS "unitPrice",

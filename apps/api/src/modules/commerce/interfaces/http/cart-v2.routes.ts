@@ -3,7 +3,6 @@ import { createV2HttpAudit, type V2HttpAuditWriter } from "../../../../observabi
 import { validateRequest } from "../../../../middlewares/validateRequest.js";
 import type { CartMutationV2Service } from "../../application/cart-mutation-v2.service.js";
 import type { CartQueryV2Service } from "../../application/cart-query-v2.service.js";
-import type { CartVariantV2Resolver } from "../../application/cart-variant-v2.resolver.js";
 import { createCartV2Controller } from "./cart-v2.controller.js";
 import { cartAddBodyV2, cartDeleteParamsV2, cartReadParamsV2,
     cartReadQueryV2, cartUpdateBodyV2 } from "./cart-v2.dto.js";
@@ -13,7 +12,6 @@ export const createCartV2Router = (dependencies: {
     auth: RequestHandler;
     query: CartQueryV2Service;
     mutation: CartMutationV2Service;
-    variants: CartVariantV2Resolver;
     audit?: V2HttpAuditWriter;
 }): Router => {
     const router = Router();

@@ -16,8 +16,8 @@ const setup = () => {
         listByCustomerId: async (_scope, customerId) => {
             calls.push(`read:${customerId}`);
             return { items: [{ id: serializeEntityId("11"), productId: serializeEntityId("7"),
-                productVariantId: serializeEntityId("9"), sizeId: serializeEntityId("2"),
-                productName: "Áo", sizeName: "M", unitPrice: serializeMoney("1299000"), quantity: 2,
+                productVariantId: serializeEntityId("9"),
+                productName: "Áo", choices: [{ code: "size", label: "Cỡ", value: "M" }], unitPrice: serializeMoney("1299000"), quantity: 2,
                 catalogActive: true, images: [{ url: "https://example.com/ao.jpg" }] }],
                 page: 1, limit: 20, totalItems: 1, totalPages: 1 };
         },
@@ -25,7 +25,7 @@ const setup = () => {
     const mutation = new CartMutationV2Service({ repository: {
         add: async (_scope, customerId, variantId, quantity) => {
             calls.push(`add:${customerId}:${variantId}:${quantity}`);
-            return { kind: "added", quantity };
+            return variantId === "9" ? { kind: "added", quantity } : { kind: "variant_unavailable" };
         },
         update: async (_scope, customerId, itemId, quantity) => {
             calls.push(`update:${customerId}:${itemId}:${quantity}`);
@@ -47,36 +47,32 @@ const setup = () => {
         }),
         query,
         mutation,
-        variants: { findActiveId: async (_scope, productId, sizeId) => {
-            calls.push(`resolve:${productId}:${sizeId}`);
-            return productId === "7" && sizeId === "2" ? serializeEntityId("9") : null;
-        } },
     }));
     return { app, calls };
 };
 
 describe("Cart V2 HTTP compatibility", () => {
-    it("reads only the authenticated customer's cart and preserves legacy display fields", async () => {
+    it("reads only the authenticated customer's cart and says what was chosen", async () => {
         const { app, calls } = setup();
         await request(app).get("/api/v1/cart/read/999").expect(401);
         const response = await request(app).get("/api/v1/cart/read/999")
             .set("Authorization", "Bearer token");
         expect(response.status).toBe(200);
         expect(response.body).toMatchObject({ EC: 0, DT: [{ id: "11", productId: "7", name: "Áo",
-            price: "1299000.0000", size: "M", quantity: 2,
+            price: "1299000.0000", choices: [{ code: "size", label: "Cỡ", value: "M" }], quantity: 2,
             images: [{ url: "https://example.com/ao.jpg" }] }] });
         expect(response.body.DT[0]).not.toHaveProperty("customerId");
         expect(calls).toEqual(["read:3"]);
     });
 
-    it("translates the legacy product/size pair to a variant and ignores forged userId", async () => {
+    it("adds a SKU and ignores a forged userId", async () => {
         const { app, calls } = setup();
         const response = await request(app).post("/api/v1/cart/add")
             .set("Authorization", "Bearer token")
-            .send({ id: 7, sizeId: 2, quantity: 3, userId: 999 });
+            .send({ productVariantId: "9", quantity: 3, userId: 999 });
         expect(response.status).toBe(200);
         expect(response.body.EC).toBe(0);
-        expect(calls).toEqual(["resolve:7:2", "add:3:9:3"]);
+        expect(calls).toEqual(["add:3:9:3"]);
     });
 
     it("updates and removes only the authenticated customer's item", async () => {
@@ -91,18 +87,20 @@ describe("Cart V2 HTTP compatibility", () => {
     it("rejects malformed IDs and quantity before looking up data", async () => {
         const { app, calls } = setup();
         await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token")
-            .send({ id: 7, sizeId: 2, quantity: 0 }).expect(400);
+            .send({ productVariantId: "9", quantity: 0 }).expect(400);
+        await request(app).post("/api/v1/cart/add").set("Authorization", "Bearer token")
+            .send({ id: 7, sizeId: 2, quantity: 1 }).expect(400);
         await request(app).delete("/api/v1/cart/delete/900719925474099300000")
             .set("Authorization", "Bearer token").expect(400);
         expect(calls).toEqual([]);
     });
 
-    it("rejects nonexistent product/size combinations without cart writes", async () => {
+    it("says when a SKU is not on sale", async () => {
         const { app, calls } = setup();
         const response = await request(app).post("/api/v1/cart/add")
             .set("Authorization", "Bearer token")
-            .send({ id: "7", sizeId: "3", quantity: 1 });
+            .send({ productVariantId: "8", quantity: 1 });
         expect(response.status).toBe(404);
-        expect(calls).toEqual(["resolve:7:3"]);
+        expect(calls).toEqual(["add:3:8:1"]);
     });
 });

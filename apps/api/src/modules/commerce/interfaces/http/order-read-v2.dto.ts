@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EntityId, Money } from "../../../../shared/contracts/database-scalars.js";
+import type { VariantChoice } from "../../../catalog/application/variant-choices.js";
 
 /** Transitional legacy-envelope payload; payment/shipment fields join at T34/T35. */
 export type OrderReadDtoV2 = {
@@ -15,7 +16,7 @@ export type OrderReadDtoV2 = {
     } | null;
     ordersDetails: readonly {
         id: EntityId; orderId: EntityId; productId: EntityId | null; skuSnapshot: string;
-        productName: string; productSize: string; quantity: number;
+        productName: string; choices: readonly VariantChoice[]; quantity: number;
         productImage: unknown | null; priceAtOrder: Money; discountAmount: Money; totalPrice: Money;
     }[];
 };
