@@ -24,7 +24,8 @@ app/
 ## Phạm vi shop
 
 - Mọi endpoint nghiệp vụ bắt buộc có `storeId`, xem [hợp đồng](../../specs/005-store-scope-ai/contracts/ai-internal-http.md). Không có shop mặc định.
-- Hàm đọc dữ liệu của repository và kho vector nhận `store_id` làm tham số đầu và lọc theo nó.
+- Hàm đọc dữ liệu của repository và kho vector nhận `store_id` làm tham số đầu và lọc theo nó. Mỗi bảng trong câu SQL đều nêu shop,
+  `tests/test_shop_in_every_statement.py` kiểm điều này.
 - Qdrant dùng một collection. Mỗi điểm ghi `store_id`, có payload index loại tenant. Điểm cũ không ghi shop không bao giờ được trả về.
 - Consumer không tin loại sự kiện. Nó đọc lại sản phẩm trong shop rồi ghi hoặc xóa, nên sự kiện trùng hay tới muộn đều an toàn.
 

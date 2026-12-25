@@ -161,8 +161,8 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
             return { kind: "already_read" };
         }
         await this.persistence.sequelize.query(
-            "UPDATE notifications SET read_at = statement_timestamp() WHERE id = ?",
-            { replacements: [input.notificationId], transaction, type: QueryTypes.UPDATE },
+            "UPDATE notifications SET read_at = statement_timestamp() WHERE store_id = ? AND id = ?",
+            { replacements: [scope.storeId, input.notificationId], transaction, type: QueryTypes.UPDATE },
         );
         return { kind: "marked" };
     }

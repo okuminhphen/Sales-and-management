@@ -19,7 +19,7 @@ const setup = (options: { payments?: typeof payment[]; refunds?: { status: strin
             status: "pending", fulfillmentStatus: "unfulfilled", totalAmount: options.total ?? "100000.0000" }];
         if (sql.includes("FROM payment_methods")) return [{ id: "1", isActive: options.activeMethod ?? true }];
         if (sql.includes("FROM refunds")) return options.refunds ?? [];
-        if (sql.includes("FROM payments WHERE order_id")) return options.payments ?? [];
+        if (sql.includes("FROM payments WHERE payments.store_id = ? AND order_id")) return options.payments ?? [];
         if (sql.includes("FROM order_items")) return [{ id: "5", variantId: "6", quantity: 1 }];
         if (sql.includes("FROM inventories")) return [{ id: "7", variantId: "6" }];
         if (sql.includes("FROM inventory_reservations")) return options.hold === "missing" ? [] : [{ itemId: "5", inventoryId: "7",
@@ -44,7 +44,7 @@ describe("payment recovery under order/payment locks", () => {
         expect(await repository.reserve(scope, { ...input, requestKey: "new-key" }))
             .toMatchObject({ kind: "created", paymentId: "99", amount: "100000.0000" });
         const orderIndex = statements.findIndex(sql => sql.includes("FROM orders") && sql.includes("FOR UPDATE"));
-        const paymentIndex = statements.findIndex(sql => sql.includes("FROM payments WHERE order_id") && sql.includes("FOR UPDATE"));
+        const paymentIndex = statements.findIndex(sql => sql.includes("FROM payments WHERE payments.store_id = ? AND order_id") && sql.includes("FOR UPDATE"));
         const holdIndex = statements.findIndex(sql => sql.includes("FROM inventory_reservations") && sql.includes("FOR UPDATE"));
         const insertIndex = statements.findIndex(sql => sql.includes("INSERT"));
         expect(orderIndex).toBeGreaterThanOrEqual(0);

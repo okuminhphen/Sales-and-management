@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 10 - a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its primary key (ADR-0005), every write names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 11 - a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -308,7 +308,6 @@ Table customers {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_customers_id']
     (account_id, store_id) [unique, name: 'uq_customers_account']
   }
 }
@@ -329,7 +328,6 @@ Table customer_addresses {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_customer_addresses_id']
     customer_id [name: 'idx_customer_addresses_customer']
   }
 }
@@ -350,7 +348,6 @@ Table branches {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_branches_id']
     (store_id, code) [unique, name: 'uq_branches_code']
   }
 }
@@ -373,7 +370,6 @@ Table employees {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_employees_id']
     (account_id, store_id) [unique, name: 'uq_employees_account']
     (store_id, code) [unique, name: 'uq_employees_code']
     branch_id [name: 'idx_employees_branch']
@@ -398,7 +394,6 @@ Table categories {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_categories_id']
     (store_id, code) [unique, name: 'uq_categories_code']
     (store_id, slug) [unique, name: 'uq_categories_slug']
     catalog_profile_id [name: 'idx_categories_profile']
@@ -423,7 +418,6 @@ Table products {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_products_id']
     (store_id, slug) [unique, name: 'uq_products_slug']
     category_id [name: 'idx_products_category']
     (store_id, status, created_at, id) [name: 'idx_products_store_status_created', note: 'Public product list, newest first']
@@ -451,7 +445,6 @@ Table product_variants {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_product_variants_id']
     (store_id, sku) [unique, name: 'uq_product_variants_sku']
     (store_id, product_id, id) [unique, name: 'uq_product_variants_product']
     (store_id, product_id, option_key) [unique, name: 'uq_product_variants_options']
@@ -521,7 +514,6 @@ Table reviews {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_reviews_id']
     (customer_id, product_id) [unique, name: 'uq_reviews_customer_product']
     product_id [name: 'idx_reviews_product']
   }
@@ -539,7 +531,6 @@ Table banners {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_banners_id']
   }
 }
 
@@ -557,7 +548,6 @@ Table carts {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_carts_id']
   }
 }
 
@@ -572,7 +562,6 @@ Table cart_items {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_cart_items_id']
     (cart_id, product_variant_id) [unique, name: 'uq_cart_items_cart_variant']
   }
 }
@@ -608,7 +597,6 @@ Table orders {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_orders_id']
     (store_id, code) [unique, name: 'uq_orders_code']
     (store_id, checkout_key) [unique, name: 'uq_orders_checkout_key']
     (store_id, placed_at, id) [name: 'idx_orders_store_placed', note: 'Order list of a shop, newest first']
@@ -644,7 +632,6 @@ Table order_items {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_order_items_id']
     order_id [name: 'idx_order_items_order']
     product_id [name: 'idx_order_items_product']
   }
@@ -668,7 +655,6 @@ Table order_status_history {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_order_status_history_id']
     (order_id, changed_at) [name: 'idx_order_status_history_order_changed']
   }
 }
@@ -702,7 +688,6 @@ Table vouchers {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_vouchers_id']
     (store_id, code) [unique, name: 'uq_vouchers_code']
   }
 }
@@ -731,7 +716,6 @@ Table voucher_redemptions {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_voucher_redemptions_id']
     (voucher_id, status) [name: 'idx_voucher_redemptions_voucher_status']
     (customer_id, voucher_id) [name: 'idx_voucher_redemptions_customer_voucher']
   }
@@ -764,7 +748,6 @@ Table payments {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_payments_id']
     (store_id, provider, provider_transaction_id) [unique, name: 'uq_payment_provider_transaction']
     (order_id, created_at) [name: 'idx_payments_order_created']
     (status, created_at) [name: 'idx_payments_status_created']
@@ -787,7 +770,6 @@ Table payment_events {
   created_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_payment_events_id']
     (store_id, provider, event_key) [unique, name: 'uq_payment_event_provider_key']
     (payment_id, created_at) [name: 'idx_payment_events_payment_created']
   }
@@ -822,7 +804,6 @@ Table shipments {
   updated_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_shipments_id']
     (provider, provider_order_id) [unique, name: 'uq_shipment_provider_order']
     (status, updated_at) [name: 'idx_shipments_status_updated']
   }
@@ -844,7 +825,6 @@ Table shipment_events {
   processed_at timestamp
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_shipment_events_id']
     (shipment_id, event_key) [unique, name: 'uq_shipment_event_key']
     (shipment_id, occurred_at) [name: 'idx_shipment_events_timeline']
   }
@@ -870,7 +850,6 @@ Table returns {
   updated_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_returns_id']
     (store_id, code) [unique, name: 'uq_returns_code']
     (store_id, request_key) [unique, name: 'uq_returns_request_key']
     (order_id, status) [name: 'idx_returns_order_status']
@@ -893,7 +872,6 @@ Table return_items {
   updated_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_return_items_id']
     (return_id, order_item_id) [unique, name: 'uq_return_items_return_order_item']
   }
   checks {
@@ -920,7 +898,6 @@ Table refunds {
   updated_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_refunds_id']
     (store_id, idempotency_key) [unique, name: 'uq_refunds_idempotency_key']
     (payment_id, provider_refund_id) [unique, name: 'uq_refund_payment_provider_reference']
     (payment_id, status) [name: 'idx_refunds_payment_status']
@@ -947,7 +924,6 @@ Table inventories {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_inventories_id']
     (branch_id, product_variant_id) [unique, name: 'uq_inventories_branch_variant']
   }
 }
@@ -969,7 +945,6 @@ Table inventory_reservations {
   updated_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_inventory_reservations_id']
     (store_id, idempotency_key) [unique, name: 'uq_inventory_reservations_idempotency_key']
     (inventory_id, status) [name: 'idx_reservations_inventory_status']
     (status, expires_at) [name: 'idx_reservations_expiry']
@@ -1004,7 +979,6 @@ Table inventory_movements {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_inventory_movements_id']
     (store_id, idempotency_key) [unique, name: 'uq_inventory_movements_idempotency_key']
     (branch_id, product_variant_id, occurred_at) [name: 'idx_inventory_movements_ledger']
     (reference_type, reference_id) [name: 'idx_inventory_movements_reference']
@@ -1033,7 +1007,6 @@ Table stock_requests {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_stock_requests_id']
     (store_id, code) [unique, name: 'uq_stock_requests_code']
   }
 }
@@ -1050,7 +1023,6 @@ Table stock_request_items {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_stock_request_items_id']
     (stock_request_id, product_variant_id) [unique, name: 'uq_stock_request_items_request_variant']
   }
 }
@@ -1066,7 +1038,6 @@ Table stock_request_history {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_stock_request_history_id']
     (stock_request_id, created_at) [name: 'idx_stock_request_history_request_created']
   }
 }
@@ -1089,7 +1060,6 @@ Table transfer_receipts {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_transfer_receipts_id']
     (store_id, code) [unique, name: 'uq_transfer_receipts_code']
     stock_request_id [name: 'idx_transfer_receipts_stock_request']
     (from_branch_id, to_branch_id, status) [name: 'idx_transfer_receipts_route_status']
@@ -1114,7 +1084,6 @@ Table transfer_receipt_items {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_transfer_receipt_items_id']
     (transfer_receipt_id, product_variant_id) [unique, name: 'uq_transfer_receipt_items_receipt_variant']
   }
   checks {
@@ -1133,7 +1102,6 @@ Table transfer_history {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_transfer_history_id']
     (transfer_receipt_id, created_at) [name: 'idx_transfer_history_receipt_created']
   }
 }
@@ -1163,7 +1131,6 @@ Table conversations {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_conversations_id']
     (customer_id, created_at) [name: 'idx_conversations_customer_created']
     (branch_id, status, last_message_at, id) [name: 'idx_conversations_branch_queue']
     (assigned_account_id, status, last_message_at, id) [name: 'idx_conversations_assignee_queue']
@@ -1195,7 +1162,6 @@ Table messages {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_messages_id']
     (conversation_id, seq) [unique, name: 'uq_messages_conversation_seq']
     (conversation_id, dedup_key) [unique, name: 'uq_messages_conversation_dedup']
     (conversation_id, created_at) [name: 'idx_messages_conversation_created']
@@ -1229,7 +1195,6 @@ Table conversation_events {
   created_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_conversation_events_id']
     (conversation_id, command_key) [unique, name: 'uq_conversation_events_command']
     (conversation_id, version_after) [unique, name: 'uq_conversation_events_version']
     (conversation_id, created_at, id) [name: 'idx_conversation_events_timeline']
@@ -1276,7 +1241,6 @@ Table assistant_runs {
   completed_at timestamp
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_assistant_runs_id']
     (conversation_id, trigger_message_id) [unique, name: 'uq_assistant_runs_trigger']
     (status, next_attempt_at, id) [name: 'idx_assistant_runs_ready']
     (status, lease_expires_at, id) [name: 'idx_assistant_runs_lease']
@@ -1303,7 +1267,6 @@ Table notifications {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_notifications_id']
     (recipient_account_id, read_at, created_at) [name: 'idx_notifications_recipient_read_created']
   }
 }
@@ -1321,7 +1284,6 @@ Table behavior_events {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_behavior_events_id']
     (customer_id, occurred_at) [name: 'idx_behavior_events_customer_occurred']
     (product_id, event_type, occurred_at) [name: 'idx_behavior_events_product_type_occurred']
   }
@@ -1339,7 +1301,6 @@ Table customer_product_stats {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_customer_product_stats_id']
     (customer_id, product_id) [unique, name: 'uq_customer_product_stats_customer_product']
     (customer_id, updated_at) [name: 'idx_customer_product_stats_customer_updated']
   }
@@ -1367,8 +1328,7 @@ Table outbox_events {
 
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_outbox_events_id']
-    (published_at, locked_at, id) [name: 'idx_outbox_events_dispatch']
+    (event_type, id) [name: 'idx_outbox_events_dispatch', note: 'Only rows whose published_at is null']
   }
 }
 
@@ -1559,7 +1519,6 @@ Table storefront_revisions {
   created_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_storefront_revisions_id']
     (store_id, created_at, id)
   }
   Note: 'Immutable. Keep rendered configuration independent of transient design sessions.'
@@ -1587,7 +1546,6 @@ Table store_commands {
   created_at timestamp [not null]
   indexes {
     (store_id, id) [pk]
-    id [unique, name: 'uq_store_commands_id']
     (store_id, actor_account_id, action, command_key) [unique]
     (store_id, created_at)
   }

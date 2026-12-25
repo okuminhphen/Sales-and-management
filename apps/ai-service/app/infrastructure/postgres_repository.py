@@ -14,13 +14,14 @@ _ACTIVE_SELLABLE_PRODUCT_SELECT = """
     SELECT p.id, p.name, p.description, p.base_price AS price, p.images,
            c.name AS category_name
     FROM products AS p
-    JOIN categories AS c ON c.id = p.category_id
+    JOIN categories AS c ON c.store_id = p.store_id AND c.id = p.category_id
     WHERE p.store_id = :store_id
       AND p.status = 'active'
       AND EXISTS (
           SELECT 1
           FROM product_variants AS pv
-          WHERE pv.product_id = p.id
+          WHERE pv.store_id = p.store_id
+            AND pv.product_id = p.id
             AND pv.status = 'active'
       )
 """
@@ -37,7 +38,7 @@ LIST_STORE_IDS_SQL = text("SELECT id FROM stores ORDER BY id ASC")
 
 FIND_STORE_NAME_SQL = text("SELECT name FROM stores WHERE id = :store_id")
 
-# A customer profile belongs to one shop, and composite foreign keys keep its rows in that shop.
+# Every table names the shop, so each one is read through the key that starts with it.
 V2_USER_SIGNALS_SQL = text(
     """
     SELECT product_id, SUM(score) AS score
@@ -46,7 +47,8 @@ V2_USER_SIGNALS_SQL = text(
                (stats.view_count + CASE WHEN stats.is_liked THEN 5 ELSE 0 END) AS score
         FROM accounts AS a
         JOIN customers AS c ON c.account_id = a.id
-        JOIN customer_product_stats AS stats ON stats.customer_id = c.id
+        JOIN customer_product_stats AS stats
+          ON stats.store_id = c.store_id AND stats.customer_id = c.id
         WHERE a.id = :account_id
           AND c.store_id = :store_id
           AND a.status = 'active'
@@ -55,9 +57,10 @@ V2_USER_SIGNALS_SQL = text(
         SELECT variant.product_id, 10 AS score
         FROM accounts AS a
         JOIN customers AS c ON c.account_id = a.id
-        JOIN carts AS cart ON cart.customer_id = c.id
-        JOIN cart_items AS item ON item.cart_id = cart.id
-        JOIN product_variants AS variant ON variant.id = item.product_variant_id
+        JOIN carts AS cart ON cart.store_id = c.store_id AND cart.customer_id = c.id
+        JOIN cart_items AS item ON item.store_id = cart.store_id AND item.cart_id = cart.id
+        JOIN product_variants AS variant
+          ON variant.store_id = item.store_id AND variant.id = item.product_variant_id
         WHERE a.id = :account_id
           AND c.store_id = :store_id
           AND a.status = 'active'
@@ -67,7 +70,7 @@ V2_USER_SIGNALS_SQL = text(
         FROM accounts AS a
         JOIN customers AS c ON c.account_id = a.id
         JOIN orders AS o ON o.store_id = c.store_id AND o.customer_id = c.id
-        JOIN order_items AS item ON item.order_id = o.id
+        JOIN order_items AS item ON item.store_id = o.store_id AND item.order_id = o.id
         WHERE a.id = :account_id
           AND c.store_id = :store_id
           AND a.status = 'active'

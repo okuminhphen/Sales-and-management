@@ -38,8 +38,8 @@ export class SequelizeReviewCommandV2Repository implements ReviewCommandV2Reposi
         }
 
         const rows = await this.persistence.sequelize.query<IdRow>(
-            "SELECT id FROM reviews WHERE customer_id = ? AND product_id = ?",
-            { replacements: [customerId, productId], type: QueryTypes.SELECT },
+            "SELECT id FROM reviews WHERE store_id = ? AND customer_id = ? AND product_id = ?",
+            { replacements: [scope.storeId, customerId, productId], type: QueryTypes.SELECT },
         );
         if (!rows[0]) throw new Error("Created review could not be read.");
         return { kind: "created", reviewId: serializeDatabaseEntityId(rows[0].id) };

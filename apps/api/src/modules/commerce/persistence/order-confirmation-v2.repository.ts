@@ -62,18 +62,18 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
         // Preserve order -> voucher -> payment -> inventory lock order even though
         // voucher transition itself runs only after the order status update.
         const redemption = (await sql.query<{ voucherId: unknown }>(
-            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE order_id = ?",
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE store_id = ? AND order_id = ?",
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
-        if (redemption) await sql.query("SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
-            { replacements: [redemption.voucherId], transaction, type: QueryTypes.SELECT });
+        if (redemption) await sql.query("SELECT id FROM vouchers WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, redemption.voucherId], transaction, type: QueryTypes.SELECT });
         const payments = await sql.query<{ amount: string; status: string; provider: string; definitiveFailure: unknown }>(
             `SELECT amount, status, provider,
-                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.store_id = payments.store_id AND e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
                         AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
-             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+             FROM payments WHERE payments.store_id = ? AND order_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         const paid = payments.reduce((sum, payment) => sum + (payment.status === "completed"
             ? BigInt(serializeMoney(payment.amount).replace(".", "")) : 0n), 0n);
@@ -83,16 +83,16 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
             reject("payment_not_settled");
         }
         const refunds = await sql.query<{ status: string }>(
-            `SELECT r.status FROM refunds r JOIN payments p ON p.id = r.payment_id
-             WHERE p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+            `SELECT r.status FROM refunds r JOIN payments p ON p.store_id = r.store_id AND p.id = r.payment_id
+             WHERE r.store_id = ? AND p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         if (refunds.some((refund) => !["failed", "cancelled"].includes(refund.status))) {
             reject("payment_not_settled");
         }
         await sql.query(
-            "UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE id = ?",
-            { replacements: [command.orderId], transaction },
+            "UPDATE orders SET status = 'confirmed', updated_at = statement_timestamp() WHERE store_id = ? AND id = ?",
+            { replacements: [scope.storeId, command.orderId], transaction },
         );
         const voucher = await new SequelizeVoucherTransitionV2Repository(this.persistence, transaction)
             .transition(scope, { orderId: command.orderId, action: "redeem" });
@@ -104,13 +104,13 @@ export class SequelizeOrderConfirmationV2Repository implements OrderConfirmation
         }
         const reservations = await sql.query<{ id: unknown; itemId: unknown }>(
             `SELECT r.id, r.order_item_id AS "itemId" FROM inventory_reservations r
-             JOIN order_items oi ON oi.id = r.order_item_id
-             WHERE oi.order_id = ? ORDER BY r.inventory_id ASC, r.id ASC`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+             JOIN order_items oi ON oi.store_id = r.store_id AND oi.id = r.order_item_id
+             WHERE r.store_id = ? AND oi.order_id = ? ORDER BY r.inventory_id ASC, r.id ASC`,
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         const expected = await sql.query<{ id: unknown }>(
-            "SELECT id FROM order_items WHERE order_id = ? ORDER BY id ASC",
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM order_items WHERE store_id = ? AND order_id = ? ORDER BY id ASC",
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         const itemIds = new Set(reservations.map((reservation) => serializeDatabaseEntityId(reservation.itemId)));
         if (expected.length !== reservations.length || reservations.length === 0

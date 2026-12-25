@@ -28,6 +28,8 @@ Cập nhật: 2026-12-22. Số lượng test xem trong lần chạy CI gần nh�
 6. Bug fix bắt đầu bằng một test tái hiện lỗi.
 7. **Tách shop** có test chạy hai shop trùng mã, trùng khóa (`storeScope*.test.ts`, `test_store_scope*.py`). Bỏ thử từng điều kiện `store_id`
    thì test phải đỏ. Cách làm ở [quickstart T07c](../../specs/001-store-scope-orders/quickstart.md).
+8. **Câu SQL nêu shop**: `shopScope.setup.ts` chạy cùng mọi test tích hợp và làm đỏ test khi ứng dụng gửi một câu quên shop.
+   Nó chỉ thấy câu mà test chạy qua, nên câu mới phải có test chạm tới.
 
 ## Cổng CI (`.github/workflows/ci.yml`)
 
@@ -41,4 +43,4 @@ Python: `ruff` → `mypy` → `pytest`. PR chỉ merge khi xanh.
 | E2E trình duyệt cho luồng mua hàng | Playwright: đăng ký → thêm giỏ → checkout → VNPay sandbox mock → xem đơn |
 | Đo coverage | Bật `vitest --coverage`, đặt ngưỡng cho `application/` (≥ 80%) |
 | Test hiệu năng | k6 cho `/product/read`, `/order/create` đồng thời, `/bot/chat` |
-| Kiểm tự động việc bỏ điều kiện `store_id` | Đưa script đang chạy tay vào CI theo lịch, không chạy ở mỗi PR |
+| Shop sai ở câu có nêu shop | Test hai shop bắt phần lớn. Việc bỏ thử từng điều kiện vẫn chạy tay |

@@ -45,8 +45,8 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
             `SELECT sr.id, sr.code, sr.from_branch_id AS "fromBranchId", sr.to_branch_id AS "toBranchId",
                     sr.status, sr.created_by_account_id AS "createdBy", sr.approved_by_account_id AS "approvedBy",
                     sr.created_at AS "createdAt", fb.name AS "fromBranchName", tb.name AS "toBranchName"
-             FROM stock_requests sr JOIN branches fb ON fb.id = sr.from_branch_id
-             JOIN branches tb ON tb.id = sr.to_branch_id WHERE ${where}
+             FROM stock_requests sr JOIN branches fb ON fb.store_id = sr.store_id AND fb.id = sr.from_branch_id
+             JOIN branches tb ON tb.store_id = sr.store_id AND tb.id = sr.to_branch_id WHERE ${where}
              ORDER BY sr.created_at DESC, sr.id DESC LIMIT ? OFFSET ?`,
             { replacements: [...filterValues, limit, (page - 1) * limit], type: QueryTypes.SELECT },
         );
@@ -58,16 +58,16 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
                 `SELECT si.id, si.stock_request_id AS "requestId", si.product_variant_id AS "variantId",
                         si.quantity, si.note, p.id AS "productId", p.name AS "productName",
                         v.size_id AS "sizeId", ${variantChoicesSql("v")} AS choices
-                 FROM stock_request_items si JOIN product_variants v ON v.id = si.product_variant_id
-                 JOIN products p ON p.id = v.product_id
-                 WHERE si.stock_request_id IN (${placeholders}) ORDER BY si.id ASC`,
-                { replacements: ids, type: QueryTypes.SELECT },
+                 FROM stock_request_items si JOIN product_variants v ON v.store_id = si.store_id AND v.id = si.product_variant_id
+                 JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
+                 WHERE si.store_id = ? AND si.stock_request_id IN (${placeholders}) ORDER BY si.id ASC`,
+                { replacements: [scope.storeId, ...ids], type: QueryTypes.SELECT },
             ),
             this.persistence.sequelize.query<HistoryRow>(
                 `SELECT h.id, h.stock_request_id AS "requestId", h.action,
                         h.performed_by_account_id AS "performedBy", h.note, h.created_at AS "createdAt"
-                 FROM stock_request_history h WHERE h.stock_request_id IN (${placeholders}) ORDER BY h.id ASC`,
-                { replacements: ids, type: QueryTypes.SELECT },
+                 FROM stock_request_history h WHERE h.store_id = ? AND h.stock_request_id IN (${placeholders}) ORDER BY h.id ASC`,
+                { replacements: [scope.storeId, ...ids], type: QueryTypes.SELECT },
             ),
         ]);
         const itemsByRequest = new Map<EntityId, StockRequestSummary["items"][number][]>();
@@ -131,7 +131,7 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
                 const variantIds = patch.items.map((item) => item.variantId);
                 const placeholders = variantIds.map(() => "?").join(", ");
                 const variants = await this.persistence.sequelize.query<{ id: unknown }>(
-                    `SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
+                    `SELECT v.id FROM product_variants v JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
                      WHERE v.id IN (${placeholders}) AND v.store_id = ? AND v.status = 'active' AND p.status = 'active'
                      ORDER BY v.id ASC FOR SHARE`,
                     { replacements: [...variantIds, scope.storeId], transaction, type: QueryTypes.SELECT },
@@ -141,13 +141,13 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
             // Validation outcomes must be decided before the first write: returning from a managed transaction commits it.
             if (patch.toBranchId) {
                 await this.persistence.sequelize.query(
-                    "UPDATE stock_requests SET to_branch_id = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-                    { replacements: [patch.toBranchId, id], transaction },
+                    "UPDATE stock_requests SET to_branch_id = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+                    { replacements: [patch.toBranchId, scope.storeId, id], transaction },
                 );
             }
             if (patch.items) {
-                await this.persistence.sequelize.query("DELETE FROM stock_request_items WHERE stock_request_id = ?",
-                    { replacements: [id], transaction });
+                await this.persistence.sequelize.query("DELETE FROM stock_request_items WHERE store_id = ? AND stock_request_id = ?",
+                    { replacements: [scope.storeId, id], transaction });
                 for (const item of patch.items) {
                     await this.persistence.sequelize.query(
                         `INSERT INTO stock_request_items (store_id, stock_request_id, product_variant_id, quantity, note, created_at, updated_at)
@@ -172,8 +172,8 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
             if ("kind" in request) return request;
             if (request.status !== "pending") return { kind: "request_already_processed" };
             await this.persistence.sequelize.query(
-                "UPDATE stock_requests SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-                { replacements: [id], transaction },
+                "UPDATE stock_requests SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+                { replacements: [scope.storeId, id], transaction },
             );
             await this.persistence.sequelize.query(
                 `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
@@ -209,7 +209,7 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         const variantIds = input.items.map((item) => item.variantId);
         const placeholders = variantIds.map(() => "?").join(", ");
         const variants = await this.persistence.sequelize.query<{ id: unknown }>(
-            `SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
+            `SELECT v.id FROM product_variants v JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
              WHERE v.id IN (${placeholders}) AND v.store_id = ? AND v.status = 'active' AND p.status = 'active'
              ORDER BY v.id ASC FOR SHARE`,
             { replacements: [...variantIds, scope.storeId], transaction, type: QueryTypes.SELECT },
@@ -227,8 +227,8 @@ export class SequelizeStockRequestV2Repository implements StockRequestV2Reposito
         ));
         const id = serializeDatabaseEntityId(rawId);
         const code = `RQ${id}`;
-        await this.persistence.sequelize.query("UPDATE stock_requests SET code = ? WHERE id = ?",
-            { replacements: [code, id], transaction });
+        await this.persistence.sequelize.query("UPDATE stock_requests SET code = ? WHERE store_id = ? AND id = ?",
+            { replacements: [code, scope.storeId, id], transaction });
         for (const item of input.items) {
             await this.persistence.sequelize.query(
                 `INSERT INTO stock_request_items (store_id, stock_request_id, product_variant_id, quantity, note, created_at, updated_at)

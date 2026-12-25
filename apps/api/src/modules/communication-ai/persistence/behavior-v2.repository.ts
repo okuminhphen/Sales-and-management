@@ -47,8 +47,8 @@ export class SequelizeBehaviorV2Repository implements BehaviorV2Repository {
             if (!await this.eligible(scope, customerId, productId, transaction)) return null;
             const rows = await this.persistence.sequelize.query<LikeRow>(
                 `SELECT is_liked AS "isLiked" FROM customer_product_stats
-                 WHERE customer_id = ? AND product_id = ? FOR UPDATE`,
-                { replacements: [customerId, productId], transaction, type: QueryTypes.SELECT },
+                 WHERE store_id = ? AND customer_id = ? AND product_id = ? FOR UPDATE`,
+                { replacements: [scope.storeId, customerId, productId], transaction, type: QueryTypes.SELECT },
             );
             const isLiked = !(rows[0]?.isLiked === true || rows[0]?.isLiked === 1);
             await this.persistence.sequelize.query(
@@ -72,8 +72,8 @@ export class SequelizeBehaviorV2Repository implements BehaviorV2Repository {
         if (!await this.eligible(scope, customerId, productId)) return null;
         const rows = await this.persistence.sequelize.query<LikeRow>(
             `SELECT is_liked AS "isLiked" FROM customer_product_stats
-             WHERE customer_id = ? AND product_id = ?`,
-            { replacements: [customerId, productId], type: QueryTypes.SELECT },
+             WHERE store_id = ? AND customer_id = ? AND product_id = ?`,
+            { replacements: [scope.storeId, customerId, productId], type: QueryTypes.SELECT },
         );
         return rows[0]?.isLiked === true || rows[0]?.isLiked === 1;
     }

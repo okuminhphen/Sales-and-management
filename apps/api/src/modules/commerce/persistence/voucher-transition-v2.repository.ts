@@ -38,21 +38,21 @@ export class SequelizeVoucherTransitionV2Repository {
         // Discover the immutable FK without taking a row lock, then preserve the
         // order -> voucher -> redemption lock order shared with claim.
         const identity = (await sql.query<{ voucherId: unknown }>(
-            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE order_id = ?",
-            { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
+            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE store_id = ? AND order_id = ?",
+            { replacements: [scope.storeId, input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!identity) return { kind: "redemption_not_found" };
         const voucherId = serializeDatabaseEntityId(identity.voucherId);
         const voucher = (await sql.query<{ id: unknown }>(
-            "SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
-            { replacements: [voucherId], transaction: this.transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM vouchers WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, voucherId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!voucher) return { kind: "redemption_conflict" };
         const redemption = (await sql.query<RedemptionRow>(
             `SELECT id, voucher_id AS "voucherId", customer_id AS "customerId",
                     discount_amount AS "discountAmount", status
-             FROM voucher_redemptions WHERE order_id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
+             FROM voucher_redemptions WHERE store_id = ? AND order_id = ? FOR UPDATE`,
+            { replacements: [scope.storeId, input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         const orderCustomerId = order.customerId === null ? null : serializeDatabaseEntityId(order.customerId);
         const redemptionCustomerId = redemption?.customerId === null || redemption?.customerId === undefined
@@ -70,8 +70,8 @@ export class SequelizeVoucherTransitionV2Repository {
         const timestampColumn = input.action === "redeem" ? "redeemed_at" : "released_at";
         await sql.query(
             `UPDATE voucher_redemptions SET status = ?, ${timestampColumn} = statement_timestamp()
-             WHERE id = ? AND status = ?`,
-            { replacements: [nextStatus, redemption.id, redemption.status], transaction: this.transaction },
+             WHERE store_id = ? AND id = ? AND status = ?`,
+            { replacements: [nextStatus, scope.storeId, redemption.id, redemption.status], transaction: this.transaction },
         );
         return { kind: nextStatus };
     }

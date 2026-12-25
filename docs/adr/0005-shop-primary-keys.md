@@ -14,9 +14,12 @@ T12 sắp thêm bảng mới. Đổi khóa trước T12 thì bảng mới dùng 
 
 1. Bảng thuộc shop có khóa chính `(store_id, id)`. Bảng nối không có `id` riêng dùng `(store_id, <các cột nối>)`. Migration [0012](../../apps/api/src/database/v2/migrations/0012-shop-primary-keys.ts) áp dụng cho 44 bảng.
 2. `account_roles` giữ khóa `id`. Vai trò toàn nền tảng không thuộc shop nào, mà khóa chính không nhận giá trị trống.
-3. 42 bảng có `id` giữ thêm unique `uq_<bảng>_id` cho tới khi T12b xong. Còn khoảng 244 câu SQL tìm bản ghi chỉ bằng `id`. Bỏ khóa này ngay thì tìm một đơn trong 500.000 đơn chậm từ 0,02 ms lên 22 ms.
+3. 42 bảng có `id` giữ thêm unique `uq_<bảng>_id` cho tới khi T12b xong. Lúc quyết định còn khoảng 244 câu SQL tìm bản ghi chỉ bằng `id`. Bỏ khóa này ngay thì tìm một đơn trong 500.000 đơn chậm từ 0,02 ms lên 22 ms.
 4. Mã khoản thanh toán, mã yêu cầu gửi hãng vận chuyển và mã sự kiện vẫn duy nhất trên mọi shop, vì callback đến mà không nêu shop.
 5. Model Sequelize của bảng thuộc shop dùng `shopKey()`. Lưu hoặc xóa một bản ghi đã đọc luôn kèm shop trong điều kiện.
+
+**Cập nhật 2026-12-25, T12b.** Mọi câu SQL đã nêu shop và CI kiểm điều này, nên migration [0014](../../apps/api/src/database/v2/migrations/0014-shop-in-every-query.ts) bỏ 42 unique ở mục 3.
+Số `id` vẫn không trùng giữa các shop vì mỗi bảng dùng một bộ đếm chung, nhưng database không còn tự chặn một số chèn tay. [Số đo](../../specs/017-shop-in-every-query/research.md).
 
 ## Phương án đã cân nhắc
 
@@ -30,6 +33,6 @@ T12 sắp thêm bảng mới. Đổi khóa trước T12 thì bảng mới dùng 
 ## Hệ quả
 
 - Tốc độ đọc và ghi trên một máy chủ không đổi. Đây là bước chuẩn bị, không phải tối ưu. [Số đo](../../specs/015-shop-primary-keys/research.md).
-- Muốn chia bảng hoặc dùng Citus còn phải bỏ các unique không có `store_id`, gồm `uq_<bảng>_id` và mã toàn hệ thống ở mục 4.
+- Muốn chia bảng hoặc dùng Citus còn phải xử lý các mã duy nhất toàn hệ thống ở mục 4.
 - Bảng mới thuộc shop không cần `uq_<bảng>_id`, vì câu truy vấn mới luôn nêu shop. Test báo lỗi nếu khóa chính của bảng mới không mở đầu bằng `store_id`.
 - Trong model, `id` đứng trước `storeId`. Sequelize nối bảng bằng cột khóa đầu tiên.

@@ -24,7 +24,7 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             const variants = await this.persistence.sequelize.query<IdRow>(
                 `SELECT product_variants.id AS id
                  FROM product_variants
-                 INNER JOIN products ON products.id = product_variants.product_id
+                 INNER JOIN products ON products.store_id = product_variants.store_id AND products.id = product_variants.product_id
                  WHERE product_variants.id = ? AND product_variants.store_id = ?
                    AND product_variants.status = 'active' AND products.status = 'active'`,
                 { replacements: [productVariantId, scope.storeId], type: QueryTypes.SELECT, transaction },
@@ -40,8 +40,8 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             const cartId = await this.lockCart(scope, customerId, transaction);
             const items = await this.persistence.sequelize.query<QuantityRow>(
                 `SELECT quantity FROM cart_items
-                 WHERE cart_id = ? AND product_variant_id = ? FOR UPDATE`,
-                { replacements: [cartId, productVariantId], type: QueryTypes.SELECT, transaction },
+                 WHERE store_id = ? AND cart_id = ? AND product_variant_id = ? FOR UPDATE`,
+                { replacements: [scope.storeId, cartId, productVariantId], type: QueryTypes.SELECT, transaction },
             );
             const previous = items[0]?.quantity ?? 0;
             if (!Number.isSafeInteger(previous) || previous < 0) {
@@ -53,8 +53,8 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             if (items[0]) {
                 await this.persistence.sequelize.query(
                     `UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp()
-                     WHERE cart_id = ? AND product_variant_id = ?`,
-                    { replacements: [next, cartId, productVariantId], transaction },
+                     WHERE store_id = ? AND cart_id = ? AND product_variant_id = ?`,
+                    { replacements: [next, scope.storeId, cartId, productVariantId], transaction },
                 );
             } else {
                 await this.persistence.sequelize.query(
@@ -76,8 +76,8 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             const cartId = carts[0]?.id;
             if (!cartId) return { kind: "item_not_found" };
             const affectedRows = await this.persistence.sequelize.query(
-                "DELETE FROM cart_items WHERE id = ? AND cart_id = ?",
-                { replacements: [cartItemId, cartId], type: QueryTypes.BULKDELETE, transaction },
+                "DELETE FROM cart_items WHERE store_id = ? AND id = ? AND cart_id = ?",
+                { replacements: [scope.storeId, cartItemId, cartId], type: QueryTypes.BULKDELETE, transaction },
             );
             if (affectedRows === 0) return { kind: "item_not_found" };
             if (affectedRows !== 1) throw new TypeError("Cart item deletion affected an unexpected number of rows.");
@@ -97,10 +97,10 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             const items = await this.persistence.sequelize.query<MutableItemRow>(
                 `SELECT product_variants.status AS "variantStatus", products.status AS "productStatus"
                  FROM cart_items
-                 INNER JOIN product_variants ON product_variants.id = cart_items.product_variant_id
-                 INNER JOIN products ON products.id = product_variants.product_id
-                 WHERE cart_items.id = ? AND cart_items.cart_id = ? FOR UPDATE`,
-                { replacements: [cartItemId, cartId], type: QueryTypes.SELECT, transaction },
+                 INNER JOIN product_variants ON product_variants.store_id = cart_items.store_id AND product_variants.id = cart_items.product_variant_id
+                 INNER JOIN products ON products.store_id = cart_items.store_id AND products.id = product_variants.product_id
+                 WHERE cart_items.store_id = ? AND cart_items.id = ? AND cart_items.cart_id = ? FOR UPDATE`,
+                { replacements: [scope.storeId, cartItemId, cartId], type: QueryTypes.SELECT, transaction },
             );
             if (!items[0]) return { kind: "item_not_found" };
             if (items[0].variantStatus !== "active" || items[0].productStatus !== "active") {
@@ -108,8 +108,8 @@ export class SequelizeCartMutationV2Repository implements CartMutationV2Reposito
             }
 
             await this.persistence.sequelize.query(
-                "UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp() WHERE id = ? AND cart_id = ?",
-                { replacements: [quantity, cartItemId, cartId], transaction },
+                "UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp() WHERE store_id = ? AND id = ? AND cart_id = ?",
+                { replacements: [quantity, scope.storeId, cartItemId, cartId], transaction },
             );
             return { kind: "updated", quantity };
         });

@@ -21,7 +21,7 @@ export class SequelizeInventoryBalanceV2Repository implements InventoryBalanceV2
             `SELECT i.branch_id AS "branchId", i.product_variant_id AS "productVariantId",
                     i.stock AS stock, COALESCE(SUM(r.quantity), 0) AS reserved
              FROM inventories i
-             LEFT JOIN inventory_reservations r ON r.inventory_id = i.id AND r.status = 'active'
+             LEFT JOIN inventory_reservations r ON r.store_id = i.store_id AND r.inventory_id = i.id AND r.status = 'active'
              WHERE i.store_id = ? AND i.branch_id = ? AND i.product_variant_id = ?
              GROUP BY i.id, i.branch_id, i.product_variant_id, i.stock`,
             { replacements: [scope.storeId, branchId, variantId], type: QueryTypes.SELECT },

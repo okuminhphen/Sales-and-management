@@ -59,8 +59,8 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
                     recipient_name AS "recipientName", recipient_phone AS "recipientPhone",
                     shipping_address AS "shippingAddress", province_id AS "provinceId", district_id AS "districtId",
                     ward_code AS "wardCode", status, cod_amount AS "codAmount"
-             FROM shipments WHERE order_id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
+             FROM shipments WHERE store_id = ? AND order_id = ? FOR UPDATE`,
+            { replacements: [scope.storeId, input.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (byOrder) {
             return isSameShipment(byOrder, input)
@@ -70,8 +70,8 @@ export class SequelizeDeliveryShipmentV2Repository implements DeliveryShipmentV2
         }
         // The carrier receives this key without a shop, so it is unique across all shops.
         const keyOwner = (await sql.query<{ orderId: unknown }>(
-            "SELECT order_id AS \"orderId\" FROM shipments WHERE provider_request_key = ? FOR UPDATE",
-            { replacements: [input.providerRequestKey], transaction, type: QueryTypes.SELECT },
+            "SELECT order_id AS \"orderId\" FROM shipments WHERE store_id = ? AND provider_request_key = ? FOR UPDATE",
+            { replacements: [scope.storeId, input.providerRequestKey], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (keyOwner) return { kind: "idempotency_conflict" };
         const id = insertedId(await sql.query(

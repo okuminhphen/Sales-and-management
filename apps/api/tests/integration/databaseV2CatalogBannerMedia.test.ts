@@ -243,7 +243,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on Post
         if (!await repository.isReferenced(job.publicId)) {
             expect(await media.delete(job.publicId)).toEqual({ kind: "deleted" });
         }
-        await repository.markCompleted(job.id);
+        await repository.markCompleted(job, job.id);
         const rows = await sequelize.query<{ publishedAt: Date | null; lockedAt: Date | null }>(
             "SELECT published_at AS \"publishedAt\", locked_at AS \"lockedAt\" FROM outbox_events WHERE id = ?",
             { replacements: [job.id], type: QueryTypes.SELECT },

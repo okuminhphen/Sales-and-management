@@ -56,8 +56,8 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
         const stock = quantity(inventory.stock);
         if (stock < 0 || stock > 2_147_483_647) throw new Error("Invalid stock in database.");
         const activeHolds = await this.persistence.sequelize.query<{ quantity: unknown }>(
-            "SELECT quantity FROM inventory_reservations WHERE inventory_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE",
-            { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
+            "SELECT quantity FROM inventory_reservations WHERE store_id = ? AND inventory_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE",
+            { replacements: [scope.storeId, inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const reserved = activeHolds.reduce((sum, hold) => {
             const held = quantity(hold.quantity);
@@ -86,8 +86,8 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
         if (balanceAfter > 2_147_483_647) throw new Error("Stock would overflow INTEGER.");
         if (balanceAfter < reserved) return { kind: "insufficient_stock" };
         await this.persistence.sequelize.query(
-            "UPDATE inventories SET stock = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-            { replacements: [balanceAfter, inventoryId], transaction },
+            "UPDATE inventories SET stock = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+            { replacements: [balanceAfter, scope.storeId, inventoryId], transaction },
         );
         const referenceId = createHash("sha256").update(input.idempotencyKey).digest("hex");
         const id = insertedId(await this.persistence.sequelize.query(

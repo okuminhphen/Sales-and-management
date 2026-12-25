@@ -78,7 +78,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Events and backgr
         const id = await addEvent(b.owner.storeId, type, b.shop.product);
         const repository = new SequelizeOutboxPublisherV2Repository(persistence, [type]);
         const first = (await repository.claimNext())!;
-        expect(await repository.markFailed(first.id, first.attempt)).toBe(true);
+        expect(await repository.markFailed(first.event, first.id, first.attempt)).toBe(true);
         await db.query("UPDATE outbox_events SET locked_at = statement_timestamp() - INTERVAL '61 SECOND' WHERE id = ?",
             { replacements: [id] });
         const second = (await repository.claimNext())!;

@@ -69,8 +69,8 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
             `SELECT COUNT(*) AS "totalItems"
              FROM cart_items
              INNER JOIN carts ON carts.id = cart_items.cart_id
-             WHERE carts.customer_id = ? AND carts.store_id = ?`,
-            { replacements: [customerId, scope.storeId], type: QueryTypes.SELECT },
+             WHERE cart_items.store_id = ? AND carts.customer_id = ? AND carts.store_id = ?`,
+            { replacements: [scope.storeId, customerId, scope.storeId], type: QueryTypes.SELECT },
         );
         const totalItems = Number(counts[0]?.totalItems ?? 0);
         if (!Number.isSafeInteger(totalItems) || totalItems < 0) {
@@ -90,13 +90,13 @@ export class SequelizeCartQueryV2Repository implements CartQueryV2Repository {
                     product_variants.status AS "variantStatus"
              FROM cart_items
              INNER JOIN carts ON carts.id = cart_items.cart_id
-             INNER JOIN product_variants ON product_variants.id = cart_items.product_variant_id
-             INNER JOIN products ON products.id = product_variants.product_id
-             WHERE carts.customer_id = ? AND carts.store_id = ?
+             INNER JOIN product_variants ON product_variants.store_id = cart_items.store_id AND product_variants.id = cart_items.product_variant_id
+             INNER JOIN products ON products.store_id = cart_items.store_id AND products.id = product_variants.product_id
+             WHERE cart_items.store_id = ? AND carts.customer_id = ? AND carts.store_id = ?
              ORDER BY cart_items.id ASC
              LIMIT ? OFFSET ?`,
             {
-                replacements: [customerId, scope.storeId, query.limit, (query.page - 1) * query.limit],
+                replacements: [scope.storeId, customerId, scope.storeId, query.limit, (query.page - 1) * query.limit],
                 type: QueryTypes.SELECT,
             },
         );

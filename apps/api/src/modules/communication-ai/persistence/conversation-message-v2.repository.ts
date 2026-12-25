@@ -104,10 +104,10 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
             `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
                     sender_type AS "senderType", content, created_at AS "createdAt"
              FROM messages
-             WHERE conversation_id = ? AND (? IS NULL OR seq < ?)
+             WHERE store_id = ? AND conversation_id = ? AND (? IS NULL OR seq < ?)
              ORDER BY seq DESC
              LIMIT ?`,
-            { replacements: [input.conversationId, input.beforeSeq, input.beforeSeq, input.limit + 1], type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, input.conversationId, input.beforeSeq, input.beforeSeq, input.limit + 1], type: QueryTypes.SELECT },
         );
         const hasMore = rows.length > input.limit;
         const selected = rows.slice(0, input.limit).map(toMessage);
@@ -132,8 +132,8 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         const existing = await this.persistence.sequelize.query<MessageRow>(
             `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
                     sender_type AS "senderType", request_hash AS "requestHash", content, created_at AS "createdAt"
-             FROM messages WHERE conversation_id = ? AND dedup_key = ? FOR UPDATE`,
-            { replacements: [input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
+             FROM messages WHERE store_id = ? AND conversation_id = ? AND dedup_key = ? FOR UPDATE`,
+            { replacements: [scope.storeId, input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
         );
         if (existing[0]) {
             if (existing[0].senderType !== "customer" || String(existing[0].senderAccountId) !== input.accountId
@@ -155,14 +155,14 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         await this.persistence.sequelize.query(
             `UPDATE conversations
              SET last_message_seq = ?, last_message_at = statement_timestamp(), updated_at = statement_timestamp()
-             WHERE id = ?`,
-            { replacements: [nextSeq.toString(10), input.conversationId], transaction, type: QueryTypes.UPDATE },
+             WHERE store_id = ? AND id = ?`,
+            { replacements: [nextSeq.toString(10), scope.storeId, input.conversationId], transaction, type: QueryTypes.UPDATE },
         );
         const stored = await this.persistence.sequelize.query<MessageRow>(
             `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
                     sender_type AS "senderType", content, created_at AS "createdAt"
-             FROM messages WHERE conversation_id = ? AND dedup_key = ? FOR UPDATE`,
-            { replacements: [input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
+             FROM messages WHERE store_id = ? AND conversation_id = ? AND dedup_key = ? FOR UPDATE`,
+            { replacements: [scope.storeId, input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
         );
         if (!stored[0]) throw new Error("Database V2 did not persist the customer message.");
         return { kind: "message", message: toMessage(stored[0]), replayed: false };
@@ -177,7 +177,7 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         const rows = await this.persistence.sequelize.query<ConversationRow>(
             `SELECT conversations.id AS id, conversations.last_message_seq AS "lastMessageSeq", conversations.status AS status
              FROM conversations
-             INNER JOIN customers ON customers.id = conversations.customer_id
+             INNER JOIN customers ON customers.store_id = conversations.store_id AND customers.id = conversations.customer_id
              INNER JOIN accounts ON accounts.id = customers.account_id
              WHERE conversations.id = ? AND conversations.store_id = ? AND conversations.customer_id = ? AND customers.account_id = ?
                AND customers.status = 'active' AND accounts.status = 'active'

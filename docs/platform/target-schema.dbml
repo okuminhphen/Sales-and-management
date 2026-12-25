@@ -1533,7 +1533,7 @@ Table outbox_events {
 
   indexes {
     (store_id, id) [pk]
-    (published_at, locked_at, id) [name: 'idx_outbox_events_dispatch']
+    (event_type, id) [name: 'idx_outbox_events_dispatch', note: 'Only rows whose published_at is null']
   }
 }
 

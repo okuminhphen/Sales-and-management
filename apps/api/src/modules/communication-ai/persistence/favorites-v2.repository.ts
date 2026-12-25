@@ -15,8 +15,8 @@ export class SequelizeFavoritesV2Repository implements FavoritesRepository {
                 { replacements: [customerId, productId, scope.storeId, liked], transaction, type: QueryTypes.SELECT });
             if (!eligible.length) return null;
             const old = await this.persistence.sequelize.query<{ liked: boolean | number }>(
-                "SELECT is_liked AS liked FROM customer_product_stats WHERE customer_id = ? AND product_id = ? FOR UPDATE",
-                { replacements: [customerId, productId], transaction, type: QueryTypes.SELECT });
+                "SELECT is_liked AS liked FROM customer_product_stats WHERE store_id = ? AND customer_id = ? AND product_id = ? FOR UPDATE",
+                { replacements: [scope.storeId, customerId, productId], transaction, type: QueryTypes.SELECT });
             if ((old[0]?.liked === true || old[0]?.liked === 1) === liked) return liked;
             await this.persistence.sequelize.query(
                 `INSERT INTO customer_product_stats (store_id, customer_id, product_id, view_count, is_liked, last_viewed_at, updated_at)
@@ -31,7 +31,7 @@ export class SequelizeFavoritesV2Repository implements FavoritesRepository {
     }
     async list(scope: StoreScope, customerId: EntityId, page: number, limit: number) {
         return this.persistence.inTransaction(async transaction => {
-            const from = "FROM customer_product_stats s INNER JOIN products p ON p.id = s.product_id WHERE s.store_id = ? AND s.customer_id = ? AND s.is_liked = TRUE AND p.status = 'active'";
+            const from = "FROM customer_product_stats s INNER JOIN products p ON p.store_id = s.store_id AND p.id = s.product_id WHERE s.store_id = ? AND s.customer_id = ? AND s.is_liked = TRUE AND p.status = 'active'";
             const counts = await this.persistence.sequelize.query<{ total: number | string }>(`SELECT COUNT(*) AS total ${from}`, { replacements: [scope.storeId, customerId], transaction, type: QueryTypes.SELECT });
             const rows = await this.persistence.sequelize.query<{ id: unknown; name: string; price: string; images: string | string[] | null }>(
                 `SELECT p.id, p.name, p.base_price AS price, p.images ${from} ORDER BY s.updated_at DESC, p.id DESC LIMIT ? OFFSET ?`,

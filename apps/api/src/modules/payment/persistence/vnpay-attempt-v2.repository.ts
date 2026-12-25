@@ -59,16 +59,16 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         const payments = await sql.query<PaymentRow>(
             `SELECT id, payment_method_id AS "methodId", provider, merchant_reference AS "merchantReference",
                     amount, status, created_at AS "createdAt",
-                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.store_id = payments.store_id AND e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
                         AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
-             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
+             FROM payments WHERE payments.store_id = ? AND order_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, input.orderId], transaction, type: QueryTypes.SELECT },
         );
         const refunds = await sql.query<{ status: string }>(
-            `SELECT r.status FROM refunds r JOIN payments p ON p.id = r.payment_id
-             WHERE p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
-            { replacements: [input.orderId], transaction, type: QueryTypes.SELECT },
+            `SELECT r.status FROM refunds r JOIN payments p ON p.store_id = r.store_id AND p.id = r.payment_id
+             WHERE r.store_id = ? AND p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, input.orderId], transaction, type: QueryTypes.SELECT },
         );
         if (refunds.some(refund => refund.status === "completed")) return { kind: "order_not_payable" };
         if (refunds.some(refund => !["failed", "cancelled"].includes(refund.status))) {
@@ -103,7 +103,7 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
         if (pending.length > 0) return { kind: "payment_in_progress" };
         if (remaining <= 0n) return { kind: "order_not_payable" };
         if (remaining % 10_000n !== 0n) return { kind: "payment_unavailable" };
-        if (!await this.hasPayableHolds(input.orderId, serializeDatabaseEntityId(order.branchId), transaction)) {
+        if (!await this.hasPayableHolds(scope, input.orderId, serializeDatabaseEntityId(order.branchId), transaction)) {
             return { kind: "order_not_payable" };
         }
         const amount = moneyFromScaled(remaining);
@@ -115,29 +115,29 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
                 transaction, type: QueryTypes.INSERT },
         ));
         const created = (await sql.query<{ createdAt: Date | string }>(
-            "SELECT created_at AS \"createdAt\" FROM payments WHERE id = ? FOR SHARE",
-            { replacements: [id], transaction, type: QueryTypes.SELECT },
+            "SELECT created_at AS \"createdAt\" FROM payments WHERE store_id = ? AND id = ? FOR SHARE",
+            { replacements: [scope.storeId, id], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!created) throw new Error("Created VNPay attempt could not be read.");
         return { kind: "created", paymentId: serializeDatabaseEntityId(id), merchantReference,
             amount, status: "pending", createdAt: serializeCreatedAt(created.createdAt) };
     }
 
-    private async hasPayableHolds(orderId: string, branchId: string, transaction: Transaction): Promise<boolean> {
+    private async hasPayableHolds(scope: StoreScope, orderId: string, branchId: string, transaction: Transaction): Promise<boolean> {
         const sql = this.persistence.sequelize;
         const items = await sql.query<{ id: unknown; variantId: unknown | null; quantity: number }>(
             `SELECT id, product_variant_id AS "variantId", quantity FROM order_items
-             WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [orderId], transaction, type: QueryTypes.SELECT },
+             WHERE store_id = ? AND order_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, orderId], transaction, type: QueryTypes.SELECT },
         );
         if (items.length === 0 || items.some((item) => item.variantId === null
             || !Number.isSafeInteger(item.quantity) || item.quantity <= 0)) return false;
         const variantIds = items.map((item) => serializeDatabaseEntityId(item.variantId));
         const inventoryRows = await sql.query<{ id: unknown; variantId: unknown }>(
             `SELECT id, product_variant_id AS "variantId" FROM inventories
-             WHERE branch_id = ? AND product_variant_id IN (${variantIds.map(() => "?").join(", ")})
+             WHERE store_id = ? AND branch_id = ? AND product_variant_id IN (${variantIds.map(() => "?").join(", ")})
              ORDER BY id ASC FOR UPDATE`,
-            { replacements: [branchId, ...variantIds], transaction, type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, branchId, ...variantIds], transaction, type: QueryTypes.SELECT },
         );
         const inventoryByVariant = new Map(inventoryRows.map((row) =>
             [serializeDatabaseEntityId(row.variantId), serializeDatabaseEntityId(row.id)]));
@@ -148,9 +148,9 @@ export class SequelizeVnPayAttemptV2Repository implements VnPayAttemptV2Reposito
             `SELECT order_item_id AS "itemId", inventory_id AS "inventoryId", quantity, status,
                     confirmed_at AS "confirmedAt", expires_at AS "expiresAt",
                     (expires_at > CURRENT_TIMESTAMP(3)) AS unexpired
-             FROM inventory_reservations WHERE order_item_id IN (${itemIds.map(() => "?").join(", ")})
+             FROM inventory_reservations WHERE store_id = ? AND order_item_id IN (${itemIds.map(() => "?").join(", ")})
              ORDER BY inventory_id ASC, id ASC FOR UPDATE`,
-            { replacements: itemIds, transaction, type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, ...itemIds], transaction, type: QueryTypes.SELECT },
         );
         if (holds.length !== items.length) return false;
         const holdByItem = new Map(holds.map((hold) => [serializeDatabaseEntityId(hold.itemId), hold]));

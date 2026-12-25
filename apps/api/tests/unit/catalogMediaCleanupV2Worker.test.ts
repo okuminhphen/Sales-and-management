@@ -5,7 +5,7 @@ import type { CatalogMediaProvider, MediaDeleteResult } from "../../src/modules/
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
 const job: CatalogMediaCleanupJob = {
-    id: serializeEntityId("42"), publicId: "banners/05bdd20b-d7c3-4327-849d-982587ac1b75",
+    id: serializeEntityId("42"), storeId: serializeEntityId("7"), publicId: "banners/05bdd20b-d7c3-4327-849d-982587ac1b75",
     kind: "upload_reserved", attempts: 1,
 };
 
@@ -21,8 +21,8 @@ const setup = (input: { referenced?: boolean; deleteResult?: MediaDeleteResult; 
             return job;
         },
         isReferenced: async () => input.referenced ?? false,
-        markCompleted: async (id) => { completed.push(id); },
-        markFailed: async (id, error) => { failed.push(`${id}:${error}`); },
+        markCompleted: async (_scope, id) => { completed.push(id); },
+        markFailed: async (_scope, id, error) => { failed.push(`${id}:${error}`); },
     };
     const mediaProvider: CatalogMediaProvider = {
         upload: async () => ({ kind: "provider_error", message: "unused" }),

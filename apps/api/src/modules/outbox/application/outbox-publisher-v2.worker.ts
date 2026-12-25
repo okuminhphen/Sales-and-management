@@ -1,4 +1,5 @@
 import type { EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
 export type OutboxV2Event = {
     schemaVersion: 1;
@@ -16,8 +17,8 @@ export type OutboxV2Job = { id: EntityId; attempt: number; event: OutboxV2Event 
 
 export interface OutboxPublisherV2Repository {
     claimNext: () => Promise<OutboxV2Job | null>;
-    markPublished: (id: EntityId, attempt: number) => Promise<boolean>;
-    markFailed: (id: EntityId, attempt: number) => Promise<boolean>;
+    markPublished: (scope: StoreScope, id: EntityId, attempt: number) => Promise<boolean>;
+    markFailed: (scope: StoreScope, id: EntityId, attempt: number) => Promise<boolean>;
 }
 
 export interface OutboxV2EventPublisher {
@@ -38,8 +39,8 @@ export class OutboxPublisherV2Worker {
         try {
             await this.dependencies.publisher.publish(job.event);
         } catch {
-            return await this.dependencies.repository.markFailed(job.id, job.attempt) ? "failed" : "lease_lost";
+            return await this.dependencies.repository.markFailed(job.event, job.id, job.attempt) ? "failed" : "lease_lost";
         }
-        return await this.dependencies.repository.markPublished(job.id, job.attempt) ? "published" : "lease_lost";
+        return await this.dependencies.repository.markPublished(job.event, job.id, job.attempt) ? "published" : "lease_lost";
     }
 }
