@@ -12,7 +12,7 @@ rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [convent
   `GET /stores/:storeId` trả tên, slug và shop đã mở bán hay chưa. Xem [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 - **Store Studio**: `/stores/:storeId/storefront` chỉ dành cho chủ shop, gồm nháp, lịch sử, mở bán và ngừng bán. `/platform/stores/:storeId/suspend|resume` chỉ dành cho quản trị nền tảng.
   Xem [hợp đồng](../../specs/022-publish-shop/contracts/storefront-http.md).
-- **Trợ lý dựng cửa hàng**: `POST /store-intake` cho tài khoản chưa có shop, `/stores/:storeId/design-sessions` cho chủ shop. Trả 503 khi tắt.
+- **Trợ lý dựng cửa hàng**: `POST /store-intake` cho tài khoản chưa có shop, `/stores/:storeId/design-sessions` cho chủ shop, gồm mở lại phiên và dùng một phương án làm bản nháp. Lệnh gọi mô hình trả 503 khi trợ lý tắt, đọc và áp phương án vẫn chạy. Hợp đồng: [phiên](../../specs/024-store-assistant/contracts/store-assistant-http.md), [áp phương án](../../specs/025-assistant-studio/contracts/apply-http.md).
   Xem [hợp đồng](../../specs/024-store-assistant/contracts/store-assistant-http.md).
 
 AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`, `GET /recommend/{product_id}?storeId=`,

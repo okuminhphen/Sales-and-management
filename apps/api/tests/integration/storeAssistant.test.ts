@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { Express } from "express";
+import { Router, type Express, type RequestHandler } from "express";
 import { QueryTypes, type Sequelize } from "sequelize";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,8 @@ import { DesignerFailed, type StoreDesigner } from "../../src/modules/store-buil
 import { StoreAssistantWorker } from "../../src/modules/store-builder/application/store-assistant.worker.js";
 import { createStoreAssistantRouter } from "../../src/modules/store-builder/interfaces/http/store-assistant.routes.js";
 import { DesignRepository } from "../../src/modules/store-builder/persistence/design.repository.js";
+import { createStudioRouter } from "../../src/modules/stores/interfaces/http/studio.routes.js";
+import { StudioRepository } from "../../src/modules/stores/persistence/studio.repository.js";
 import { signV2AccessToken } from "../../src/security/v2-access-token.js";
 import { joinTestShop, openTestShop, stockTestShop } from "./support/testShop.js";
 
@@ -37,6 +39,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
     const intake = vi.fn<StoreDesigner["intake"]>();
     const designer: StoreDesigner = { propose, intake };
     let worker: StoreAssistantWorker;
+    let serve: (using: StoreDesigner | null) => void;
 
     const rows = <T extends object>(sql: string, replacements: unknown[] = []) => db.query<T>(sql, { type: QueryTypes.SELECT, replacements });
     const run = (sql: string, replacements: unknown[] = []) => db.query(sql, { replacements });
@@ -60,9 +63,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
         persistence = createSalesV2Persistence(db);
         await seedV2Database(db, { email: `assistant-${randomUUID()}@example.test`, password: randomUUID() });
         const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
-        designs = new DesignRepository(persistence);
+        const studio = new StudioRepository(persistence);
+        designs = new DesignRepository(persistence, studio);
         worker = new StoreAssistantWorker({ runs: designs, designer });
-        app = createApp({ apiRouter: createStoreAssistantRouter(auth, designs, designer, (_request, _response, next) => next()) });
+        serve = (using) => {
+            const free: RequestHandler = (_request, _response, next) => next();
+            app = createApp({ apiRouter: Router().use(createStudioRouter(auth, studio), createStoreAssistantRouter(auth, designs, using, free)) });
+        };
+        serve(designer);
     }, 60_000);
     beforeEach(async () => {
         propose.mockReset(); intake.mockReset();
@@ -279,6 +287,88 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
         expect(error(await post(`/${session}/runs`, { kind: "refine", candidateId: view.candidates[0].candidateId, instruction: "x", locked: [] }, mine).expect(404))).toBe("CANDIDATE_NOT_FOUND");
     });
 
+    describe("using a proposed page", () => {
+        const draft = async () => (await request(app).get(`/api/v1/stores/${owner.storeId}/storefront`).set("Authorization", bearer(owner.accountId)).expect(200)).body.data;
+        const apply = (sessionId: string, candidateId: string, { expectedVersion = "1", ...options }: { expectedVersion?: string; as?: V2AccessContext; shop?: V2AccessContext; key?: string } = {}) =>
+            post(`/${sessionId}/apply`, { expectedVersion, candidateId }, options);
+
+        it("makes it the draft in one step and leaves the live page alone (AI4)", async () => {
+            await run("UPDATE storefronts SET live_revision_id = draft_revision_id WHERE store_id = ?", [owner.storeId]);
+            const before = await draft();
+            const { sessionId, view } = await proposed();
+            const [, chosen] = view.candidates;
+            const { body } = await apply(sessionId, chosen.candidateId).expect(200);
+            const after = await draft();
+            expect(body.data).toEqual({ storeId: owner.storeId, draftRevisionId: after.draftRevisionId, version: "2" });
+            expect(after).toMatchObject({ version: "2", config: chosen.config, liveRevisionId: before.liveRevisionId, history: [{ source: "agent" }, { source: "initial" }] });
+            expect(await read(sessionId)).toMatchObject({ status: "applied", candidates: { length: 3 } });
+            expect(error(await post(`/${sessionId}/runs`, { kind: "options", description: "Nữa" }).expect(409))).toBe("SESSION_CLOSED");
+            expect(error(await apply(sessionId, chosen.candidateId, { expectedVersion: "2" }).expect(409))).toBe("SESSION_CLOSED");
+        });
+
+        it("makes one draft of a request that arrives three times (AI5)", async () => {
+            const { sessionId, view } = await proposed();
+            const key = randomUUID(), [first, second] = view.candidates;
+            const answers = await Promise.all([1, 2, 3].map(() => apply(sessionId, first.candidateId, { key })));
+            expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+            expect(new Set(answers.map(({ body }) => JSON.stringify(body.data))).size).toBe(1);
+            expect((await draft()).history).toHaveLength(2);
+            expect(error(await apply(sessionId, second.candidateId, { key }).expect(409))).toBe("IDEMPOTENCY_CONFLICT");
+        });
+
+        it("never writes over a draft that changed after the session began (AI5)", async () => {
+            const { sessionId, view } = await proposed();
+            const { config } = await draft();
+            await request(app).put(`/api/v1/stores/${owner.storeId}/storefront/draft`).set("Authorization", bearer(owner.accountId))
+                .set("Idempotency-Key", randomUUID()).send({ expectedVersion: "1", config: { ...config, palette: "rose" } }).expect(200);
+            for (const expectedVersion of ["1", "2"]) expect(error(await apply(sessionId, view.candidates[0].candidateId, { expectedVersion }).expect(409))).toBe("STALE_DRAFT");
+            expect(await draft()).toMatchObject({ version: "2", config: { palette: "rose" } });
+            expect(await read(sessionId)).toMatchObject({ status: "open" });
+        });
+
+        it("refuses a page that points to a group the shop no longer has", async () => {
+            const { sessionId, view } = await proposed();
+            const { candidateId } = view.candidates[0];
+            await run(`UPDATE design_candidates SET config = jsonb_set(config, '{home,1}', '{"type":"products","title":"Bàn","source":"category","categoryId":"999999","limit":4}') WHERE id = ?`, [candidateId]);
+            const refused = await apply(sessionId, candidateId).expect(400);
+            expect(refused.body.error).toMatchObject({ code: "INVALID_INPUT", details: [{ path: ["config", "home", 1, "categoryId"], code: "not_in_shop" }] });
+            expect((await draft()).version).toBe("1");
+        });
+
+        it("ends a run that is still going", async () => {
+            const { sessionId, view } = await proposed();
+            await post(`/${sessionId}/runs`, { kind: "options", description: "Bộ khác" }).expect(202);
+            await apply(sessionId, view.candidates[0].candidateId).expect(200);
+            expect(await read(sessionId)).toMatchObject({ status: "applied", run: { status: "cancelled" } });
+        });
+
+        it("belongs to the owner and to the session (AI7)", async () => {
+            const { sessionId, view } = await proposed();
+            const { candidateId } = view.candidates[0];
+            expect(error(await apply(sessionId, candidateId, { as: other }).expect(404))).toBe("STORE_NOT_FOUND");
+            expect(error(await apply(sessionId, candidateId, { as: other, shop: other }).expect(404))).toBe("SESSION_NOT_FOUND");
+            expect(error(await apply(sessionId, "999999").expect(404))).toBe("CANDIDATE_NOT_FOUND");
+        });
+
+        it("still works while the assistant is switched off", async () => {
+            const { sessionId, view } = await proposed();
+            serve(null);
+            try { await apply(sessionId, view.candidates[0].candidateId).expect(200); } finally { serve(designer); }
+        });
+    });
+
+    it("finds the open session again after the tab was closed (AI8)", async () => {
+        const latest = async (who = owner, shop = owner) => request(app).get(at("", shop)).set("Authorization", bearer(who.accountId));
+        expect((await latest()).body).toEqual({ data: null });
+        const first = await proposed();
+        propose.mockResolvedValueOnce({ result: three(), usage });
+        const second = await open(); await worker.runOnce();
+        expect((await latest()).body.data).toEqual(await read(second.sessionId));
+        await post(`/${second.sessionId}/discard`).expect(200);
+        expect((await latest()).body.data.sessionId).toBe(first.sessionId);
+        expect(error(await latest(other))).toBe("STORE_NOT_FOUND");
+    });
+
     it("refuses an old draft, a suspended shop and anything it does not know", async () => {
         expect(error(await post("", { ...brief, expectedVersion: "2" }).expect(409))).toBe("STALE_DRAFT");
         for (const body of [{ ...brief, storeId: "1" }, { expectedVersion: "1" }, { ...brief, description: "a".repeat(2001) }]) await post("", body).expect(400);
@@ -287,11 +377,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
     });
 
     it("is closed when it is switched off", async () => {
-        const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
-        app = createApp({ apiRouter: createStoreAssistantRouter(auth, designs, null, (_request, _response, next) => next()) });
+        serve(null);
         try {
             expect(error(await post("", brief).expect(503))).toBe("ASSISTANT_UNAVAILABLE");
             expect(error(await request(app).post("/api/v1/store-intake").set("Authorization", bearer(owner.accountId)).send({ description: "Bán áo" }).expect(503))).toBe("ASSISTANT_UNAVAILABLE");
-        } finally { app = createApp({ apiRouter: createStoreAssistantRouter(auth, designs, designer, (_request, _response, next) => next()) }); }
+        } finally { serve(designer); }
     });
 });

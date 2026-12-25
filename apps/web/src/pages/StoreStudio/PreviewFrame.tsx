@@ -51,7 +51,7 @@ export function PreviewFrame({ storeId, page, revisionId }: Props) {
         src={`/stores/${encodeURIComponent(storeId)}/preview${revisionId ? `?revision=${encodeURIComponent(revisionId)}` : ""}`}
         style={phone ? undefined : { width: wide, transform: `scale(${scale})`, height: `${100 / scale}%` }} />
     </div>
-    <p>Trang thật với hàng thật của bạn. Khối chưa có hàng sẽ tự ẩn.</p>
+    <p>Đây là trang thật. Khi cửa hàng chưa có sản phẩm, trang dùng hàng minh họa và không ai đặt được.</p>
     <a className="studio-jump" href="#studio-adjust">↑ Trở lại chỉnh sửa</a>
   </section>;
 }

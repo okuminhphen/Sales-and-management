@@ -13,6 +13,8 @@ const startRun = z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("refine"), candidateId: entityId, instruction: runInstruction, locked: z.array(pagePart).max(5) }),
 ]);
 
+const application = z.strictObject({ expectedVersion: entityId, candidateId: entityId });
+export type Application = Required<z.infer<typeof application>>;
 export type OpenSession = Required<z.infer<typeof openSession>>;
 export type StartRun = z.infer<typeof startRun>;
 
@@ -39,6 +41,7 @@ export const createStoreAssistantRouter = (
         open();
         return designs.open(actorOf(request), shopOf(request), keyOf(request), openSession.parse(request.body) as OpenSession);
     }, 202));
+    router.get(sessions, handle((request) => designs.latest(actorOf(request), shopOf(request))));
     router.get(`${sessions}/:sessionId`, handle((request) => designs.read(actorOf(request), shopOf(request), session(request))));
     router.post(`${sessions}/:sessionId/runs`, handle(async (request) => {
         open();
@@ -46,6 +49,8 @@ export const createStoreAssistantRouter = (
     }, 202));
     router.post(`${sessions}/:sessionId/runs/:runId/cancel`, handle((request) =>
         designs.cancel(actorOf(request), shopOf(request), session(request), entityId.parse(request.params.runId))));
+    router.post(`${sessions}/:sessionId/apply`, handle(async (request) =>
+        designs.apply(actorOf(request), shopOf(request), session(request), keyOf(request), application.parse(request.body) as Application)));
     router.post(`${sessions}/:sessionId/discard`, handle((request) => designs.discard(actorOf(request), shopOf(request), session(request))));
     return router;
 };

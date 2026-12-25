@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, type R
 import { Button, FeedbackState } from "../components/ui";
 import { managedStoreId, previewStoreId, shopAddressIsValid, shopSlug } from "../config/shop";
 import { getManagedShop, getPreviewShop, getShop } from "../services/shopService";
+import { getProductCategories } from "../services/productService";
+import { replaceGoods, shopProducts } from "../services/shopProductService";
 import { storeStudioEnabled } from "../services/storeStudio";
 import { isStorefrontPage, type StorefrontPage } from "../services/storefrontPage";
 
@@ -18,6 +20,8 @@ export interface Shop {
   storefront?: string;
   /** Only its owner sees this page, and nothing can be bought on it. */
   preview?: true;
+  /** The shop has no goods on sale, so the preview shows examples. They exist in this browser only. */
+  samples?: true;
 }
 
 const happyshop: Shop = { name: "HappyShop", slug: "happyshop", isHappyshop: true };
@@ -87,9 +91,17 @@ const MissingShop = () => <>
     action={storeStudioEnabled && managedStoreId !== null && <a href="/studio">Về danh sách cửa hàng</a>} />
 </>;
 
-const previewed: Loader = async (signal) => ({
-  ...await getPreviewShop(new URLSearchParams(window.location.search).get("revision"), signal), isHappyshop: false, preview: true,
-});
+const previewed: Loader = async (signal) => {
+  replaceGoods(null);
+  const [{ name, page, industryCode }, goods] = await Promise.all([
+    getPreviewShop(new URLSearchParams(window.location.search).get("revision"), signal), shopProducts.list({ limit: 1 }, signal)]);
+  const shop: Shop = { name, page, isHappyshop: false, preview: true };
+  if (goods.totalItems > 0) return shop;
+  const [groups, { sampleGoods }] = await Promise.all([getProductCategories(signal), import("../pages/StoreStudio/samples/sampleGoods")]);
+  signal.throwIfAborted();
+  replaceGoods(sampleGoods(industryCode, groups));
+  return { ...shop, samples: true };
+};
 
 /** Shows what the studio around this frame is editing. Nobody else may send a page here. */
 const EditedPage = ({ children }: { children: ReactNode }) => {

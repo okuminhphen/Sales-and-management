@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui";
 import { layouts, palettes, type DesignChoice, type StoreDraft } from "../../services/storeStudio";
 import type { StorefrontPage } from "../../services/storefrontPage";
 import { directions, preferences, refine, type Direction, type Preferences } from "./designGuide";
+import { pageOfChoice } from "./pageEditing";
 import { PreviewFrame } from "./PreviewFrame";
-import { SamplePreview } from "./SamplePreview";
 
 type Props = {
   draft: StoreDraft;
@@ -26,6 +26,7 @@ export function DesignAssistant({ draft, page, start, busy, stale, feedback, onC
   const [message, setMessage] = useState("");
   const [original, setOriginal] = useState(false);
   const current = history[history.length - 1];
+  const tried = useMemo(() => pageOfChoice(draft, current.config), [draft, current]);
 
   function show(next: Direction) {
     setHistory((previous) => [...previous.slice(-19), next]);
@@ -90,6 +91,6 @@ export function DesignAssistant({ draft, page, start, busy, stale, feedback, onC
       <Button disabled={original || stale} loading={busy} onClick={() => onApply(current.config)}>Dùng bản này và lưu nháp</Button>
       <Button variant="ghost" disabled={busy} onClick={onClose}>Bỏ đề xuất</Button>
     </section>
-    {original ? <PreviewFrame page={page} storeId={draft.storeId} /> : <SamplePreview draft={draft} config={current.config} />}
+    <PreviewFrame page={original ? page : tried} storeId={draft.storeId} />
   </div>;
 }

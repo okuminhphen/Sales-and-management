@@ -8,9 +8,11 @@ Cập nhật 2026-12-25 · Đã kiểm thử cục bộ · [Review](review-2026-
 
 ## Thử trợ lý chọn mẫu
 
+Phần này mô tả mẫu có sẵn trên thiết bị, dùng khi trợ lý AI tắt hoặc khi chủ shop bấm **Dùng mẫu có sẵn**. Trợ lý AI theo [spec 025](../../specs/025-assistant-studio/spec.md).
+
 1. Mở `/studio`, chọn shop mẫu **Góc Phố** hoặc nhập “Shop Góc Phố, bán giày, áo và điện thoại, thích màu xanh lá” rồi bấm **Gợi ý từ mô tả**. Nếu chưa rõ ngành, chọn một giải pháp. Sửa tên hoặc địa chỉ trước khi tạo.
 2. Bấm **Tạo bản nháp và xem 3 phương án**. Bước này giữ địa chỉ và tạo nháp mặc định. Với shop đã có, mở nháp rồi bấm **Gợi ý 3 phương án**.
-3. Chọn **Món nổi bật**, **Xem nhanh** hoặc **Chọn giúp tôi** để quay về phương án được đề xuất. Với mẫu theo danh mục, vào **Điện tử** rồi chọn điện thoại để xem thông số minh họa. Chuyển sang khổ điện thoại và về trang chủ.
+3. Chọn **Món nổi bật**, **Xem nhanh** hoặc **Chọn giúp tôi** để quay về phương án được đề xuất. Khung xem thử là trang thật. Khi shop chưa có sản phẩm, trang dùng hàng minh họa có nhãn. Mở danh sách, chọn điện thoại để xem thông số rồi chuyển sang khổ **Điện thoại**.
 4. Thử “Đổi nền sang xanh biển”, “Dùng ảnh lớn” hoặc “Đổi tiêu đề thành Góc quen của bạn”. Dùng **Xem bản trước**, **Hoàn tác** hoặc **Bỏ đề xuất**. Bỏ đề xuất giữ nguyên shop và bản nháp trước khi mở trợ lý.
 5. **Dùng bản này và lưu nháp** chỉ ghi cấu hình đã chọn. Nếu tab khác đã lưu trước, chọn giữ nội dung đang sửa hoặc tải bản mới nhất.
 
@@ -24,7 +26,7 @@ Ba ảnh trợ lý chụp từ Web đã build trên Edge với phiên và API gi
 
 [Bộ gợi ý cục bộ](../../apps/web/src/pages/StoreStudio/designGuide.ts) nhận tối đa 2.000 ký tự, dùng từ khóa để nhận diện nhóm hàng, so sánh từ và cặp từ với các câu mẫu để chọn bố cục. Nếu chưa xác định được bố cục, dùng mặc định của ngành. Người dùng có thể chỉnh lại. Câu nhiều nghĩa, từ phủ định và tên riêng có thể bị hiểu sai. Bộ chỉnh bằng lời chỉ hỗ trợ một số mẫu câu cho tiêu đề, bảng màu và bố cục. Không gọi mô hình ngôn ngữ, dịch vụ chat hoặc công cụ mua hàng.
 
-Câu mô tả không được ghi vào URL, lưu trữ trình duyệt của ứng dụng hoặc gửi lên API. Tên, slug và giải pháp trong form được giữ trong tab cho tới khi tạo xong, và chỉ gửi sau khi xác nhận. Tối đa 20 trạng thái xem thử nằm trong bộ nhớ của màn hình. Khi chọn lưu, dùng API sửa tay với cấu hình phiên bản 2, phiên bản nền và khóa chống lặp. Lịch sử đề xuất mất khi rời màn hình. Ảnh minh họa dùng lại [hình vẽ của landing](../../apps/landing/illustrations.js) được đóng gói cùng Web. Trang danh sách và chi tiết mẫu dùng quy tắc hiển thị của bố cục, chưa có cấu hình riêng. [Phiên agent, lưu lịch sử và mô hình](specs/store-builder.md) vẫn thuộc giai đoạn sau.
+Câu mô tả không được ghi vào URL, lưu trữ trình duyệt của ứng dụng hoặc gửi lên API. Tên, slug và giải pháp trong form được giữ trong tab cho tới khi tạo xong, và chỉ gửi sau khi xác nhận. Tối đa 20 trạng thái xem thử nằm trong bộ nhớ của màn hình. Khi chọn lưu, dùng API sửa tay với cấu hình phiên bản 2, phiên bản nền và khóa chống lặp. Lịch sử đề xuất mất khi rời màn hình. Ảnh minh họa dùng lại [hình vẽ của landing](../../apps/landing/illustrations.js) được đóng gói cùng Web. Phiên, lịch sử và mô hình thuộc [trợ lý trên server](specs/store-builder.md).
 
 ## Mở rộng tương thích
 

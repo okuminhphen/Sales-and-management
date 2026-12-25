@@ -27,18 +27,36 @@ const read = <T>({ data }: AxiosResponse<{ data?: T }>): T => {
   return data.data;
 };
 
+type Question = URLSearchParams | Record<string, string | number>;
+/** Goods that stand in for those of the shop of this page. */
+export type ShopGoods = {
+  list: (params: Question) => Promise<ShopProductPage>;
+  filters: (categoryId: string) => Promise<ShopFilters>;
+  read: (id: string) => Promise<ShopProduct>;
+  availability: (id: string) => Promise<{ variantId: string; available: number }[]>;
+};
+let standIn: ShopGoods | null = null;
+/** Only the preview of a shop without goods calls this. Every page and block reads its goods here, so all of them follow. */
+export const replaceGoods = (goods: ShopGoods | null): void => { standIn = goods; };
+
 export const shopProducts = {
   /** `shop` is the API path of a shop other than the one of this page, as the studio needs it. */
-  async list(params: URLSearchParams | Record<string, string | number>, signal?: AbortSignal, shop = "") {
+  async list(params: Question, signal?: AbortSignal, shop = "") {
+    if (standIn) return standIn.list(params);
     return read(await axios.get<{ data?: ShopProductPage }>(`${shop}/products`, { params, signal }));
   },
   async filters(categoryId: string, signal?: AbortSignal, shop = "") {
+    if (standIn) return standIn.filters(categoryId);
     return read(await axios.get<{ data?: ShopFilters }>(`${shop}/catalog/filters`, { params: categoryId ? { categoryId } : {}, signal }));
   },
   async read(id: string, signal?: AbortSignal) {
+    if (standIn) return standIn.read(id);
     return read(await axios.get<{ data?: ShopProduct }>(`/products/${encodeURIComponent(id)}`, { signal }));
   },
 };
+
+/** What can be collected of the stand-ins, or null when the shop has goods of its own. */
+export const standInAvailability = (id: string) => standIn?.availability(id) ?? null;
 
 /** Why the server said no, and which parts of the question it did not accept. */
 export const shopProblem = (error: unknown): { code?: string; refused: string[] } => {

@@ -4,6 +4,7 @@ import { createSalesV2Persistence } from "../database/v2/models.js";
 import { StoreAssistantWorker } from "../modules/store-builder/application/store-assistant.worker.js";
 import { HttpStoreDesigner } from "../modules/store-builder/infrastructure/http-store-designer.js";
 import { DesignRepository } from "../modules/store-builder/persistence/design.repository.js";
+import { StudioRepository } from "../modules/stores/persistence/studio.repository.js";
 import { logger } from "../observability/logger.js";
 
 const workerEnv = parseWorkerEnv(process.env, "assistant");
@@ -17,8 +18,9 @@ process.once("SIGTERM", () => { stopping = true; });
 const run = async (): Promise<void> => {
     await sequelize.authenticate();
     logger.info("store_assistant.worker_started");
+    const persistence = createSalesV2Persistence(sequelize);
     const worker = new StoreAssistantWorker({
-        runs: new DesignRepository(createSalesV2Persistence(sequelize)),
+        runs: new DesignRepository(persistence, new StudioRepository(persistence)),
         designer: new HttpStoreDesigner({ url: workerEnv.AI_SERVICE_URL, token: workerEnv.AI_INTERNAL_TOKEN }),
     });
     let swept = 0;

@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAppSelector } from "../../store/hooks";
-import { DraftEditor } from "./DraftEditor";
+import { DraftEditor, type Start } from "./DraftEditor";
 import { PortfolioPage } from "./PortfolioPage";
-import type { Preferences } from "./designGuide";
 import "./StoreStudio.scss";
 
 export default function StoreStudio() {
   const { storeId } = useParams();
   const epoch = useAppSelector((state) => state.user.sessionEpoch);
   const accountId = useAppSelector((state) => state.user.currentUser?.accountId);
-  const [initial, setInitial] = useState<{ epoch: number; id: string; choice: Preferences }>();
+  const [initial, setInitial] = useState<{ epoch: number; id: string; choice: Start }>();
   useEffect(() => {
     // BrowserRouter may commit the new URL after the intake state update.
     // Consume only once the editor has mounted, or drop it on session change.

@@ -1,11 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StoreStudio from "../../src/pages/StoreStudio/StoreStudio";
 import { directions, examples, intake, preferences, refine } from "../../src/pages/StoreStudio/designGuide";
 import { storeStudio, type DesignChoice } from "../../src/services/storeStudio";
+import type { StorefrontPage } from "../../src/services/storefrontPage";
 import { draftOf } from "./studioDraft";
 
 const sample = draftOf();
@@ -27,6 +28,13 @@ function open(path: string) {
 }
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** The page the studio sends to its frame once the typing pauses. */
+const previewedPage = async () => {
+  const frame = screen.getByTitle<HTMLIFrameElement>("Trang cửa hàng xem thử");
+  const post = vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  return (post.mock.lastCall![0] as { page: StorefrontPage }).page;
+};
 afterEach(() => vi.restoreAllMocks());
 
 describe("Local shop design guide", () => {
@@ -67,17 +75,14 @@ describe("Local shop design guide", () => {
     expect(within(panel).getAllByRole("button")[0]).toHaveTextContent("Vừa căn hộ");
     click(/Góc cảm hứng/);
     click("Chọn giúp tôi");
-    click("Khổ điện thoại");
-    click("Sản phẩm");
-    click(/Sofa hai chỗ/);
-    expect(screen.getByRole("button", { name: "Chưa mở bán" })).toBeDisabled();
-    click("Trang chủ");
+    // The suggestion is shown by the real page, which has examples while the shop is empty.
+    expect(screen.getByTitle("Trang cửa hàng xem thử")).toHaveAttribute("src", "/stores/42/preview");
     fill("Chỉnh thêm bằng lời", "Đổi tiêu đề thành Căn hộ đẹp");
     click("Áp dụng thử");
-    expect(screen.getByRole("heading", { name: "Căn hộ đẹp" })).toBeVisible();
+    const shown = await previewedPage();
+    expect(shown.home[0]).toMatchObject({ type: "hero", title: "Căn hộ đẹp" });
     click("Xem bản trước");
-    // What was there before is the real page and not a sample.
-    expect(screen.getByTitle("Trang cửa hàng xem thử")).toHaveAttribute("src", "/stores/42/preview");
+    expect((await previewedPage()).home[0]).toMatchObject({ title: "Góc của bạn" });
     expect(screen.getByRole("button", { name: "Dùng bản này và lưu nháp" })).toBeDisabled();
     click("Xem phương án");
     click("Hoàn tác");
