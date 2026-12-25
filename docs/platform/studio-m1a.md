@@ -1,10 +1,10 @@
 # Studio M1a · Tạo và lưu nháp theo chủ cửa hàng
 
-Cập nhật 2026-12-19 · Đã kiểm thử cục bộ · [Review](review-2026-12-19.md) · [Kế hoạch](plan.md)
+Cập nhật 2026-12-25 · Đã kiểm thử cục bộ · [Review](review-2026-12-19.md) · [Kế hoạch](plan.md)
 
 ## Có thể làm gì
 
-Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn một trong bốn giải pháp, nhập tên và địa chỉ. Khi lưu, API tạo shop và phiên bản đầu tiên. Mở lại từng shop để chỉnh tiêu đề, màu và bố cục. **Quản lý bán hàng** mở khu quản trị của shop để nhập danh mục, sản phẩm và chi nhánh. Gợi ý danh mục lấy từ hồ sơ giải pháp. Chỉ người sở hữu được đọc và ghi bản nháp.
+Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn một trong bốn giải pháp, nhập tên và địa chỉ. Khi lưu, API tạo shop, các danh mục của giải pháp và phiên bản đầu tiên. Mở lại từng shop để chỉnh tiêu đề, màu và bố cục. **Quản lý bán hàng** mở khu quản trị của shop để sửa danh mục, nhập sản phẩm và chi nhánh. Danh sách gồm shop bạn sở hữu và shop bạn làm nhân viên, kèm vai trò. Chỉ người sở hữu thấy **Mở bản nháp**, được đọc và ghi bản nháp.
 
 ## Thử trợ lý chọn mẫu
 
@@ -59,8 +59,8 @@ Tất cả route dưới `/api/v1` yêu cầu Bearer hợp lệ. Tài khoản ph
 | Lệnh | Kết quả hiện có |
 | --- | --- |
 | `GET /industries` | Danh sách code, nhãn tiếng Việt, nhóm hàng gợi ý |
-| `GET /me/stores` | Các shop chính tài khoản sở hữu, theo ID mới nhất trước |
-| `POST /stores` | Tạo shop, revision đầu, con trỏ nháp, log chống lặp và outbox cùng transaction. Trả 201 và `storeId, draftRevisionId, version`. |
+| `GET /me/stores` | Các shop tài khoản sở hữu hoặc đang làm nhân viên, kèm `role`, mới nhất trước |
+| `POST /stores` | Tạo shop, danh mục của giải pháp, revision đầu, con trỏ nháp, log chống lặp và outbox cùng transaction. Trả 201 và `storeId, slug, draftRevisionId, version`. |
 | `GET /stores/:storeId/storefront` | Cấu hình nháp mới nhất, tên, slug và danh mục gợi ý, không cache chung |
 | `PUT /stores/:storeId/storefront/draft` | Kiểm owner và phiên bản nền, lưu revision bất biến, tăng version, trả receipt. Không sửa bản công khai. |
 
@@ -85,13 +85,13 @@ Từ root và terminal test đã cấu hình đúng database riêng như trên
 ```powershell
 $env:RUN_DATABASE_V2_TESTS = 'true'
 $env:VITE_STORE_STUDIO_ENABLED = 'true'
-npm run test --workspace @sales/api -- tests/integration/storeStudio.test.ts tests/integration/databaseV2FullSchema.test.ts tests/integration/databaseV2FullPersistence.test.ts tests/unit/databaseV2Runtime.test.ts tests/unit/storeStudio.test.ts
+npm run test --workspace @sales/api -- tests/integration/storeStudio.test.ts tests/integration/storeCreate.test.ts tests/integration/databaseV2FullSchema.test.ts tests/integration/databaseV2FullPersistence.test.ts tests/unit/databaseV2Runtime.test.ts tests/unit/storeStudio.test.ts
 npm run test --workspace @sales/web -- tests/unit/storeStudio.test.tsx tests/unit/studioGuide.test.tsx tests/unit/commerce/accountPage.test.tsx
 npm run typecheck
 npm run build
 ```
 
-Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 55 bảng của schema revision 5.
+Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 55 bảng của schema hiện tại.
 
 ## Giới hạn trước khi mở cho người bán thật
 

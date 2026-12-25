@@ -8,7 +8,7 @@ Là người bán, tôi muốn dùng cùng tài khoản đã xác minh để m�
 
 ## Quy tắc
 
-**Đang có ở [M1a](../studio-m1a.md)** — Kiểm quyền owner trực tiếp bằng tài khoản, cấp danh mục gợi ý chỉ đọc và giữ slug `happyshop` cho dữ liệu cũ. Chưa tự tạo danh mục thật hoặc cấp quyền nhân viên. Các quy tắc dưới đây mô tả đích mở bán.
+**Đang có ở [M1a](../studio-m1a.md)** — Kiểm quyền owner trực tiếp bằng tài khoản và giữ slug `happyshop` cho dữ liệu cũ. Từ [T10](../../../specs/012-store-create/spec.md), tạo shop ghi luôn danh mục của giải pháp để chủ sửa hoặc xóa, và danh sách shop gồm cả nơi tài khoản làm nhân viên. BR-5 và trang chọn shop khi URL sai chưa có. Các quy tắc dưới đây mô tả đích mở bán.
 
 - **BR-1** Tái sử dụng đăng ký OTP và đăng nhập. Bắt đầu từ [AI](store-builder.md) hoặc từ thẻ ngành. Cả hai tới cùng bước xác nhận tên 2–100 ký tự, một trong bốn giải pháp được hỗ trợ và slug 3–48 ký tự chữ thường ASCII, số, gạch nối đơn ở giữa. Chuẩn hóa trước khi kiểm, chặn `admin`, `api`, `platform`, `support`. Kiểm tra trên UI chỉ là gợi ý, unique ở DB quyết định.
 - **BR-2** Một giao dịch tạo shop `active`, gắn owner từ access context, chốt giải pháp cho trang chủ và tập hồ sơ danh mục tương thích, tạo danh mục gợi ý chỉnh được, một bản nháp ban đầu và sự kiện `store.created`. Không sinh địa chỉ, tồn hoặc khách giả. Không tạo trùng khi retry. Chưa có bản công khai. Lỗi bất kỳ bước nào hoàn tác toàn bộ.
@@ -27,7 +27,7 @@ Là người bán, tôi muốn dùng cùng tài khoản đã xác minh để m�
 
 ## HTTP và UI
 
-Dưới `/api/v1`, `POST /stores` nhận `{name, slug, industryCode}` với `Idempotency-Key`. Trả 201 gồm `storeId, slug, draftRevisionId, version`. `GET /me/stores` liệt kê shop có quyền vận hành kèm nhãn vai trò. `PUT /stores/:storeId/staff/:employeeId/grants` thay tập quyền hợp lệ của nhân viên đã gắn tài khoản, chỉ owner. Đã có từ T06b, mỗi nhân viên tối đa một vai trò tại chi nhánh đang làm ([spec](../../../specs/010-staff-grants/spec.md)). `POST /platform/stores/:storeId/suspend|resume` là hai lệnh riêng cho quản trị nền tảng.
+Dưới `/api/v1`, `POST /stores` nhận `{name, slug, industryCode}` với `Idempotency-Key`. Trả 201 gồm `storeId, slug, draftRevisionId, version`. `GET /me/stores` liệt kê shop có quyền vận hành kèm mã vai trò ([hợp đồng](../../../specs/012-store-create/contracts/stores-http.md)). Quản trị nền tảng không thấy shop nào ở đây. `PUT /stores/:storeId/staff/:employeeId/grants` thay tập quyền hợp lệ của nhân viên đã gắn tài khoản, chỉ owner. Đã có từ T06b, mỗi nhân viên tối đa một vai trò tại chi nhánh đang làm ([spec](../../../specs/010-staff-grants/spec.md)). `POST /platform/stores/:storeId/suspend|resume` là hai lệnh riêng cho quản trị nền tảng.
 
 Trang chọn shop có trạng thái chưa có shop, đang tải, quyền bị thu hồi và tạo lại sau lỗi. Hiển thị tên và slug ở đầu mọi trang quản trị. Không chọn mặc định shop đầu tiên khi URL sai.
 

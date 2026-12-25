@@ -9,7 +9,7 @@ import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persi
 import { SequelizeCartVariantV2Resolver } from "../../src/modules/commerce/persistence/cart-variant-v2.resolver.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -52,7 +52,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 own-cart read on PostgreSQL", 
         const ownerId = customers.find((customer) => customer.fullName === ownerName)!.id;
         const otherId = customers.find((customer) => customer.fullName === otherName)!.id;
         await sequelize.query(
-            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'Cart test', ?, NULL, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO categories (store_id, catalog_profile_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, NULL, ?, 'Cart test', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`CART_${suffix.toUpperCase()}`, `cart-${suffix}`], type: QueryTypes.INSERT },
         );
         const category = await sequelize.query<{ id: string }>(

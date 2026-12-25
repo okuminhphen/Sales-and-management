@@ -7,7 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -50,7 +50,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 cart mutation on PostgreSQL", 
         owner = { accountId: "1", storeId: "1", customerId: ownerRow.id, employeeId: null, grants: [] };
         other = { accountId: "2", storeId: "1", customerId: otherRow.id, employeeId: null, grants: [] };
         await sequelize.query(
-            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, 'Mutation test', ?, NULL, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO categories (store_id, catalog_profile_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, NULL, ?, 'Mutation test', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`MUT_${suffix.toUpperCase()}`, `mutation-${suffix}`] },
         );
         const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`MUT_${suffix.toUpperCase()}`]);

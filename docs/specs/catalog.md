@@ -19,6 +19,9 @@ Khách tìm đúng sản phẩm và size nhanh; quản trị duy trì sản ph�
   để AI service cập nhật vector.
 - **BR-5** Ghi (create/update/delete) cần `catalog.manage.global`. Đọc là công khai.
 - **BR-6** Tồn kho theo chi nhánh của sản phẩm: `GET /product/:productId/availability`.
+- **BR-7** Shop mới có sẵn danh mục của giải pháp ([T10](../../specs/012-store-create/spec.md)). Mỗi danh mục gắn một hồ sơ hàng.
+  Danh mục con theo hồ sơ của danh mục cha, danh mục gốc tự thêm theo giải pháp của shop. Đổi tên hoặc đổi cha
+  không đổi hồ sơ. API chưa trả hồ sơ cho tới T12.
 
 ## 3. API
 

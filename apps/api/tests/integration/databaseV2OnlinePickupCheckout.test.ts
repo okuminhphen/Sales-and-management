@@ -20,7 +20,7 @@ import { SequelizeInventoryReservationExpiryV2Repository } from "../../src/modul
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { V2AuthenticatedRequest } from "../../src/modules/identity-access/interfaces/http/v2-auth.middleware.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -86,7 +86,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 online pickup 
         }));
         await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`OC-${suffix.toUpperCase()}`])).id;
-        await db.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout category', ?, statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`, `checkout-category-${suffix}`] });
+        await db.query(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Checkout category', ?, statement_timestamp(), statement_timestamp())`, { replacements: [`OC-${suffix.toUpperCase()}`, `checkout-category-${suffix}`] });
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`OC-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Checkout product', ?, '99.5000', 'active', statement_timestamp(), statement_timestamp())`, { replacements: [categoryId, `checkout-product-${suffix}`] });
         const productId = (await one<{ id: string }>("SELECT id FROM products WHERE slug = ?", [`checkout-product-${suffix}`])).id;

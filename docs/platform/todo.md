@@ -10,7 +10,7 @@ Cập nhật 2026-12-25 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-
 - [x] **S04** · Web đăng nhập, chọn giải pháp, xem trước và lưu. Đã thử trình duyệt với phiên thử và dữ liệu tổng hợp.
 - [x] **S05** · Gợi ý mẫu có sẵn trên thiết bị. Kiểm tra mô tả đa ngành, hỏi lại, ba hướng, xem thử danh sách và chi tiết, chỉnh bằng lời, hoàn tác, so sánh, bỏ và lưu nháp. [Bằng chứng](studio-m1a.md).
 
-T10, T11 và T14 bên dưới còn phần danh mục thật, quyền và phát hành. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
+Danh mục thật và danh sách shop theo quyền đã có từ T10. T11 và T14 bên dưới còn phần chuyển shop trên web và phát hành. S05 chỉ thực hiện phần dự phòng của T20 và T23. T19–24 còn phụ thuộc hợp đồng mô hình, phiên, ngân sách và quyền trên server.
 
 Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules`, `DB` tại `apps/api/src/database/v2`, `Web` tại `apps/web/src`, `AI` tại `apps/ai-service/app`. Test đặt ở `apps/*/tests`. Mỗi dòng là một kết quả kiểm chứng. Các dòng lặp theo module, bảng hoặc ngành thực hiện từng phần nhỏ và kiểm tra lại trước khi tích hợp. Các số sau mũi tên trái chỉ phụ thuộc trực tiếp.
 
@@ -51,7 +51,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Tạo và phát hành thủ công
 
-- [ ] **T10 ← 02,09** · API stores. Tạo shop, ngành mặc định, điểm vào trang nháp. Chạy S1, S4 và replay đồng thời.
+- [x] **T10 ← 02,09** · API stores. Tạo shop, ngành mặc định, điểm vào trang nháp. Shop mới có sẵn danh mục theo giải pháp, `GET /me/stores` kèm vai trò. Schema lên revision 7. [Spec](../../specs/012-store-create/spec.md), test [S1, S4, lệnh trùng đồng thời và danh sách shop](../../apps/api/tests/integration/storeCreate.test.ts).
 - [ ] **T11 ← 10** · Web studio. Thẻ ngành, slug và chuyển shop. Thử lỗi trùng slug và tiếp tục sau đăng nhập.
 - [ ] **T12 ← 10** · API catalog, inventory-transfer. Tạo SKU thời trang và điểm nhận có tồn. Test C1, C3, C4.
 

@@ -22,7 +22,7 @@ export const draftConfig = z.strictObject({
 });
 export const editDraft = z.strictObject({ expectedVersion: entityId, config: draftConfig });
 export const industryManifest = z.strictObject({
-    label: caption, categories: z.array(caption).min(1).max(20),
+    label: caption, categories: z.array(z.strictObject({ name: caption, profile: industryCode })).min(1).max(20),
 });
 export type NewShop = z.infer<typeof createShop>;
 export type DraftEdit = z.infer<typeof editDraft>;

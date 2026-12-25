@@ -5,7 +5,7 @@ import { QueryTypes, Sequelize, type Transaction } from "sequelize";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -50,7 +50,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 inventory on PostgreSQL", () =
             [`DST-${token.toUpperCase()}`], transaction,
         );
         const categoryId = await insert(
-            `INSERT INTO "categories" (store_id, "code", "name", "slug", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ?, 'Inventory', ?, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO "categories" (store_id, catalog_profile_id, "code", "name", "slug", "created_at", "updated_at") VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Inventory', ?, statement_timestamp(), statement_timestamp())`,
             [`CAT-${token.toUpperCase()}`, `inventory-${token}`], transaction,
         );
         const productId = await insert(

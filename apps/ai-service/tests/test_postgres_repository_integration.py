@@ -35,8 +35,10 @@ async def test_v2_catalog_repository_reads_only_active_products_with_an_active_v
             await connection.execute(
                 text(
                     """
-                    INSERT INTO categories (store_id, code, name, slug, created_at, updated_at)
+                    INSERT INTO categories (store_id, catalog_profile_id, code, name, slug,
+                                            created_at, updated_at)
                     VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            (SELECT industry_profile_id FROM stores WHERE slug = 'happyshop'),
                             :code, 'AI catalog test', :slug,
                             statement_timestamp(), statement_timestamp())
                     """
@@ -215,8 +217,10 @@ async def test_v2_personalization_repository_maps_account_to_customer_stats() ->
             await connection.execute(
                 text(
                     """
-                    INSERT INTO categories (store_id, code, name, slug, created_at, updated_at)
+                    INSERT INTO categories (store_id, catalog_profile_id, code, name, slug,
+                                            created_at, updated_at)
                     VALUES ((SELECT id FROM stores WHERE slug = 'happyshop'),
+                            (SELECT industry_profile_id FROM stores WHERE slug = 'happyshop'),
                             :code, 'AI personalization', :slug,
                             statement_timestamp(), statement_timestamp())
                     """

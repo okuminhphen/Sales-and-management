@@ -124,7 +124,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             const get = async (path: string, status = 200) => (await request(app).get(at(mine, path)).expect(status)).body;
             const products = await get("/product/read");
             expect(products.DT).toMatchObject([{ id: mine.shop.product, basePrice: price }]);
-            expect((await get("/category/read")).DT).toHaveLength(1);
+            // Two starters and the one of the stocked product.
+            expect((await get("/category/read")).DT).toHaveLength(3);
             expect((await get(`/product/${mine.shop.product}/variants`)).DT).toMatchObject([{ id: mine.shop.variant }]);
             expect((await get(`/product/${mine.shop.product}/availability`)).DT).toEqual([{ variantId: mine.shop.variant, available: 100 }]);
             expect(ids(await get("/branch/pickup/read"))).toEqual([mine.shop.outlet]);

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, FeedbackState } from "../../components/ui";
+import { ADMIN_ROLE_LABELS, isAdminRole } from "../../config/adminRoles";
 import { storeStudio, studioError, type Industry, type MyStore } from "../../services/storeStudio";
 import { useAppSelector } from "../../store/hooks";
 import { DraftEditor } from "./DraftEditor";
 import { examples, intake, preferences, type Preferences, type Solution } from "./designGuide";
 import "./StoreStudio.scss";
 
+const roleLabel = (role: string) => isAdminRole(role) ? ADMIN_ROLE_LABELS[role] : "Nhân viên";
 type Portfolio = { stores: MyStore[]; industries: Industry[] };
 const slugify = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   .replaceAll("đ", "d").replace(/[^a-z0-9]+/g, "-").slice(0, 48).replace(/^-+|-+$/g, "");
@@ -114,10 +116,11 @@ export function PortfolioPage({ onSuggest }: { onSuggest?: (id: string, choice: 
   return <>
     <h1>Cửa hàng của tôi</h1>
     {!!portfolio.stores.length && <section className="hs-studio__portfolio">
-      <h2>Cửa hàng đã tạo</h2>
+      <h2>Danh sách cửa hàng</h2>
       {portfolio.stores.map((store) => <article key={store.storeId}>
-        <div><strong>{store.name}</strong><p>/s/{store.slug}</p></div>
-        {store.status === "active" ? <Link to={"/studio/" + store.storeId}>Mở bản nháp</Link> : <span>Tạm ngưng</span>}
+        <div><strong>{store.name}</strong><p>{roleLabel(store.role)} · /s/{store.slug}</p></div>
+        {store.status !== "active" ? <span>Tạm ngưng</span> : store.role === "STORE_OWNER"
+          && <Link aria-label={"Mở bản nháp " + store.name} to={"/studio/" + store.storeId}>Mở bản nháp</Link>}
         {/* The back office signs in on its own and is another page load. */}
         <a aria-label={"Quản lý bán hàng " + store.name} href={store.slug === "happyshop" ? "/admin" : `/stores/${store.storeId}/admin`}>Quản lý bán hàng</a>
       </article>)}

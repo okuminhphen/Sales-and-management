@@ -1,6 +1,6 @@
 # Dữ liệu cá nhân
 
-Cập nhật: 2026-12-22. Bảng dưới lấy từ [schema revision 6](../database-v2/target-schema.dbml) và code hiện tại.
+Cập nhật: 2026-12-25. Bảng dưới lấy từ [schema revision 7](../database-v2/target-schema.dbml) và code hiện tại.
 Đây là kiểm kê kỹ thuật, không phải tư vấn pháp lý. Cần người có chuyên môn xác nhận nghĩa vụ trước khi mở bán.
 
 ## Đang lưu gì

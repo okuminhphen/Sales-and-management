@@ -25,7 +25,7 @@ import { SequelizeTransferDiscrepancyV2Repository } from "../../src/modules/inve
 import { SequelizeTransferQueryV2Repository } from "../../src/modules/inventory-transfer/persistence/transfer-query-v2.repository.js";
 import { createTransferV2Router } from "../../src/modules/inventory-transfer/interfaces/http/transfer-v2.routes.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 transfer approval on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -47,7 +47,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 trans
         const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`transfer-${token}@example.invalid`]);
         const requesterId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Requester', 'Test', statement_timestamp(), statement_timestamp())`, [`TA-R-${token.toUpperCase()}`]);
         const supplierId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Supplier', 'Test', statement_timestamp(), statement_timestamp())`, [`TA-S-${token.toUpperCase()}`]);
-        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Transfer', ?, statement_timestamp(), statement_timestamp())`, [`TA-C-${token.toUpperCase()}`, `ta-c-${token}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Transfer', ?, statement_timestamp(), statement_timestamp())`, [`TA-C-${token.toUpperCase()}`, `ta-c-${token}`]);
         const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Transfer', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`, [categoryId, `ta-p-${token}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`TA-Z-${token.toUpperCase()}`]);
         const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `TA-V-${token.toUpperCase()}`]);

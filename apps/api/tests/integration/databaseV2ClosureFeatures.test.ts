@@ -7,7 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { serializeDatabaseEntityId } from "../../src/shared/contracts/database-scalars.js";
 import { SequelizeVoucherDirectoryV2Repository } from "../../src/modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { SequelizeBehaviorV2Repository } from "../../src/modules/communication-ai/persistence/behavior-v2.repository.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -89,8 +89,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 closure features on PostgreSQL
             { replacements: [accountId], type: QueryTypes.SELECT },
         );
         await sequelize.query(
-            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at)
-             VALUES (${HAPPYSHOP}, NULL, ?, 'Behavior category', ?, NULL, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO categories (store_id, catalog_profile_id, parent_id, code, name, slug, description, created_at, updated_at)
+             VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, NULL, ?, 'Behavior category', ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [`BEHAVIOR_${suffix.toUpperCase()}`, `behavior-${suffix}`], type: QueryTypes.INSERT },
         );
         const [{ id: categoryId }] = await sequelize.query<{ id: string }>(

@@ -2,12 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction, UniqueConstraintError } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
+import { insertStarterCategories } from "../../catalog/persistence/catalog-category-command-v2.repository.js";
+import { STORE_OWNER_ROLE } from "../../identity-access/application/access-context.js";
 import { LEGACY_STORE_SLUG } from "./legacy-store.js";
 import { draftConfig, industryCode, industryManifest, StudioError,
     type NewShop, type DraftEdit } from "../application/studio.contract.js";
 
 type Created = { storeId: string; draftRevisionId: string; version: string };
 type Existing = Created & { requestHash: string };
+type Opened = Created & { slug: string };
 type Summary = { storeId: string; name: string; slug: string; industryCode: string; status: string };
 type Draft = Summary & Created & { configText: string; templateId: string; manifestText: string };
 type Profile = { profileId: string; templateId: string; code: string; manifestText: string; configText: string };
@@ -29,6 +32,9 @@ const profiles = `SELECT p.id AS "profileId", p.code, t.id AS "templateId",
     FROM industry_profiles p JOIN template_versions t ON t.industry_profile_id = p.id
     WHERE p.version = 1 AND t.version = 1 AND t.config_schema_version = 1
     AND p.selectable = TRUE AND t.selectable = TRUE AND t.renderable = TRUE`;
+
+const categoryNames = (manifestText: string): string[] =>
+    industryManifest.parse(JSON.parse(manifestText)).categories.map(({ name }) => name);
 
 const replay = (row: Existing, hash: string): Created => {
     if (row.requestHash !== hash) throw new StudioError(409, "IDEMPOTENCY_CONFLICT");
@@ -55,14 +61,24 @@ export class StudioRepository {
     async industries() {
         const rows = await this.select<Profile>(profiles + " ORDER BY p.id", []);
         return rows.map((row) => ({
-            code: industryCode.parse(row.code), ...industryManifest.parse(JSON.parse(row.manifestText)),
+            code: industryCode.parse(row.code), label: industryManifest.parse(JSON.parse(row.manifestText)).label,
+            categories: categoryNames(row.manifestText),
         }));
     }
 
+    /** The shops an account owns or works in. It only names them: every request to a shop checks the rights again. */
     list(actor: string) {
-        return this.select<Summary>(`SELECT s.id AS "storeId", s.slug, s.name, s.status, p.code AS "industryCode"
-            FROM stores s JOIN industry_profiles p ON p.id = s.industry_profile_id
-            WHERE s.owner_account_id = ? ORDER BY s.id DESC`, [actor]);
+        return this.select<Summary & { role: string }>(`WITH jobs AS (
+                SELECT g.store_id, MIN(r.code) AS role FROM account_roles g JOIN roles r ON r.id = g.role_id
+                JOIN employees e ON e.account_id = g.account_id AND e.store_id = g.store_id
+                WHERE g.account_id = ? AND e.status = 'active' AND r.code <> 'CUSTOMER' GROUP BY g.store_id
+            ), mine AS (
+                SELECT id, '${STORE_OWNER_ROLE}' AS role FROM stores WHERE owner_account_id = ?
+                UNION ALL
+                SELECT s.id, jobs.role FROM jobs JOIN stores s ON s.id = jobs.store_id WHERE s.owner_account_id IS DISTINCT FROM ?
+            ) SELECT s.id AS "storeId", s.slug, s.name, s.status, p.code AS "industryCode", mine.role
+            FROM mine JOIN stores s ON s.id = mine.id JOIN industry_profiles p ON p.id = s.industry_profile_id
+            ORDER BY s.id DESC`, [actor, actor, actor]);
     }
 
     private async owned(actor: string, storeId: string, transaction?: Transaction) {
@@ -75,10 +91,10 @@ export class StudioRepository {
     async read(actor: string, storeId: string) {
         const { configText, manifestText, templateId: _privateId, ...shop } = await this.owned(actor, storeId);
         return { ...shop, config: draftConfig.parse(JSON.parse(configText)),
-            categories: industryManifest.parse(JSON.parse(manifestText)).categories };
+            categories: categoryNames(manifestText) };
     }
 
-    private transaction(actor: string, work: (transaction: Transaction) => Promise<Created>) {
+    private transaction<T extends Created>(actor: string, work: (transaction: Transaction) => Promise<T>) {
         return retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
             // Serialize concurrent retries and re-check the principal at write time.
             const [account] = await this.select<{ id: string }>(`SELECT id FROM accounts WHERE id = ?
@@ -124,7 +140,17 @@ export class StudioRepository {
         });
     }
 
-    async create(actor: string, key: string, input: NewShop) {
+    /** Fills an empty shop with the groups of its solution. Each one names the product form its goods use. */
+    private async startCategories(storeId: string, solution: Profile, tx: Transaction): Promise<void> {
+        // A solution closed to new shops still describes its goods inside a general shop.
+        const forms = new Map((await this.select<{ code: string; id: string }>("SELECT code, id FROM industry_profiles WHERE version = 1", [], tx))
+            .map(({ code, id }) => [code, id]));
+        await insertStarterCategories(this.persistence, { storeId },
+            industryManifest.parse(JSON.parse(solution.manifestText)).categories
+                .map(({ name, profile }) => ({ name, profileId: forms.get(profile)! })), tx);
+    }
+
+    async create(actor: string, key: string, input: NewShop): Promise<Opened> {
         const hash = hashOf(input);
         return this.transaction(actor, async (tx) => {
             const [existing] = await this.select<Existing & { status: string }>(`SELECT s.id AS "storeId", s.status,
@@ -134,7 +160,7 @@ export class StudioRepository {
                 WHERE s.owner_account_id = ? AND s.creation_key = ?`, [actor, key], tx);
             if (existing) {
                 if (existing.status !== "active") throw new StudioError(403, "STORE_SUSPENDED");
-                return replay(existing, hash);
+                return { ...replay(existing, hash), slug: input.slug };
             }
             const [profile] = await this.select<Profile>(profiles + " AND p.code = ? FOR SHARE", [input.industryCode], tx);
             if (!profile) throw new StudioError(409, "SOLUTION_UNAVAILABLE");
@@ -148,12 +174,14 @@ export class StudioRepository {
                 throw error;
             }
             const storeId = await this.lastId(tx);
+            await this.startCategories(storeId, profile, tx);
             const draftRevisionId = await this.startDraft(storeId, profile, actor, tx);
             await this.insert(`INSERT INTO outbox_events
                 (event_id, event_type, aggregate_type, aggregate_id, store_id, payload, occurred_at, created_at, updated_at)
                 VALUES (?, 'store.created', 'store', ?, ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
             [randomUUID(), storeId, storeId, JSON.stringify({ storeId, schemaVersion: 1 })], tx);
-            return this.record(actor, "create", key, hash, { storeId, draftRevisionId, version: "1" }, tx);
+            const receipt = await this.record(actor, "create", key, hash, { storeId, draftRevisionId, version: "1" }, tx);
+            return { ...receipt, slug: input.slug };
         });
     }
 

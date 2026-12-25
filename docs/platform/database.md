@@ -1,6 +1,6 @@
 # Database · Từ một cửa hàng sang nhiều shop
 
-Cập nhật 2026-12-22 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Schema đang chạy](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
+Cập nhật 2026-12-25 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Schema đang chạy](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
 
 **Phân biệt các mốc schema.** PostgreSQL 17 là nguồn chuẩn. Bảng metadata migration do runner quản lý riêng.
 
@@ -9,7 +9,8 @@ Cập nhật 2026-12-22 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | V2 revision 4 | 49 / 104 | Mốc cũ, sáu migration đầu. Checksum giữ nguyên. |
 | M1a | 55 / 117 | [Migration 0007](../../apps/api/src/database/v2/migrations/0007-store-studio.ts) thêm 6 bảng và 13 FK. Nay nằm trong chuỗi chính. |
 | V2 revision 5 | 55 / 160 | [Migration 0008](../../apps/api/src/database/v2/migrations/0008-store-scope.ts) gắn `store_id` cho 43 bảng, 70 FK ghép, unique theo shop và shop `happyshop`. |
-| **V2 revision 6 (đang chạy)** | 55 / 160 | [Migration 0009](../../apps/api/src/database/v2/migrations/0009-store-scope-required.ts) bỏ mặc định của `store_id`. Lệnh ghi phải nêu shop. |
+| V2 revision 6 | 55 / 160 | [Migration 0009](../../apps/api/src/database/v2/migrations/0009-store-scope-required.ts) bỏ mặc định của `store_id`. Lệnh ghi phải nêu shop. |
+| **V2 revision 7 (đang chạy)** | 55 / 161 | [Migration 0010](../../apps/api/src/database/v2/migrations/0010-category-profile.ts) thêm `categories.catalog_profile_id`. Danh mục cũ nhận hồ sơ của shop. |
 | Đích P0 sau M5 | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chưa có migration đầy đủ. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.
@@ -105,7 +106,7 @@ ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian
 
 ## 4. Kế hoạch chuyển dữ liệu từ V2
 
-**Đã làm ở revision 5.** Chưa có dữ liệu thật nên migration 0008 gộp phần `store_id`, FK ghép, unique theo shop và quyền theo shop của M1, M2, M4. Lý do và giới hạn nằm ở [ADR-0003](../adr/0003-multi-store-platform.md). Bảng dưới vẫn áp dụng cho phần còn lại gồm tùy chọn sản phẩm, hồ sơ danh mục, `pickup_enabled`, `store_assets`, `design_*`, snapshot đơn và cấu hình nhận tiền. Trước khi có dữ liệu thật phải quay lại quy trình đầy đủ.
+**Đã làm ở revision 5.** Chưa có dữ liệu thật nên migration 0008 gộp phần `store_id`, FK ghép, unique theo shop và quyền theo shop của M1, M2, M4. Lý do và giới hạn nằm ở [ADR-0003](../adr/0003-multi-store-platform.md). Hồ sơ danh mục của M2 đã làm ở revision 7. Bảng dưới vẫn áp dụng cho phần còn lại gồm tùy chọn sản phẩm, `pickup_enabled`, `store_assets`, `design_*`, snapshot đơn và cấu hình nhận tiền. Trước khi có dữ liệu thật phải quay lại quy trình đầy đủ.
 
 M0 dùng [kiểm kê cấu trúc](../sql/inspect_database.sql) và [đối soát nghiệp vụ chỉ đọc](../sql/inspect_store_cutover.sql) trên bản sao đã xác nhận. Lưu kết quả theo từng lần chạy. Xác định chủ cho dữ liệu cũ bằng hồ sơ nghiệp vụ, không suy từ số lượng giao dịch. Báo cáo thứ hai dùng các cột V2 trước M5 và không thay thế kiểm tra khôi phục hoặc đối chiếu toàn bộ lịch sử. Đã thử cú pháp trên PostgreSQL cô lập có fixture.
 

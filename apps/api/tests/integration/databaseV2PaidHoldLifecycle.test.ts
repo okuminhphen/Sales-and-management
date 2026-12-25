@@ -20,7 +20,7 @@ import type { ApplyVnPayCallback } from "../../src/modules/payment/application/v
 import { SequelizeVnPayAttemptV2Repository } from "../../src/modules/payment/persistence/vnpay-attempt-v2.repository.js";
 import { SequelizeVnPayPaymentCallbackV2Repository } from "../../src/modules/payment/persistence/vnpay-payment-callback-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 /** Fixtures without a shop land in happyshop, the first shop of every database. */
 const happyshop = { storeId: "1" };
@@ -185,7 +185,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
         await db.query(`INSERT INTO branches (store_id, code, name, address, type, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold branch', 'Test', 'branch', statement_timestamp(), statement_timestamp())`,
             { replacements: [`PH-${suffix.toUpperCase()}`] });
         branchId = (await one<{ id: string }>("SELECT id FROM branches WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
-        await db.query(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold category', ?, statement_timestamp(), statement_timestamp())`,
+        await db.query(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Paid hold category', ?, statement_timestamp(), statement_timestamp())`,
             { replacements: [`PH-${suffix.toUpperCase()}`, `paid-hold-${suffix}`] });
         const categoryId = (await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`PH-${suffix.toUpperCase()}`])).id;
         await db.query(`INSERT INTO products (store_id, category_id, name, slug, base_price, status, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Paid hold product', ?, '100.0000', 'active', statement_timestamp(), statement_timestamp())`,

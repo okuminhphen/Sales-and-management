@@ -7,7 +7,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { CatalogProductVariantQueryV2Service } from "../../src/modules/catalog/application/catalog-product-variant-query-v2.service.js";
 import { SequelizeCatalogProductVariantV2Repository } from "../../src/modules/catalog/persistence/catalog-product-variant-query-v2.repository.js";
 import { legacyStoreId } from "../../src/modules/stores/persistence/legacy-store.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -40,7 +40,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 public product variants on Pos
         const firstSizeName = `AAA ${suffix}`;
         const inactiveSizeName = `ZZZ ${suffix}`;
         await sequelize.query(
-            `INSERT INTO categories (store_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`,
+            `INSERT INTO categories (store_id, catalog_profile_id, parent_id, code, name, slug, description, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, NULL, ?, ?, ?, NULL, statement_timestamp(), statement_timestamp())`,
             { replacements: [categoryCode, "Variant test category", categorySlug], type: QueryTypes.INSERT },
         );
         const categories = await sequelize.query<{ id: string }>(

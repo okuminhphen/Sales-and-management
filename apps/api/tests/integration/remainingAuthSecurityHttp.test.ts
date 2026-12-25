@@ -14,7 +14,7 @@ import { verifyV2AccessToken } from "../../src/security/v2-access-token.js";
 import { createInventoryV2Router } from "../../src/routes/inventory-v2.js";
 import { createOrderV2Router } from "../../src/routes/order-v2.js";
 import { createInventoryTransferV2Router } from "../../src/routes/inventory-transfer-v2.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 const enabled = process.env.RUN_DATABASE_V2_TESTS === "true";
 const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -182,7 +182,7 @@ describe.skipIf(!enabled)("Remaining AUTH02 RBAC03 ORG03 through real PostgreSQL
       if (!rows[0]) throw new Error("Missing branch security fixture");
       return rows[0];
     };
-    await db.query(`INSERT INTO categories (store_id, code,name,slug,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,'Scope category',?,statement_timestamp(),statement_timestamp())`,
+    await db.query(`INSERT INTO categories (store_id, catalog_profile_id, code,name,slug,created_at,updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?,'Scope category',?,statement_timestamp(),statement_timestamp())`,
       { replacements: [`SEC_${suffix.toUpperCase()}`, `sec-${suffix}`] });
     const category = await one<{ id: string }>("SELECT id FROM categories WHERE code = ?", [`SEC_${suffix.toUpperCase()}`]);
     await db.query(`INSERT INTO products (store_id, category_id,name,slug,base_price,status,created_at,updated_at) VALUES (${HAPPYSHOP}, ?,'Scope product',?,'100.0000','active',statement_timestamp(),statement_timestamp())`,

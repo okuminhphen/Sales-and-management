@@ -137,7 +137,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
                 `SELECT store_id AS "storeId" FROM categories WHERE id = ?`, [category]) as [{ storeId: string }];
             expect(storeId).toBe(mine.owner.storeId);
 
-            expect((await get("/category/read").expect(200)).body.DT).toHaveLength(2);
+            // Two starters, the one of the stocked product and the new one.
+            expect((await get("/category/read").expect(200)).body.DT).toHaveLength(4);
             expect(ids((await get("/product/read").expect(200)).body)).toEqual([mine.shop.product]);
             expect(ids((await get("/branch/read").expect(200)).body)).toEqual([mine.shop.outlet]);
             expect((await get(`/inventory/${mine.shop.outlet}`).expect(200)).body.DT).toHaveLength(1);

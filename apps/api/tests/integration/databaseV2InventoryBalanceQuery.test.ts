@@ -8,7 +8,7 @@ import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { InventoryBalanceV2Service } from "../../src/modules/inventory-transfer/application/inventory-balance-v2.service.js";
 import { SequelizeInventoryBalanceV2Repository } from "../../src/modules/inventory-transfer/persistence/inventory-balance-v2.repository.js";
 import { createStoreScopeResolver } from "../../src/modules/stores/persistence/legacy-store.js";
-import { HAPPYSHOP } from "./support/happyshop.js";
+import { HAPPYSHOP, HAPPYSHOP_PROFILE } from "./support/happyshop.js";
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inventory balance query on PostgreSQL", () => {
     let sequelize: Sequelize;
@@ -32,7 +32,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Database V2 inven
         };
         const accountId = await insert("INSERT INTO accounts (email, status, created_at, updated_at) VALUES (?, 'active', statement_timestamp(), statement_timestamp())", [`balance-${suffix}@example.invalid`]);
         const branchId = await insert(`INSERT INTO branches (store_id, code, name, address, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Balance', 'Test', statement_timestamp(), statement_timestamp())`, [`BAL-${suffix.toUpperCase()}`]);
-        const categoryId = await insert(`INSERT INTO categories (store_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Balance', ?, statement_timestamp(), statement_timestamp())`, [`BALCAT-${suffix.toUpperCase()}`, `balcat-${suffix}`]);
+        const categoryId = await insert(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at) VALUES (${HAPPYSHOP}, ${HAPPYSHOP_PROFILE}, ?, 'Balance', ?, statement_timestamp(), statement_timestamp())`, [`BALCAT-${suffix.toUpperCase()}`, `balcat-${suffix}`]);
         const productId = await insert(`INSERT INTO products (store_id, category_id, name, slug, base_price, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, 'Balance', ?, '100.0000', statement_timestamp(), statement_timestamp())`, [categoryId, `balance-${suffix}`]);
         const sizeId = await insert("INSERT INTO sizes (name, created_at, updated_at) VALUES (?, statement_timestamp(), statement_timestamp())", [`BALSIZE-${suffix.toUpperCase()}`]);
         const variantId = await insert(`INSERT INTO product_variants (store_id, product_id, size_id, sku, created_at, updated_at) VALUES (${HAPPYSHOP}, ?, ?, ?, statement_timestamp(), statement_timestamp())`, [productId, sizeId, `BALSKU-${suffix.toUpperCase()}`]);

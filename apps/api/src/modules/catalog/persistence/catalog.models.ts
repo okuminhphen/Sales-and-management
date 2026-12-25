@@ -15,7 +15,7 @@ type BigIntId = string;
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 export type CategoryAttributes = Timestamps & { storeId: BigIntId;
-    id: BigIntId; parentId: BigIntId | null; code: string; name: string; slug: string;
+    id: BigIntId; parentId: BigIntId | null; catalogProfileId: BigIntId; code: string; name: string; slug: string;
     description: string | null;
 };
 export type ProductAttributes = Timestamps & { storeId: BigIntId;
@@ -50,6 +50,7 @@ export const createCatalogPersistenceModule = (sequelize: Sequelize): V2Persiste
         ...shopScope(),
         id: bigintId(),
         parentId: { type: DataTypes.BIGINT, allowNull: true, field: "parent_id" },
+        catalogProfileId: { type: DataTypes.BIGINT, allowNull: false, field: "catalog_profile_id" },
         code: { type: DataTypes.STRING(50), allowNull: false },
         name: { type: DataTypes.STRING(255), allowNull: false },
         slug: { type: DataTypes.STRING(255), allowNull: false },

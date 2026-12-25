@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PortfolioPage } from "../../src/pages/StoreStudio/StoreStudio";
 import { DraftEditor } from "../../src/pages/StoreStudio/DraftEditor";
-import { storeStudio, type StoreDraft } from "../../src/services/storeStudio";
+import { storeStudio, type MyStore, type StoreDraft } from "../../src/services/storeStudio";
 import { customerReturnPath } from "../../src/utils/customerReturnPath";
 
 const sample: StoreDraft = {
@@ -11,6 +11,9 @@ const sample: StoreDraft = {
   status: "active", categories: ["Giày dép", "Quần áo"], draftRevisionId: "123", version: "1",
   config: { schemaVersion: 1, layout: "categories", palette: "green", headline: "Đủ món cho một ngày" },
 };
+
+const listed: MyStore = { storeId: sample.storeId, name: sample.name, slug: sample.slug, industryCode: sample.industryCode,
+  status: "active", role: "STORE_OWNER" };
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -41,8 +44,8 @@ describe("Store Studio", () => {
   });
 
   it("opens the back office of each shop at its own address", async () => {
-    vi.spyOn(storeStudio, "home").mockResolvedValue({ stores: [sample, { ...sample, storeId: "1", name: "HappyShop", slug: "happyshop" },
-      { ...sample, storeId: "8", name: "Nếp", status: "suspended" }], industries: [] });
+    vi.spyOn(storeStudio, "home").mockResolvedValue({ stores: [listed, { ...listed, storeId: "1", name: "HappyShop", slug: "happyshop" },
+      { ...listed, storeId: "8", name: "Nếp", status: "suspended" }], industries: [] });
     render(<MemoryRouter initialEntries={["/studio"]}><PortfolioPage /></MemoryRouter>);
     const links = await screen.findAllByRole("link", { name: /^Quản lý bán hàng/ });
     expect(links.map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([
@@ -50,6 +53,20 @@ describe("Store Studio", () => {
       // Orders from before the suspension still need handling.
       ["Quản lý bán hàng Nếp", "/stores/8/admin"],
     ]);
+  });
+
+  it("tells which shops an account owns and offers the draft only there", async () => {
+    vi.spyOn(storeStudio, "home").mockResolvedValue({ stores: [listed, { ...listed, storeId: "8", name: "Nếp", slug: "nep", role: "SALES_STAFF" },
+      { ...listed, storeId: "9", name: "Mây", slug: "may", role: "SUPPORT_STAFF" }], industries: [] });
+    render(<MemoryRouter initialEntries={["/studio"]}><PortfolioPage /></MemoryRouter>);
+    const [own, job, unknown] = await screen.findAllByRole("article");
+    expect(own).toHaveTextContent("Chủ shop");
+    expect(within(own).getByRole("link", { name: "Mở bản nháp Góc Phố" })).toHaveAttribute("href", "/studio/9007199254740993");
+    expect(job).toHaveTextContent("Nhân viên bán hàng");
+    expect(within(job).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/stores/8/admin"]);
+    // A role this version does not know yet.
+    expect(unknown).toHaveTextContent("Nhân viên");
+    expect(unknown).not.toHaveTextContent("SUPPORT_STAFF");
   });
 
   it("does not overwrite a newer version and preserves pending text until explicit reload", async () => {
