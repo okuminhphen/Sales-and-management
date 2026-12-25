@@ -16,6 +16,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Mỗi shop có trang mua hàng riêng ở `/s/{slug}` và API ở `/api/v1/shops/{slug}`. Chưa có nút xuất bản nên hiện chỉ HappyShop mở bán.
 - Mỗi shop có khu quản trị riêng ở `/stores/{storeId}/admin`, dùng được từ lúc còn là bản nháp. Chỉ chủ và nhân viên của shop vào được. `/admin` vẫn là của HappyShop.
 - Chủ shop cấp vai trò quản lý chi nhánh, bán hàng hoặc kho cho nhân viên ngay trong hồ sơ, liên kết tài khoản bằng email. Nhân viên bán hàng và kho có menu riêng. Khi cập nhật: chạy lại `db:seed` để ba vai trò có quyền.
+- Hợp đồng cho trình dựng cửa hàng: biểu mẫu của 18 loại hàng, cấu hình trang phiên bản 2 với tám loại khối, 12 bố cục dựng sẵn và bốn shop mẫu. Chưa có màn hình hoặc API nào dùng.
 - Khách có tài khoản đăng nhập được ở shop mới bằng email và mật khẩu cũ. Shop mới không nhận số điện thoại, địa chỉ hay điểm từ shop khác.
 - Quy trình Spec Kit, constitution và bộ tài liệu cho người đóng góp.
 

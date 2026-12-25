@@ -1,0 +1,430 @@
+{
+  "contractVersion": "1.0",
+  "note": "Synthetic sample shops. Every price, brand and measurement is made up. An invalid case starts from the named sample: patch.attributes is merged, every other patched field is replaced, then the dotted paths in remove are dropped. It must fail at exactly one place, given by at.",
+  "shops": [
+    {
+      "name": "Mây",
+      "slug": "may-wear",
+      "solution": "fashion",
+      "categories": [
+        { "name": "Quần áo", "profile": "fashion" },
+        { "name": "Túi xách", "profile": "fashion" },
+        { "name": "Giày dép", "profile": "fashion" },
+        { "name": "Phụ kiện", "profile": "fashion" }
+      ],
+      "products": [
+        {
+          "name": "Áo linen kem",
+          "category": "Quần áo",
+          "product": {
+            "productKind": "apparel",
+            "basePrice": "490000",
+            "attributes": {
+              "material": "linen",
+              "sizeGuide": [
+                { "size": "S", "chestCm": 88, "lengthCm": 62 },
+                { "size": "M", "chestCm": 92, "lengthCm": 64 },
+                { "size": "L", "chestCm": 96, "lengthCm": 66 }
+              ]
+            },
+            "options": [
+              { "axis": "size", "values": ["S", "M", "L"] },
+              { "axis": "color", "values": ["Kem", "Đen"] }
+            ],
+            "variants": [
+              { "sku": "LINEN-S-KEM", "choices": { "size": "S", "color": "Kem" } },
+              { "sku": "LINEN-M-KEM", "choices": { "size": "M", "color": "Kem" } },
+              { "sku": "LINEN-M-DEN", "choices": { "size": "M", "color": "Đen" } },
+              { "sku": "LINEN-L-KEM", "choices": { "size": "L", "color": "Kem" } }
+            ]
+          }
+        },
+        {
+          "name": "Túi da Hạ",
+          "category": "Túi xách",
+          "product": {
+            "productKind": "bag",
+            "basePrice": "890000",
+            "attributes": { "material": "leather", "widthCm": 24, "heightCm": 16 },
+            "options": [],
+            "variants": [{ "sku": "SP01", "choices": {} }]
+          }
+        },
+        {
+          "name": "Giày vải dạo phố",
+          "category": "Giày dép",
+          "product": {
+            "productKind": "shoe",
+            "basePrice": "620000",
+            "attributes": {
+              "material": "canvas",
+              "sizeGuide": [
+                { "size": "38", "footLengthCm": 24 },
+                { "size": "38,5", "footLengthCm": 24.3 }
+              ]
+            },
+            "options": [{ "axis": "shoeSize", "values": [38, 38.5, 39] }],
+            "variants": [
+              { "sku": "GIAY-38", "choices": { "shoeSize": 38 } },
+              { "sku": "GIAY-385", "choices": { "shoeSize": 38.5 } },
+              { "sku": "GIAY-39", "choices": { "shoeSize": 39 } }
+            ]
+          }
+        },
+        {
+          "name": "Khăn lụa Sương",
+          "category": "Phụ kiện",
+          "product": {
+            "productKind": "fashion_accessory",
+            "basePrice": "350000",
+            "attributes": { "material": "silk" },
+            "options": [{ "axis": "color", "values": ["Hồng", "Xanh"] }],
+            "variants": [
+              { "sku": "KHAN-HONG", "choices": { "color": "Hồng" } },
+              { "sku": "KHAN-XANH", "choices": { "color": "Xanh" } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Volt",
+      "slug": "volt-tech",
+      "solution": "electronics",
+      "categories": [
+        { "name": "Điện thoại", "profile": "electronics" },
+        { "name": "Đồng hồ", "profile": "electronics" },
+        { "name": "Máy tính", "profile": "electronics" },
+        { "name": "Phụ kiện", "profile": "electronics" }
+      ],
+      "products": [
+        {
+          "name": "Volt One",
+          "category": "Điện thoại",
+          "product": {
+            "productKind": "phone",
+            "basePrice": "8490000",
+            "attributes": { "brand": "Volt", "model": "One", "ramGb": 8, "screenInch": 6.1, "warrantyMonths": 12 },
+            "options": [{ "axis": "storageGb", "values": [128, 256] }],
+            "variants": [
+              { "sku": "VOLT-ONE-128", "choices": { "storageGb": 128 } },
+              { "sku": "VOLT-ONE-256", "choices": { "storageGb": 256 }, "priceOverride": "9490000" }
+            ]
+          }
+        },
+        {
+          "name": "Volt Watch",
+          "category": "Đồng hồ",
+          "product": {
+            "productKind": "watch",
+            "basePrice": "2490000",
+            "attributes": { "brand": "Volt", "model": "Watch", "warrantyMonths": 12 },
+            "options": [
+              { "axis": "caseMm", "values": [40, 44] },
+              { "axis": "color", "values": ["Bạc", "Đen"] }
+            ],
+            "variants": [
+              { "sku": "WATCH-40-BAC", "choices": { "caseMm": 40, "color": "Bạc" } },
+              { "sku": "WATCH-44-DEN", "choices": { "caseMm": 44, "color": "Đen" }, "priceOverride": "2890000" }
+            ]
+          }
+        },
+        {
+          "name": "Volt Book 14",
+          "category": "Máy tính",
+          "product": {
+            "productKind": "laptop",
+            "basePrice": "18900000",
+            "attributes": { "brand": "Volt", "model": "Book 14", "ramGb": 16, "screenInch": 14, "warrantyMonths": 24 },
+            "options": [{ "axis": "storageGb", "values": [512, 1024] }],
+            "variants": [
+              { "sku": "BOOK14-512", "choices": { "storageGb": 512 } },
+              { "sku": "BOOK14-1024", "choices": { "storageGb": 1024 }, "priceOverride": "21500000" }
+            ]
+          }
+        },
+        {
+          "name": "Volt Pad",
+          "category": "Máy tính",
+          "product": {
+            "productKind": "tablet",
+            "basePrice": "7200000",
+            "attributes": { "brand": "Volt", "model": "Pad" },
+            "options": [],
+            "variants": [{ "sku": "PAD-01", "choices": {} }]
+          }
+        },
+        {
+          "name": "Aero Buds",
+          "category": "Phụ kiện",
+          "product": {
+            "productKind": "headphone",
+            "basePrice": "990000",
+            "attributes": { "brand": "Aero", "model": "Buds", "warrantyMonths": 0 },
+            "options": [{ "axis": "color", "values": ["Trắng"] }],
+            "variants": [{ "sku": "BUDS-TRANG", "choices": { "color": "Trắng" } }]
+          }
+        },
+        {
+          "name": "Cáp sạc bện",
+          "category": "Phụ kiện",
+          "product": {
+            "productKind": "tech_accessory",
+            "basePrice": "120000",
+            "attributes": { "brand": "Aero" },
+            "options": [],
+            "variants": [{ "sku": "CAP-01", "choices": {} }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nếp",
+      "slug": "nep-home",
+      "solution": "furniture",
+      "categories": [
+        { "name": "Sofa", "profile": "furniture" },
+        { "name": "Bàn ghế", "profile": "furniture" },
+        { "name": "Phòng ngủ", "profile": "furniture" }
+      ],
+      "products": [
+        {
+          "name": "Sofa An",
+          "category": "Sofa",
+          "product": {
+            "productKind": "sofa",
+            "basePrice": "6490000",
+            "attributes": {
+              "room": "living_room",
+              "material": "fabric",
+              "widthCm": 180,
+              "depthCm": 85,
+              "heightCm": 78,
+              "assemblyNote": "Tự lắp bốn chân, có sẵn dụng cụ."
+            },
+            "options": [{ "axis": "finish", "values": ["Sồi", "Óc chó"] }],
+            "variants": [
+              { "sku": "SP01", "choices": { "finish": "Sồi" } },
+              { "sku": "SP02", "choices": { "finish": "Óc chó" }, "priceOverride": "6990000" }
+            ]
+          }
+        },
+        {
+          "name": "Bàn trà Tròn",
+          "category": "Bàn ghế",
+          "product": {
+            "productKind": "table",
+            "basePrice": "2190000",
+            "attributes": { "room": "living_room", "material": "solid_wood", "widthCm": 70.5, "depthCm": 70.5, "heightCm": 42 },
+            "options": [],
+            "variants": [{ "sku": "BANTRA-01", "choices": {} }]
+          }
+        },
+        {
+          "name": "Ghế đọc sách Mộc",
+          "category": "Bàn ghế",
+          "product": {
+            "productKind": "chair",
+            "basePrice": "1850000",
+            "attributes": { "room": "office", "material": "rattan", "widthCm": 62, "depthCm": 68, "heightCm": 90 },
+            "options": [{ "axis": "color", "values": ["Kem", "Nâu"] }],
+            "variants": [
+              { "sku": "GHE-KEM", "choices": { "color": "Kem" } },
+              { "sku": "GHE-NAU", "choices": { "color": "Nâu" } }
+            ]
+          }
+        },
+        {
+          "name": "Giường Lặng",
+          "category": "Phòng ngủ",
+          "product": {
+            "productKind": "bed",
+            "basePrice": "7900000",
+            "attributes": { "room": "bedroom", "material": "engineered_wood", "widthCm": 165, "depthCm": 205, "heightCm": 95 },
+            "options": [],
+            "variants": [{ "sku": "GIUONG-01", "choices": {} }]
+          }
+        },
+        {
+          "name": "Tủ giày Cửa",
+          "category": "Phòng ngủ",
+          "product": {
+            "productKind": "cabinet",
+            "basePrice": "2650000",
+            "attributes": { "room": "entrance", "material": "engineered_wood", "widthCm": 80, "depthCm": 24, "heightCm": 110 },
+            "options": [],
+            "variants": [{ "sku": "TU-01", "choices": {} }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Góc Phố",
+      "slug": "goc-pho",
+      "solution": "general",
+      "categories": [
+        { "name": "Giày dép", "profile": "fashion" },
+        { "name": "Điện tử", "profile": "electronics" },
+        { "name": "Nội thất", "profile": "furniture" },
+        { "name": "Tạp hóa", "profile": "general" }
+      ],
+      "products": [
+        {
+          "name": "Giày phố",
+          "category": "Giày dép",
+          "product": {
+            "productKind": "shoe",
+            "basePrice": "650000",
+            "attributes": { "material": "leather" },
+            "options": [{ "axis": "shoeSize", "values": [39, 40] }],
+            "variants": [
+              { "sku": "GIAYPHO-39", "choices": { "shoeSize": 39 } },
+              { "sku": "GIAYPHO-40", "choices": { "shoeSize": 40 } }
+            ]
+          }
+        },
+        {
+          "name": "Volt One",
+          "category": "Điện tử",
+          "product": {
+            "productKind": "phone",
+            "basePrice": "8390000",
+            "attributes": { "brand": "Volt", "model": "One", "ramGb": 8 },
+            "options": [{ "axis": "storageGb", "values": [128] }],
+            "variants": [{ "sku": "VOLT-ONE-128", "choices": { "storageGb": 128 } }]
+          }
+        },
+        {
+          "name": "Bàn trà Nâu",
+          "category": "Nội thất",
+          "product": {
+            "productKind": "table",
+            "basePrice": "3690000",
+            "attributes": { "room": "living_room", "material": "solid_wood", "widthCm": 120, "depthCm": 70, "heightCm": 40 },
+            "options": [],
+            "variants": [{ "sku": "BANTRANAU-01", "choices": {} }]
+          }
+        },
+        {
+          "name": "Cà phê rang",
+          "category": "Tạp hóa",
+          "product": {
+            "productKind": "packaged",
+            "basePrice": "98000",
+            "attributes": { "brand": "Góc Phố" },
+            "options": [{ "axis": "weightG", "values": [250, 500] }],
+            "variants": [
+              { "sku": "CAPHE-250", "choices": { "weightG": 250 } },
+              { "sku": "CAPHE-500", "choices": { "weightG": 500 }, "priceOverride": "180000" }
+            ]
+          }
+        },
+        {
+          "name": "Nước khoáng",
+          "category": "Tạp hóa",
+          "product": {
+            "productKind": "packaged",
+            "basePrice": "6000",
+            "attributes": {},
+            "options": [
+              { "axis": "volumeMl", "values": [500] },
+              { "axis": "pieceCount", "values": [1, 6] }
+            ],
+            "variants": [
+              { "sku": "NUOC-1", "choices": { "volumeMl": 500, "pieceCount": 1 } },
+              { "sku": "NUOC-6", "choices": { "pieceCount": 6, "volumeMl": 500 }, "priceOverride": "33000" }
+            ]
+          }
+        },
+        {
+          "name": "Nồi gốm",
+          "category": "Tạp hóa",
+          "product": {
+            "productKind": "household",
+            "basePrice": "420000",
+            "attributes": { "material": "ceramic", "warrantyMonths": 6 },
+            "options": [{ "axis": "size", "values": ["Nhỏ", "Lớn"] }],
+            "variants": [
+              { "sku": "NOI-NHO", "choices": { "size": "Nhỏ" } },
+              { "sku": "NOI-LON", "choices": { "size": "Lớn" }, "priceOverride": "560000" }
+            ]
+          }
+        },
+        {
+          "name": "Sổ tay chép tay",
+          "category": "Tạp hóa",
+          "product": {
+            "productKind": "other",
+            "basePrice": "75000",
+            "attributes": {},
+            "options": [{ "axis": "style", "values": ["Bìa mềm", "Bìa cứng"] }],
+            "variants": [
+              { "sku": "SO-MEM", "choices": { "style": "Bìa mềm" } },
+              { "sku": "SO-CUNG", "choices": { "style": "Bìa cứng" }, "priceOverride": "95000" }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "drafts": [
+    {
+      "name": "sofa with nothing filled in yet",
+      "profile": "furniture",
+      "product": { "productKind": "sofa", "attributes": {}, "options": [], "variants": [] }
+    },
+    {
+      "name": "phone still missing its model and price",
+      "profile": "electronics",
+      "product": {
+        "productKind": "phone",
+        "attributes": { "brand": "Volt" },
+        "options": [{ "axis": "storageGb", "values": [128] }],
+        "variants": []
+      }
+    },
+    {
+      "name": "coffee without a pack size",
+      "profile": "general",
+      "product": { "productKind": "packaged", "basePrice": "0", "attributes": {}, "options": [], "variants": [] }
+    }
+  ],
+  "invalid": [
+    { "name": "negative width", "stage": "draft", "profile": "furniture", "base": "Sofa An", "patch": { "attributes": { "widthCm": -180 } }, "at": "attributes.widthCm" },
+    { "name": "unit typed into a measurement", "stage": "draft", "profile": "furniture", "base": "Sofa An", "patch": { "attributes": { "widthCm": "180 cm" } }, "at": "attributes.widthCm" },
+    { "name": "measurement with three decimals", "stage": "draft", "profile": "furniture", "base": "Sofa An", "patch": { "attributes": { "widthCm": 180.555 } }, "at": "attributes.widthCm" },
+    { "name": "measurement beyond the limit", "stage": "draft", "profile": "furniture", "base": "Sofa An", "patch": { "attributes": { "widthCm": 2000.01 } }, "at": "attributes.widthCm" },
+    { "name": "room outside the list", "stage": "draft", "profile": "furniture", "base": "Sofa An", "patch": { "attributes": { "room": "Phòng khách" } }, "at": "attributes.room" },
+    { "name": "furniture material on clothes", "stage": "draft", "profile": "fashion", "base": "Áo linen kem", "patch": { "attributes": { "material": "solid_wood" } }, "at": "attributes.material" },
+    { "name": "fractional RAM", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "attributes": { "ramGb": 8.5 } }, "at": "attributes.ramGb" },
+    { "name": "RAM on headphones", "stage": "draft", "profile": "electronics", "base": "Aero Buds", "patch": { "attributes": { "ramGb": 8 } }, "at": "attributes.ramGb" },
+    { "name": "second-hand condition", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "attributes": { "condition": "used" } }, "at": "attributes.condition" },
+    { "name": "markup in a brand", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "attributes": { "brand": "<b>Volt</b>" } }, "at": "attributes.brand" },
+    { "name": "negative warranty", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "attributes": { "warrantyMonths": -1 } }, "at": "attributes.warrantyMonths" },
+    { "name": "size guide row without a measurement", "stage": "draft", "profile": "fashion", "base": "Áo linen kem", "patch": { "attributes": { "sizeGuide": [{ "size": "M" }] } }, "at": "attributes.sizeGuide.0" },
+    { "name": "size guide listing one size twice", "stage": "draft", "profile": "fashion", "base": "Áo linen kem", "patch": { "attributes": { "sizeGuide": [{ "size": "M", "chestCm": 92 }, { "size": "m", "chestCm": 96 }] } }, "at": "attributes.sizeGuide.1.size" },
+    { "name": "clothing size on a watch", "stage": "draft", "profile": "electronics", "base": "Volt Watch", "patch": { "options": [{ "axis": "size", "values": ["M"] }], "variants": [] }, "at": "options.0.axis" },
+    { "name": "one choice declared twice", "stage": "draft", "profile": "fashion", "base": "Khăn lụa Sương", "patch": { "options": [{ "axis": "color", "values": ["Hồng"] }, { "axis": "color", "values": ["Xanh"] }], "variants": [] }, "at": "options.1.axis" },
+    { "name": "the same colour in another case", "stage": "draft", "profile": "fashion", "base": "Khăn lụa Sương", "patch": { "options": [{ "axis": "color", "values": ["Hồng", " hồng "] }], "variants": [] }, "at": "options.0.values.1" },
+    { "name": "choice without values", "stage": "draft", "profile": "fashion", "base": "Khăn lụa Sương", "patch": { "options": [{ "axis": "color", "values": [] }], "variants": [] }, "at": "options.0.values" },
+    { "name": "shoe size between half sizes", "stage": "draft", "profile": "fashion", "base": "Giày vải dạo phố", "patch": { "options": [{ "axis": "shoeSize", "values": [38.3] }], "variants": [] }, "at": "options.0.values.0" },
+    { "name": "SKU that skips a declared choice", "stage": "draft", "profile": "electronics", "base": "Volt Watch", "patch": { "variants": [{ "sku": "A", "choices": { "caseMm": 40 } }] }, "at": "variants.0.choices" },
+    { "name": "SKU with a choice the product does not declare", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "variants": [{ "sku": "A", "choices": { "storageGb": 128, "color": "Đen" } }] }, "at": "variants.0.choices" },
+    { "name": "SKU choosing something else instead", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "variants": [{ "sku": "A", "choices": { "color": "Đen" } }] }, "at": "variants.0.choices.color" },
+    { "name": "SKU with a value the product does not offer", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "variants": [{ "sku": "A", "choices": { "storageGb": 512 } }] }, "at": "variants.0.choices.storageGb" },
+    { "name": "same combination written in another order", "stage": "draft", "profile": "electronics", "base": "Volt Watch", "patch": { "variants": [{ "sku": "A", "choices": { "caseMm": 40, "color": "Đen" } }, { "sku": "B", "choices": { "color": "ĐEN", "caseMm": 40 } }] }, "at": "variants.1.choices" },
+    { "name": "same SKU code in another case", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "variants": [{ "sku": "volt-1", "choices": { "storageGb": 128 } }, { "sku": "VOLT-1", "choices": { "storageGb": 256 } }] }, "at": "variants.1.sku" },
+    { "name": "two SKUs on a product without choices", "stage": "draft", "profile": "furniture", "base": "Bàn trà Tròn", "patch": { "variants": [{ "sku": "A", "choices": {} }, { "sku": "B", "choices": {} }] }, "at": "variants" },
+    { "name": "free SKU", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "variants": [{ "sku": "A", "choices": { "storageGb": 128 }, "priceOverride": "0" }] }, "at": "variants.0.priceOverride" },
+    { "name": "stock slipped into a SKU", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "variants": [{ "sku": "A", "choices": { "storageGb": 128 }, "stock": 5 }] }, "at": "variants.0.stock" },
+    { "name": "price sent as a number", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "basePrice": 8490000 }, "at": "basePrice" },
+    { "name": "negative price", "stage": "draft", "profile": "electronics", "base": "Volt One", "patch": { "basePrice": "-1" }, "at": "basePrice" },
+    { "name": "phone in a fashion category", "stage": "draft", "profile": "fashion", "base": "Volt One", "patch": {}, "at": "productKind" },
+    { "name": "sale without a required measurement", "stage": "sell", "profile": "furniture", "base": "Bàn trà Tròn", "remove": ["attributes.heightCm"], "at": "attributes.heightCm" },
+    { "name": "sale without a model", "stage": "sell", "profile": "electronics", "base": "Volt Watch", "remove": ["attributes.model"], "at": "attributes.model" },
+    { "name": "sale at zero price", "stage": "sell", "profile": "electronics", "base": "Volt One", "patch": { "basePrice": "0.0000" }, "at": "basePrice" },
+    { "name": "sale without a price", "stage": "sell", "profile": "electronics", "base": "Volt One", "remove": ["basePrice"], "at": "basePrice" },
+    { "name": "sale without a SKU", "stage": "sell", "profile": "electronics", "base": "Volt One", "patch": { "variants": [] }, "at": "variants" },
+    { "name": "coffee on sale without a pack size", "stage": "sell", "profile": "general", "base": "Cà phê rang", "patch": { "options": [], "variants": [{ "sku": "A", "choices": {} }] }, "at": "options" }
+  ]
+}

@@ -22,7 +22,8 @@ Cập nhật: 2026-12-22. Số lượng test xem trong lần chạy CI gần nh�
    đơn, giữ/nhả hàng, phiếu chuyển. Test race bằng nhiều request song song.
 3. **Phân quyền** luôn có test âm: sai chi nhánh, sai chủ sở hữu, thiếu permission.
 4. **Contract test** giữa API ↔ Web (`*-v2.contract.ts` parser) và API ↔ AI
-   (`contracts/chatbot-agent.v1.json`, `tests/test_agent_contracts.py`).
+   (`contracts/chatbot-agent.v1.json`, `tests/test_agent_contracts.py`). Loại hàng và khối trang mới phải có mẫu trong
+   `contracts/catalog-product.v1.json` và `contracts/storefront-config.v2.json`, thiếu thì test đỏ.
 5. Không gọi dịch vụ ngoài thật trong test: dùng `EMAIL_PROVIDER=test`, fake gateway VNPay/GHN.
 6. Bug fix bắt đầu bằng một test tái hiện lỗi.
 7. **Tách shop** có test chạy hai shop trùng mã, trùng khóa (`storeScope*.test.ts`, `test_store_scope*.py`). Bỏ thử từng điều kiện `store_id`

@@ -74,7 +74,7 @@ Ví dụ tạo shop và lưu thay đổi đầu tiên với hai khóa lệnh kh�
 {"expectedVersion":"1","config":{"schemaVersion":1,"headline":"Mỗi ngày một món mới","layout":"categories","palette":"green"}}
 ```
 
-Phiên bản cấu hình nháp này hỗ trợ layout `hero`, `categories`, `list` và palette `rose`, `green`, `blue`, `cream`. Template được cố định trên revision, không cho client thay tùy ý. Khi bổ sung các khối AI, dùng schemaVersion mới và bộ chuyển đổi rõ ràng cho cấu hình đã lưu. Không diễn giải lại v1 thành cấu trúc khác.
+Phiên bản cấu hình nháp này hỗ trợ layout `hero`, `categories`, `list` và palette `rose`, `green`, `blue`, `cream`. Template được cố định trên revision, không cho client thay tùy ý. Không diễn giải lại v1 thành cấu trúc khác. Cấu hình có khối là [phiên bản 2](../../specs/011-storefront-contract/contracts/storefront-config.md), đã chốt hợp đồng và cách chuyển từ v1. API nháp vẫn chỉ nhận v1 cho tới T14.
 
 Lỗi 400 cho tên, slug, version, khóa hoặc trường không hợp lệ. 401 cho phiên không hợp lệ. 403 khi shop bị tạm ngưng hoặc tài khoản ghi chưa xác minh. 404 cho ID ngoài quyền. 409 cho slug đã có, retry khác nội dung hoặc bản nền đã đổi. 503 cho lỗi hạ tầng. Yêu cầu bị lỗi lưu không làm thay đổi con trỏ nháp.
 

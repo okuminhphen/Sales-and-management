@@ -1,6 +1,6 @@
 # Checklist dự kiến · HappyShop Platform
 
-Cập nhật 2026-12-24 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
+Cập nhật 2026-12-25 · [Kế hoạch](plan.md) · [Kiểm thử M1a](studio-m1a.md)
 
 ## M1a · Nháp riêng tư trên database thử
 
@@ -16,8 +16,8 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Chốt thiết kế
 
-- [ ] **T01** · Product. Chốt chi tiết triển khai D1–D7, ngân sách, vòng đời đơn và quyền. Đọc lại PRD với hai chủ shop thử nghiệm.
-- [ ] **T02 ← 01** · Contracts. Chốt cấu hình v1 và mẫu dữ liệu cho bốn giải pháp. Kiểm một đầu vào hợp lệ và một sai cho từng loại khối.
+- [ ] **T01** · Product. Chốt chi tiết triển khai D1–D7, ngân sách, vòng đời đơn và quyền. Đọc lại PRD với hai chủ shop thử nghiệm. Đã chốt quyền nhân viên (2026-12-24), 18 loại hàng, chỉ bán hàng mới và 4 bảng màu (2026-12-25). Còn ngân sách AI (trước T19) và vòng đời đơn (trước T25).
+- [x] **T02 ← 01** · Contracts. Chốt cấu hình trang phiên bản 2, biểu mẫu 18 loại hàng và bốn shop mẫu. [Spec](../../specs/011-storefront-contract/spec.md), test mọi loại hàng [và mẫu sai](../../apps/api/tests/unit/productSpec.test.ts), mọi [loại khối](../../apps/api/tests/unit/storefrontConfig.test.ts).
 - [ ] **T03 ← 01** · DB. Chạy M0 trên bản sao, xác định chủ và quyền cũ. Đối chiếu trước/sau phục hồi.
 
 **Mốc 0** · Duyệt phạm vi, schema đề xuất và dữ liệu thử trước khi chuyển luồng bán hàng hiện tại sang nhiều shop.
