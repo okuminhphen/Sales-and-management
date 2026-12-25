@@ -20,7 +20,8 @@ Cập nhật 2026-12-26 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | V2 revision 14 | 60 / 177 | [Migration 0017](../../apps/api/src/database/v2/migrations/0017-order-payment-mode.ts) thêm `payment_mode` và `pickup_due_at` vào `orders`. Đơn cũ để trống cách trả tiền. |
 | V2 revision 15 | 61 / 180 | [Migration 0018](../../apps/api/src/database/v2/migrations/0018-shop-payment-config.ts) thêm `store_payment_configs` và `payments.payment_config_id`, bỏ `stores.vnpay_binding_ref` chưa từng dùng. |
 | V2 revision 16 | 61 / 180 | [Migration 0019](../../apps/api/src/database/v2/migrations/0019-unsettled-payments.ts) thêm `payments.next_check_at` cho worker đối soát. Mã giao dịch hoàn duy nhất trong cả shop, thay vì trong một khoản thu. |
-| **V2 revision 17 (đang chạy)** | 61 / 180 | [Migration 0020](../../apps/api/src/database/v2/migrations/0020-order-reports.ts) thêm bốn chỉ mục cho danh sách đơn cần xử lý và báo cáo theo ngày giao. |
+| V2 revision 17 | 61 / 180 | [Migration 0020](../../apps/api/src/database/v2/migrations/0020-order-reports.ts) thêm bốn chỉ mục cho danh sách đơn cần xử lý và báo cáo theo ngày giao. |
+| **V2 revision 18 (đang chạy)** | 61 / 180 | [Migration 0021](../../apps/api/src/database/v2/migrations/0021-cancelled-orders.ts) thêm chỉ mục cho đơn đã hủy, tìm được nhờ [thử tải](evidence/acceptance-2026-12-26.md). |
 | Đích P0 sau M5, bản phác | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chỉ còn thiếu `store_assets`. `store_payment_configs` lấy theo migration 0018 và chưa có trong DBML đích. Ba bảng `design_*` lấy theo migration 0016, khác bản phác trong DBML đích ở vài cột. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.

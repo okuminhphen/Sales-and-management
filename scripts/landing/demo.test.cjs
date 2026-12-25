@@ -191,3 +191,13 @@ test("Landing assets and examples work without a remote service", (t) => {
     assert.equal(doc.getElementById("brand").textContent, ["Mây", "VOLT", "Nếp", "Góc Phố"][i]);
   });
 });
+test("No file of the landing asks another host for anything", () => {
+  const files = fs.readdirSync(dir).filter((file) => /\.(html|css|js)$/.test(file));
+  assert.ok(files.length >= 8);
+  for (const file of files) {
+    const calls = read(file)
+      .replaceAll("http://www.w3.org/2000/svg", "")
+      .match(/(?:https?:|["'(=]\s*)\/\/[\w.-]+|\b(?:fetch|importScripts|import)\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/g);
+    assert.deepEqual(calls ?? [], [], file);
+  }
+});

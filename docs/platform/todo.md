@@ -114,12 +114,12 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 ## Thử kín và phát hành
 
 - [x] **T34 ← 24,33** · DB và vận hành. Diễn tập từ revision 4 tới 17 giữ nguyên mọi số tổng. Bản cũ chạy lại được trên bản sao lưu và bị chặn trên database đã nâng cấp. [Spec 032](../../specs/032-release-rehearsal/spec.md), [biên bản](evidence/release-rehearsal-2026-12-26.md), [test](../../apps/api/tests/integration/releaseRehearsal.test.ts).
-- [ ] **T35 ← 34** · QA. Chạy bài A–G, [ma trận tính năng](specs/online-retail.md), test hồi quy giao diện và các lệnh trong kế hoạch. Ghi lại skip và vấn đề còn mở.
-- [ ] **T36 ← 35** · Vận hành. Thử landing trên hạ tầng riêng khi ứng dụng chính dừng, thử tải, tắt riêng AI, cô lập một shop và cảnh báo giao dịch chưa rõ.
+- [x] **T35 ← 34** · QA. Bài A, C, D, E, F, G đạt. Bài B mới xong phần ca lỗi, 20 đầu bài với Gemini thật và chủ shop chuyển sang T37. [Biên bản](evidence/acceptance-2026-12-26.md), [spec 033](../../specs/033-release-acceptance/spec.md).
+- [x] **T36 ← 35** · Vận hành. Lệnh `ops:check` báo giao dịch chưa rõ, bộ thử tải, runbook tắt riêng AI và một shop. Landing chạy được khi mọi phần khác dừng. Còn phải chọn hạ tầng thật cho landing và kênh báo. Cùng spec với T35.
 
 **Mốc 6a** · Không có lỗi cách ly dữ liệu, thất thoát tiền hoặc xuất bản trái ý.
 
-- [ ] **T37 ← 36** · Product. Đọc lại PRD với hai chủ shop thật (chuyển từ T01), rồi thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
+- [ ] **T37 ← 36** · Product. Chạy bài B với Gemini thật. Đọc lại PRD với hai chủ shop thật (chuyển từ T01), rồi thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
 - [ ] **T38 ← 37** · Vận hành. Chỉ sau khi duyệt phát hành, mở lần lượt từng shop trong danh sách pilot và kiểm tra lỗi.
 - [ ] **T39 ← 38** · Product và kỹ thuật. Review kết quả 14 ngày, chốt ưu tiên P1 và điều kiện M5.
 

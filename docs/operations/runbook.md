@@ -20,6 +20,57 @@ Mọi log là JSON có `requestId`. Lấy `X-Request-ID` từ response/lỗi ph�
 API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavailable` có log
 `application.dependency_failed` kèm `scope` (ví dụ `commerce.order-checkout`).
 
+## Cảnh báo cho người trực
+
+Cho bộ lập lịch của máy chủ chạy lệnh này mỗi 5 phút. Lệnh chỉ đọc database, không cần worker nào, nên vẫn báo được khi worker đã chết.
+
+```bash
+docker compose exec -T api npm run --silent ops:check:prod
+```
+
+Ở máy phát triển: `npm run ops:check --workspace @sales/api`.
+
+| Mã kết thúc | Nghĩa | Việc của bộ lập lịch |
+| --- | --- | --- |
+| 0 | Bình thường | Không làm gì |
+| 1 | Log `operations.attention_needed` nêu tên và số trường hợp | Báo người trực |
+| 2 | Không đọc được database | Báo người trực, mức SEV1 |
+
+Nếu chính lệnh không chạy được, chẳng hạn container API đã dừng, bộ lập lịch cũng phải báo.
+
+| Tên trong log | Nghĩa | Xử lý |
+| --- | --- | --- |
+| `payments_unclear_for_an_hour` | Khoản VNPay chưa rõ kết quả quá một giờ | Kiểm tra worker đối soát, rồi xem giao dịch ở trang merchant. Không sửa tay bảng `payments` |
+| `cancelled_orders_holding_money_for_a_day` | Đơn đã hủy mà shop còn giữ tiền quá một ngày | Nhắc chủ shop hoàn tiền trong mục Đơn hàng |
+| `holds_past_their_end` | Hàng giữ quá hạn 10 phút chưa được nhả | Khởi động lại worker hết hạn |
+| `stock_below_active_holds` | Tồn ít hơn số đang giữ | Ngừng bán SKU đó, đối soát `inventory_movements` |
+| `holds_of_cancelled_orders`, `vouchers_held_by_cancelled_orders` | Đơn đã hủy còn giữ hàng hoặc voucher | Lỗi phần mềm. Ghi issue, sửa bằng script có người thứ hai đọc |
+| `refunds_over_the_payment` | Hoàn nhiều hơn đã thu | SEV1. Dừng hoàn tiền và đối soát với VNPay |
+| `pickup_orders_at_a_warehouse` | Đơn chờ nhận ở nơi không đón khách | Liên hệ chủ shop để đổi điểm nhận |
+
+Câu truy vấn: [`open_exceptions.sql`](../sql/open_exceptions.sql). Log chỉ có số đếm, không có dữ liệu khách.
+
+## Tắt riêng một phần
+
+**Dịch vụ AI.** Dừng container `ai-service` và `store-assistant`. Khách vẫn xem hàng, đặt đơn và thanh toán. Chat báo tạm thời không trả lời được.
+Trợ lý dựng cửa hàng tắt bằng `STORE_ASSISTANT_ENABLED=false`, chủ shop vẫn sửa trang bằng tay.
+
+**Một shop.** Quản trị nền tảng gọi API sau. Chưa có màn hình cho việc này.
+
+```http
+POST /api/v1/platform/stores/{storeId}/suspend
+Idempotency-Key: <mã mới>
+
+{ "reason": "policy" }
+```
+
+Khách không vào mua được ở shop đó, chủ shop vẫn xem được đơn cũ, tiền đang về vẫn được ghi nhận. Mở lại bằng `/resume` với
+`{ "reason": "owner_request" }`. Shop khác không bị ảnh hưởng.
+
+**Trang giới thiệu.** Đặt ở nơi lưu trữ tĩnh và tên miền riêng theo [hướng dẫn](../../apps/landing/README.md), để vẫn mở được khi hệ thống bán hàng dừng.
+
+Cả ba cách đã thử ngày 2026-12-26, [biên bản](../platform/evidence/acceptance-2026-12-26.md).
+
 ## Sự cố thường gặp
 
 | Triệu chứng | Kiểm tra | Xử lý |
@@ -94,5 +145,6 @@ Khi đã có đơn mới, ưu tiên sửa tiến bằng một migration khác. �
 - [ ] CI xanh (typecheck, unit, integration, build, ruff, mypy, pytest).
 - [ ] [Diễn tập](#diễn-tập-trước-khi-phát-hành) đạt trên bản sao dữ liệu thật.
 - [ ] Biến môi trường production đủ (env schema tự chặn thiếu JWT/VNPay/reCAPTCHA/OTP).
+- [ ] `ops:check` được lập lịch và kênh báo đã thử với mã 1 và 2.
 - [ ] Ba worker và indexer đã deploy cùng phiên bản API.
 - [ ] Kiểm tra [checklist bảo mật](../quality/security.md#checklist-release).

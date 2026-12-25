@@ -5,7 +5,7 @@ import { QueryTypes, type Sequelize, type Transaction } from "sequelize";
 export type TableFingerprint = { rows: string; lastId: string | null; columns: Record<string, string> };
 export type Fingerprint = Record<string, TableFingerprint>;
 export type Total = { topic: string; key: string; rows: string; amount: string };
-export type OpenException = { code: string; count: string };
+export type OpenException = { code: string; count: string; alert: boolean };
 
 const reportSql = (name: string): string =>
     readFileSync(new URL(`../../../../../docs/sql/${name}`, import.meta.url), "utf8");
@@ -37,9 +37,9 @@ export const readFingerprint = async (db: Sequelize, transaction?: Transaction):
 export const readTotals = (db: Sequelize, transaction?: Transaction): Promise<Total[]> =>
     db.query<Total>(reportSql("business_totals.sql"), { type: QueryTypes.SELECT, transaction });
 
-/** Cases that a person has to decide on before a release. Needs the current schema. */
-export const readOpenExceptions = (db: Sequelize): Promise<OpenException[]> =>
-    db.query<OpenException>(reportSql("open_exceptions.sql"), { type: QueryTypes.SELECT });
+/** Cases that a person has to decide on. Needs the current schema. */
+export const readOpenExceptions = (db: Sequelize, transaction?: Transaction): Promise<OpenException[]> =>
+    db.query<OpenException>(reportSql("open_exceptions.sql"), { type: QueryTypes.SELECT, transaction });
 
 const names = (before: object, after: object): string[] => [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
 

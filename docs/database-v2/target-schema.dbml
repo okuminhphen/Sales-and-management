@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 17 - orders to work on and sales by day have their own indexes, payments without a result are asked about, every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 18 - cancelled orders have their own index, orders to work on and sales by day have their own indexes, payments without a result are asked about, every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -597,6 +597,7 @@ Table orders {
     (store_id, customer_id, placed_at, id) [name: 'idx_orders_customer_placed']
     (store_id, placed_at, id) [name: 'idx_orders_open', note: 'Only pending and confirmed orders']
     (store_id, fulfilled_at) [name: 'idx_orders_fulfilled', note: 'Only completed orders, for reports']
+    (store_id, id) [name: 'idx_orders_cancelled', note: 'Only cancelled orders, for money to send back']
   }
 
   checks {

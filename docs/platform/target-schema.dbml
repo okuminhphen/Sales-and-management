@@ -796,6 +796,7 @@ Table orders {
   indexes {
     (store_id, id) [pk]
     (store_id, fulfilled_at) [name: 'idx_orders_fulfilled', note: 'Only completed orders, for reports: migration 0020']
+    (store_id, id) [name: 'idx_orders_cancelled', note: 'Only cancelled orders: migration 0021']
     (store_id, placed_at, id) [name: 'idx_orders_open', note: 'Only pending and confirmed orders: migration 0020']
     (store_id, checkout_key) [unique]
     (store_id, code) [unique]

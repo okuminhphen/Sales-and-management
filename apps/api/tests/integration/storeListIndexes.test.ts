@@ -4,11 +4,11 @@ import { env } from "../../src/config/env.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { StoreProductRepository } from "../../src/modules/catalog/persistence/store-product.repository.js";
-import type { OrderVisibility } from "../../src/modules/commerce/application/order-query-v2.service.js";
+import { shopOrdersQuery, type OrderVisibility } from "../../src/modules/commerce/application/order-query-v2.service.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import { serializeEntityId } from "../../src/shared/contracts/database-scalars.js";
 
-type PlanNode = { "Node Type": string; "Index Name"?: string; "Index Cond"?: string; Filter?: string; Plans?: PlanNode[] };
+type PlanNode = { "Node Type": string; "Relation Name"?: string; "Index Name"?: string; "Index Cond"?: string; Filter?: string; Plans?: PlanNode[] };
 const flatten = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(flatten)];
 
 describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop lists read their index in display order", () => {
@@ -56,6 +56,23 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop lists read t
         const plan = await planOfPage(() => orders.list(scope, visible, 1, 20));
         expect(plan).toMatchObject({ steps: ["Limit", "Index Scan"], index, filter: undefined });
         for (const column of columns) expect(plan.bound).toContain(column);
+    });
+
+    it("counts what waits in one shop without reading the orders and payments of the others", async () => {
+        statements.length = 0;
+        await orders.search(scope, null, shopOrdersQuery.parse({ need: "any" }));
+        const waiting = statements.filter((sql) => sql.includes("w.need"));
+        expect(waiting).toHaveLength(2);
+        for (const sql of waiting) {
+            const [row] = await db.transaction(async (transaction) => {
+                await db.query("SET LOCAL enable_seqscan = off", { transaction });
+                return db.query<{ "QUERY PLAN": [{ Plan: PlanNode }] }>(`EXPLAIN (FORMAT JSON) ${sql}`, { type: QueryTypes.SELECT, transaction });
+            });
+            const plan = row!["QUERY PLAN"][0].Plan;
+            // A hashed subplan reads its table once for the whole platform.
+            expect(JSON.stringify(plan)).not.toContain("hashed SubPlan");
+            expect(flatten(plan).map((node) => node["Index Name"])).toEqual(expect.arrayContaining(["idx_orders_open", "idx_orders_cancelled"]));
+        }
     });
 
     it("lists the products of one status in the back office, with or without a category", async () => {
