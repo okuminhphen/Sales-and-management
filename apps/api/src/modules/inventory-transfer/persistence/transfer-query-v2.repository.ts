@@ -36,19 +36,19 @@ export class SequelizeTransferQueryV2Repository implements TransferQueryV2Reposi
         if (!Number.isSafeInteger(totalItems) || totalItems < 0) throw new Error("Invalid transfer receipt count.");
         const rows = await this.receiptRows(`${clause} ORDER BY tr.created_at DESC, tr.id DESC LIMIT ? OFFSET ?`,
             [...values, limit, (page - 1) * limit]);
-        return { receipts: await this.attachDetails(rows), page, limit, totalItems };
+        return { receipts: await this.attachDetails(scope, rows), page, limit, totalItems };
     }
 
     async detail(scope: StoreScope, id: EntityId, visibleBranchIds: readonly EntityId[] | null): Promise<TransferReceiptSummary | null> {
         const { clause, values } = this.visible(scope, visibleBranchIds);
         const rows = await this.receiptRows(`tr.id = ? AND ${clause} LIMIT 1`, [id, ...values]);
-        return (await this.attachDetails(rows))[0] ?? null;
+        return (await this.attachDetails(scope, rows))[0] ?? null;
     }
 
     private visible(scope: StoreScope,
         branches: readonly EntityId[] | null): { clause: string; values: string[] } {
         if (branches === null) return { clause: "tr.store_id = ?", values: [scope.storeId] };
-        if (branches.length === 0) return { clause: "1 = 0", values: [] };
+        if (branches.length === 0) return { clause: "tr.store_id = ? AND 1 = 0", values: [scope.storeId] };
         const placeholders = branches.map(() => "?").join(", ");
         return { clause: `tr.store_id = ? AND (tr.from_branch_id IN (${placeholders}) OR tr.to_branch_id IN (${placeholders}))`,
             values: [scope.storeId, ...branches, ...branches] };
@@ -62,12 +62,12 @@ export class SequelizeTransferQueryV2Repository implements TransferQueryV2Reposi
                     tr.approved_at AS "approvedAt", tr.dispatched_at AS "dispatchedAt",
                     tr.completed_at AS "completedAt", tr.created_at AS "createdAt", tr.updated_at AS "updatedAt",
                     fb.name AS "fromBranchName", tb.name AS "toBranchName"
-             FROM transfer_receipts tr JOIN branches fb ON fb.id = tr.from_branch_id
-             JOIN branches tb ON tb.id = tr.to_branch_id WHERE ${whereAndTail}`,
+             FROM transfer_receipts tr JOIN branches fb ON fb.store_id = tr.store_id AND fb.id = tr.from_branch_id
+             JOIN branches tb ON tb.store_id = tr.store_id AND tb.id = tr.to_branch_id WHERE ${whereAndTail}`,
             { replacements: [...replacements], type: QueryTypes.SELECT });
     }
 
-    private async attachDetails(rows: readonly ReceiptRow[]): Promise<TransferReceiptSummary[]> {
+    private async attachDetails(scope: StoreScope, rows: readonly ReceiptRow[]): Promise<TransferReceiptSummary[]> {
         if (rows.length === 0) return [];
         const ids = rows.map((row) => serializeDatabaseEntityId(row.id));
         const placeholders = ids.map(() => "?").join(", ");
@@ -77,15 +77,15 @@ export class SequelizeTransferQueryV2Repository implements TransferQueryV2Reposi
                         ti.quantity, ti.received_quantity AS "receivedQuantity",
                         ti.lost_quantity AS "lostQuantity", ti.non_sellable_quantity AS "nonSellableQuantity",
                         ti.note, p.id AS "productId", p.name AS "productName", v.size_id AS "sizeId", ${variantChoicesSql("v")} AS choices
-                 FROM transfer_receipt_items ti JOIN product_variants v ON v.id = ti.product_variant_id
-                 JOIN products p ON p.id = v.product_id
-                 WHERE ti.transfer_receipt_id IN (${placeholders}) ORDER BY ti.id ASC`,
-                { replacements: ids, type: QueryTypes.SELECT }),
+                 FROM transfer_receipt_items ti JOIN product_variants v ON v.store_id = ti.store_id AND v.id = ti.product_variant_id
+                 JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
+                 WHERE ti.store_id = ? AND ti.transfer_receipt_id IN (${placeholders}) ORDER BY ti.id ASC`,
+                { replacements: [scope.storeId, ...ids], type: QueryTypes.SELECT }),
             this.persistence.sequelize.query<HistoryRow>(
                 `SELECT h.id, h.transfer_receipt_id AS "receiptId", h.action,
                         h.performed_by_account_id AS "performedBy", h.note, h.created_at AS "createdAt"
-                 FROM transfer_history h WHERE h.transfer_receipt_id IN (${placeholders}) ORDER BY h.id ASC`,
-                { replacements: ids, type: QueryTypes.SELECT }),
+                 FROM transfer_history h WHERE h.store_id = ? AND h.transfer_receipt_id IN (${placeholders}) ORDER BY h.id ASC`,
+                { replacements: [scope.storeId, ...ids], type: QueryTypes.SELECT }),
         ]);
         const itemsByReceipt = new Map<EntityId, TransferReceiptSummary["items"][number][]>();
         const historiesByReceipt = new Map<EntityId, TransferReceiptSummary["histories"][number][]>();

@@ -61,7 +61,7 @@ export class SequelizeReviewQueryV2Repository implements ReviewQueryV2Repository
                     reviews.review_text AS comment, accounts.username AS "authorUsername",
                     reviews.created_at AS "createdAt"
              FROM reviews
-             INNER JOIN customers ON customers.id = reviews.customer_id
+             INNER JOIN customers ON customers.store_id = reviews.store_id AND customers.id = reviews.customer_id
              LEFT JOIN accounts ON accounts.id = customers.account_id
              WHERE reviews.product_id = ? AND reviews.store_id = ?
              ORDER BY reviews.created_at DESC, reviews.id DESC

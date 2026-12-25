@@ -46,7 +46,7 @@ export class SequelizeInventoryReturnRestockV2Repository {
         actorAccountId: EntityId, transaction: Transaction): Promise<ReturnRestockOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
             `SELECT r.id AS "returnId", r.order_id AS "orderId", ri.order_item_id AS "orderItemId"
-             FROM return_items ri JOIN returns r ON r.id = ri.return_id WHERE ri.id = ? AND ri.store_id = ?`,
+             FROM return_items ri JOIN returns r ON r.store_id = ri.store_id AND r.id = ri.return_id WHERE ri.id = ? AND ri.store_id = ?`,
             { replacements: [returnItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
         const identity = identities[0];
@@ -55,20 +55,20 @@ export class SequelizeInventoryReturnRestockV2Repository {
         const orderId = serializeDatabaseEntityId(identity.orderId);
         const orderItemId = serializeDatabaseEntityId(identity.orderItemId);
         const orders = await this.persistence.sequelize.query<{ id: unknown }>(
-            "SELECT id FROM orders WHERE id = ? FOR UPDATE",
-            { replacements: [orderId], transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM orders WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, orderId], transaction, type: QueryTypes.SELECT },
         );
         if (!orders[0]) throw new Error("Return order disappeared.");
         const returns = await this.persistence.sequelize.query<ReturnRow>(
-            "SELECT order_id AS \"orderId\", receiving_branch_id AS \"receivingBranchId\", status FROM returns WHERE id = ? FOR UPDATE",
-            { replacements: [returnId], transaction, type: QueryTypes.SELECT },
+            "SELECT order_id AS \"orderId\", receiving_branch_id AS \"receivingBranchId\", status FROM returns WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, returnId], transaction, type: QueryTypes.SELECT },
         );
         const returned = returns[0];
         if (!returned || serializeDatabaseEntityId(returned.orderId) !== orderId
             || !["inspected", "completed"].includes(returned.status)) return { kind: "return_item_not_ready" };
         const items = await this.persistence.sequelize.query<ItemRow>(
-            "SELECT order_id AS \"orderId\", product_variant_id AS \"variantId\", quantity FROM order_items WHERE id = ? FOR UPDATE",
-            { replacements: [orderItemId], transaction, type: QueryTypes.SELECT },
+            "SELECT order_id AS \"orderId\", product_variant_id AS \"variantId\", quantity FROM order_items WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, orderItemId], transaction, type: QueryTypes.SELECT },
         );
         const item = items[0];
         if (!item || item.variantId === null || serializeDatabaseEntityId(item.orderId) !== orderId) {
@@ -80,8 +80,8 @@ export class SequelizeInventoryReturnRestockV2Repository {
             `SELECT order_item_id AS "orderItemId", requested_quantity AS requested, approved_quantity AS approved,
                     received_quantity AS received, restocked_quantity AS restocked,
                     non_sellable_quantity AS "nonSellable"
-             FROM return_items WHERE id = ? AND return_id = ? FOR UPDATE`,
-            { replacements: [returnItemId, returnId], transaction, type: QueryTypes.SELECT },
+             FROM return_items WHERE store_id = ? AND id = ? AND return_id = ? FOR UPDATE`,
+            { replacements: [scope.storeId, returnItemId, returnId], transaction, type: QueryTypes.SELECT },
         );
         const returnItem = returnItems[0];
         const requested = nonnegativeInt(returnItem?.requested);
@@ -103,8 +103,8 @@ export class SequelizeInventoryReturnRestockV2Repository {
             `SELECT product_variant_id AS "variantId", quantity_delta AS "quantityDelta",
                     reference_type AS "referenceType", reference_id AS "referenceId"
              FROM inventory_movements
-             WHERE order_item_id = ? AND reason = 'order_handover' ORDER BY id ASC FOR UPDATE`,
-            { replacements: [orderItemId], transaction, type: QueryTypes.SELECT },
+             WHERE store_id = ? AND order_item_id = ? AND reason = 'order_handover' ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, orderItemId], transaction, type: QueryTypes.SELECT },
         );
         if (handovers.length !== 1 || Number(handovers[0]?.quantityDelta) !== -soldQuantity
             || serializeDatabaseEntityId(handovers[0]?.variantId) !== serializeDatabaseEntityId(item.variantId)
@@ -115,8 +115,8 @@ export class SequelizeInventoryReturnRestockV2Repository {
             `SELECT return_item_id AS "returnItemId", branch_id AS "branchId", product_variant_id AS "variantId",
                     quantity_delta AS "quantityDelta", balance_after AS "balanceAfter", reason,
                     reference_type AS "referenceType", reference_id AS "referenceId"
-             FROM inventory_movements WHERE return_item_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [returnItemId], transaction, type: QueryTypes.SELECT },
+             FROM inventory_movements WHERE store_id = ? AND return_item_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, returnItemId], transaction, type: QueryTypes.SELECT },
         );
         const byKey = await this.persistence.sequelize.query<MovementRow>(
             `SELECT return_item_id AS "returnItemId", branch_id AS "branchId", product_variant_id AS "variantId",
@@ -145,8 +145,8 @@ export class SequelizeInventoryReturnRestockV2Repository {
             { replacements: [scope.storeId, returned.receivingBranchId, item.variantId], transaction },
         );
         const inventories = await this.persistence.sequelize.query<{ id: unknown; stock: unknown }>(
-            "SELECT id, stock FROM inventories WHERE branch_id = ? AND product_variant_id = ? FOR UPDATE",
-            { replacements: [returned.receivingBranchId, item.variantId], transaction, type: QueryTypes.SELECT },
+            "SELECT id, stock FROM inventories WHERE store_id = ? AND branch_id = ? AND product_variant_id = ? FOR UPDATE",
+            { replacements: [scope.storeId, returned.receivingBranchId, item.variantId], transaction, type: QueryTypes.SELECT },
         );
         const inventory = inventories[0];
         const stock = nonnegativeInt(inventory?.stock);
@@ -155,8 +155,8 @@ export class SequelizeInventoryReturnRestockV2Repository {
         }
         const balanceAfter = stock + restocked;
         await this.persistence.sequelize.query(
-            "UPDATE inventories SET stock = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-            { replacements: [balanceAfter, inventory.id], transaction },
+            "UPDATE inventories SET stock = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+            { replacements: [balanceAfter, scope.storeId, inventory.id], transaction },
         );
         await this.persistence.sequelize.query(
             `INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after,

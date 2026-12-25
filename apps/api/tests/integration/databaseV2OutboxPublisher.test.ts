@@ -39,16 +39,16 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
         expect(first?.event.eventId).toBe(eventId);
         expect(first?.event.payload).toEqual({ product_id: "9007199254740993" });
         if (!first) throw new Error("Expected one claimed event.");
-        expect(await repository.markPublished(first.id, first.attempt + 1)).toBe(false);
-        expect(await repository.markFailed(first.id, first.attempt)).toBe(true);
+        expect(await repository.markPublished(first.event, first.id, first.attempt + 1)).toBe(false);
+        expect(await repository.markFailed(first.event, first.id, first.attempt)).toBe(true);
         expect(await repository.claimNext()).toBeNull();
         await db.query("UPDATE outbox_events SET locked_at = statement_timestamp() - INTERVAL '61 SECOND' WHERE id = ?",
             { replacements: [first.id] });
         const second = await repository.claimNext();
         expect(second?.attempt).toBe(first.attempt + 1);
         expect(second?.event.eventId).toBe(eventId);
-        expect(await repository.markPublished(first.id, first.attempt)).toBe(false);
-        expect(await repository.markPublished(second!.id, second!.attempt)).toBe(true);
+        expect(await repository.markPublished(first.event, first.id, first.attempt)).toBe(false);
+        expect(await repository.markPublished(second!.event, second!.id, second!.attempt)).toBe(true);
         expect(await repository.claimNext()).toBeNull();
         const rows = await db.query<{ attempts: number; publishedAt: Date | null }>(
             "SELECT attempts, published_at AS \"publishedAt\" FROM outbox_events WHERE event_id = ?",
@@ -69,7 +69,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
             committed = true;
             const claimed = await repository.claimNext();
             expect(claimed?.event.eventId).toBe(eventId);
-            expect(await repository.markPublished(claimed!.id, claimed!.attempt)).toBe(true);
+            expect(await repository.markPublished(claimed!.event, claimed!.id, claimed!.attempt)).toBe(true);
         } catch (error) {
             if (!committed) await transaction.rollback();
             throw error;
@@ -92,6 +92,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 outbox publish
         const validEventId = await insertEvent(eventType);
         const valid = await repository.claimNext();
         expect(valid?.event.eventId).toBe(validEventId);
-        expect(await repository.markPublished(valid!.id, valid!.attempt)).toBe(true);
+        expect(await repository.markPublished(valid!.event, valid!.id, valid!.attempt)).toBe(true);
     });
 });

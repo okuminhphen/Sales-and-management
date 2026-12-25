@@ -39,13 +39,13 @@ export class SequelizeTransferDispatchV2Repository implements TransferDispatchV2
         const requestId = identities[0].requestId === null ? null : serializeDatabaseEntityId(identities[0].requestId);
         if (requestId !== null) {
             await this.persistence.sequelize.query(
-                "SELECT id FROM stock_requests WHERE id = ? FOR UPDATE",
-                { replacements: [requestId], transaction, type: QueryTypes.SELECT });
+                "SELECT id FROM stock_requests WHERE store_id = ? AND id = ? FOR UPDATE",
+                { replacements: [scope.storeId, requestId], transaction, type: QueryTypes.SELECT });
         }
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
             `SELECT stock_request_id AS "requestId", from_branch_id AS "fromBranchId", status
-             FROM transfer_receipts WHERE id = ? FOR UPDATE`,
-            { replacements: [id], transaction, type: QueryTypes.SELECT }))[0];
+             FROM transfer_receipts WHERE store_id = ? AND id = ? FOR UPDATE`,
+            { replacements: [scope.storeId, id], transaction, type: QueryTypes.SELECT }))[0];
         if (!receipt) return { kind: "transfer_not_found" };
         if (serializeDatabaseEntityId(receipt.fromBranchId) !== fromBranchId
             || (receipt.requestId === null ? null : serializeDatabaseEntityId(receipt.requestId)) !== requestId) {
@@ -53,13 +53,13 @@ export class SequelizeTransferDispatchV2Repository implements TransferDispatchV2
         }
         if (receipt.status !== "approved") return { kind: "transfer_already_processed" };
         const items = await this.persistence.sequelize.query<{ id: unknown }>(
-            "SELECT id FROM transfer_receipt_items WHERE transfer_receipt_id = ? ORDER BY id ASC FOR UPDATE",
-            { replacements: [id], transaction, type: QueryTypes.SELECT });
+            "SELECT id FROM transfer_receipt_items WHERE store_id = ? AND transfer_receipt_id = ? ORDER BY id ASC FOR UPDATE",
+            { replacements: [scope.storeId, id], transaction, type: QueryTypes.SELECT });
         if (items.length === 0) return { kind: "transfer_conflict" };
         await this.persistence.sequelize.query(
             `UPDATE transfer_receipts SET status = 'in_transit', dispatched_at = CURRENT_TIMESTAMP(3),
-                updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?`,
-            { replacements: [id], transaction });
+                updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?`,
+            { replacements: [scope.storeId, id], transaction });
         const primitive = new SequelizeInventoryTransferDispatchV2Repository(this.persistence, transaction);
         for (const item of items) {
             const itemId = serializeDatabaseEntityId(item.id);

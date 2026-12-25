@@ -16,19 +16,19 @@ export class SequelizeProductAvailabilityV2Repository implements ProductAvailabi
             `SELECT p.id AS "productId", v.id AS "variantId",
                     COALESCE(MAX(GREATEST(i.stock - COALESCE(h.reserved, 0), 0)), 0) AS available
              FROM products p
-             LEFT JOIN product_variants v ON v.product_id = p.id AND v.status = 'active'
-             LEFT JOIN inventories i ON i.product_variant_id = v.id
+             LEFT JOIN product_variants v ON v.store_id = p.store_id AND v.product_id = p.id AND v.status = 'active'
+             LEFT JOIN inventories i ON i.store_id = v.store_id AND i.product_variant_id = v.id
              LEFT JOIN (
                 SELECT r.inventory_id, SUM(r.quantity) AS reserved
                 FROM inventory_reservations r
-                JOIN inventories held ON held.id = r.inventory_id
-                JOIN product_variants hv ON hv.id = held.product_variant_id
-                WHERE hv.product_id = ? AND r.status = 'active'
+                JOIN inventories held ON held.store_id = r.store_id AND held.id = r.inventory_id
+                JOIN product_variants hv ON hv.store_id = held.store_id AND hv.id = held.product_variant_id
+                WHERE hv.store_id = ? AND hv.product_id = ? AND r.status = 'active'
                 GROUP BY r.inventory_id
              ) h ON h.inventory_id = i.id
-             WHERE p.id = ? AND p.store_id = ? AND p.status = 'active'
+             WHERE p.store_id = ? AND p.id = ? AND p.status = 'active'
              GROUP BY p.id, v.id ORDER BY v.id`,
-            { replacements: [productId, productId, scope.storeId], type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, productId, scope.storeId, productId], type: QueryTypes.SELECT },
         );
         if (rows.length === 0) return null;
         return rows.filter(row => row.variantId !== null).map(row => {

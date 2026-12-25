@@ -13,7 +13,7 @@ export class SequelizeCartVariantV2Resolver implements CartVariantV2Resolver {
         const rows = await this.persistence.sequelize.query<VariantRow>(
             `SELECT product_variants.id AS id
              FROM product_variants
-             INNER JOIN products ON products.id = product_variants.product_id
+             INNER JOIN products ON products.store_id = product_variants.store_id AND products.id = product_variants.product_id
              WHERE product_variants.product_id = ? AND product_variants.size_id = ?
                AND product_variants.store_id = ?
                AND product_variants.status = 'active' AND products.status = 'active'

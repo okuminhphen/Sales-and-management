@@ -3,8 +3,9 @@ import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { CatalogMediaCleanupJob, CatalogMediaCleanupV2Repository } from
     "../application/catalog-media-cleanup-v2.worker.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 
-type CleanupRow = { id: unknown; aggregateId: string; eventType: string; attempts: number };
+type CleanupRow = { id: unknown; storeId: unknown; aggregateId: string; eventType: string; attempts: number };
 
 /** Uses the existing V2 outbox table; a stale lease is reclaimed after one minute. */
 export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCleanupV2Repository {
@@ -13,7 +14,8 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
     async claimNext(): Promise<CatalogMediaCleanupJob | null> {
         return this.persistence.inTransaction(async (transaction) => {
             const rows = await this.persistence.sequelize.query<CleanupRow>(
-                `SELECT id, aggregate_id AS "aggregateId", event_type AS "eventType", attempts
+                `/* every shop: one worker cleans up for all of them */
+                 SELECT id, store_id AS "storeId", aggregate_id AS "aggregateId", event_type AS "eventType", attempts
                  FROM outbox_events
                  WHERE published_at IS NULL AND attempts < 20
                    AND (locked_at IS NULL OR locked_at < statement_timestamp() - INTERVAL '60 SECOND')
@@ -28,11 +30,12 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
             await this.persistence.sequelize.query(
                 `UPDATE outbox_events
                  SET attempts = attempts + 1, locked_at = statement_timestamp(), updated_at = statement_timestamp()
-                 WHERE id = ?`,
-                { replacements: [row.id], transaction },
+                 WHERE store_id = ? AND id = ?`,
+                { replacements: [row.storeId, row.id], transaction },
             );
             return {
                 id: serializeDatabaseEntityId(row.id),
+                storeId: serializeDatabaseEntityId(row.storeId),
                 publicId: row.aggregateId,
                 kind: row.eventType.endsWith("media_upload_reserved")
                     ? "upload_reserved" : "cleanup_requested",
@@ -43,7 +46,8 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
 
     async isReferenced(publicId: string): Promise<boolean> {
         const rows = await this.persistence.sequelize.query<{ id: unknown }>(
-            `SELECT id FROM banners
+            `/* every shop: deleting a picture cannot be undone, so nobody may still show it */
+             SELECT id FROM banners
              WHERE image->>'publicId' = ?
              UNION ALL
              SELECT products.id FROM products
@@ -56,20 +60,20 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
         return rows.length > 0;
     }
 
-    async markCompleted(id: EntityId): Promise<void> {
+    async markCompleted(scope: StoreScope, id: EntityId): Promise<void> {
         await this.persistence.sequelize.query(
             `UPDATE outbox_events SET published_at = statement_timestamp(), locked_at = NULL,
                  last_error = NULL, updated_at = statement_timestamp()
-             WHERE id = ? AND published_at IS NULL`,
-            { replacements: [id] },
+             WHERE store_id = ? AND id = ? AND published_at IS NULL`,
+            { replacements: [scope.storeId, id] },
         );
     }
 
-    async markFailed(id: EntityId, error: string): Promise<void> {
+    async markFailed(scope: StoreScope, id: EntityId, error: string): Promise<void> {
         await this.persistence.sequelize.query(
             `UPDATE outbox_events SET last_error = ?, updated_at = statement_timestamp()
-             WHERE id = ? AND published_at IS NULL`,
-            { replacements: [error.slice(0, 100), id] },
+             WHERE store_id = ? AND id = ? AND published_at IS NULL`,
+            { replacements: [error.slice(0, 100), scope.storeId, id] },
         );
     }
 }

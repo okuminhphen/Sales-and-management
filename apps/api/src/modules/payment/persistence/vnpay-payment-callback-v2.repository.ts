@@ -29,20 +29,20 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         // The immutable payment -> order FK lets us discover the parent before acquiring
         // locks in the global order -> payment sequence used by checkout and cancellation.
         const locator = (await sql.query<PaymentLocatorRow>(
-            "SELECT order_id AS \"orderId\", store_id AS \"storeId\" FROM payments WHERE id = ?",
+            "/* every shop: the signed reference names only the payment */ SELECT order_id AS \"orderId\", store_id AS \"storeId\" FROM payments WHERE id = ?",
             { replacements: [callback.paymentId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!locator) return { kind: "payment_not_found", paymentId: callback.paymentId };
         const order = (await sql.query<OrderRow>(
-            "SELECT id, currency FROM orders WHERE id = ? FOR UPDATE",
-            { replacements: [locator.orderId], transaction, type: QueryTypes.SELECT },
+            "SELECT id, currency FROM orders WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [locator.storeId, locator.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!order) throw new Error("Payment references a missing order.");
         const payment = (await sql.query<PaymentRow>(
             `SELECT id, order_id AS "orderId", provider, merchant_reference AS "merchantReference",
                     provider_transaction_id AS "providerTransactionId", amount, status
-             FROM payments WHERE id = ? FOR UPDATE`,
-            { replacements: [callback.paymentId], transaction, type: QueryTypes.SELECT },
+             FROM payments WHERE store_id = ? AND id = ? FOR UPDATE`,
+            { replacements: [locator.storeId, callback.paymentId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!payment || serializeDatabaseEntityId(payment.orderId) !== serializeDatabaseEntityId(order.id)) {
             throw new Error("Payment changed while its order was locked.");
@@ -86,8 +86,8 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
         await sql.query(
             `UPDATE payments SET provider_transaction_id = COALESCE(?, provider_transaction_id),
                 status = ?, paid_at = CASE WHEN ? = 'completed' THEN COALESCE(paid_at, statement_timestamp()) ELSE paid_at END,
-                updated_at = statement_timestamp() WHERE id = ?`,
-            { replacements: [callback.providerTransactionId, callback.outcome, callback.outcome, paymentId], transaction },
+                updated_at = statement_timestamp() WHERE store_id = ? AND id = ?`,
+            { replacements: [callback.providerTransactionId, callback.outcome, callback.outcome, locator.storeId, paymentId], transaction },
         );
         await sql.query(
             `INSERT INTO payment_events (store_id, payment_id, provider, event_key, event_type, verified_at, processed_at, created_at)

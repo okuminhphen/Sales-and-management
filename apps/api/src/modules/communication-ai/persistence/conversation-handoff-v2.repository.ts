@@ -111,9 +111,9 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
         const command = await this.persistence.sequelize.query<EventRow>(
             `SELECT actor_account_id AS "actorAccountId", event_type AS "eventType", request_hash AS "requestHash"
              FROM conversation_events
-             WHERE conversation_id = ? AND command_key = ?
+             WHERE store_id = ? AND conversation_id = ? AND command_key = ?
              FOR UPDATE`,
-            { replacements: [input.conversationId, input.commandKey], transaction, type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, input.conversationId, input.commandKey], transaction, type: QueryTypes.SELECT },
         );
         if (command[0]) {
             if (command[0].eventType !== "handoff_requested"
@@ -141,8 +141,8 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
              SET assigned_account_id = NULL, status = 'waiting_staff', reply_mode = 'paused',
                  version = ?, mode_changed_by_account_id = ?, mode_changed_at = statement_timestamp(),
                  handoff_requested_at = statement_timestamp(), updated_at = statement_timestamp()
-             WHERE id = ? AND version = ?`,
-            { replacements: [nextVersion.toString(10), input.accountId, input.conversationId, current.version],
+             WHERE store_id = ? AND id = ? AND version = ?`,
+            { replacements: [nextVersion.toString(10), input.accountId, scope.storeId, input.conversationId, current.version],
                 transaction, type: QueryTypes.UPDATE },
         );
         await this.persistence.sequelize.query(
@@ -174,7 +174,7 @@ export class SequelizeConversationHandoffV2Repository implements ConversationHan
                     conversations.reply_mode AS "replyMode", conversations.version AS version,
                     conversations.handoff_requested_at AS "handoffRequestedAt"
              FROM conversations
-             INNER JOIN customers ON customers.id = conversations.customer_id
+             INNER JOIN customers ON customers.store_id = conversations.store_id AND customers.id = conversations.customer_id
              INNER JOIN accounts ON accounts.id = customers.account_id
              WHERE conversations.id = ? AND conversations.store_id = ? AND conversations.customer_id = ? AND customers.account_id = ?
                AND customers.status = 'active' AND accounts.status = 'active'

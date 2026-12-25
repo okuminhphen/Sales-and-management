@@ -85,10 +85,10 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
             `SELECT id, customer_id AS "customerId", status, reply_mode AS "replyMode",
                     created_at AS "createdAt", last_message_at AS "lastMessageAt"
              FROM conversations
-             WHERE customer_id = ? AND status IN ('open', 'waiting_staff')
+             WHERE store_id = ? AND customer_id = ? AND status IN ('open', 'waiting_staff')
              ORDER BY created_at DESC, id DESC
              LIMIT 2 FOR UPDATE`,
-            { replacements: [input.customerId], transaction, type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, input.customerId], transaction, type: QueryTypes.SELECT },
         );
         if (active.length > 1) return { kind: "active_conversation_integrity_error" };
         if (active[0]) return { kind: "conversation", conversation: toConversation(active[0]), created: false };
@@ -105,9 +105,9 @@ export class SequelizeConversationOpenV2Repository implements ConversationOpenV2
         const created = await sql.query<ConversationRow>(
             `SELECT id, customer_id AS "customerId", status, reply_mode AS "replyMode",
                     created_at AS "createdAt", last_message_at AS "lastMessageAt"
-             FROM conversations WHERE customer_id = ? AND status = 'open'
+             FROM conversations WHERE store_id = ? AND customer_id = ? AND status = 'open'
              ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE`,
-            { replacements: [input.customerId], transaction, type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, input.customerId], transaction, type: QueryTypes.SELECT },
         );
         if (!created[0]) throw new Error("Database V2 did not persist the conversation.");
         const conversation = toConversation(created[0]);

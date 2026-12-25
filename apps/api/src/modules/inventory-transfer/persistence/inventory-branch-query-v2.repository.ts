@@ -31,15 +31,15 @@ export class SequelizeInventoryBranchV2Repository implements InventoryBranchV2Re
                     v.id AS "variantId", v.size_id AS "sizeId", ${variantChoicesSql("v")} AS choices,
                     i.stock, COALESCE(h.reserved, 0) AS reserved
              FROM inventories i
-             JOIN product_variants v ON v.id = i.product_variant_id
-             JOIN products p ON p.id = v.product_id
+             JOIN product_variants v ON v.store_id = i.store_id AND v.id = i.product_variant_id
+             JOIN products p ON p.store_id = v.store_id AND p.id = v.product_id
              LEFT JOIN (
                 SELECT inventory_id, SUM(quantity) AS reserved
-                FROM inventory_reservations WHERE status = 'active' GROUP BY inventory_id
+                FROM inventory_reservations WHERE store_id = ? AND status = 'active' GROUP BY inventory_id
              ) h ON h.inventory_id = i.id
-             WHERE i.branch_id = ?
+             WHERE i.store_id = ? AND i.branch_id = ?
              ORDER BY p.id ASC, v.id ASC`,
-            { replacements: [branchId], type: QueryTypes.SELECT },
+            { replacements: [scope.storeId, scope.storeId, branchId], type: QueryTypes.SELECT },
         );
         const products = new Map<string, BranchInventoryProduct & { sizes: BranchInventoryProduct["sizes"][number][] }>();
         for (const row of rows) {

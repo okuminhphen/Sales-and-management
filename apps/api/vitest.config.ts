@@ -10,5 +10,7 @@ export default defineConfig({
     // Keep ordinary unit/API feedback parallel, but serialize the suite whenever
     // real MySQL V2 tests are explicitly enabled.
     fileParallelism: !runsDatabaseV2Integration,
+    // Fails a test when a statement of the application touches a shop table without naming the shop.
+    setupFiles: runsDatabaseV2Integration ? ["./tests/integration/support/shopScope.setup.ts"] : [],
   }
 });

@@ -47,7 +47,7 @@ export class SequelizeInventoryTransferDispatchV2Repository {
         actorAccountId: EntityId, transaction: Transaction): Promise<TransferDispatchOutcome> {
         const identities = await this.persistence.sequelize.query<IdentityRow>(
             `SELECT ti.transfer_receipt_id AS "receiptId", tr.stock_request_id AS "requestId"
-             FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.id = ti.transfer_receipt_id
+             FROM transfer_receipt_items ti JOIN transfer_receipts tr ON tr.store_id = ti.store_id AND tr.id = ti.transfer_receipt_id
              WHERE ti.id = ? AND ti.store_id = ?`,
             { replacements: [transferItemId, scope.storeId], transaction, type: QueryTypes.SELECT },
         );
@@ -56,12 +56,12 @@ export class SequelizeInventoryTransferDispatchV2Repository {
         const receiptId = serializeDatabaseEntityId(identity.receiptId);
         const requestId = identity.requestId === null ? null : serializeDatabaseEntityId(identity.requestId);
         const request = requestId === null ? null : (await this.persistence.sequelize.query<RequestRow>(
-            "SELECT from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM stock_requests WHERE id = ? FOR UPDATE",
-            { replacements: [requestId], transaction, type: QueryTypes.SELECT },
+            "SELECT from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM stock_requests WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, requestId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const receipt = (await this.persistence.sequelize.query<ReceiptRow>(
-            "SELECT stock_request_id AS \"requestId\", from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM transfer_receipts WHERE id = ? FOR UPDATE",
-            { replacements: [receiptId], transaction, type: QueryTypes.SELECT },
+            "SELECT stock_request_id AS \"requestId\", from_branch_id AS \"fromBranchId\", to_branch_id AS \"toBranchId\", status FROM transfer_receipts WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!receipt || !["in_transit", "completed"].includes(receipt.status)
             || (receipt.requestId === null ? null : serializeDatabaseEntityId(receipt.requestId)) !== requestId
@@ -73,28 +73,28 @@ export class SequelizeInventoryTransferDispatchV2Repository {
             return { kind: "transfer_item_not_dispatchable" };
         }
         const item = (await this.persistence.sequelize.query<ItemRow>(
-            "SELECT product_variant_id AS \"variantId\", quantity FROM transfer_receipt_items WHERE id = ? AND transfer_receipt_id = ? FOR UPDATE",
-            { replacements: [transferItemId, receiptId], transaction, type: QueryTypes.SELECT },
+            "SELECT product_variant_id AS \"variantId\", quantity FROM transfer_receipt_items WHERE store_id = ? AND id = ? AND transfer_receipt_id = ? FOR UPDATE",
+            { replacements: [scope.storeId, transferItemId, receiptId], transaction, type: QueryTypes.SELECT },
         ))[0];
         const itemQuantity = quantity(item?.quantity, 1);
         if (!item || item.variantId === null || itemQuantity === null) throw new Error("Invalid transfer item in database.");
         const inventory = (await this.persistence.sequelize.query<InventoryRow>(
-            "SELECT id, stock FROM inventories WHERE branch_id = ? AND product_variant_id = ? FOR UPDATE",
-            { replacements: [receipt.fromBranchId, item.variantId], transaction, type: QueryTypes.SELECT },
+            "SELECT id, stock FROM inventories WHERE store_id = ? AND branch_id = ? AND product_variant_id = ? FOR UPDATE",
+            { replacements: [scope.storeId, receipt.fromBranchId, item.variantId], transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!inventory) return { kind: "transfer_item_not_dispatchable" };
         const inventoryId = serializeDatabaseEntityId(inventory.id);
         const holds = await this.persistence.sequelize.query<HoldRow>(
             `SELECT id, transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId",
                     quantity, status, confirmed_at AS "confirmedAt", expires_at AS "expiresAt"
-             FROM inventory_reservations WHERE inventory_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE`,
-            { replacements: [inventoryId], transaction, type: QueryTypes.SELECT },
+             FROM inventory_reservations WHERE store_id = ? AND inventory_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, inventoryId], transaction, type: QueryTypes.SELECT },
         );
         const itemHolds = await this.persistence.sequelize.query<HoldRow>(
             `SELECT id, transfer_receipt_item_id AS "transferItemId", inventory_id AS "inventoryId",
                     quantity, status, confirmed_at AS "confirmedAt", expires_at AS "expiresAt"
-             FROM inventory_reservations WHERE transfer_receipt_item_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [transferItemId], transaction, type: QueryTypes.SELECT },
+             FROM inventory_reservations WHERE store_id = ? AND transfer_receipt_item_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, transferItemId], transaction, type: QueryTypes.SELECT },
         );
         const hold = itemHolds.length === 1 ? itemHolds[0] : undefined;
         if (hold && (hold.transferItemId === null || serializeDatabaseEntityId(hold.transferItemId) !== transferItemId
@@ -135,12 +135,12 @@ export class SequelizeInventoryTransferDispatchV2Repository {
         }
         const balanceAfter = stock - itemQuantity;
         await this.persistence.sequelize.query(
-            "UPDATE inventories SET stock = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-            { replacements: [balanceAfter, inventoryId], transaction },
+            "UPDATE inventories SET stock = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+            { replacements: [balanceAfter, scope.storeId, inventoryId], transaction },
         );
         await this.persistence.sequelize.query(
-            "UPDATE inventory_reservations SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP(3), updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-            { replacements: [hold.id], transaction },
+            "UPDATE inventory_reservations SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP(3), updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+            { replacements: [scope.storeId, hold.id], transaction },
         );
         await this.persistence.sequelize.query(
             `INSERT INTO inventory_movements (store_id, branch_id, product_variant_id, quantity_delta, balance_after,

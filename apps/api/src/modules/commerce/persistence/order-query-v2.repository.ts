@@ -53,13 +53,13 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
             `${filter.clause} ORDER BY o.placed_at DESC, o.id DESC LIMIT ? OFFSET ?`,
             [...filter.values, limit, (page - 1) * limit],
         );
-        return { orders: await this.attachItems(rows), page, limit, totalItems };
+        return { orders: await this.attachItems(scope, rows), page, limit, totalItems };
     }
 
     async detail(scope: StoreScope, id: EntityId, visible: OrderVisibility): Promise<OrderSummary | null> {
         const filter = this.filter(scope, visible);
         const rows = await this.orderRows(`o.id = ? AND ${filter.clause} LIMIT 1`, [id, ...filter.values]);
-        return (await this.attachItems(rows))[0] ?? null;
+        return (await this.attachItems(scope, rows))[0] ?? null;
     }
 
     private filter(scope: StoreScope, visible: OrderVisibility): { clause: string; values: string[] } {
@@ -94,7 +94,7 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
         );
     }
 
-    private async attachItems(rows: readonly OrderRow[]): Promise<OrderSummary[]> {
+    private async attachItems(scope: StoreScope, rows: readonly OrderRow[]): Promise<OrderSummary[]> {
         if (rows.length === 0) return [];
         const orderIds = rows.map((row) => serializeDatabaseEntityId(row.id));
         const items = await this.persistence.sequelize.query<ItemRow>(
@@ -103,15 +103,15 @@ export class SequelizeOrderQueryV2Repository implements OrderQueryV2Repository {
                     options_snapshot AS "optionsSnapshot", CAST(image_snapshot AS TEXT) AS "imageSnapshotText", quantity,
                     unit_price AS "unitPrice", discount_amount AS "discountAmount",
                     line_total AS "lineTotal" FROM order_items
-             WHERE order_id IN (${orderIds.map(() => "?").join(", ")}) ORDER BY id ASC`,
-            { replacements: orderIds, type: QueryTypes.SELECT },
+             WHERE store_id = ? AND order_id IN (${orderIds.map(() => "?").join(", ")}) ORDER BY id ASC`,
+            { replacements: [scope.storeId, ...orderIds], type: QueryTypes.SELECT },
         );
         const shipments = await this.persistence.sequelize.query<ShipmentRow>(
             `SELECT id, order_id AS "orderId", provider, status, tracking_number AS "trackingNumber",
                     cod_amount AS "codAmount", shipped_at AS "shippedAt", delivered_at AS "deliveredAt",
                     returned_at AS "returnedAt"
-             FROM shipments WHERE order_id IN (${orderIds.map(() => "?").join(", ")})`,
-            { replacements: orderIds, type: QueryTypes.SELECT },
+             FROM shipments WHERE store_id = ? AND order_id IN (${orderIds.map(() => "?").join(", ")})`,
+            { replacements: [scope.storeId, ...orderIds], type: QueryTypes.SELECT },
         );
         const itemsByOrder = new Map<EntityId, OrderSummary["items"][number][]>();
         for (const item of items) {

@@ -20,7 +20,7 @@ describe("V2 outbox publisher worker", () => {
         const worker = new OutboxPublisherV2Worker({
             repository: {
                 claimNext: async () => job,
-                markPublished: async (id, attempt) => { sequence.push(`marked:${id}:${attempt}`); return true; },
+                markPublished: async (_scope, id, attempt) => { sequence.push(`marked:${id}:${attempt}`); return true; },
                 markFailed: async () => { throw new Error("must not fail"); },
             },
             publisher: { publish: async (event) => { sequence.push(`published:${event.eventId}`); } },
@@ -35,7 +35,7 @@ describe("V2 outbox publisher worker", () => {
             repository: {
                 claimNext: async () => job,
                 markPublished: async () => { throw new Error("must not mark published"); },
-                markFailed: async (id, attempt) => { sequence.push(`failed:${id}:${attempt}`); return true; },
+                markFailed: async (_scope, id, attempt) => { sequence.push(`failed:${id}:${attempt}`); return true; },
             },
             publisher: { publish: async () => { throw new Error("broker unavailable"); } },
         });

@@ -1,6 +1,7 @@
 import { QueryTypes } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import type { StoreScope } from "../../stores/application/store-scope.js";
 import type { OutboxPublisherV2Repository, OutboxV2Event, OutboxV2Job } from "../application/outbox-publisher-v2.worker.js";
 
 /**
@@ -33,7 +34,8 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
         return this.persistence.inTransaction(async (transaction) => {
             const placeholders = this.eventTypes.map(() => "?").join(", ");
             const rows = await this.persistence.sequelize.query<OutboxRow>(
-                `SELECT id, store_id AS "storeId", event_id AS "eventId", event_type AS "eventType",
+                `/* every shop: one worker publishes for all of them */
+                 SELECT id, store_id AS "storeId", event_id AS "eventId", event_type AS "eventType",
                         aggregate_type AS "aggregateType", aggregate_id AS "aggregateId",
                         payload, occurred_at AS "occurredAt", attempts
                  FROM outbox_events
@@ -63,35 +65,35 @@ export class SequelizeOutboxPublisherV2Repository implements OutboxPublisherV2Re
                 await this.persistence.sequelize.query(
                     `UPDATE outbox_events SET attempts = 20, locked_at = NULL,
                         last_error = 'invalid_event_payload', updated_at = statement_timestamp()
-                     WHERE id = ?`,
-                    { replacements: [id], transaction },
+                     WHERE store_id = ? AND id = ?`,
+                    { replacements: [row.storeId, id], transaction },
                 );
                 return null;
             }
             await this.persistence.sequelize.query(
                 `UPDATE outbox_events SET attempts = ?, locked_at = statement_timestamp(),
-                    updated_at = statement_timestamp() WHERE id = ?`,
-                { replacements: [attempt, id], transaction },
+                    updated_at = statement_timestamp() WHERE store_id = ? AND id = ?`,
+                { replacements: [attempt, event.storeId, id], transaction },
             );
             return { id, attempt, event };
         });
     }
 
-    async markPublished(id: EntityId, attempt: number): Promise<boolean> {
+    async markPublished(scope: StoreScope, id: EntityId, attempt: number): Promise<boolean> {
         const updated = await this.persistence.sequelize.query(
             `UPDATE outbox_events SET published_at = statement_timestamp(), locked_at = NULL,
                 last_error = NULL, updated_at = statement_timestamp()
-             WHERE id = ? AND attempts = ? AND locked_at IS NOT NULL AND published_at IS NULL`,
-            { replacements: [id, attempt], type: QueryTypes.BULKUPDATE },
+             WHERE store_id = ? AND id = ? AND attempts = ? AND locked_at IS NOT NULL AND published_at IS NULL`,
+            { replacements: [scope.storeId, id, attempt], type: QueryTypes.BULKUPDATE },
         );
         return updated === 1;
     }
 
-    async markFailed(id: EntityId, attempt: number): Promise<boolean> {
+    async markFailed(scope: StoreScope, id: EntityId, attempt: number): Promise<boolean> {
         const updated = await this.persistence.sequelize.query(
             `UPDATE outbox_events SET last_error = 'broker_publish_failed', updated_at = statement_timestamp()
-             WHERE id = ? AND attempts = ? AND locked_at IS NOT NULL AND published_at IS NULL`,
-            { replacements: [id, attempt], type: QueryTypes.BULKUPDATE },
+             WHERE store_id = ? AND id = ? AND attempts = ? AND locked_at IS NOT NULL AND published_at IS NULL`,
+            { replacements: [scope.storeId, id, attempt], type: QueryTypes.BULKUPDATE },
         );
         return updated === 1;
     }

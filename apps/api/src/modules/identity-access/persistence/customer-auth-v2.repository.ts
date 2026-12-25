@@ -105,7 +105,7 @@ export class SequelizeCustomerAuthV2Repository implements CustomerAuthV2Reposito
                     updatedAt: now,
                 }, { transaction });
                 const persistedCustomer = await this.customer.findOne({
-                    where: { accountId },
+                    where: { storeId: scope.storeId, accountId },
                     transaction,
                     lock: transaction.LOCK.UPDATE,
                 });

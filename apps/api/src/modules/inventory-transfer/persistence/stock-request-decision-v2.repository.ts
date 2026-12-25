@@ -25,14 +25,14 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
         if (!request) return { kind: "request_not_found" };
         if (request.status !== "pending") return { kind: "request_already_processed" };
         const existing = await this.persistence.sequelize.query<{ id: unknown }>(
-            "SELECT id FROM transfer_receipts WHERE stock_request_id = ? ORDER BY id ASC FOR UPDATE",
-            { replacements: [id], transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM transfer_receipts WHERE store_id = ? AND stock_request_id = ? ORDER BY id ASC FOR UPDATE",
+            { replacements: [scope.storeId, id], transaction, type: QueryTypes.SELECT },
         );
         if (existing.length > 0) throw new Error("Pending stock request already has a transfer receipt.");
         const items = await this.persistence.sequelize.query<ItemRow>(
             `SELECT product_variant_id AS "variantId", quantity, note FROM stock_request_items
-             WHERE stock_request_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [id], transaction, type: QueryTypes.SELECT },
+             WHERE store_id = ? AND stock_request_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, id], transaction, type: QueryTypes.SELECT },
         );
         if (items.length === 0) throw new Error("Stock request has no items.");
         for (const item of items) {
@@ -50,8 +50,8 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
                 transaction, type: QueryTypes.INSERT },
         ));
         const transferReceiptId = serializeDatabaseEntityId(rawReceiptId);
-        await this.persistence.sequelize.query("UPDATE transfer_receipts SET code = ? WHERE id = ?",
-            { replacements: [`TR${transferReceiptId}`, transferReceiptId], transaction });
+        await this.persistence.sequelize.query("UPDATE transfer_receipts SET code = ? WHERE store_id = ? AND id = ?",
+            { replacements: [`TR${transferReceiptId}`, scope.storeId, transferReceiptId], transaction });
         for (const item of items) {
             await this.persistence.sequelize.query(
                 `INSERT INTO transfer_receipt_items (store_id, transfer_receipt_id, product_variant_id, quantity,
@@ -62,8 +62,8 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
         }
         await this.persistence.sequelize.query(
             `UPDATE stock_requests SET status = 'approved', approved_by_account_id = ?,
-                approved_at = CURRENT_TIMESTAMP(3), updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?`,
-            { replacements: [actorAccountId, id], transaction },
+                approved_at = CURRENT_TIMESTAMP(3), updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?`,
+            { replacements: [actorAccountId, scope.storeId, id], transaction },
         );
         await this.persistence.sequelize.query(
             `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)
@@ -84,8 +84,8 @@ export class SequelizeStockRequestDecisionV2Repository implements StockRequestDe
             if (!request) return { kind: "request_not_found" };
             if (request.status !== "pending") return { kind: "request_already_processed" };
             await this.persistence.sequelize.query(
-                "UPDATE stock_requests SET status = 'rejected', updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
-                { replacements: [id], transaction },
+                "UPDATE stock_requests SET status = 'rejected', updated_at = CURRENT_TIMESTAMP(3) WHERE store_id = ? AND id = ?",
+                { replacements: [scope.storeId, id], transaction },
             );
             await this.persistence.sequelize.query(
                 `INSERT INTO stock_request_history (store_id, stock_request_id, action, performed_by_account_id, note, created_at)

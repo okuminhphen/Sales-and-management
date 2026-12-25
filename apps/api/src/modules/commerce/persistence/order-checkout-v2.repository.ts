@@ -74,15 +74,15 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             || order.recipientPhone !== input.recipientPhone) return conflict;
         const orderId = serializeDatabaseEntityId(order.id);
         const items = await sql.query<{ variantId: unknown; quantity: number }>(
-            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE order_id = ? ORDER BY product_variant_id ASC",
-            { replacements: [orderId], type: QueryTypes.SELECT },
+            "SELECT product_variant_id AS \"variantId\", quantity FROM order_items WHERE store_id = ? AND order_id = ? ORDER BY product_variant_id ASC",
+            { replacements: [scope.storeId, orderId], type: QueryTypes.SELECT },
         );
         if (items.length !== input.items.length || items.some((item, index) =>
             !sameId(item.variantId, input.items[index]!.variantId)
             || Number(item.quantity) !== input.items[index]!.quantity)) return conflict;
         const redemption = (await sql.query<{ code: string }>(
-            "SELECT voucher_code_snapshot AS code FROM voucher_redemptions WHERE order_id = ?",
-            { replacements: [orderId], type: QueryTypes.SELECT },
+            "SELECT voucher_code_snapshot AS code FROM voucher_redemptions WHERE store_id = ? AND order_id = ?",
+            { replacements: [scope.storeId, orderId], type: QueryTypes.SELECT },
         ))[0];
         if ((redemption?.code.toUpperCase() ?? null) !== input.voucherCode) return conflict;
         return { kind: "replayed", orderId };
@@ -105,7 +105,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             `SELECT pv.id AS "variantId", p.id AS "productId", pv.sku, p.name AS "productName",
                     CAST(${variantChoicesSql("pv")} AS TEXT) AS "optionsText",
                     COALESCE(pv.price_override, p.base_price) AS price, CAST(p.images AS TEXT) AS "imagesText"
-             FROM product_variants pv JOIN products p ON p.id = pv.product_id
+             FROM product_variants pv JOIN products p ON p.store_id = pv.store_id AND p.id = pv.product_id
              WHERE pv.id IN (${placeholders}) AND pv.store_id = ? AND pv.status = 'active' AND p.status = 'active'`,
             { replacements: [...input.items.map((item) => item.variantId), scope.storeId], transaction, type: QueryTypes.SELECT },
         );
@@ -174,8 +174,8 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
         // first so multiple item checkouts acquire inventory rows in ascending ID order.
         const inventoryRows = await sql.query<{ id: unknown; variantId: unknown }>(
             `SELECT id, product_variant_id AS "variantId" FROM inventories
-             WHERE branch_id = ? AND product_variant_id IN (${placeholders}) ORDER BY id ASC`,
-            { replacements: [input.branchId, ...input.items.map((item) => item.variantId)],
+             WHERE store_id = ? AND branch_id = ? AND product_variant_id IN (${placeholders}) ORDER BY id ASC`,
+            { replacements: [scope.storeId, input.branchId, ...input.items.map((item) => item.variantId)],
                 transaction, type: QueryTypes.SELECT },
         );
         if (inventoryRows.length !== input.items.length) reject("insufficient_stock");
@@ -190,7 +190,7 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             if (hold.kind === "insufficient_stock") reject("insufficient_stock");
             if (hold.kind !== "reserved") throw new Error(`Checkout hold failed: ${hold.kind}`);
         }
-        await this.consumePurchasedCartItems(input, transaction);
+        await this.consumePurchasedCartItems(scope, input, transaction);
         await sql.query(
             `INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)
@@ -203,19 +203,19 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
     }
 
     /** A cart is optional at checkout. Serialize with cart mutations and leave additions/other lines intact. */
-    private async consumePurchasedCartItems(input: PreparedOnlinePickupCheckout, transaction: Transaction): Promise<void> {
+    private async consumePurchasedCartItems(scope: StoreScope, input: PreparedOnlinePickupCheckout, transaction: Transaction): Promise<void> {
         const sql = this.persistence.sequelize;
         const carts = await sql.query<{ id: unknown }>(
-            "SELECT id FROM carts WHERE customer_id = ? FOR UPDATE",
-            { replacements: [input.customerId], transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM carts WHERE store_id = ? AND customer_id = ? FOR UPDATE",
+            { replacements: [scope.storeId, input.customerId], transaction, type: QueryTypes.SELECT },
         );
         if (!carts[0]) return;
         const cartId = serializeDatabaseEntityId(carts[0].id);
         const placeholders = input.items.map(() => "?").join(", ");
         const cartItems = await sql.query<CartItemRow>(
             `SELECT id, product_variant_id AS "variantId", quantity FROM cart_items
-             WHERE cart_id = ? AND product_variant_id IN (${placeholders}) ORDER BY id ASC FOR UPDATE`,
-            { replacements: [cartId, ...input.items.map((item) => item.variantId)], transaction, type: QueryTypes.SELECT },
+             WHERE store_id = ? AND cart_id = ? AND product_variant_id IN (${placeholders}) ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, cartId, ...input.items.map((item) => item.variantId)], transaction, type: QueryTypes.SELECT },
         );
         const purchased = new Map(input.items.map((item) => [item.variantId, item.quantity]));
         for (const item of cartItems) {
@@ -224,11 +224,11 @@ export class SequelizeOrderCheckoutV2Repository implements OrderCheckoutV2Reposi
             if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error("Invalid cart quantity.");
             const itemId = serializeDatabaseEntityId(item.id);
             if (item.quantity <= quantity) {
-                await sql.query("DELETE FROM cart_items WHERE id = ? AND cart_id = ?",
-                    { replacements: [itemId, cartId], transaction });
+                await sql.query("DELETE FROM cart_items WHERE store_id = ? AND id = ? AND cart_id = ?",
+                    { replacements: [scope.storeId, itemId, cartId], transaction });
             } else {
-                await sql.query("UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp() WHERE id = ? AND cart_id = ?",
-                    { replacements: [item.quantity - quantity, itemId, cartId], transaction });
+                await sql.query("UPDATE cart_items SET quantity = ?, updated_at = statement_timestamp() WHERE store_id = ? AND id = ? AND cart_id = ?",
+                    { replacements: [item.quantity - quantity, scope.storeId, itemId, cartId], transaction });
             }
         }
     }

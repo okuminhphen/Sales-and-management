@@ -60,36 +60,36 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
             || order.fulfillmentType !== "store_pickup") reject("order_not_cancellable");
         // Immutable redemption FK lookup, then order -> voucher -> payment -> inventory.
         const redemption = (await sql.query<{ voucherId: unknown }>(
-            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE order_id = ?",
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+            "SELECT voucher_id AS \"voucherId\" FROM voucher_redemptions WHERE store_id = ? AND order_id = ?",
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         ))[0];
-        if (redemption) await sql.query("SELECT id FROM vouchers WHERE id = ? FOR UPDATE",
-            { replacements: [redemption.voucherId], transaction, type: QueryTypes.SELECT });
+        if (redemption) await sql.query("SELECT id FROM vouchers WHERE store_id = ? AND id = ? FOR UPDATE",
+            { replacements: [scope.storeId, redemption.voucherId], transaction, type: QueryTypes.SELECT });
         const payments = await sql.query<{ status: string; provider: string; definitiveFailure: unknown }>(
             `SELECT status, provider,
-                    EXISTS (SELECT 1 FROM payment_events e WHERE e.payment_id = payments.id
+                    EXISTS (SELECT 1 FROM payment_events e WHERE e.store_id = payments.store_id AND e.payment_id = payments.id
                         AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
                         AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL) AS "definitiveFailure"
-             FROM payments WHERE order_id = ? ORDER BY id ASC FOR UPDATE`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+             FROM payments WHERE payments.store_id = ? AND order_id = ? ORDER BY id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         if (payments.some((payment) => !["failed", "cancelled"].includes(payment.status)
             || hasUnresolvedVnPayFailure(payment))) reject("payment_unresolved");
         const refunds = await sql.query<{ status: string }>(
-            `SELECT r.status FROM refunds r JOIN payments p ON p.id = r.payment_id
-             WHERE p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+            `SELECT r.status FROM refunds r JOIN payments p ON p.store_id = r.store_id AND p.id = r.payment_id
+             WHERE r.store_id = ? AND p.order_id = ? ORDER BY r.id ASC FOR UPDATE`,
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         if (refunds.some((refund) => !["failed", "cancelled"].includes(refund.status))) reject("payment_unresolved");
         const reservations = await sql.query<{ id: unknown; itemId: unknown; status: string }>(
             `SELECT r.id, r.order_item_id AS "itemId", r.status FROM inventory_reservations r
-             JOIN order_items oi ON oi.id = r.order_item_id
-             WHERE oi.order_id = ? ORDER BY r.inventory_id ASC, r.id ASC`,
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+             JOIN order_items oi ON oi.store_id = r.store_id AND oi.id = r.order_item_id
+             WHERE r.store_id = ? AND oi.order_id = ? ORDER BY r.inventory_id ASC, r.id ASC`,
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         const expected = await sql.query<{ id: unknown }>(
-            "SELECT id FROM order_items WHERE order_id = ? ORDER BY id ASC",
-            { replacements: [command.orderId], transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM order_items WHERE store_id = ? AND order_id = ? ORDER BY id ASC",
+            { replacements: [scope.storeId, command.orderId], transaction, type: QueryTypes.SELECT },
         );
         const itemIds = new Set(reservations.map((reservation) => serializeDatabaseEntityId(reservation.itemId)));
         if (expected.length !== reservations.length || reservations.length === 0
@@ -100,8 +100,8 @@ export class SequelizeOrderCancellationV2Repository implements OrderCancellation
         await sql.query(
             `UPDATE orders SET status = 'cancelled', fulfillment_status = 'cancelled',
                 cancelled_at = statement_timestamp(), cancelled_by_account_id = ?,
-                cancellation_reason = ?, updated_at = statement_timestamp() WHERE id = ?`,
-            { replacements: [command.actorAccountId, command.reason, command.orderId], transaction },
+                cancellation_reason = ?, updated_at = statement_timestamp() WHERE store_id = ? AND id = ?`,
+            { replacements: [command.actorAccountId, command.reason, scope.storeId, command.orderId], transaction },
         );
         const voucher = await new SequelizeVoucherTransitionV2Repository(this.persistence, transaction)
             .transition(scope, { orderId: command.orderId, action: "release" });

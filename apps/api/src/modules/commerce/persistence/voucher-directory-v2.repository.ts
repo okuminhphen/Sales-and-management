@@ -40,7 +40,7 @@ export class SequelizeVoucherDirectoryV2Repository implements VoucherDirectoryV2
                     v.ends_at AS "endsAt",
                     SUM(CASE WHEN vr.status IN ('reserved', 'redeemed') THEN 1 ELSE 0 END) AS "usedCount"
              FROM vouchers v
-             LEFT JOIN voucher_redemptions vr ON vr.voucher_id = v.id
+             LEFT JOIN voucher_redemptions vr ON vr.store_id = v.store_id AND vr.voucher_id = v.id
              WHERE v.store_id = ? AND v.status = 'active'
                AND v.applies_to_channel IN ('all', 'online')
                AND CURRENT_TIMESTAMP(3) BETWEEN v.starts_at AND v.ends_at

@@ -61,8 +61,8 @@ export class SequelizeVoucherClaimV2Repository {
         const prior = (await sql.query<RedemptionRow>(
             `SELECT id, voucher_id AS "voucherId", status, discount_amount AS "discountAmount",
                     voucher_code_snapshot AS "voucherCodeSnapshot"
-             FROM voucher_redemptions WHERE order_id = ? FOR UPDATE`,
-            { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
+             FROM voucher_redemptions WHERE store_id = ? AND order_id = ? FOR UPDATE`,
+            { replacements: [scope.storeId, input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (prior) {
             if (prior.voucherCodeSnapshot !== input.code
@@ -102,8 +102,8 @@ export class SequelizeVoucherClaimV2Repository {
         // older REPEATABLE READ snapshot before it acquired this voucher lock.
         const usage = (await sql.query<{ total: number }>(
             `SELECT COUNT(*) AS total FROM (SELECT id FROM voucher_redemptions
-             WHERE voucher_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE) AS locked`,
-            { replacements: [voucherId], transaction: this.transaction, type: QueryTypes.SELECT },
+             WHERE store_id = ? AND voucher_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE) AS locked`,
+            { replacements: [scope.storeId, voucherId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (voucher.usageLimit !== null && Number(usage?.total ?? 0) >= voucher.usageLimit) {
             return { kind: "quota_exhausted" };
@@ -111,8 +111,8 @@ export class SequelizeVoucherClaimV2Repository {
         if (voucher.perCustomerLimit !== null) {
             const customerUsage = (await sql.query<{ total: number }>(
                 `SELECT COUNT(*) AS total FROM (SELECT id FROM voucher_redemptions
-                 WHERE voucher_id = ? AND customer_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE) AS locked`,
-                { replacements: [voucherId, customerId], transaction: this.transaction, type: QueryTypes.SELECT },
+                 WHERE store_id = ? AND voucher_id = ? AND customer_id = ? AND status IN ('reserved', 'redeemed') FOR UPDATE) AS locked`,
+                { replacements: [scope.storeId, voucherId, customerId], transaction: this.transaction, type: QueryTypes.SELECT },
             ))[0];
             if (Number(customerUsage?.total ?? 0) >= voucher.perCustomerLimit) {
                 return { kind: "customer_quota_exhausted" };
@@ -126,8 +126,8 @@ export class SequelizeVoucherClaimV2Repository {
                 transaction: this.transaction },
         );
         const created = (await sql.query<{ id: unknown }>(
-            "SELECT id FROM voucher_redemptions WHERE order_id = ?",
-            { replacements: [input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
+            "SELECT id FROM voucher_redemptions WHERE store_id = ? AND order_id = ?",
+            { replacements: [scope.storeId, input.orderId], transaction: this.transaction, type: QueryTypes.SELECT },
         ))[0];
         if (!created) throw new Error("Voucher claim insert could not be read back.");
         return { kind: "claimed", redemptionId: serializeDatabaseEntityId(created.id), discountAmount };
