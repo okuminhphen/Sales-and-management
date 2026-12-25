@@ -13,7 +13,7 @@ export type ProductSpec = {
     variants: { sku: string; choices: Record<string, ProductChoice>; priceOverride?: string }[];
 };
 
-const MAX_VARIANTS = 100;
+export const MAX_VARIANTS = 100;
 const words = (max: number) => plainText(1, max).overwrite((value) => value.normalize("NFC").replace(/\s+/g, " "));
 /** Shoppers and owners read "Đen" and "đen" as one choice. */
 const sameAs = (value: ProductChoice) => typeof value === "string" ? value.toLowerCase() : value;

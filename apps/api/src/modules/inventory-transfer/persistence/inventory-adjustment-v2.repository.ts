@@ -28,6 +28,8 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
         } catch (error) {
             const code = (error as { parent?: { code?: string } })?.parent?.code;
             if (code === "23505") return { kind: "idempotency_conflict" };
+            // The branch or the SKU is not in this shop.
+            if (code === "23503") return { kind: "stock_target_not_found" };
             throw error;
         }
     }
@@ -48,7 +50,8 @@ export class SequelizeInventoryAdjustmentV2Repository implements InventoryAdjust
                 { replacements, transaction, type: QueryTypes.SELECT });
         }
         const inventory = inventories[0];
-        if (!inventory) throw new Error("Inventory row disappeared after initialization.");
+        // Another shop already counts this SKU at this branch, so neither of them is ours.
+        if (!inventory) return { kind: "stock_target_not_found" };
         const inventoryId = serializeDatabaseEntityId(inventory.id);
         const stock = quantity(inventory.stock);
         if (stock < 0 || stock > 2_147_483_647) throw new Error("Invalid stock in database.");

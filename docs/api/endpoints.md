@@ -1,6 +1,6 @@
 # Danh mục endpoint API
 
-Cập nhật: 2026-12-24. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
+Cập nhật: 2026-12-25. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
 rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [conventions.md](conventions.md).
 
 - **Công khai**: không cần đăng nhập (có thể vẫn bị rate limit hoặc reCAPTCHA).
@@ -41,6 +41,11 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/banner/read` | Đăng nhập |
 | GET | `/banner/read/active` | Công khai |
 | PUT | `/banner/update/:bannerId` | Đăng nhập |
+| GET | `/catalog/products` | Đăng nhập |
+| POST | `/catalog/products` | Đăng nhập |
+| GET | `/catalog/products/:productId` | Đăng nhập |
+| PUT | `/catalog/products/:productId` | Đăng nhập |
+| GET | `/catalog/schema` | Đăng nhập |
 | POST | `/category/create` | Đăng nhập |
 | DELETE | `/category/delete/:categoryId` | Đăng nhập |
 | GET | `/category/read` | Công khai |
@@ -57,6 +62,8 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | DELETE | `/product/delete` | Đăng nhập |
 | GET | `/product/read` | Công khai |
 | PUT | `/product/update/:id` | Đăng nhập |
+| GET | `/products` | Công khai |
+| GET | `/products/:slug` | Công khai |
 | POST | `/size/create` | Đăng nhập |
 | DELETE | `/size/delete/:id` | Đăng nhập |
 | GET | `/size/read` | Công khai |
@@ -144,6 +151,7 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/admin/stock-requests/pending` | Đăng nhập |
 | GET | `/inventory/:branchId` | Đăng nhập |
 | GET | `/product/:productId/availability` | Công khai |
+| POST | `/stock-adjustments` | Đăng nhập |
 | POST | `/stock-requests` | Đăng nhập |
 | DELETE | `/stock-requests/:id` | Đăng nhập |
 | PUT | `/stock-requests/:id` | Đăng nhập |

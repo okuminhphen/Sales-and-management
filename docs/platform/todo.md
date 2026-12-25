@@ -55,12 +55,12 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 - [x] **T11 ← 10** · Web studio. Thẻ ngành, lỗi slug ngay tại ô, chuyển shop bằng một lần đăng nhập và tiếp tục sau đăng nhập. [Spec](../../specs/013-store-switcher/spec.md), test [danh sách và form](../../apps/web/tests/unit/storePortfolio.test.tsx), [hết phiên](../../apps/web/tests/unit/shop/storeStudioSession.test.tsx) và [khu quản trị](../../apps/web/tests/unit/shop/storeSwitcher.test.tsx).
 - [x] **T11b ← 10** · DB. Index cho danh sách đơn và sản phẩm của một shop. Đo cho thấy chỉ thêm hai index thì đơn của chi nhánh ít bán chậm đi, nên bốn index mới thay bốn index cũ. Schema lên revision 8. [Spec](../../specs/014-shop-lists/spec.md), [số đo](../../specs/014-shop-lists/research.md), test [kế hoạch của từng danh sách](../../apps/api/tests/integration/storeListIndexes.test.ts).
 - [x] **T11c ← 11b** · DB. Khóa chính của 44 bảng thuộc shop mở đầu bằng `store_id`. `account_roles` giữ khóa `id` vì vai trò toàn nền tảng không thuộc shop nào. Mã thanh toán, vận chuyển và sự kiện vẫn duy nhất toàn hệ thống. `id` còn một unique riêng cho tới T12b. Schema lên revision 9. [Spec](../../specs/015-shop-primary-keys/spec.md), [ADR-0005](../adr/0005-shop-primary-keys.md), test [dạng khóa](../../apps/api/tests/integration/multiStoreSchema.test.ts).
-- [ ] **T12 ← 10,11c** · API catalog, inventory-transfer. Tạo SKU thời trang và điểm nhận có tồn. Thêm các bảng lựa chọn `product_options`, `product_option_values`, `variant_values` theo [thiết kế dữ liệu](database.md), vì biến thể hiện chỉ có size. Test C1, C3, C4.
+- [x] **T12 ← 10,11c** · API catalog, inventory-transfer. Sản phẩm của cả bốn hồ sơ có lựa chọn, SKU có giá riêng, chi nhánh bật hoặc tắt nhận hàng, API nhập tồn và danh sách công khai lọc theo SKU. Schema lên revision 10. [Spec](../../specs/016-product-options/spec.md), [hợp đồng](../../specs/016-product-options/contracts/product-api.md), test [C1, C2, C3, C4, C6](../../apps/api/tests/integration/storeProducts.test.ts).
 - [ ] **T12b ← 12** · API. Thêm `store_id` vào các câu SQL còn thiếu, từng module một, bắt đầu từ inventory-transfer. Thêm kiểm tra trong CI. Giữ nguyên những câu cố ý tìm trên mọi shop. Xong thì đo lại và bỏ unique `uq_<bảng>_id` nếu không câu nào còn cần.
 
 **Mốc 2a** · Chủ shop mở được nháp thật và có sản phẩm với tồn đúng.
 
-- [ ] **T13 ← 11,12** · Web. Form sản phẩm, registry và render thời trang trên ba trang. Kiểm bàn phím, 360/768/1440 px.
+- [ ] **T13 ← 11,12** · Web. Form sản phẩm, registry và render thời trang trên ba trang. Giỏ thêm hàng theo SKU, rồi bỏ API sản phẩm theo cỡ kiểu cũ, `product_variants.size_id` và bảng `sizes`. Kiểm bàn phím, 360/768/1440 px.
 - [ ] **T14 ← 13** · API storefront. Lưu revision, kiểm version, publish và restore. Thử F2, F3 và lỗi trước commit.
 - [ ] **T15 ← 14** · Web studio và API stores. Kiểm điều kiện mở, ngưng, gỡ trang và khôi phục qua link public. Chạy S3, F1, F4.
 

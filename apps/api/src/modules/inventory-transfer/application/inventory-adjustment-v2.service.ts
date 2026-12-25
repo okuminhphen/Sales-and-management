@@ -10,7 +10,7 @@ export type InventoryAdjustmentInput = {
 };
 export type InventoryAdjustmentOutcome =
     | { kind: "adjusted" | "replayed"; movementId: EntityId; balanceAfter: number }
-    | { kind: "insufficient_stock" | "idempotency_conflict" };
+    | { kind: "insufficient_stock" | "idempotency_conflict" | "stock_target_not_found" };
 export interface InventoryAdjustmentV2Repository {
     adjust: (scope: StoreScope, input: InventoryAdjustmentInput) => Promise<InventoryAdjustmentOutcome>;
 }

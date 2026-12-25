@@ -256,7 +256,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Branches, staff a
         const move = { variantId: inB.variant, reason: "x", idempotencyKey: randomUUID() };
         expect(await adjust.adjust(a, { ...move, branchId: inB.warehouse, quantityDelta: -1 })).toEqual(kind("insufficient_stock"));
         for (const [branchId, variantId] of [[inB.warehouse, inB.variant], [inB.warehouse, inA.variant], [inA.warehouse, inB.variant]]) {
-            expect(await adjust.adjust(a, { ...move, branchId, variantId, quantityDelta: 1 })).toEqual(kind("inventory_unavailable"));
+            expect(await adjust.adjust(a, { ...move, branchId, variantId, quantityDelta: 1 })).toEqual(kind("stock_target_not_found"));
         }
         const repository = new SequelizeEmployeeV2Repository(persistence);
         expect(await repository.updateEmployee(a, eid(inB.employee), eid(inB.outlet), { fullName: "x" })).toEqual(kind("employee_not_found"));

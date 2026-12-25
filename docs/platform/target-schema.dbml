@@ -502,7 +502,7 @@ Table product_option_values {
   code varchar(100) [not null]
   label varchar(100) [not null]
   numeric_value decimal(12,2)
-  legacy_size_id bigint [note: 'Backfill trace only']
+  sort_order integer [not null]
   indexes {
     (store_id, id) [pk]
     (store_id, product_id, option_id, id) [unique]
@@ -823,7 +823,6 @@ Table order_items {
   product_variant_id bigint [note: 'Required for new stock operations; legacy backfill must resolve the variant']
   sku_snapshot varchar(100) [not null]
   product_name_snapshot varchar(255) [not null]
-  size_name_snapshot varchar(100) [note: 'Historical snapshot from V2']
   options_snapshot json [not null]
   image_snapshot json
   unit_price decimal(19,4) [not null]

@@ -16,7 +16,7 @@ const slugFor = (name: string): string => {
     return `${prefix}-${randomUUID().replace(/-/g, "")}`;
 };
 
-/** Every change moves the version on, whichever form made it. Call it with the row locked. */
+/** Every change to what a product form saves moves the version on, whichever form made it. Pictures are saved on their own. Call it with the row locked. */
 export const nextProductVersion = (product: ProductAttributes): { version: string; updatedAt: Date } =>
     ({ version: String(BigInt(product.version) + 1n), updatedAt: new Date() });
 
