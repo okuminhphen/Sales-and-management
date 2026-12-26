@@ -7,9 +7,21 @@
   display: inline-flex;
   font-size: var(--hs-font-size-xs);
   font-weight: var(--hs-font-weight-semibold);
-  gap: var(--hs-space-1);
+  gap: 0.375rem;
+  letter-spacing: 0.015em;
   line-height: 1.25;
-  padding: var(--hs-space-1) var(--hs-space-2);
+  padding: 0.25rem 0.65rem;
+  white-space: nowrap;
+
+  &::before {
+    background: currentColor;
+    border-radius: 50%;
+    block-size: 0.375rem;
+    content: "";
+    flex: 0 0 auto;
+    inline-size: 0.375rem;
+    opacity: 0.85;
+  }
 }
 
 .hs-status-badge--info {

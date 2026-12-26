@@ -2,15 +2,17 @@
   --bs-body-bg: var(--hs-color-canvas);
   --bs-body-color: var(--hs-color-ink);
   --bs-body-font-family: var(--hs-font-body);
+  --bs-body-line-height: var(--hs-line-height-body);
   --bs-border-color: var(--hs-color-border);
   --bs-border-radius: var(--hs-radius-sm);
   --bs-border-radius-lg: var(--hs-radius-md);
   --bs-primary: var(--hs-color-brand);
-  --bs-primary-rgb: 138, 90, 22;
+  --bs-link-color: var(--hs-color-brand);
+  --bs-link-hover-color: var(--hs-color-brand-hover);
   --bs-danger: var(--hs-color-danger);
-  --bs-danger-rgb: 185, 28, 28;
+  --bs-danger-rgb: 174, 51, 39;
   --bs-success: var(--hs-color-success);
-  --bs-success-rgb: 22, 101, 52;
+  --bs-success-rgb: 25, 96, 52;
   --bs-warning: var(--hs-color-warning);
   --bs-warning-rgb: 146, 64, 14;
 }
@@ -22,5 +24,11 @@
 
 :where(.form-control, .form-select):focus {
   border-color: var(--hs-color-focus);
-  box-shadow: 0 0 0 0.2rem rgb(var(--hs-color-focus-rgb) / 22%);
+  box-shadow: 0 0 0 0.2rem var(--hs-color-focus);
+}
+
+:root[data-admin-theme="dark"] {
+  --bs-danger-rgb: 255, 150, 150;
+  --bs-success-rgb: 100, 232, 151;
+  --bs-warning-rgb: 251, 191, 36;
 }

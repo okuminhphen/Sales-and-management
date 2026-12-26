@@ -169,15 +169,15 @@ const ProductDetails = () => {
 
   return (
     <article className={`hs-product-detail${specsFirst ? " hs-product-detail--specs-first" : ""}`}>
-      <nav aria-label="Breadcrumb" className="hs-product-detail__breadcrumb">
+      <nav aria-label="Đường dẫn sản phẩm" className="hs-product-detail__breadcrumb">
         <Link to="/products">Sản phẩm</Link><span>/</span><Link to={`/products?category=${product.category.id}`}>{product.category.name}</Link><span>/</span><span aria-current="page">{product.name}</span>
       </nav>
       <section className="hs-product-detail__main">
         <div className="hs-product-detail__gallery">
           <div className="hs-product-detail__hero-image">
-            {images[activeImage] && !failedImages.includes(images[activeImage]) ? <img alt={product.name} src={images[activeImage]} onError={() => setFailedImages((current) => [...current, images[activeImage]])} /> : <div aria-label={`Chưa có ảnh cho ${product.name}`} role="img"><FaImage aria-hidden="true" /></div>}
+            {images[activeImage] && !failedImages.includes(images[activeImage]) ? <img width="640" height="800" alt={product.name} src={images[activeImage]} onError={() => setFailedImages((current) => [...current, images[activeImage]])} /> : <div aria-label={`Chưa có ảnh cho ${product.name}`} role="img"><FaImage aria-hidden="true" /></div>}
           </div>
-          {images.length > 1 && <div aria-label="Ảnh sản phẩm" className="hs-product-detail__thumbnails" role="group">{images.map((url, index) => <button aria-label={`Xem ảnh ${index + 1}`} aria-pressed={activeImage === index} key={`${url}-${index}`} onClick={() => setActiveImage(index)} type="button">{failedImages.includes(url) ? <FaImage aria-hidden="true" /> : <img alt="" src={url} onError={() => setFailedImages((current) => [...current, url])} />}</button>)}</div>}
+          {images.length > 1 && <div aria-label="Ảnh sản phẩm" className="hs-product-detail__thumbnails" role="group">{images.map((url, index) => <button aria-label={`Xem ảnh ${index + 1}`} aria-pressed={activeImage === index} key={`${url}-${index}`} onClick={() => setActiveImage(index)} type="button">{failedImages.includes(url) ? <FaImage aria-hidden="true" /> : <img width="640" height="800" loading="lazy" alt="" src={url} onError={() => setFailedImages((current) => [...current, url])} />}</button>)}</div>}
         </div>
         <div className="hs-product-detail__information">
           <p className="hs-product-detail__eyebrow">{product.kind?.label ?? product.category.name}</p>

@@ -5,16 +5,16 @@ import {
   useState,
 } from "react";
 import {
-  FaBars,
-  FaClipboardList,
-  FaRegUser,
-  FaSearch,
-  FaShoppingBag,
-  FaSignOutAlt,
-  FaStore,
-  FaTimes,
-  FaUserCircle,
-} from "react-icons/fa";
+  ClipboardList,
+  LogOut,
+  Menu,
+  Search,
+  ShoppingBag,
+  Store,
+  User,
+  UserCircle,
+  X,
+} from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
@@ -40,6 +40,7 @@ const Navigation = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
@@ -49,9 +50,16 @@ const Navigation = () => {
 
   const userId = currentUser?.userId;
   const roleName = currentUser?.userRole.name.toUpperCase() ?? "";
-  // The back office still runs happyshop only.
+  // Only HappyShop shares its storefront address with the back office.
   const isAdmin = isHappyshop && roleName.includes("ADMIN");
   const cartLabel = `Giỏ hàng, ${totalQuantity} sản phẩm`;
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -114,7 +122,7 @@ const Navigation = () => {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="hs-store-nav"
+      className={`hs-store-nav${isScrolled ? " is-scrolled" : ""}`}
       ref={navRef}
     >
       <div className="hs-store-nav__inner">
@@ -124,7 +132,10 @@ const Navigation = () => {
           onClick={closeNavigation}
           to="/"
         >
-          <ShopBrand />
+          <span aria-hidden="true" className="hs-store-nav__mark">
+            <ShoppingBag size={16} strokeWidth={2.2} />
+          </span>
+          <strong><ShopBrand /></strong>
         </NavLink>
 
         <IconButton
@@ -134,7 +145,7 @@ const Navigation = () => {
           label={isMenuOpen ? "Đóng menu" : "Mở menu"}
           onClick={() => setIsMenuOpen((open) => !open)}
         >
-          {isMenuOpen ? <FaTimes /> : <FaBars />}
+          {isMenuOpen ? <X size={19} strokeWidth={2} /> : <Menu size={19} strokeWidth={2} />}
         </IconButton>
 
         <div
@@ -165,7 +176,7 @@ const Navigation = () => {
           <div className="hs-store-nav__actions">
             {isAdmin && (
               <NavLink className="hs-store-nav__admin-link" onClick={closeNavigation} to="/admin">
-                <FaStore aria-hidden="true" />
+                <Store aria-hidden="true" size={14} strokeWidth={2} />
                 Quản lý
               </NavLink>
             )}
@@ -181,7 +192,7 @@ const Navigation = () => {
                 }}
                 ref={searchButtonRef}
               >
-                <FaSearch />
+                <Search size={18} strokeWidth={1.85} />
               </IconButton>
               {isSearchOpen && (
                 <div className="hs-store-nav__panel hs-store-nav__search-panel" id="store-search-panel">
@@ -200,7 +211,7 @@ const Navigation = () => {
                         aria-label="Từ khóa sản phẩm"
                       />
                       <IconButton label="Gửi tìm kiếm" type="submit">
-                        <FaSearch />
+                        <Search size={16} strokeWidth={2} />
                       </IconButton>
                     </div>
                   </form>
@@ -219,7 +230,7 @@ const Navigation = () => {
                 }}
                 ref={accountButtonRef}
               >
-                <FaRegUser />
+                <User size={18} strokeWidth={1.85} />
               </IconButton>
               {isAccountOpen && (
                 <div
@@ -230,15 +241,15 @@ const Navigation = () => {
                   {userId ? (
                     <>
                       <NavLink onClick={closeNavigation} to={`/user-account/${userId}`}>
-                        <FaUserCircle aria-hidden="true" />
+                        <UserCircle aria-hidden="true" size={16} strokeWidth={1.85} />
                         Tài khoản
                       </NavLink>
                       <NavLink onClick={closeNavigation} to={`/orders/user/${userId}`}>
-                        <FaClipboardList aria-hidden="true" />
+                        <ClipboardList aria-hidden="true" size={16} strokeWidth={1.85} />
                         Đơn hàng
                       </NavLink>
                       <button className="hs-store-nav__logout" disabled={loggingOut} onClick={handleLogout} type="button">
-                        <FaSignOutAlt aria-hidden="true" />
+                        <LogOut aria-hidden="true" size={16} strokeWidth={1.85} />
                         Đăng xuất
                       </button>
                     </>
@@ -262,7 +273,7 @@ const Navigation = () => {
               onClick={closeNavigation}
               to="/cart"
             >
-              <FaShoppingBag aria-hidden="true" />
+              <ShoppingBag aria-hidden="true" size={18} strokeWidth={1.9} />
               {totalQuantity > 0 && (
                 <span aria-hidden="true" className="hs-store-nav__cart-count">
                   {totalQuantity > 99 ? "99+" : totalQuantity}

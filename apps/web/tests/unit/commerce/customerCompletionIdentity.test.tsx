@@ -52,11 +52,11 @@ function openRegistration() {
     <Route path="/register" element={<Register />} />
     <Route path="/login" element={<h1>Đăng nhập sau đăng ký</h1>} />
   </Routes></MemoryRouter></Provider>);
-  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "customer@example.com" } });
-  fireEvent.change(screen.getByPlaceholderText("Phone"), { target: { value: "0901234567" } });
-  fireEvent.change(screen.getByPlaceholderText("Username"), { target: { value: "customer" } });
-  fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "synthetic-password" } });
-  fireEvent.change(screen.getByPlaceholderText("Confirm Password"), { target: { value: "synthetic-password" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "customer@example.com" } });
+  fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: "0901234567" } });
+  fireEvent.change(screen.getByLabelText("Tên người dùng"), { target: { value: "customer" } });
+  fireEvent.change(screen.getByLabelText("Mật khẩu"), { target: { value: "synthetic-password" } });
+  fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), { target: { value: "synthetic-password" } });
 }
 async function requestOtp() {
   fireEvent.click(screen.getByTestId("request-otp-btn"));
@@ -142,7 +142,7 @@ describe("registration operation ownership", () => {
     fireEvent.click(screen.getByTestId("request-otp-btn"));
     const captchaAttempts = boundary.captcha.mock.calls.length;
     const submitDisabled = screen.getByTestId("request-otp-btn").hasAttribute("disabled");
-    const emailDisabled = screen.getByPlaceholderText("Email").hasAttribute("disabled");
+    const emailDisabled = screen.getByLabelText("Email").hasAttribute("disabled");
     await act(async () => captcha.resolve("synthetic-captcha"));
     await screen.findByTestId("otp-input");
     expect(captchaAttempts).toBe(1);
@@ -191,8 +191,8 @@ describe("registration operation ownership", () => {
     openRegistration(); fireEvent.click(screen.getByTestId("request-otp-btn"));
     await waitFor(() => expect(boundary.error).toHaveBeenCalledWith("Xác minh reCAPTCHA thất bại"));
     expect(screen.getByTestId("request-otp-btn")).toBeEnabled();
-    expect(screen.getByPlaceholderText("Email")).toHaveValue("customer@example.com");
-    expect(screen.getByPlaceholderText("Password")).toHaveValue("synthetic-password");
+    expect(screen.getByLabelText("Email")).toHaveValue("customer@example.com");
+    expect(screen.getByLabelText("Mật khẩu")).toHaveValue("synthetic-password");
     expect(boundary.challenge).not.toHaveBeenCalled();
     await requestOtp();
     expect(boundary.challenge).toHaveBeenCalledTimes(1);

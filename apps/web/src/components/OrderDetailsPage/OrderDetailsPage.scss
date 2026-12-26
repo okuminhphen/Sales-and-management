@@ -18,7 +18,7 @@
     font-family: var(--hs-font-display);
     font-size: clamp(2rem, 5vw, 3.75rem);
     font-weight: var(--hs-font-weight-regular);
-    letter-spacing: -.035em;
+    letter-spacing: var(--hs-letter-spacing-tight);
     margin: var(--hs-space-1) 0;
   }
   p:last-child { color: var(--hs-color-ink-muted); margin: 0; }
@@ -43,7 +43,7 @@
   background: var(--hs-color-surface);
   border: 1px solid var(--hs-color-border);
   border-radius: var(--hs-radius-lg);
-  box-shadow: 0 4px 16px -2px rgba(28, 25, 23, 0.05), 0 1px 3px rgba(28, 25, 23, 0.03);
+  box-shadow: 0 4px 16px -2px color-mix(in srgb, var(--hs-color-ink) 5%, transparent), 0 1px 3px color-mix(in srgb, var(--hs-color-ink) 3%, transparent);
   padding: clamp(var(--hs-space-6), 4vw, var(--hs-space-8));
 }
 .hs-order-detail__section-title {

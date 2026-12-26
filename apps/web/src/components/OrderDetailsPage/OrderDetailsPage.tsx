@@ -102,7 +102,7 @@ const OrderDetailsPage = () => {
                 return (
                   <article className="hs-order-item" key={item.id}>
                     {imageUrl && !failedImages.includes(imageUrl) ? (
-                      <img alt={item.productName} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} />
+                      <img width="96" height="96" loading="lazy" alt={item.productName} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} />
                     ) : (
                       <div aria-label="Không có ảnh sản phẩm" className="hs-order-item__image-placeholder" role="img"><FiImage aria-hidden="true" /></div>
                     )}

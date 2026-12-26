@@ -1,24 +1,13 @@
+import "../Login/Login.scss";
 import "./Register.scss";
+import FormField from "../storefront/FormField";
+import { Button } from "../ui";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { useShop } from "../../providers/ShopProvider";
 import { registerNewUser } from "../../services/userService";
-import {
-  FaUserAlt,
-  FaLock,
-  FaUserPlus,
-  FaEnvelope,
-  FaPhone,
-  FaShoppingBag,
-  FaTshirt,
-  FaBed,
-  FaKey,
-  FaArrowLeft,
-  FaCheckCircle,
-  FaExclamationTriangle,
-  FaRedo,
-} from "react-icons/fa";
+import { FaUserPlus, FaShoppingBag, FaArrowLeft, FaCheckCircle, FaExclamationTriangle, FaRedo } from "react-icons/fa";
 import type { TokenResponse } from "@react-oauth/google";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import { isAxiosError } from "axios";
@@ -41,22 +30,6 @@ import { CUSTOMER_PHONE_ERROR, isValidCustomerPhone } from "../../utils/customer
 import { customerReturnState } from "../../utils/customerReturnPath";
 
 type RegisterStep = "FORM" | "OTP_PENDING" | "REGISTRATION_FAILED";
-
-interface ValidationState {
-  isValidEmail: boolean;
-  isValidPhone: boolean;
-  isValidUsername: boolean;
-  isValidPassword: boolean;
-  isValidConfirmPassword: boolean;
-}
-
-const defaultValidInput: ValidationState = {
-  isValidEmail: true,
-  isValidPhone: true,
-  isValidUsername: true,
-  isValidPassword: true,
-  isValidConfirmPassword: true,
-};
 
 /**
  * Extracts a user-facing error message from an unknown caught value.
@@ -124,11 +97,9 @@ const Register = () => {
     return () => clearInterval(interval);
   }, [cooldown]);
 
-  const [objCheckInput, setObjCheckInput] = useState<ValidationState>(defaultValidInput);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const isValidInputs = (): boolean => {
-    setObjCheckInput(defaultValidInput);
     setFieldErrors({});
     const errors: Record<string, string> = {};
 
@@ -165,13 +136,6 @@ const Register = () => {
     }
 
     if (Object.keys(errors).length > 0) {
-      setObjCheckInput({
-        isValidEmail: !errors.email,
-        isValidPhone: !errors.phone,
-        isValidUsername: !errors.username,
-        isValidPassword: !errors.password,
-        isValidConfirmPassword: !errors.confirmPassword,
-      });
       setFieldErrors(errors);
       const firstError = Object.values(errors)[0];
       toast.error(firstError);
@@ -207,12 +171,12 @@ const Register = () => {
       if (recaptchaToken === null || !active.current) return;
       const response = await loginWithGoogle(credentialResponse);
       if (!active.current) return;
-      toast.success("Login successful!");
+      toast.success("Đăng nhập thành công!");
       dispatch(setUser(response.data.DT));
       void dispatch(fetchCart());
       navigate("/");
     } catch {
-      if (active.current) toast.error("Google login failed!");
+      if (active.current) toast.error("Không thể đăng nhập bằng Google.");
     }
   });
 
@@ -368,409 +332,109 @@ const Register = () => {
     }
   });
 
-  // Need to import verifyEmailChallenge — it's already imported at top
-  // (verifyEmailChallenge is imported from authService)
-
   return (
-    <div className="register-container hs-register-page">
-      <div className="container">
-        <div className="row justify-content-center">
-          <div className="col-md-9">
-            <div className="card border-0 shadow">
-              <div className="row g-0">
-                {/* Banner section - left */}
-                <div className="col-md-5 d-none d-md-block">
-                  <div className="hs-register-page__story h-100 text-white d-flex flex-column justify-content-center p-4">
-                    <div className="position-relative">
-                      <div className="mb-4">
-                        <FaShoppingBag className="fs-1 mb-2" />
-                        <h2 className="fw-bold mb-1">{name}</h2>
-                        {isHappyshop && <p className="small mb-3">
-                          Thời trang thoải mái - Phong cách mỗi ngày
-                        </p>}
-                      </div>
-
-                      {isHappyshop && <div className="mb-3">
-                        <p className="fs-6 fw-light mb-2">
-                          Sản phẩm chúng tôi cam kết:
-                        </p>
-                        <div className="d-flex align-items-center mb-2">
-                          <div className="bg-white bg-opacity-25 p-1 rounded-circle me-2">
-                            <FaTshirt className="fs-6" />
-                          </div>
-                          <span className="small">Chất liệu cao cấp</span>
-                        </div>
-                        <div className="d-flex align-items-center mb-2">
-                          <div className="bg-white bg-opacity-25 p-1 rounded-circle me-2">
-                            <FaBed className="fs-6" />
-                          </div>
-                          <span className="small">Form dáng thoải mái</span>
-                        </div>
-                      </div>}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Form section - right */}
-                <div className="col-md-7">
-                  <div className="card-body p-3 p-md-4">
-                    <div className="text-center d-md-none mb-3">
-                      <FaShoppingBag className="text-primary fs-1 mb-2" />
-                      <h3 className="fw-bold">{name}</h3>
-                      {isHappyshop && <p className="text-muted small">
-                        Thời trang thoải mái - Phong cách mỗi ngày
-                      </p>}
-                    </div>
-
-                    {step === "FORM" ? (
-                      <>
-                        <div className="d-flex align-items-center mb-3">
-                          <FaUserPlus className="text-primary me-2" />
-                          <h1 className="h4 fw-bold mb-0">Đăng ký tài khoản</h1>
-                        </div>
-
-                        <p className="text-muted small mb-3">
-                          {isHappyshop ? "Tạo tài khoản để mua sắm quần áo chất lượng cao"
-                            : "Nếu đã có tài khoản ở cửa hàng khác, bạn không cần đăng ký lại. Hãy đăng nhập bằng email và mật khẩu đó."}
-                        </p>
-
-                        <div className="form-floating mb-2">
-                          <input
-                            type="email"
-                            className={`form-control form-control-sm ${
-                              !objCheckInput.isValidEmail ? "is-invalid" : ""
-                            }`}
-                            id="floatingEmail"
-                            disabled={isSubmitting}
-                            placeholder="Email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                          />
-                          <label htmlFor="floatingEmail">
-                            <FaEnvelope className="me-2" />
-                            Email
-                          </label>
-                          {!objCheckInput.isValidEmail && (
-                            <div className="invalid-feedback">
-                              {fieldErrors.email || "Vui lòng nhập email hợp lệ"}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="form-floating mb-2">
-                          <input
-                            type="tel"
-                            className={`form-control form-control-sm ${
-                              !objCheckInput.isValidPhone ? "is-invalid" : ""
-                            }`}
-                            id="floatingPhone"
-                            disabled={isSubmitting}
-                            placeholder="Phone"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                          />
-                          <label htmlFor="floatingPhone">
-                            <FaPhone className="me-2" />
-                            Số điện thoại
-                          </label>
-                          {!objCheckInput.isValidPhone && (
-                            <div className="invalid-feedback">
-                              {fieldErrors.phone || CUSTOMER_PHONE_ERROR}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="form-floating mb-2">
-                          <input
-                            type="text"
-                            className={`form-control form-control-sm ${
-                              !objCheckInput.isValidUsername ? "is-invalid" : ""
-                            }`}
-                            id="floatingUsername"
-                            disabled={isSubmitting}
-                            placeholder="Username"
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                          />
-                          <label htmlFor="floatingUsername">
-                            <FaUserAlt className="me-2" />
-                            Tên người dùng
-                          </label>
-                          {!objCheckInput.isValidUsername && (
-                            <div className="invalid-feedback">
-                              {fieldErrors.username || "Vui lòng nhập tên người dùng (3 - 100 ký tự)"}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="form-floating mb-2">
-                          <input
-                            type="password"
-                            className={`form-control form-control-sm ${
-                              !objCheckInput.isValidPassword ? "is-invalid" : ""
-                            }`}
-                            id="floatingPassword"
-                            disabled={isSubmitting}
-                            placeholder="Password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                          />
-                          <label htmlFor="floatingPassword">
-                            <FaLock className="me-2" />
-                            Mật khẩu
-                          </label>
-                          {!objCheckInput.isValidPassword && (
-                            <div className="invalid-feedback">
-                              {fieldErrors.password || "Mật khẩu phải từ 8 đến 128 ký tự"}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="form-floating mb-3">
-                          <input
-                            type="password"
-                            className={`form-control form-control-sm ${
-                              !objCheckInput.isValidConfirmPassword
-                                ? "is-invalid"
-                                : ""
-                            }`}
-                            id="floatingConfirmPassword"
-                            disabled={isSubmitting}
-                            placeholder="Confirm Password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                          />
-                          <label htmlFor="floatingConfirmPassword">
-                            <FaLock className="me-2" />
-                            Nhập lại mật khẩu
-                          </label>
-                          {!objCheckInput.isValidConfirmPassword && (
-                            <div className="invalid-feedback">
-                              {fieldErrors.confirmPassword || "Mật khẩu xác nhận không khớp"}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="d-grid mb-3">
-                          <button
-                            className="btn btn-primary py-2"
-                            data-testid="request-otp-btn"
-                            onClick={handleRequestOtp}
-                            disabled={isSubmitting}
-                          >
-                            {isSubmitting ? (
-                              <>
-                                <span
-                                  className="spinner-border spinner-border-sm me-2"
-                                  role="status"
-                                  aria-hidden="true"
-                                ></span>
-                                {EMAIL_VERIFICATION_ENABLED ? "Đang gửi mã OTP..." : "Đang đăng ký..."}
-                              </>
-                            ) : (
-                              <>
-                                <FaUserPlus className="me-2" />
-                                Đăng ký
-                              </>
-                            )}
-                          </button>
-                        </div>
-
-                        {GOOGLE_OAUTH_ENABLED && (
-                          <>
-                            <div className="divider">
-                              <p>HOẶC</p>
-                            </div>
-
-                            <div className="social-login-buttons d-grid gap-2 mb-3">
-                              <GoogleOAuthButton
-                                label="Đăng ký bằng Google"
-                                errorMessage="Google registration failed!"
-                                onSuccess={handleGoogleSuccess}
-                              />
-                            </div>
-                          </>
-                        )}
-                      </>
-                    ) : step === "OTP_PENDING" ? (
-                      /* OTP_PENDING STEP */
-                      <div className="otp-verification-section">
-                        <div className="d-flex align-items-center mb-3">
-                          <button
-                            type="button"
-                            className="btn btn-link p-0 me-2 text-decoration-none text-muted"
-                            onClick={() => setStep("FORM")}
-                            data-testid="back-to-form-btn"
-                            disabled={isSubmitting}
-                            title="Quay lại sửa thông tin"
-                          >
-                            <FaArrowLeft />
-                          </button>
-                          <h1 className="h4 fw-bold mb-0">Xác thực Email</h1>
-                        </div>
-
-                        <div className="alert alert-info py-2 px-3 small mb-3">
-                          Mã xác thực 6 số đã được gửi tới <strong>{email}</strong>. Vui lòng kiểm tra hộp thư (bao gồm cả thư rác).
-                        </div>
-
-                        <div className="form-floating mb-3">
-                          <input
-                            type="text"
-                            maxLength={6}
-                            autoFocus
-                            className={`form-control form-control-lg text-center fs-4 fw-bold hs-register-page__otp ${
-                              otpError ? "is-invalid" : ""
-                            }`}
-                            id="floatingOtp"
-                            data-testid="otp-input"
-                            disabled={isSubmitting}
-                            placeholder="123456"
-                            value={otp}
-                            onChange={(e) => {
-                              const val = e.target.value.replace(/\D/g, "");
-                              setOtp(val);
-                              if (otpError) setOtpError("");
-                            }}
-                          />
-                          <label htmlFor="floatingOtp">
-                            <FaKey className="me-2" />
-                            Nhập mã OTP 6 chữ số
-                          </label>
-                          {otpError && (
-                            <div className="invalid-feedback d-block mt-1">
-                              {otpError}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="d-grid mb-3">
-                          <button
-                            className="btn btn-primary py-2"
-                            data-testid="verify-otp-btn"
-                            onClick={handleVerifyAndRegister}
-                            disabled={isSubmitting || otp.length !== 6}
-                          >
-                            {isSubmitting ? (
-                              <>
-                                <span
-                                  className="spinner-border spinner-border-sm me-2"
-                                  role="status"
-                                  aria-hidden="true"
-                                ></span>
-                                Đang xác thực...
-                              </>
-                            ) : (
-                              <>
-                                <FaCheckCircle className="me-2" />
-                                Xác nhận & Hoàn tất đăng ký
-                              </>
-                            )}
-                          </button>
-                        </div>
-
-                        <div className="text-center mb-3">
-                          {cooldown > 0 ? (
-                            <span className="text-muted small">
-                              Gửi lại mã sau <strong>{cooldown}s</strong>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-link btn-sm text-decoration-none"
-                              data-testid="resend-otp-btn"
-                              onClick={handleResendOtp}
-                              disabled={isSubmitting}
-                            >
-                              Gửi lại mã OTP
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="text-center">
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm"
-                            onClick={() => setStep("FORM")}
-                            disabled={isSubmitting}
-                          >
-                            <FaArrowLeft className="me-1" />
-                            Thay đổi email hoặc thông tin
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      /* REGISTRATION_FAILED STEP */
-                      <div className="registration-failed-section">
-                        <div className="d-flex align-items-center mb-3">
-                          <FaExclamationTriangle className="text-danger me-2 fs-4" />
-                          <h1 className="h4 fw-bold mb-0 text-danger">Đăng ký chưa hoàn tất</h1>
-                        </div>
-
-                        <div className="alert alert-danger py-2 px-3 small mb-3">
-                          {registrationError || "Đã xảy ra lỗi trong quá trình tạo tài khoản."}
-                        </div>
-
-                        {isRetryableError && verificationToken && (
-                          <div className="d-grid mb-3">
-                            <button
-                              type="button"
-                              className="btn btn-primary py-2"
-                              data-testid="retry-register-btn"
-                              onClick={() => void runOperation(() => executeRegistration(verificationToken))}
-                              disabled={isSubmitting}
-                            >
-                              {isSubmitting ? (
-                                <>
-                                  <span
-                                    className="spinner-border spinner-border-sm me-2"
-                                    role="status"
-                                    aria-hidden="true"
-                                  ></span>
-                                  Đang thử lại...
-                                </>
-                              ) : (
-                                <>
-                                  <FaRedo className="me-2" />
-                                  Thử lại hoàn tất đăng ký
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-
-                        <div className="text-center">
-                          <button
-                            type="button"
-                            className="btn btn-outline-secondary btn-sm"
-                            data-testid="return-to-form-btn"
-                            disabled={isSubmitting}
-                            onClick={() => {
-                              setVerificationToken(null);
-                              setStep("FORM");
-                            }}
-                          >
-                            <FaArrowLeft className="me-1" />
-                            Quay lại sửa thông tin
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="login-link">
-                      <p className="mb-0 small">
-                        Đã có tài khoản?{" "}
-                        <Link className="text-decoration-none fw-bold" to="/login" state={returnState}>
-                          Đăng nhập
-                        </Link>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="hs-auth-page hs-register-page">
+      <aside className="hs-auth-page__story">
+        <Link aria-label={name + " — Trang chủ"} className="hs-auth-page__brand" to="/">
+          <FaShoppingBag aria-hidden="true" /><bdi>{name}</bdi>
+        </Link>
+        <div>
+          <p className="hs-auth-page__eyebrow">Tài khoản của bạn</p>
+          <h2>Theo dõi đơn hàng</h2>
+          <p>Đăng nhập để xem lại các đơn đã đặt và kiểm tra trạng thái nhận hàng.</p>
         </div>
-      </div>
+      </aside>
+      <main className="hs-auth-page__panel">
+        <div className="hs-auth-page__form-wrap">
+          {step === "FORM" ? (
+            <>
+              <h1><FaUserPlus aria-hidden="true" />Đăng ký tài khoản</h1>
+              <p className="hs-auth-page__intro">
+                {isHappyshop ? "Tạo tài khoản để đặt hàng và lưu sản phẩm yêu thích."
+                  : "Nếu đã có tài khoản ở cửa hàng khác, bạn không cần đăng ký lại. Hãy đăng nhập bằng email và mật khẩu đó."}
+              </p>
+              <form noValidate onSubmit={(event) => { event.preventDefault(); void handleRequestOtp(); }}>
+                <FormField id="floatingEmail" label="Email" type="email" autoComplete="email"
+                  disabled={isSubmitting} error={fieldErrors.email} value={email} onChange={(e) => setEmail(e.target.value)} />
+                <FormField id="floatingPhone" label="Số điện thoại" type="tel" autoComplete="tel"
+                  disabled={isSubmitting} error={fieldErrors.phone} value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <FormField id="floatingUsername" label="Tên người dùng" autoComplete="username"
+                  disabled={isSubmitting} error={fieldErrors.username} value={username} onChange={(e) => setUsername(e.target.value)} />
+                <FormField id="floatingPassword" label="Mật khẩu" type="password" autoComplete="new-password"
+                  disabled={isSubmitting} error={fieldErrors.password} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <FormField id="floatingConfirmPassword" label="Nhập lại mật khẩu" type="password" autoComplete="new-password"
+                  disabled={isSubmitting} error={fieldErrors.confirmPassword} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                <Button size="lg" type="submit" data-testid="request-otp-btn" loading={isSubmitting}>
+                  {isSubmitting ? (EMAIL_VERIFICATION_ENABLED ? "Đang gửi mã OTP..." : "Đang đăng ký...")
+                    : <><FaUserPlus aria-hidden="true" />Đăng ký</>}
+                </Button>
+              </form>
+              {GOOGLE_OAUTH_ENABLED && (
+                <div className="hs-auth-page__oauth">
+                  <span>Hoặc</span>
+                  <GoogleOAuthButton label="Đăng ký bằng Google" errorMessage="Không thể đăng ký bằng Google." onSuccess={handleGoogleSuccess} />
+                </div>
+              )}
+            </>
+          ) : step === "OTP_PENDING" ? (
+            <>
+              <div className="hs-register-page__heading">
+                <Button variant="ghost" size="sm" onClick={() => setStep("FORM")} data-testid="back-to-form-btn"
+                  disabled={isSubmitting} aria-label="Quay lại sửa thông tin" title="Quay lại sửa thông tin">
+                  <FaArrowLeft aria-hidden="true" />
+                </Button>
+                <h1>Xác thực Email</h1>
+              </div>
+              <p className="hs-auth-page__intro">
+                Mã xác thực 6 số đã được gửi tới <strong>{email}</strong>. Vui lòng kiểm tra hộp thư (bao gồm cả thư rác).
+              </p>
+              <form noValidate onSubmit={(event) => { event.preventDefault(); void handleVerifyAndRegister(); }}>
+                <FormField id="floatingOtp" label="Nhập mã OTP 6 chữ số" data-testid="otp-input" autoFocus
+                  maxLength={6} inputMode="numeric" autoComplete="one-time-code" placeholder="123456"
+                  disabled={isSubmitting} error={otpError} value={otp} onChange={(e) => {
+                    setOtp(e.target.value.replace(/\D/g, ""));
+                    if (otpError) setOtpError("");
+                  }} />
+                <Button size="lg" type="submit" data-testid="verify-otp-btn" loading={isSubmitting} disabled={otp.length !== 6}>
+                  {isSubmitting ? "Đang xác thực..." : <><FaCheckCircle aria-hidden="true" />Xác nhận đăng ký</>}
+                </Button>
+                {cooldown > 0 ? (
+                  <p className="hs-register-page__cooldown">Gửi lại mã sau <strong>{cooldown}s</strong></p>
+                ) : (
+                  <Button variant="ghost" data-testid="resend-otp-btn" onClick={handleResendOtp} disabled={isSubmitting}>
+                    <FaRedo aria-hidden="true" />Gửi lại mã OTP
+                  </Button>
+                )}
+                <Button variant="secondary" onClick={() => setStep("FORM")} disabled={isSubmitting}>
+                  <FaArrowLeft aria-hidden="true" />Thay đổi email hoặc thông tin
+                </Button>
+              </form>
+            </>
+          ) : (
+            <>
+              <h1><FaExclamationTriangle aria-hidden="true" />Đăng ký chưa hoàn tất</h1>
+              <div className="hs-auth-page__error" role="alert">
+                {registrationError || "Đã xảy ra lỗi trong quá trình tạo tài khoản."}
+              </div>
+              <div className="hs-register-page__actions">
+                {isRetryableError && verificationToken && (
+                  <Button size="lg" data-testid="retry-register-btn" loading={isSubmitting}
+                    onClick={() => void runOperation(() => executeRegistration(verificationToken))}>
+                    {isSubmitting ? "Đang thử lại..." : <><FaRedo aria-hidden="true" />Thử lại hoàn tất đăng ký</>}
+                  </Button>
+                )}
+                <Button variant="secondary" data-testid="return-to-form-btn" disabled={isSubmitting}
+                  onClick={() => { setVerificationToken(null); setStep("FORM"); }}>
+                  <FaArrowLeft aria-hidden="true" />Quay lại sửa thông tin
+                </Button>
+              </div>
+            </>
+          )}
+          <p className="hs-auth-page__switch">
+            Đã có tài khoản? <Link to="/login" state={returnState}>Đăng nhập</Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 };

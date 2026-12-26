@@ -94,23 +94,23 @@ describe("Register component OTP flow", () => {
   it("renders form initially and transitions to OTP step upon requesting challenge", async () => {
     render(<Register />);
 
-    expect(screen.getByPlaceholderText("Email")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Phone")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByLabelText("Số điện thoại")).toBeInTheDocument();
 
     // Fill form
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "customer@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "customer1" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
 
@@ -136,19 +136,19 @@ describe("Register component OTP flow", () => {
     render(<Register />);
 
     // Fill and submit form to reach OTP step
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "customer@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "customer1" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
     fireEvent.click(screen.getByTestId("request-otp-btn"));
@@ -184,19 +184,19 @@ describe("Register component OTP flow", () => {
   it("allows going back to edit form and retains inputs", async () => {
     render(<Register />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "edit@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0987654321" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "edituser" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
     fireEvent.click(screen.getByTestId("request-otp-btn"));
@@ -209,27 +209,27 @@ describe("Register component OTP flow", () => {
     fireEvent.click(screen.getByTestId("back-to-form-btn"));
 
     // Form inputs should be visible and retain their values
-    expect(screen.getByPlaceholderText("Email")).toHaveValue("edit@example.com");
-    expect(screen.getByPlaceholderText("Phone")).toHaveValue("0987654321");
-    expect(screen.getByPlaceholderText("Username")).toHaveValue("edituser");
+    expect(screen.getByLabelText("Email")).toHaveValue("edit@example.com");
+    expect(screen.getByLabelText("Số điện thoại")).toHaveValue("0987654321");
+    expect(screen.getByLabelText("Tên người dùng")).toHaveValue("edituser");
   });
 
   it("blocks submission and shows errors when password is less than 8 characters", async () => {
     render(<Register />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "shortpass@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "validuser" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "1234567" }, // 7 chars, less than min 8
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "1234567" },
     });
 
@@ -242,19 +242,19 @@ describe("Register component OTP flow", () => {
   it("blocks submission when username is less than 3 characters", async () => {
     render(<Register />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "shortuser@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "ab" }, // 2 chars, less than min 3
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
 
@@ -276,19 +276,19 @@ describe("Register component OTP flow", () => {
     render(<Register />);
 
     // Fill and submit form
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "customer@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "customer1" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
     fireEvent.click(screen.getByTestId("request-otp-btn"));
@@ -321,19 +321,19 @@ describe("Register component OTP flow", () => {
 
     render(<Register />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "retry@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "retryuser" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
     fireEvent.click(screen.getByTestId("request-otp-btn"));
@@ -368,19 +368,19 @@ describe("Register component OTP flow", () => {
 
     render(<Register />);
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "exists@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "existsuser" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
     fireEvent.click(screen.getByTestId("request-otp-btn"));
@@ -404,7 +404,7 @@ describe("Register component OTP flow", () => {
     fireEvent.click(screen.getByTestId("return-to-form-btn"));
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText("Email")).toHaveValue("exists@example.com");
+      expect(screen.getByLabelText("Email")).toHaveValue("exists@example.com");
     });
   });
 });

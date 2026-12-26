@@ -113,7 +113,7 @@ const Login = () => {
     <div className="hs-auth-page">
       <aside className="hs-auth-page__story">
         <Link aria-label={`${name} — Trang chủ`} className="hs-auth-page__brand" to="/"><ShopBrand /></Link>
-        <div><p className="hs-auth-page__eyebrow">Welcome back</p><h2>{isHappyshop ? "Phong cách của bạn đang chờ" : closed ? `Đơn của bạn tại ${name}` : `Mua sắm tại ${name}`}</h2>{!closed && <p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p>}</div>
+        <div><p className="hs-auth-page__eyebrow">Chào mừng trở lại</p><h2>{isHappyshop ? "Phong cách của bạn đang chờ" : closed ? `Đơn của bạn tại ${name}` : `Mua sắm tại ${name}`}</h2>{!closed && <p>Đăng nhập để tiếp tục giỏ hàng, theo dõi đơn và lưu những lựa chọn yêu thích.</p>}</div>
         {!closed && <ul><li><FaCheck aria-hidden="true" /> Theo dõi đơn hàng rõ ràng</li><li><FaCheck aria-hidden="true" /> Mua sắm nhanh hơn</li><li><FaCheck aria-hidden="true" /> Trải nghiệm cá nhân hóa</li></ul>}
       </aside>
       <main className="hs-auth-page__panel">

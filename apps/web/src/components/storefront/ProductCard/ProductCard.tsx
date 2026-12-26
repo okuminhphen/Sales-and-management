@@ -1,5 +1,5 @@
 import { useMemo, useState, type MouseEventHandler } from "react";
-import { FaArrowRight, FaImage } from "react-icons/fa";
+import { Image as ImageIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { formatV2Money } from "../../../services/database-v2.contract";
@@ -79,6 +79,8 @@ const ProductCard = ({ priority = false, product, onOpen }: ProductCardProps) =>
           {showImage ? (
             <img
               alt={product.name}
+              width="480"
+              height="600"
               decoding="async"
               fetchPriority={priority ? "high" : "auto"}
               loading={priority ? "eager" : "lazy"}
@@ -91,21 +93,16 @@ const ProductCard = ({ priority = false, product, onOpen }: ProductCardProps) =>
               className="hs-product-card__placeholder"
               role="img"
             >
-              <FaImage aria-hidden="true" />
+              <ImageIcon aria-hidden="true" size={32} strokeWidth={1.5} />
             </div>
           )}
         </div>
         <div className="hs-product-card__content">
-          <div>
-            <h3>{product.name}</h3>
-            <p>{product.maxPrice !== undefined && product.maxPrice !== product.price && "Từ "}{formatProductPrice(product.price)}</p>
-            {product.specs && product.specs.length > 0 && (
-              <ul className="hs-product-card__specs">{product.specs.map(({ code, label, value }) => <li key={code}>{label}: {value}</li>)}</ul>
-            )}
-          </div>
-          <span aria-hidden="true" className="hs-product-card__arrow">
-            <FaArrowRight />
-          </span>
+          <h3>{product.name}</h3>
+          <p>{product.maxPrice !== undefined && product.maxPrice !== product.price && "Từ "}{formatProductPrice(product.price)}</p>
+          {product.specs && product.specs.length > 0 && (
+            <ul className="hs-product-card__specs">{product.specs.map(({ code, label, value }) => <li key={code}>{label}: {value}</li>)}</ul>
+          )}
         </div>
       </Link>
     </article>

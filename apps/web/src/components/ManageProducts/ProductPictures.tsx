@@ -28,7 +28,7 @@ export function ProductPictures({ current, files, name, onChoose }: { current: r
   return (
     <section aria-labelledby={`${id}-title`} className="hs-product-form__section">
       <h2 id={`${id}-title`}>Ảnh</h2>
-      {shown.length > 0 && <ul className="hs-product-form__pictures">{shown.map((url, index) => <li key={url || index}><img alt={`${name || "Sản phẩm"}, ảnh ${index + 1}`} src={url || undefined} /></li>)}</ul>}
+      {shown.length > 0 && <ul className="hs-product-form__pictures">{shown.map((url, index) => <li key={url || index}><img width="128" height="128" loading="lazy" alt={`${name || "Sản phẩm"}, ảnh ${index + 1}`} src={url || undefined} /></li>)}</ul>}
       <div className="hs-admin-form-field">
         <label htmlFor={id}>{current.length > 0 ? "Chọn ảnh mới thay cho tất cả ảnh hiện tại" : `Chọn ảnh, tối đa ${MAX_PICTURES}`}</label>
         <input accept={TYPES.join(",")} aria-describedby={refusal ? `${id}-error` : undefined} aria-invalid={refusal ? true : undefined} id={id} multiple onChange={choose} type="file" />

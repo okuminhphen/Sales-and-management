@@ -9,7 +9,8 @@
   --hs-color-brand-hover: #5f232b;
   --hs-color-brand-subtle: #f6e1de;
   --hs-color-focus: #b4515c;
-  --hs-color-focus-rgb: 180 81 92;
+  --hs-color-gold: var(--hs-color-brand-subtle);
+  --hs-color-coral: var(--hs-color-brand);
 }
 
 :root[data-palette="blue"] {
@@ -19,7 +20,8 @@
   --hs-color-brand-hover: #112f59;
   --hs-color-brand-subtle: #dfeafa;
   --hs-color-focus: #2f6fc0;
-  --hs-color-focus-rgb: 47 111 192;
+  --hs-color-gold: var(--hs-color-brand-subtle);
+  --hs-color-coral: var(--hs-color-brand);
 }
 
 :root[data-palette="cream"] {
@@ -29,7 +31,8 @@
   --hs-color-brand-hover: #543117;
   --hs-color-brand-subtle: #f1eade;
   --hs-color-focus: #a5662f;
-  --hs-color-focus-rgb: 165 102 47;
+  --hs-color-gold: var(--hs-color-brand-subtle);
+  --hs-color-coral: var(--hs-color-brand);
 }
 
 :root[data-palette="green"] {
@@ -39,7 +42,8 @@
   --hs-color-brand-hover: #1a402c;
   --hs-color-brand-subtle: #dfebdd;
   --hs-color-focus: #3c8a60;
-  --hs-color-focus-rgb: 60 138 96;
+  --hs-color-gold: var(--hs-color-brand-subtle);
+  --hs-color-coral: var(--hs-color-brand);
 }
 
 /* Georgia comes last: older copies of it draw some Vietnamese letters in another font. */
@@ -47,8 +51,49 @@
   --hs-font-display: "Palatino Linotype", "Noto Serif", Cambria, "Times New Roman", Georgia, serif;
 }
 
-/* The bar at the top has a colour of its own on happyshop. */
-:root[data-palette] .hs-store-nav {
-  background: var(--hs-color-canvas);
-  border-block-end-color: var(--hs-color-border);
+/* Dialogs rendered through portals inherit the same theme as the workspace. */
+:root[data-admin-theme="light"] {
+  --hs-color-canvas: #f5f5f3;
+  --hs-color-canvas-subtle: #ebebe7;
+  --hs-color-surface: #ffffff;
+  --hs-color-surface-muted: #f0f0ec;
+  --hs-color-border: #e4e4e0;
+  --hs-color-border-strong: #c8c8c2;
+}
+
+:root[data-admin-theme="dark"] {
+  color-scheme: dark;
+  --hs-color-canvas: #09090b;
+  --hs-color-canvas-subtle: #14151a;
+  --hs-color-surface: #111216;
+  --hs-color-surface-raised: #171920;
+  --hs-color-surface-muted: #1b1e26;
+  --hs-color-ink: #f4f4f5;
+  --hs-color-ink-muted: #b1b8c6;
+  --hs-color-border: #30333d;
+  --hs-color-border-strong: #505461;
+  --hs-color-brand: #f4f4f5;
+  --hs-color-brand-hover: #a2c9ff;
+  --hs-color-brand-subtle: #1a2b47;
+  --hs-color-signal: #91befb;
+  --hs-color-on-brand: #09090b;
+  --hs-color-focus: #91befb;
+  --hs-color-success: #64e897;
+  --hs-color-success-subtle: #0f3024;
+  --hs-color-success-border: #246045;
+  --hs-color-warning: #fbbf24;
+  --hs-color-warning-subtle: #382912;
+  --hs-color-warning-border: #725423;
+  --hs-color-danger: #ff9696;
+  --hs-color-danger-hover: #ffb1b1;
+  --hs-color-danger-subtle: #3b1b22;
+  --hs-color-danger-border: #77353f;
+  --hs-color-info: #6cd4ff;
+  --hs-color-info-subtle: #102d41;
+  --hs-color-info-border: #205976;
+  --hs-color-disabled: var(--hs-color-ink-muted);
+  --hs-color-overlay: rgb(0 0 0 / 68%);
+  --hs-shadow-xs: 0 1px 2px rgb(0 0 0 / 32%);
+  --hs-shadow-raised: 0 1px 2px rgb(0 0 0 / 35%), 0 14px 36px -10px rgb(0 0 0 / 55%);
+  --hs-shadow-overlay: 0 12px 48px rgb(0 0 0 / 68%);
 }

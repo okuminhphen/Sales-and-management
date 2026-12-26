@@ -12,7 +12,7 @@
 .hs-block__heading h2 {
   font-family: var(--hs-font-display);
   font-weight: var(--hs-font-weight-semibold);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--hs-letter-spacing-tight);
   line-height: var(--hs-line-height-tight);
   margin: 0;
   overflow-wrap: anywhere;

@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (apps/web)
 
-Cập nhật: 2026-12-25. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 7,
+Cập nhật: 2026-12-26. Stack: React 19, Vite 7, TypeScript, Redux Toolkit, React Router 7,
 React Bootstrap + SCSS, Socket.IO client, Vitest + Testing Library.
 
 ## Cấu trúc hiện tại
@@ -48,12 +48,20 @@ vào UI; design system có primitive riêng; lazy-load route khách hàng.
 - Mỗi khối tự tải dữ liệu bằng `useLoaded`. Hết hàng thì khối tự ẩn, lỗi thì chỉ khối đó báo và có nút tải lại.
 - Màu và chữ của shop nằm trong `_themes.scss`, bật bằng `data-palette` và `data-font-pair` trên `<html>` để hộp thoại cũng theo. Component chỉ dùng token, không viết mã màu.
 
+## Giao diện và bàn phím
+
+- Trang mặc định của HappyShop tải tối đa tám sản phẩm qua `shopProducts.list` và đọc banner độc lập qua `readShopBanner`. Shop có cấu hình trang vẫn dùng `BlockPage`. Thông báo trên cùng ưu tiên hàng minh họa, sau đó là xem thử, cuối cùng là thông báo nhận hàng.
+- [`_tokens.scss`](../../apps/web/src/styles/_tokens.scss) đặt màu mặc định. Màu nhấn và bóng của thành phần dùng chung phải theo bảng màu đang chọn. [`themes.test.ts`](../../apps/web/tests/unit/ui/themes.test.ts) kiểm tra chữ, bốn trạng thái và vòng focus cho các bảng màu cùng hai chế độ quản trị.
+- Web nạp Be Vietnam Pro cục bộ ở `index.tsx` (400, 500, 600, 700 dạng đứng, bộ latin, latin-ext và vietnamese). Tiêu đề dùng chung `--hs-letter-spacing-tight` và `--hs-line-height-tight` để chừa chỗ cho dấu tiếng Việt. Tiêu đề dùng `--hs-font-display` để nhận kiểu chữ của shop. `MotionReveal` chỉ chạy CSS khi người dùng cho phép chuyển động. Trình duyệt xử lý cuộn.
+- [`AdminPage`](../../apps/web/src/pages/AdminPage/AdminPage.tsx) mặc định dùng giao diện tối, giữ lựa chọn sáng đã lưu trong `admin_theme`. Chủ đề áp dụng trên `<html>` để hộp thoại ngoài cây quản trị cũng nhận đúng màu.
+- Ctrl+K hoặc Cmd+K mở [bảng lệnh](../../apps/web/src/components/admin/AdminCommandPalette.tsx). Các tab lấy từ `getAdminNavigation(role)`. Có thể tìm không dấu, dùng phím mũi tên để chọn, Enter để mở và Escape để đóng. Lệnh mở trang bán hàng chỉ có khi shop có địa chỉ công khai hoặc là HappyShop.
+
 ## Soạn trang và xem thử
 
 - `/stores/{storeId}/preview` là trang mua hàng thật, đọc qua API quản trị nên xem được cả shop chưa mở bán. Nó dùng phiên của Studio nhưng không bao giờ kết thúc phiên đó, và không có giỏ, đăng nhập hay chat.
 - Studio đặt trang này trong một khung và gửi bản đang sửa bằng `postMessage`. Hai bên chỉ nhận tin cùng origin và đúng cửa sổ. `nginx.conf` chặn site khác nhúng trang.
 - Luật soạn khối nằm ở [`pageEditing.ts`](../../apps/web/src/pages/StoreStudio/pageEditing.ts), không có React. Máy chủ kiểm lại mọi thứ.
-- `CompareBlock` đọc hai sản phẩm riêng, nên một bên lỗi thì bên kia vẫn hiện. Hàng tên máy đứng yên khi cuộn. Nếu đầu trang cũng đứng yên, đặt `--hs-sticky-top` bằng chiều cao của nó.
+- `CompareBlock` đọc hai sản phẩm riêng, nên một bên lỗi thì bên kia vẫn hiện. Hàng tên máy đứng yên khi cuộn. `MainLayout` đo chiều cao đầu trang bằng `ResizeObserver` và đặt `--hs-sticky-top` để hàng này không bị che.
 - Thêm loại khối cần: hợp đồng, `BlockPage.tsx`, `pageEditing.ts` và `BlockFields.tsx`.
 
 ## Form dài trong khu quản trị

@@ -32,18 +32,28 @@ export const revenuePoints = (periods: readonly SalesPeriod[]): RevenuePoint[] =
   return { label: monthLabel(start), value: whole > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(whole) };
 });
 
+// Chart.js draws into a canvas, so resolve CSS variables when it paints.
+const chartColor = (token: string) => getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+
 const RevenueChart = ({ periods }: RevenueChartProps) => {
   const points = useMemo(() => revenuePoints(periods), [periods]);
   const hasRevenue = points.some((point) => point.value > 0);
   const data = useMemo<ChartData<"line", number[], string>>(() => ({
     labels: points.map((point) => point.label),
-    datasets: [{ label: "Doanh thu", data: points.map((point) => point.value), borderColor: "#8a5a16", backgroundColor: "rgb(138 90 22 / 12%)", fill: true, tension: .35, pointRadius: 3, pointHoverRadius: 5 }],
+    datasets: [{ label: "Doanh thu", data: points.map((point) => point.value), borderColor: () => chartColor("--hs-color-signal"), backgroundColor: () => chartColor("--hs-color-brand-subtle"), fill: true, tension: .35, pointRadius: 3, pointHoverRadius: 5 }],
   }), [points]);
   const options: ChartOptions<"line"> = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { display: false }, title: { display: false }, tooltip: { callbacks: { label: (context) => `Doanh thu: ${Number(context.parsed.y ?? 0).toLocaleString("vi-VN")} ₫` } } },
-    scales: { y: { beginAtZero: true, ticks: { callback: (value) => `${Number(value).toLocaleString("vi-VN")} ₫` } }, x: { grid: { display: false } } },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: { color: () => chartColor("--hs-color-border") },
+        ticks: { color: () => chartColor("--hs-color-ink-muted"), callback: (value) => `${Number(value).toLocaleString("vi-VN")} ₫` },
+      },
+      x: { grid: { display: false }, ticks: { color: () => chartColor("--hs-color-ink-muted") } },
+    },
   };
 
   return (

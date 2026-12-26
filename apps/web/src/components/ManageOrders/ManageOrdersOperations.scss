@@ -28,7 +28,6 @@
 @media (max-width: 640px) { .hs-manage-orders__detail-summary { grid-template-columns: 1fr; } }
 .hs-manage-orders__views { display: flex; flex-wrap: wrap; gap: var(--hs-space-2); }
 .hs-manage-orders__done { color: var(--hs-color-success); font-weight: var(--hs-font-weight-semibold); }
-.hs-manage-orders__done:empty { position: absolute; }
 .hs-manage-orders__pages { align-items: center; display: flex; gap: var(--hs-space-4); justify-content: center; }
 /* A phone shows each order as one block, so the reason and the button are in sight without scrolling sideways. */
 @media (max-width: 640px) {

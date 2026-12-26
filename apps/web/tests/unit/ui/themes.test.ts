@@ -18,12 +18,14 @@ const contrast = (one: string, other: string) => {
 };
 
 describe("the colours a shop can choose", () => {
-  it.each(Object.keys(palettes))("reads well in %s", (palette) => {
-    const own = tokens(new RegExp(`data-palette="${palette}"\\]\\s*{([^}]*)}`).exec(themes)?.[1] ?? "");
+  it.each([...Object.keys(palettes), "default", "dark", "light"])("reads well in %s", (palette) => {
+    const attribute = palette === "dark" || palette === "light" ? "admin-theme" : "palette";
+    const own = palette === "default" ? base : tokens(new RegExp(`data-${attribute}="${palette}"\\]\\s*{([^}]*)}`).exec(themes)?.[1] ?? "");
     expect(Object.keys(own).length).toBeGreaterThan(4);
     const color = { ...base, ...own } as Record<string, string>;
     const pairs = ["ink", "ink-muted", "brand", "brand-hover"].flatMap((text) => ["canvas", "canvas-subtle", "surface", "brand-subtle"].map((ground) => [text, ground] as const));
-    for (const [text, ground] of [...pairs, ["on-brand", "brand"], ["on-brand", "brand-hover"], ["surface", "ink"]] as const) {
+    const statuses = ["success", "warning", "danger", "info"].map((status) => [status, `${status}-subtle`] as const);
+    for (const [text, ground] of [...pairs, ...statuses, ["on-brand", "brand"], ["on-brand", "brand-hover"], ["surface", "ink"]] as const) {
       expect(contrast(color[`--hs-color-${text}`]!, color[`--hs-color-${ground}`]!), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
     // The focus ring only has to be seen.

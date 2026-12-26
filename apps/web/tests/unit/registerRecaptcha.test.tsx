@@ -60,19 +60,19 @@ import { toast } from "react-toastify";
 
 describe("Register component reCAPTCHA fail-closed & bypass handling (P1 Finding 1)", () => {
   const fillValidRegistrationForm = () => {
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "test@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "testuser" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
   };

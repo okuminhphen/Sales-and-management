@@ -28,11 +28,11 @@ function open(path: string, state?: unknown) {
   </Routes></MemoryRouter></Provider>);
 }
 function fillRegistration(phone = "0901234567") {
-  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "audit@example.test" } });
-  fireEvent.change(screen.getByPlaceholderText("Phone"), { target: { value: phone } });
-  fireEvent.change(screen.getByPlaceholderText("Username"), { target: { value: "audit" } });
-  fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "valid-password" } });
-  fireEvent.change(screen.getByPlaceholderText("Confirm Password"), { target: { value: "valid-password" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "audit@example.test" } });
+  fireEvent.change(screen.getByLabelText("Số điện thoại"), { target: { value: phone } });
+  fireEvent.change(screen.getByLabelText("Tên người dùng"), { target: { value: "audit" } });
+  fireEvent.change(screen.getByLabelText("Mật khẩu"), { target: { value: "valid-password" } });
+  fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), { target: { value: "valid-password" } });
 }
 beforeEach(() => {
   vi.clearAllMocks(); sessionStorage.clear();

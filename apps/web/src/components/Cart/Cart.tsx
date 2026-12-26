@@ -67,7 +67,7 @@ const CartContent = () => {
   return (
     <div className="hs-cart">
       <header className="hs-cart__header">
-        <div><p>{shop.name} bag</p><h1>Giỏ hàng của bạn</h1></div>
+        <div><p>Giỏ hàng · {shop.name}</p><h1>Giỏ hàng của bạn</h1></div>
         <span>{totalQuantity} sản phẩm</span>
       </header>
       {isLoading && <FeedbackState state="loading" title="Đang tải giỏ hàng" message="Đang đồng bộ giỏ với máy chủ." />}
@@ -86,7 +86,7 @@ const CartContent = () => {
               return (
                 <article className="hs-cart-item" key={item.id}>
                   <Link className="hs-cart-item__media" to={`/product/${item.productId}`}>
-                    {imageUrl && !failedImages.includes(imageUrl) ? <img alt={itemName} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} /> : <span aria-label={`Chưa có ảnh cho ${itemName}`} role="img"><FaImage aria-hidden="true" /></span>}
+                    {imageUrl && !failedImages.includes(imageUrl) ? <img width="96" height="96" loading="lazy" alt={itemName} src={imageUrl} onError={() => setFailedImages(current => [...current, imageUrl])} /> : <span aria-label={`Chưa có ảnh cho ${itemName}`} role="img"><FaImage aria-hidden="true" /></span>}
                   </Link>
                   <div className="hs-cart-item__details">
                     <Link to={`/product/${item.productId}`}><h2>{itemName}</h2></Link>

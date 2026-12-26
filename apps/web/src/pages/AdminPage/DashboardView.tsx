@@ -1,11 +1,12 @@
 import { lazy, Suspense } from "react";
-import { FaBox, FaClipboardList, FaDollarSign, FaHourglassHalf } from "react-icons/fa";
+import { Box, ClipboardList, DollarSign, Hourglass } from "lucide-react";
 
 import { formatV2Money } from "../../services/database-v2.contract";
 import type { SalesPeriod } from "../../services/salesReportService";
 import type { OrderNeeds } from "../../services/shopOrdersService";
 import type { OrderDto, OrderStatus } from "../../types/order";
 import { OrderNeedsPanel } from "../../components/ManageOrders/OrderNeedsPanel";
+import { SpotlightCard } from "../../components/motion/SpotlightCard";
 import { FeedbackState, StatusBadge, Surface, type UiStatus } from "../../components/ui";
 import type { DashboardMetrics } from "./dashboard-mappers";
 import "./DashboardView.scss";
@@ -34,25 +35,25 @@ const money = (value: unknown): string => {
 
 const DashboardView = ({ metrics, needs, orders, periods }: DashboardViewProps) => {
   const cards = [
-    { label: "Doanh thu tháng", value: money(metrics.revenue), comparison: changeText(metrics.revenueChange), icon: FaDollarSign },
-    { label: "Sản phẩm đang bán", value: String(metrics.productsCount), comparison: "Khách đang xem được", icon: FaBox },
-    { label: "Đơn đã giao tháng này", value: String(metrics.ordersCount), comparison: changeText(metrics.ordersChange), icon: FaClipboardList },
-    { label: "Đơn cần xử lý", value: String(metrics.pendingCount), comparison: metrics.pendingCount ? "Xem danh sách Cần xử lý" : "Không có đơn tồn đọng", icon: FaHourglassHalf },
+    { label: "Doanh thu tháng", value: money(metrics.revenue), comparison: changeText(metrics.revenueChange), icon: DollarSign },
+    { label: "Sản phẩm đang bán", value: String(metrics.productsCount), comparison: "Khách đang xem được", icon: Box },
+    { label: "Đơn đã giao tháng này", value: String(metrics.ordersCount), comparison: changeText(metrics.ordersChange), icon: ClipboardList },
+    { label: "Đơn cần xử lý", value: String(metrics.pendingCount), comparison: metrics.pendingCount ? "Xem danh sách Cần xử lý" : "Không có đơn tồn đọng", icon: Hourglass },
   ];
 
   return (
     <div className="hs-admin-dashboard">
       <header className="hs-admin-dashboard__intro">
-        <div><p>Operations overview</p><h2>Tình hình kinh doanh</h2></div>
+        <div><p>Tổng quan vận hành</p><h2>Tình hình kinh doanh</h2></div>
         <span>Doanh thu tính theo ngày khách nhận hàng, giờ Việt Nam</span>
       </header>
 
       <section aria-label="Chỉ số chính" className="hs-admin-dashboard__kpis">
         {cards.map(({ comparison, icon: Icon, label, value }) => (
-          <Surface as="article" className="hs-admin-kpi" elevation="raised" key={label}>
-            <div className="hs-admin-kpi__icon"><Icon aria-hidden="true" /></div>
+          <SpotlightCard className="hs-admin-kpi" key={label}>
+            <div className="hs-admin-kpi__icon"><Icon aria-hidden="true" size={17} strokeWidth={1.9} /></div>
             <p>{label}</p><strong>{value}</strong><small>{comparison}</small>
-          </Surface>
+          </SpotlightCard>
         ))}
       </section>
 

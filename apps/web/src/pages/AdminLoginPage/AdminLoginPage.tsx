@@ -52,7 +52,7 @@ const AdminLoginPage = () => {
       <section className="hs-admin-login__story">
         <div className="hs-admin-login__brand">{isHappyshop && <span>H</span>}<strong>{name}</strong></div>
         <div>
-          <p className="hs-admin-login__eyebrow">Operations workspace</p>
+          <p className="hs-admin-login__eyebrow">Không gian quản trị</p>
           <h1>Điều hành cửa hàng, rõ ràng trong từng quyết định.</h1>
           <p>Theo dõi đơn hàng, tồn kho và hiệu suất chi nhánh trong một không gian quản trị tập trung.</p>
         </div>

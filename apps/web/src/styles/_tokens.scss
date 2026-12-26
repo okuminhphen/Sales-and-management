@@ -1,61 +1,72 @@
 :root {
   color-scheme: light;
 
-  --hs-color-canvas: #fafaf7;
-  --hs-color-canvas-subtle: #f3f1eb;
+  /* Storefront */
+  --hs-color-canvas: #fbf8f3;
+  --hs-color-canvas-subtle: #f3ece1;
+  --hs-color-peach: #f4e2cd;
   --hs-color-surface: #ffffff;
   --hs-color-surface-raised: #ffffff;
   --hs-color-surface-muted: var(--hs-color-canvas-subtle);
-  --hs-color-ink: #1c1917;
-  --hs-color-ink-muted: #57534e;
-  --hs-color-border: #d6d3d1;
-  --hs-color-border-strong: #a8a29e;
-  --hs-color-brand: #8a5a16;
-  --hs-color-brand-hover: #6f4510;
-  --hs-color-brand-strong: var(--hs-color-brand-hover);
-  --hs-color-brand-subtle: #f7ecd8;
-  --hs-color-on-brand: #ffffff;
-  --hs-color-focus: #b7791f;
-  --hs-color-focus-rgb: 183 121 31;
-  --hs-color-focus-ring: rgb(var(--hs-color-focus-rgb) / 32%);
-  --hs-color-success: #166534;
-  --hs-color-success-subtle: #ecfdf3;
-  --hs-color-success-border: #86efac;
-  --hs-color-warning: #92400e;
-  --hs-color-warning-subtle: #fff7ed;
-  --hs-color-warning-border: #fdba74;
-  --hs-color-danger: #b91c1c;
-  --hs-color-danger-hover: #991b1b;
-  --hs-color-danger-text: #b91c1c;
-  --hs-color-danger-subtle: #fef2f2;
-  --hs-color-danger-border: #fca5a5;
-  --hs-color-info: #075985;
-  --hs-color-info-subtle: #f0f9ff;
-  --hs-color-info-border: #7dd3fc;
-  --hs-color-disabled: #78716c;
-  --hs-color-disabled-bg: #e7e5e4;
-  --hs-color-overlay: rgb(28 25 23 / 48%);
+  --hs-color-ink: #202421;
+  --hs-color-ink-muted: #535953;
+  --hs-color-border: color-mix(in srgb, var(--hs-color-canvas-subtle) 92%, var(--hs-color-ink));
+  --hs-color-border-strong: color-mix(in srgb, var(--hs-color-canvas-subtle) 72%, var(--hs-color-ink));
 
-  --hs-font-display: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --hs-font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --hs-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --hs-color-brand: #0f3d38;
+  --hs-color-brand-hover: #0a2b27;
+  --hs-color-brand-subtle: #e8f2f0;
+  --hs-color-gold: #e7b96b;
+  --hs-color-gold-hover: #d8a651;
+  --hs-color-coral: #ad3826;
+  --hs-color-signal: var(--hs-color-brand);
+  --hs-color-on-brand: #ffffff;
+
+  --hs-color-focus: #165951;
+  --hs-color-focus-ring: var(--hs-color-focus);
+
+  --hs-color-success: #196034;
+  --hs-color-success-subtle: #edf9ee;
+  --hs-color-success-border: #aed9b3;
+  --hs-color-warning: #92400e;
+  --hs-color-warning-subtle: #fff8eb;
+  --hs-color-warning-border: #fcd99b;
+  --hs-color-danger: #ae3327;
+  --hs-color-danger-hover: #91271e;
+  --hs-color-danger-text: var(--hs-color-danger);
+  --hs-color-danger-subtle: #fef2f0;
+  --hs-color-danger-border: #f8c6bf;
+  --hs-color-info: #0c5c75;
+  --hs-color-info-subtle: #eef8fc;
+  --hs-color-info-border: #b3dfee;
+
+  --hs-color-disabled: #545653;
+  --hs-color-disabled-bg: var(--hs-color-canvas-subtle);
+  --hs-color-overlay: color-mix(in srgb, var(--hs-color-ink) 52%, transparent);
+
+  --hs-font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --hs-font-display: var(--hs-font-body);
+  --hs-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
   --hs-font-size-xs: 0.75rem;
   --hs-font-size-sm: 0.875rem;
   --hs-font-size-md: 1rem;
   --hs-font-size-lg: 1.125rem;
   --hs-font-size-xl: 1.25rem;
   --hs-font-size-2xl: 1.5rem;
-  --hs-font-size-display: clamp(1.85rem, 3.2vw, 2.75rem);
-  --hs-line-height-tight: 1.25;
-  --hs-line-height-body: 1.6;
+  --hs-font-size-display: clamp(2.4rem, 4.6vw, 4.1rem);
+  --hs-letter-spacing-tight: -0.015em;
+  --hs-line-height-tight: 1.3;
+  --hs-line-height-body: 1.62;
   --hs-font-weight-regular: 400;
   --hs-font-weight-medium: 500;
   --hs-font-weight-semibold: 600;
   --hs-font-weight-bold: 700;
 
-  /* The height of whatever stays at the top while scrolling. Zero, because the header scrolls away. */
+  /* MainLayout measures the header, including wrapped preview messages. */
   --hs-sticky-top: 0px;
 
+  /* Spacing Scale */
   --hs-space-1: 0.25rem;
   --hs-space-2: 0.5rem;
   --hs-space-3: 0.75rem;
@@ -70,34 +81,49 @@
   --hs-space-16: 4rem;
   --hs-space-20: 5rem;
   --hs-space-24: 6rem;
-
-  --hs-radius-sm: 0.5rem;
-  --hs-radius-md: 0.75rem;
-  --hs-radius-lg: 1.25rem;
-  --hs-radius-pill: 999px;
-
-  --hs-shadow-none: none;
-  --hs-shadow-raised: 0 12px 32px rgb(28 25 23 / 8%);
-  --hs-shadow-overlay: 0 24px 64px rgb(28 25 23 / 18%);
-  --hs-shadow-lg: var(--hs-shadow-overlay);
-
-  --hs-control-height-sm: 2.25rem;
-  --hs-control-height-md: 2.75rem;
-  --hs-control-height-lg: 3.25rem;
-  --hs-content-max-width: 80rem;
-  --hs-content-max: var(--hs-content-max-width);
   --hs-page-gutter: clamp(1rem, 3.5vw, 2.5rem);
 
+  /* Friendly Soft Rounded Radii */
+  --hs-radius-sm: 0.625rem;
+  --hs-radius-md: 1rem;
+  --hs-radius-lg: 1.35rem;
+  --hs-radius-pill: 999px;
+
+  /* Soft Airy Commercial Elevation */
+  --hs-shadow-none: none;
+  --hs-shadow-xs: 0 2px 6px color-mix(in srgb, var(--hs-color-brand) 4%, transparent);
+  --hs-shadow-raised: 0 8px 26px -6px color-mix(in srgb, var(--hs-color-brand) 8%, transparent), 0 2px 6px color-mix(in srgb, var(--hs-color-brand) 3%, transparent);
+  --hs-shadow-overlay: 0 20px 54px -14px color-mix(in srgb, var(--hs-color-brand) 16%, transparent), 0 4px 14px color-mix(in srgb, var(--hs-color-brand) 6%, transparent);
+
+  /* Fixed dark surfaces on the admin sign-in page and sidebar. */
+  --hs-admin-night: #09090b;
+  --hs-admin-panel: #14161c;
+  --hs-admin-text: #f4f4f5;
+  --hs-admin-muted: #b1b5bf;
+  --hs-admin-accent: #91befb;
+  --hs-admin-error: #fca5a5;
+
+  /* Sizing */
+  --hs-control-height-sm: 2.25rem;
+  --hs-control-height-md: 2.75rem;
+  --hs-control-height-lg: 3.2rem;
+  --hs-content-max-width: 82rem;
+  --hs-content-max: var(--hs-content-max-width);
+
+  /* Breakpoints */
   --hs-breakpoint-sm: 375px;
   --hs-breakpoint-md: 768px;
   --hs-breakpoint-lg: 1024px;
   --hs-breakpoint-xl: 1280px;
   --hs-breakpoint-2xl: 1440px;
 
-  --hs-motion-duration-fast: 150ms;
-  --hs-motion-duration-normal: 200ms;
-  --hs-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* Smooth Motion */
+  --hs-motion-duration-fast: 160ms;
+  --hs-motion-duration-normal: 280ms;
+  --hs-motion-duration-slow: 520ms;
+  --hs-motion-easing-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* Z-index Layers */
   --hs-z-base: 0;
   --hs-z-sticky: 100;
   --hs-z-dropdown: 1000;

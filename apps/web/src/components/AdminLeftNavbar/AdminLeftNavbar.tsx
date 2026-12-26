@@ -55,7 +55,7 @@ const AdminLeftNavbar = ({
       >
         <div className="hs-admin-sidebar__brand">
           <span aria-hidden="true">{[...name][0]?.toUpperCase()}</span>
-          {!isSidebarCollapsed && <div><strong title={name}>{name}</strong><small>Operations</small></div>}
+          {!isSidebarCollapsed && <div><strong title={name}>{name}</strong><small>Vận hành</small></div>}
           <button aria-label="Đóng menu" className="hs-admin-sidebar__close" onClick={onCloseMobile} type="button"><FaTimes /></button>
         </div>
         <nav>
