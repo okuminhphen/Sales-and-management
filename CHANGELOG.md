@@ -82,6 +82,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Trên Windows, trình khởi động kiểm tra riêng từng tiến trình đã lưu, bỏ qua PID được dùng lại và báo đúng tên dịch vụ còn chạy. Studio dùng thử mô tả đúng trợ lý nhận diện từ khóa.
 - Trình đọc màn hình đọc rời tên và phần đi kèm trên nút và đường dẫn, ví dụ “Sản phẩm, Cần sửa”.
 - API dừng gọn khi còn người mở chat. Trước đây nó chờ các kết nối đó tự đóng cho tới khi Docker ngắt ngang.
 - Danh sách đơn cần xử lý không còn đọc khoản thu và đơn đã hủy của shop khác, nên không chậm đi khi nền tảng có thêm shop. Schema revision 18 thêm một chỉ mục. Khi cập nhật: chạy `db:migrate`.

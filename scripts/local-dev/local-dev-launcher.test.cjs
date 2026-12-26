@@ -77,3 +77,63 @@ test("managed workers expose readiness even when the inherited log level suppres
     }
   }
 });
+
+test("launcher checks each saved PID and start time in real PowerShell", onWindows, (t) => {
+  const base = path.join(root, ".local-runtime", "codex");
+  fs.mkdirSync(base, { recursive: true });
+  const temp = fs.mkdtempSync(path.join(base, "launcher-state-"));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+
+  // Execute only the state guard. Never run the launcher, Docker or its rollback.
+  const command = `
+    $ErrorActionPreference = "Stop"
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+      (Join-Path $PWD "scripts/local-dev/start-local.ps1"), [ref]$null, [ref]$null)
+    $guard = $ast.Find({
+      param($node)
+      $node -is [System.Management.Automation.Language.IfStatementAst] -and
+        $node.Clauses[0].Item1.Extent.Text.Contains('Test-Path -LiteralPath $stateFile')
+    }, $true)
+    if (-not $guard) { throw 'Missing launcher state guard' }
+    $check = [scriptblock]::Create($guard.Extent.Text)
+    $stateFile = Join-Path $env:TEST_STATE_DIR "processes.json"
+    function Check-State([string]$json) {
+      Set-Content -LiteralPath $stateFile -Value $json -NoNewline -Encoding UTF8
+      try { & $check; return 'continue' }
+      catch { return $_.Exception.Message }
+    }
+
+    $start = (Get-Process -Id $PID).StartTime.ToUniversalTime()
+    $exited = Start-Process -FilePath $env:TEST_NODE -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru
+    $old = @{ service = 'Web'; pid = $exited.Id; startedAtUtc = $start.AddHours(-2).ToString('O') }
+    $reused = @{ service = 'Api'; pid = $PID; startedAtUtc = $start.AddHours(-1).ToString('O') }
+    $active = @{ service = 'Outbox'; pid = $PID; startedAtUtc = $start.ToString('O') }
+    [ordered]@{
+      stopped = Check-State (ConvertTo-Json -InputObject $old)
+      reused = Check-State (ConvertTo-Json -InputObject @($reused))
+      stale = Check-State (ConvertTo-Json -InputObject @($old, $reused))
+      running = Check-State (ConvertTo-Json -InputObject $active)
+      mixed = Check-State (ConvertTo-Json -InputObject @($old, $active))
+      empty = Check-State ''
+      broken = Check-State '[{'
+      invalid = Check-State (ConvertTo-Json -InputObject @{ service = 'Api'; pid = $PID; startedAtUtc = 'invalid' })
+    } | ConvertTo-Json -Compress
+  `;
+  for (const shell of ["powershell.exe", "pwsh.exe"]) {
+    const result = spawnSync(shell, ["-NoProfile", "-NonInteractive", "-Command", command], {
+      cwd: root, env: { ...process.env, TEST_STATE_DIR: temp, TEST_NODE: process.execPath },
+      windowsHide: true, encoding: "utf8", timeout: 30_000,
+    });
+    if (shell === "pwsh.exe" && result.error?.code === "ENOENT") continue;
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const cases = JSON.parse(result.stdout);
+    for (const name of ["stopped", "reused", "stale"]) {
+      assert.equal(cases[name], "continue", shell + " " + name + ": " + cases[name]);
+    }
+    for (const name of ["running", "mixed"]) {
+      assert.match(cases[name], /Local service Outbox van chay; dung stop-local\.cmd truoc/);
+    }
+    for (const name of ["empty", "broken", "invalid"]) assert.match(cases[name], /processes\.json/);
+  }
+});

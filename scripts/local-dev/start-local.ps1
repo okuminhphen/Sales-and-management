@@ -94,9 +94,23 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Khong kiem tra duoc Compose worker topology." }
     if ($composeWorkers) { throw "Compose workers dang chay. Khong start host worker trung; dung Compose app stack truoc." }
     if (Test-Path -LiteralPath $stateFile -PathType Leaf) {
-        foreach ($entry in @(Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json)) {
-            $process = Get-Process -Id $entry.pid -ErrorAction SilentlyContinue
-            if ($process -and [Math]::Abs(($process.StartTime.ToUniversalTime() - [DateTime]::Parse($entry.startedAtUtc).ToUniversalTime()).TotalSeconds) -lt 2) {
+        $invalidState = "Tep .local-runtime/processes.json rong hoac khong hop le. Kiem tra lai truoc khi khoi dong."
+        # PowerShell 5.1 emits a JSON array as one pipeline object. Assign before iterating.
+        try { $entries = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json }
+        catch { throw $invalidState }
+        if (-not $entries) { throw $invalidState }
+
+        foreach ($entry in $entries) {
+            if (-not $entry.service -or -not $entry.startedAtUtc) { throw $invalidState }
+            try {
+                $processId = [int]$entry.pid
+                # PowerShell 7 may already have converted the ISO timestamp to DateTime.
+                $expectedStart = ([DateTime]$entry.startedAtUtc).ToUniversalTime()
+            }
+            catch { throw $invalidState }
+            if ($processId -le 0) { throw $invalidState }
+            $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+            if ($process -and [Math]::Abs(($process.StartTime.ToUniversalTime() - $expectedStart).TotalSeconds) -lt 2) {
                 throw "Local service $($entry.service) van chay; dung stop-local.cmd truoc."
             }
         }

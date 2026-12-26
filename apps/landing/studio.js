@@ -195,7 +195,7 @@ function options() {
             j,
           ) => `<article class="panel ${j === d.layout && !form.manual ? "best" : ""}">
  <div class="mini" style="--wash:${themes[d.tone][1]}"><div class="mini-title">${safe(form.name)}<span>☰</span></div>${mini(s, j, d.lead)}</div>
- <div class="pad stack"><h2>${title} ${j === d.layout && !form.manual ? '<small class="tag">AI gợi ý</small>' : ""}</h2><p>${reason}</p>
+ <div class="pad stack"><h2>${title} ${j === d.layout && !form.manual ? '<small class="tag">Trợ lý gợi ý</small>' : ""}</h2><p>${reason}</p>
  ${btn("choose", "Xem phương án " + (j + 1) + "&ensp;→", j === d.layout && !form.manual ? "primary" : "outline", j)}</div></article>`,
         )
         .join("")}</div>
