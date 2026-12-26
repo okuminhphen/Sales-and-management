@@ -48,6 +48,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Changed
 
+- Làm mới trang giới thiệu HappyShop với khung xem thử theo ngành, bốn shop mẫu và bộ lọc sản phẩm. Trang giới thiệu và Studio mô phỏng dùng chung danh mục, màu sắc và phông Be Vietnam Pro cục bộ. Bản dùng thử không phát sinh đơn hàng hay tiền thật.
+
 - Làm mới giao diện mua hàng và quản trị. Trang mua hàng giữ màu, chữ và nội dung theo từng cửa hàng. Quản trị mặc định dùng giao diện tối và giữ lựa chọn sáng đã lưu.
 - Trang đăng ký dùng cùng bố cục, ô nhập và nút với trang đăng nhập. Studio giữ đệm quanh biểu mẫu và chỉ vẽ thông báo khi có nội dung.
 - Web dùng font Be Vietnam Pro cục bộ và hiệu ứng CSS theo tùy chọn giảm chuyển động của trình duyệt.
