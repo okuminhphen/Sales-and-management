@@ -16,9 +16,7 @@ Cập nhật 2026-12-23. `npm audit --omit=dev` giảm từ 20 gói (1 critical,
 `cloudinary` và `multer-storage-cloudinary` ghi ngày 2026-09-23 không còn trong kết quả. CI chạy
 `npm audit` ở job `dependency-audit`.
 
-- [ ] Nâng `react-router-dom` 6 lên 7 (1 high, 1 moderate). Có advisory open redirect qua `<Link>` và
-  `useNavigate`. Đây là breaking change nên cần test lại điều hướng. Xong thì đổi mức audit của Web
-  trong CI từ `critical` sang `high`.
+- [x] Nâng `react-router-dom` 6 lên 7 (2026-12-26). `npm audit --omit=dev` của Web không còn cảnh báo, CI chặn từ mức `high`.
 - [ ] Theo dõi `sequelize`/`uuid` (2 moderate). Lỗi nằm ở UUID v3, v5, v6, còn Sequelize chỉ gọi v1 và v4.
   Không chạy `npm audit fix --force`: lệnh này hạ Sequelize về bản 3.
 - [ ] Nâng `vitest` 3 lên 5 và `jsdom` 26 lên 29 trở lên. Advisory (2 critical, 2 high, 1 moderate) chỉ nằm trong công cụ

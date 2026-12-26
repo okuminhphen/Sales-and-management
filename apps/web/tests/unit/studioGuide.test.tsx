@@ -21,7 +21,7 @@ function open(path: string) {
   ] });
   vi.spyOn(storeStudio, "create").mockResolvedValue(sample);
   const save = vi.spyOn(storeStudio, "save").mockResolvedValue();
-  render(<Provider store={store()}><MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true }}>
+  render(<Provider store={store()}><MemoryRouter initialEntries={[path]}>
     <Routes><Route path="/studio/:storeId?" element={<StoreStudio />} /></Routes>
   </MemoryRouter></Provider>);
   return save;
