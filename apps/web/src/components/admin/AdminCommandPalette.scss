@@ -1,0 +1,105 @@
+.hs-cmd-backdrop {
+  align-items: flex-start;
+  background: color-mix(in srgb, var(--hs-admin-night) 62%, transparent);
+  backdrop-filter: blur(8px);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: min(14vh, 7rem) var(--hs-space-4) var(--hs-space-4);
+  position: fixed;
+  z-index: calc(var(--hs-z-overlay) + 40);
+}
+
+.hs-cmd-dialog {
+  background: var(--hs-color-surface-raised);
+  border: 1px solid var(--hs-color-border-strong);
+  border-radius: 1rem;
+  box-shadow: 0 30px 90px -16px color-mix(in srgb, var(--hs-admin-night) 55%, transparent);
+  inline-size: min(36rem, 100%);
+  overflow: hidden;
+}
+
+.hs-cmd-search {
+  align-items: center;
+  border-block-end: 1px solid var(--hs-color-border);
+  color: var(--hs-color-ink-muted);
+  display: flex;
+  gap: var(--hs-space-3);
+  padding: var(--hs-space-3) var(--hs-space-4);
+
+  input {
+    background: transparent;
+    border: 0;
+    color: var(--hs-color-ink);
+    flex: 1;
+    font-size: var(--hs-font-size-sm);
+    min-block-size: 2.25rem;
+    min-inline-size: 0;
+    outline-offset: 2px;
+  }
+
+  kbd {
+    background: var(--hs-color-canvas-subtle);
+    border: 1px solid var(--hs-color-border);
+    border-radius: 0.35rem;
+    color: var(--hs-color-ink-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.65rem;
+    padding: 0.15rem 0.4rem;
+  }
+}
+
+.hs-cmd-list {
+  display: grid;
+  gap: 0.15rem;
+  max-block-size: min(21rem, 65dvh);
+  overflow-y: auto;
+  padding: var(--hs-space-2);
+}
+
+.hs-cmd-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--hs-radius-sm);
+  color: var(--hs-color-ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--hs-font-size-sm);
+  gap: var(--hs-space-3);
+  padding: 0.6rem var(--hs-space-3);
+  text-align: start;
+  transition: background-color 120ms ease;
+
+  &.is-active,
+  &:hover {
+    background: var(--hs-color-brand-subtle);
+    box-shadow: inset 3px 0 var(--hs-color-focus);
+  }
+
+  small {
+    color: var(--hs-color-ink-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.7rem;
+    margin-inline-start: auto;
+  }
+}
+
+.hs-cmd-item__icon {
+  align-items: center;
+  color: var(--hs-color-signal);
+  display: inline-flex;
+}
+
+.hs-cmd-item__label {
+  font-weight: 500;
+}
+
+.hs-cmd-empty {
+  color: var(--hs-color-ink-muted);
+  font-size: var(--hs-font-size-sm);
+  margin: 0;
+  padding: var(--hs-space-6);
+  text-align: center;
+}

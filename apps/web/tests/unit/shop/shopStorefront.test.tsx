@@ -70,6 +70,21 @@ describe("the storefront of another shop", () => {
   });
   afterEach(() => { cleanup(); act(() => { store.dispatch(logout()); }); vi.restoreAllMocks(); });
 
+  it("dùng tên shop làm mô tả sau khi tải xong", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "description";
+    document.head.append(meta);
+    try {
+      visit("");
+      expect(meta.content).toBe("Cửa hàng");
+      expect(document.title).toBe("Cửa hàng");
+      expect(await screen.findByRole("heading", { level: 1, name: "Mây" })).toBeVisible();
+      expect(meta.content).toBe("Mây");
+    } finally {
+      meta.remove();
+    }
+  });
+
   it("waits for the shop before it shows or loads anything", async () => {
     let answer!: (value: unknown) => void;
     shop = () => new Promise((resolve) => { answer = resolve; });

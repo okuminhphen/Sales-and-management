@@ -1,18 +1,27 @@
 .hs-quantity-control {
   align-items: center;
-  display: flex;
-  gap: var(--hs-space-2);
+  background: var(--hs-color-surface);
+  border: 1px solid var(--hs-color-border);
+  border-radius: var(--hs-radius-pill);
+  display: inline-flex;
+  gap: var(--hs-space-1);
+  padding: 0.1875rem;
 
   input {
-    background: var(--hs-color-surface);
-    border: 1px solid var(--hs-color-border);
+    background: transparent;
+    border: 0;
     border-radius: var(--hs-radius-sm);
     color: var(--hs-color-ink);
     font: inherit;
+    font-size: var(--hs-font-size-sm);
+    font-variant-numeric: tabular-nums;
     font-weight: var(--hs-font-weight-semibold);
-    inline-size: 4.25rem;
+    inline-size: 3rem;
     min-block-size: var(--hs-control-height-sm);
     text-align: center;
+
+    &:focus-visible {
+      outline: 2px solid var(--hs-color-focus);
+    }
   }
 }
-

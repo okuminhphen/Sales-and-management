@@ -1,140 +1,54 @@
 .hs-register-page {
-  align-items: center;
-  background:
-    radial-gradient(circle at 8% 5%, rgb(213 168 92 / 14%), transparent 28rem),
-    var(--hs-color-canvas);
-  display: flex;
-  min-block-size: 100vh;
-  padding-block: clamp(var(--hs-space-6), 5vw, var(--hs-space-12));
-
-  .container { max-inline-size: 72rem; }
-  .card {
-    background: var(--hs-color-surface);
-    border: 1px solid var(--hs-color-border) !important;
-    border-radius: var(--hs-radius-lg);
-    box-shadow: var(--hs-shadow-lg) !important;
-    overflow: hidden;
-  }
-
-  &__story {
-    background: linear-gradient(145deg, rgb(255 255 255 / 7%), transparent 45%), var(--hs-color-ink);
-    min-block-size: 100%;
-    padding: clamp(var(--hs-space-8), 5vw, var(--hs-space-12)) !important;
-    h2 {
-      font-family: var(--hs-font-display);
-      font-size: clamp(2.5rem, 5vw, 4rem);
-      font-weight: var(--hs-font-weight-regular) !important;
-      letter-spacing: -.035em;
-    }
-    p, span { color: #e7e5e4; }
-  }
-
-  .card-body { padding: clamp(var(--hs-space-6), 5vw, var(--hs-space-10)) !important; }
-  h1, h3 {
-    color: var(--hs-color-ink);
-    font-family: var(--hs-font-display);
-    font-weight: var(--hs-font-weight-regular) !important;
-  }
-  h1 { font-size: clamp(2rem, 4vw, 3rem) !important; letter-spacing: -.025em; }
-  .text-primary { color: var(--hs-color-brand) !important; }
-  .text-muted { color: var(--hs-color-ink-muted) !important; }
-
-  .form-floating {
-    > label { align-items: center; color: var(--hs-color-ink-muted); display: flex; }
-    > .form-control {
-      background: var(--hs-color-surface);
-      border: 1px solid var(--hs-color-border);
-      border-radius: var(--hs-radius-sm);
-      color: var(--hs-color-ink);
-      min-block-size: 3.5rem;
-      &:hover { border-color: var(--hs-color-border-strong); }
-      &:focus { border-color: var(--hs-color-brand); box-shadow: 0 0 0 3px var(--hs-color-focus-ring); }
-      &.is-invalid { border-color: var(--hs-color-danger); }
-    }
-  }
-  .invalid-feedback { color: var(--hs-color-danger); }
-
-  .btn {
-    border-radius: var(--hs-radius-pill);
-    font-weight: var(--hs-font-weight-semibold);
-    min-block-size: var(--hs-control-height-md);
-    transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
-    &:focus-visible { box-shadow: 0 0 0 3px var(--hs-color-focus-ring); outline: none; }
-  }
-  .btn-primary {
-    background: var(--hs-color-brand);
-    border-color: var(--hs-color-brand);
-    &:hover:not(:disabled) {
-      background: var(--hs-color-brand-strong);
-      border-color: var(--hs-color-brand-strong);
-      transform: translateY(-1px);
-    }
-  }
-  .btn-outline-secondary {
-    border-color: var(--hs-color-border-strong);
-    color: var(--hs-color-ink);
-    &:hover:not(:disabled) { background: var(--hs-color-surface-muted); color: var(--hs-color-ink); }
-  }
-  .btn-link, .login-link a { color: var(--hs-color-brand) !important; }
-
-  .divider {
-    align-items: center;
-    color: var(--hs-color-ink-muted);
-    display: flex;
-    font-size: var(--hs-font-size-xs);
-    gap: var(--hs-space-3);
-    margin-block: var(--hs-space-5);
-    &::before, &::after { background: var(--hs-color-border); block-size: 1px; content: ""; flex: 1; }
-    p { margin: 0; }
-  }
-  .social-login-buttons .google-btn {
-    align-items: center;
-    background: var(--hs-color-surface);
-    border: 1px solid var(--hs-color-border);
-    border-radius: var(--hs-radius-pill);
-    color: var(--hs-color-ink);
-    display: flex;
-    gap: var(--hs-space-2);
+  .hs-auth-page__story {
     justify-content: center;
-    min-block-size: var(--hs-control-height-lg);
-    &:hover { background: var(--hs-color-surface-muted); }
+    gap: var(--hs-space-8);
   }
 
-  .alert { border-radius: var(--hs-radius-sm); }
-  .alert-info {
-    background: var(--hs-color-info-subtle);
-    border-color: var(--hs-color-info-border);
-    color: var(--hs-color-info);
+  .hs-auth-page__brand,
+  h1,
+  &__heading {
+    display: flex;
+    align-items: center;
+    gap: var(--hs-space-3);
   }
-  .alert-danger {
-    background: var(--hs-color-danger-subtle);
-    border-color: var(--hs-color-danger-border);
-    color: var(--hs-color-danger);
+
+  .hs-auth-page__brand {
+    word-break: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--hs-line-height-tight);
   }
-  &__otp { font-variant-numeric: tabular-nums; letter-spacing: .45em; }
-  .login-link {
-    border-block-start: 1px solid var(--hs-color-border);
+
+  .hs-auth-page__brand bdi { min-inline-size: 0; max-inline-size: 100%; }
+  svg { flex: none; }
+  h1 svg { color: var(--hs-color-brand); font-size: 0.9em; }
+  .hs-button { padding-block: var(--hs-space-2); line-height: var(--hs-line-height-tight); }
+
+  .hs-auth-page__panel, .hs-auth-page__form-wrap { min-inline-size: 0; }
+  form, &__actions { grid-template-columns: minmax(0, 1fr); }
+
+  &__actions {
+    display: grid;
+    gap: var(--hs-space-4);
     margin-block-start: var(--hs-space-6);
-    padding-block-start: var(--hs-space-5);
+  }
+
+  &__cooldown {
+    color: var(--hs-color-ink-muted);
+    font-size: var(--hs-font-size-sm);
+    margin: 0;
     text-align: center;
   }
-}
 
-@media (max-width: 767px) {
-  .hs-register-page {
-    align-items: stretch;
-    padding: 0;
-    .container, .row, [class*="col-"] { margin: 0; max-inline-size: none; padding: 0; }
-    .card {
-      border: 0 !important;
-      border-radius: 0;
-      box-shadow: none !important;
-      min-block-size: 100vh;
+  @media (max-width: 767px) {
+    .hs-auth-page__story {
+      align-items: center;
+      gap: var(--hs-space-4);
+      min-block-size: 0;
+      text-align: center;
+      h2 { font-size: var(--hs-font-size-xl); }
+      p { margin: 0; }
     }
-    .card-body { padding: var(--hs-space-6) var(--hs-space-4) !important; }
+    .hs-auth-page__brand { flex-direction: column; max-inline-size: 100%; }
+    .hs-auth-page__form-wrap { padding: var(--hs-space-5); }
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hs-register-page .btn { transition: none; }
 }

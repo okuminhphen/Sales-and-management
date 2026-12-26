@@ -32,14 +32,14 @@ const unnamed: Shop = { name: "Quản trị cửa hàng", isHappyshop: false };
 const ShopContext = createContext<Shop>(happyshop);
 export const useShop = () => useContext(ShopContext);
 
-/** The static page carries the title and description of happyshop. */
-const setPageTitle = (title: string) => {
+/** The static shell stays neutral until we know which shop is being visited. */
+const setPageTitle = (title: string, description = title) => {
   document.title = title;
-  document.querySelector('meta[name="description"]')?.setAttribute("content", title);
+  document.querySelector('meta[name="description"]')?.setAttribute("content", description);
 };
-const PageTitle = ({ title }: { title: string }) => {
+const PageTitle = ({ title, description }: { title: string; description?: string }) => {
   // Before the browser paints, so the tab never shows the name of the page before.
-  useLayoutEffect(() => setPageTitle(title), [title]);
+  useLayoutEffect(() => setPageTitle(title, description), [title, description]);
   return null;
 };
 
@@ -87,7 +87,7 @@ const LoadedShop = ({ load, suffix = "", children }: { load: Loader; suffix?: st
     return <><PageTitle title="Cửa hàng" /><FeedbackState state="error" title="Chưa mở được cửa hàng" message="Vui lòng kiểm tra kết nối và thử lại."
       action={<Button onClick={() => setShop("loading")}>Thử lại</Button>} /></>;
   }
-  return <ShopContext.Provider value={shop}><PageTitle title={shop.name + suffix} />{shop.page && <PageStyle page={shop.page} />}{children}</ShopContext.Provider>;
+  return <ShopContext.Provider value={shop}><PageTitle title={shop.name + suffix} description={shop.name} />{shop.page && <PageStyle page={shop.page} />}{children}</ShopContext.Provider>;
 };
 
 const MissingShop = () => <>
@@ -129,7 +129,7 @@ export const ShopProvider = ({ children }: { children: ReactNode }) => {
   if (!shopAddressIsValid) return <MissingShop />;
   if (shopSlug !== null) return <LoadedShop load={visited}>{children}</LoadedShop>;
   if (previewStoreId !== null) return <LoadedShop load={previewed} suffix=" · Xem thử"><EditedPage>{children}</EditedPage></LoadedShop>;
-  if (managedStoreId === null) return <>{children}</>;
+  if (managedStoreId === null) return <><PageTitle title={happyshop.name} description="HappyShop – Xem sản phẩm thời trang, đặt hàng trực tuyến và nhận tại cửa hàng." />{children}</>;
   return <ShopContext.Provider value={unnamed}><PageTitle title={unnamed.name} />{children}</ShopContext.Provider>;
 };
 

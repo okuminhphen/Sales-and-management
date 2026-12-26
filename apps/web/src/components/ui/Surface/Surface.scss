@@ -3,6 +3,9 @@
   border: 1px solid var(--hs-color-border);
   border-radius: var(--hs-radius-md);
   color: var(--hs-color-ink);
+  transition:
+    border-color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard),
+    box-shadow var(--hs-motion-duration-fast) var(--hs-motion-easing-standard);
 }
 
 .hs-surface--none {

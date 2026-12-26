@@ -57,7 +57,7 @@ export function ProductList({ query, categories, onQuery, onNew, addressOf }: Pr
         <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Trạng thái</th><th className="hs-product-list__wide" scope="col">Giá</th><th scope="col">Có thể bán</th></tr></thead>
         <tbody>{page?.items.map((product) => <tr key={product.id}>
           <td><div className="hs-product-list__product">
-            {product.image ? <img alt="" loading="lazy" src={product.image.url} /> : <span aria-hidden="true"><FaBoxOpen /></span>}
+            {product.image ? <img width="96" height="96" alt="" loading="lazy" src={product.image.url} /> : <span aria-hidden="true"><FaBoxOpen /></span>}
             <div><Link to={addressOf(product.id)}>{product.name}</Link><small>{product.categoryName} · {product.variantCount} SKU</small></div>
           </div></td>
           <td><StatusBadge status={statuses[product.status].look}>{statuses[product.status].label}</StatusBadge></td>

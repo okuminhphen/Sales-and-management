@@ -191,7 +191,7 @@ const InventoryPage = () => {
           <tbody>
             {rows.map((row) => (
               <tr key={row.variantId}>
-                <td><div className="hs-inventory-page__product">{row.imageUrl ? <img alt="" src={row.imageUrl} /> : <span aria-hidden="true"><FaBoxOpen /></span>}<div><strong>{row.productName}</strong><small>Mã: {row.productId}</small></div></div></td>
+                <td><div className="hs-inventory-page__product">{row.imageUrl ? <img width="96" height="96" loading="lazy" alt="" src={row.imageUrl} /> : <span aria-hidden="true"><FaBoxOpen /></span>}<div><strong>{row.productName}</strong><small>Mã: {row.productId}</small></div></div></td>
                 <td className="hs-inventory-page__description">{row.description}</td>
                 <td>{formatV2Money(row.price) ? `${formatV2Money(row.price)} ₫` : "—"}</td>
                 <td><strong>{row.choices}</strong></td>

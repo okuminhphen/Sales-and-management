@@ -1,6 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { useShop } from "../../providers/ShopProvider";
+import { AdminCommandPalette } from "../../components/admin/AdminCommandPalette";
 import AdminLeftNavbar from "../../components/AdminLeftNavbar/AdminLeftNavbar";
 import {
   getAdminNavigation,
@@ -43,12 +45,17 @@ const isAdminTab = (value: string | null): value is AdminTab => [
 ].includes(value ?? "");
 
 const AdminPage = () => {
+  const navigate = useNavigate();
+  const { isHappyshop, storefront } = useShop();
   const [searchParams, setSearchParams] = useSearchParams();
   const { adminInfo } = useAppSelector((state) => state.admin);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("admin_theme") === "dark" ? "dark" : "light");
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    localStorage.getItem("admin_theme") === "light" ? "light" : "dark",
+  );
 
   const role: AdminRole | null = adminInfo && isAdminRole(adminInfo.role) ? adminInfo.role : null;
   /** The first screen of the role. Only who may see what was sold has a dashboard. */
@@ -76,11 +83,25 @@ const AdminPage = () => {
     return () => controller.abort();
   }, [activeTab, adminInfo, loadDashboard]);
 
-  useEffect(() => {
-    document.documentElement.dataset.adminTheme = theme;
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    dataset.adminTheme = theme;
+    dataset.bsTheme = theme;
     localStorage.setItem("admin_theme", theme);
-    return () => { delete document.documentElement.dataset.adminTheme; };
+    return () => { delete dataset.adminTheme; delete dataset.bsTheme; };
   }, [theme]);
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!event.repeat && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (document.querySelector('[aria-modal="true"]:not(.hs-cmd-dialog)')) return;
+        event.preventDefault();
+        setIsCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
 
   const metrics = useMemo(() => dashboard && buildDashboardMetrics(dashboard.report.periods, dashboard.waiting.needs, dashboard.productsOnSale), [dashboard]);
   const setActiveTab = (tab: AdminTab) => setSearchParams(tab === home ? {} : { tab });
@@ -128,13 +149,30 @@ const AdminPage = () => {
     <div className={`hs-admin-page ${isSidebarCollapsed ? "is-collapsed" : ""}`}>
       <AdminLeftNavbar activeTab={activeTab} isMobileOpen={isMobileOpen} isSidebarCollapsed={isSidebarCollapsed} onCloseMobile={() => setIsMobileOpen(false)} onSelect={setActiveTab} role={role} selectedBranchId={selectedBranchId} />
       <div className="hs-admin-page__workspace">
-        <AdminTopNavbar adminInfo={adminInfo} onToggleSidebar={toggleSidebar} onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")} pageTitle={pageTitle} theme={theme} />
+        <AdminTopNavbar
+          adminInfo={adminInfo}
+          onOpenCommand={() => setIsCommandOpen(true)}
+          onToggleSidebar={toggleSidebar}
+          onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")}
+          pageTitle={pageTitle}
+          theme={theme}
+        />
         <main className="hs-admin-page__content" id="admin-content">
           <Suspense fallback={<FeedbackState state="loading" title={`Đang tải ${pageTitle.toLowerCase()}`} message="Giao diện vận hành đang được chuẩn bị." />}>
             {renderTab()}
           </Suspense>
         </main>
       </div>
+      <AdminCommandPalette
+        activeTab={activeTab}
+        isOpen={isCommandOpen}
+        onClose={() => setIsCommandOpen(false)}
+        onGoStorefront={isHappyshop ? () => navigate("/") : storefront ? () => window.location.assign(storefront) : undefined}
+        onSelectTab={setActiveTab}
+        onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")}
+        role={role}
+        theme={theme}
+      />
     </div>
   );
 };

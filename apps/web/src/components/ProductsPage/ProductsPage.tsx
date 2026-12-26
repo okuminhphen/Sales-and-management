@@ -123,7 +123,7 @@ const ProductsPage = () => {
   return (
     <div className="hs-products-page" onFocusCapture={stopRestoring} onKeyDownCapture={stopRestoring} onPointerDownCapture={stopRestoring}>
       <header className="hs-products-page__header">
-        <p className="hs-products-page__eyebrow">{shop.name} collection</p>
+        <p className="hs-products-page__eyebrow">Bộ sưu tập của {shop.name}</p>
         <h1>Tất cả sản phẩm</h1>
         {shop.isHappyshop && <p>Khám phá những thiết kế dễ phối cho từng ngày.</p>}
       </header>

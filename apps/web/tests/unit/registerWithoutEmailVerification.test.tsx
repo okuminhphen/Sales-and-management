@@ -48,19 +48,19 @@ describe("Register local development flow", () => {
     } as never);
 
     render(<Register />);
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "local@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Phone"), {
+    fireEvent.change(screen.getByLabelText("Số điện thoại"), {
       target: { value: "0901234567" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Username"), {
+    fireEvent.change(screen.getByLabelText("Tên người dùng"), {
       target: { value: "local-user" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password"), {
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
       target: { value: "password123" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Confirm Password"), {
+    fireEvent.change(screen.getByLabelText("Nhập lại mật khẩu"), {
       target: { value: "password123" },
     });
 

@@ -23,7 +23,7 @@ const CheckoutSummary = ({ items, quote, title }: { items: readonly CartItem[]; 
           return (
             <article className="hs-checkout-item" key={item.id}>
               {imageUrl && !failedImages.includes(imageUrl)
-                ? <img alt={name} src={imageUrl} onError={() => setFailedImages((current) => [...current, imageUrl])} />
+                ? <img width="96" height="96" loading="lazy" alt={name} src={imageUrl} onError={() => setFailedImages((current) => [...current, imageUrl])} />
                 : <div aria-label={`Chưa có ảnh cho ${name}`} role="img"><FiImage aria-hidden="true" /></div>}
               <div><h3>{name}</h3>{item.choices && item.choices.length > 0 && <p>{choiceText(item.choices)}</p>}<p>{item.quantity} × {formatMoney(priceOf(item))}</p></div>
               <strong>{formatMoney(cartLineTotal(priceOf(item), Number(item.quantity)))}</strong>

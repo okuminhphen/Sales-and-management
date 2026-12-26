@@ -1,4 +1,4 @@
-import { FaBars, FaHome, FaMoon, FaSignOutAlt, FaStore, FaSun, FaUser } from "react-icons/fa";
+import { Home, LogOut, Menu, Moon, Search, Store, Sun, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useShop } from "../../providers/ShopProvider";
@@ -12,17 +12,25 @@ import { ADMIN_ROLE_LABELS, isAdminRole } from "../../config/adminRoles";
 
 type AdminTopNavbarProps = {
   adminInfo: AdminSession;
+  onOpenCommand?: () => void;
   onToggleSidebar: () => void;
   onToggleTheme: () => void;
   pageTitle: string;
   theme: "light" | "dark";
 };
 
-const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, theme }: AdminTopNavbarProps) => {
+const AdminTopNavbar = ({
+  adminInfo,
+  onOpenCommand,
+  onToggleSidebar,
+  onToggleTheme,
+  pageTitle,
+  theme,
+}: AdminTopNavbarProps) => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { name, slug, isHappyshop, storefront } = useShop();
-  const displayName = adminInfo.username || adminInfo.email || "Admin";
+  const displayName = adminInfo.username || adminInfo.email || "Quản trị";
   const roleLabel = isAdminRole(adminInfo.role) ? ADMIN_ROLE_LABELS[adminInfo.role] : adminInfo.role;
 
   const handleLogout = () => {
@@ -33,28 +41,41 @@ const AdminTopNavbar = ({ adminInfo, onToggleSidebar, onToggleTheme, pageTitle, 
   return (
     <header className="hs-admin-topbar">
       <div className="hs-admin-topbar__context">
-        <button aria-controls="admin-sidebar" aria-label="Mở hoặc thu gọn menu quản trị" onClick={onToggleSidebar} type="button"><FaBars /></button>
+        <button aria-controls="admin-sidebar" aria-label="Mở hoặc thu gọn menu quản trị" onClick={onToggleSidebar} type="button"><Menu size={16} /></button>
         <div>
           <p className="hs-admin-topbar__shop"><strong title={name}>{name}</strong>{slug && <span>/s/{slug}</span>}</p>
           <h1>{pageTitle}</h1>
         </div>
       </div>
+
       <div className="hs-admin-topbar__actions">
+        {onOpenCommand && (
+          <button
+            aria-label="Mở bảng lệnh nhanh"
+            className="hs-admin-topbar__cmd"
+            onClick={onOpenCommand}
+            type="button"
+          >
+            <Search aria-hidden="true" size={14} />
+            <span>Tìm nhanh</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        )}
         <NotificationInbox key={adminInfo.accountId} scope="admin" />
         <button aria-label={theme === "light" ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng"} onClick={onToggleTheme} type="button">
-          {theme === "light" ? <FaMoon /> : <FaSun />}
+          {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
         </button>
         <details className="hs-admin-user-menu">
           <summary aria-label={`Tài khoản ${displayName}`}>
-            <span><FaUser aria-hidden="true" /></span>
+            <span><User aria-hidden="true" size={15} /></span>
             <div><strong>{displayName}</strong><small>{roleLabel}</small></div>
           </summary>
           <div>
-            {isHappyshop && <button onClick={() => navigate("/")} type="button"><FaHome /> Về cửa hàng</button>}
-            {storefront && <a href={storefront}><FaHome aria-hidden="true" /> Về cửa hàng</a>}
+            {isHappyshop && <button onClick={() => navigate("/")} type="button"><Home aria-hidden="true" size={16} /> Về cửa hàng</button>}
+            {!isHappyshop && storefront && <a href={storefront}><Home aria-hidden="true" size={16} /> Về cửa hàng</a>}
             {/* The platform admin runs no shop of their own. */}
-            {storeStudioEnabled && adminInfo.role !== "SUPER_ADMIN" && <a href="/studio"><FaStore aria-hidden="true" /> Đổi cửa hàng</a>}
-            <button className="is-danger" onClick={handleLogout} type="button"><FaSignOutAlt /> Đăng xuất</button>
+            {storeStudioEnabled && adminInfo.role !== "SUPER_ADMIN" && <a href="/studio"><Store aria-hidden="true" size={16} /> Đổi cửa hàng</a>}
+            <button className="is-danger" onClick={handleLogout} type="button"><LogOut aria-hidden="true" size={16} /> Đăng xuất</button>
           </div>
         </details>
       </div>

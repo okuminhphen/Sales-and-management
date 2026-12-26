@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- Bảng lệnh nhanh trong quản trị mở bằng Ctrl+K hoặc Cmd+K, tìm được tiếng Việt không dấu và chỉ hiện các tab theo vai trò.
+
 - Bản nháp Store Studio: tạo shop, chọn giải pháp ngành, xem thử và lưu nháp riêng tư. Tắt mặc định bằng cờ.
 - Schema revision 5: mọi dữ liệu bán hàng thuộc một shop, mã nghiệp vụ chỉ duy nhất trong shop.
 - Schema revision 6: lệnh ghi không nêu shop bị từ chối, thay vì rơi vào HappyShop. Khi cập nhật: dừng API và worker, chạy `db:migrate`, rồi khởi động lại.
@@ -45,6 +47,10 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Bộ thử tải với 200 shop và 200.000 đơn. [Cách chạy](docs/quality/testing-strategy.md#thử-tải).
 
 ### Changed
+
+- Làm mới giao diện mua hàng và quản trị. Trang mua hàng giữ màu, chữ và nội dung theo từng cửa hàng. Quản trị mặc định dùng giao diện tối và giữ lựa chọn sáng đã lưu.
+- Trang đăng ký dùng cùng bố cục, ô nhập và nút với trang đăng nhập. Studio giữ đệm quanh biểu mẫu và chỉ vẽ thông báo khi có nội dung.
+- Web dùng font Be Vietnam Pro cục bộ và hiệu ứng CSS theo tùy chọn giảm chuyển động của trình duyệt.
 
 - **Breaking:** bỏ `GET /order/read` (không kèm mã khách) và `GET /order/branch/:branchId`. Dùng `GET /orders`. Doanh thu ở trang tổng quan tính theo ngày giao thay vì ngày đặt. Nhân viên bán hàng không còn thấy doanh thu.
 - **Breaking:** shop khác HappyShop không còn dùng tài khoản VNPay trong biến môi trường. Shop chưa kết nối tài khoản riêng chỉ nhận tiền mặt. Khoản đã mở trước đó vẫn được ghi nhận. Production không còn bắt buộc `VNP_TMN_CODE` và `VNP_HASH_SECRET`.

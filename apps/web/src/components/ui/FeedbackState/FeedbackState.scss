@@ -1,14 +1,15 @@
 .hs-feedback-state {
   align-items: center;
   background: var(--hs-color-surface);
-  border: 1px dashed var(--hs-color-border-strong);
+  border: 1px solid var(--hs-color-border);
   border-radius: var(--hs-radius-lg);
+  box-shadow: var(--hs-shadow-xs);
   color: var(--hs-color-ink);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-block-size: 12rem;
-  padding: var(--hs-space-8);
+  min-block-size: 14rem;
+  padding: clamp(var(--hs-space-6), 5vw, var(--hs-space-12));
   text-align: center;
 }
 
@@ -18,31 +19,33 @@
 }
 
 .hs-feedback-state__spinner {
-  animation: hs-feedback-spin 800ms linear infinite;
-  border: 3px solid var(--hs-color-brand-subtle);
-  border-right-color: var(--hs-color-brand);
+  animation: hs-feedback-spin 850ms cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
+  border: 2.5px solid var(--hs-color-border);
+  border-top-color: var(--hs-color-brand);
   border-radius: 50%;
-  block-size: 2rem;
-  inline-size: 2rem;
-  margin-block-end: var(--hs-space-4);
+  block-size: 2.25rem;
+  inline-size: 2.25rem;
+  margin-block-end: var(--hs-space-5);
 }
 
 .hs-feedback-state__title {
-  font-family: var(--hs-font-body);
-  font-size: var(--hs-font-size-lg);
-  font-weight: var(--hs-font-weight-semibold);
+  font-family: var(--hs-font-display);
+  font-size: var(--hs-font-size-xl);
+  font-weight: var(--hs-font-weight-medium);
+  letter-spacing: var(--hs-letter-spacing-tight);
   line-height: var(--hs-line-height-tight);
   margin: 0;
 }
 
 .hs-feedback-state__message {
   color: var(--hs-color-ink-muted);
+  font-size: var(--hs-font-size-sm);
   margin: var(--hs-space-2) 0 0;
-  max-inline-size: 34rem;
+  max-inline-size: 32rem;
 }
 
 .hs-feedback-state__action {
-  margin-block-start: var(--hs-space-4);
+  margin-block-start: var(--hs-space-6);
 }
 
 @keyframes hs-feedback-spin {
@@ -54,7 +57,7 @@
 @media (prefers-reduced-motion: reduce) {
   .hs-feedback-state__spinner {
     animation: none;
-    border-right-color: var(--hs-color-brand-subtle);
+    border-top-color: var(--hs-color-border-strong);
     opacity: 0.7;
   }
 }

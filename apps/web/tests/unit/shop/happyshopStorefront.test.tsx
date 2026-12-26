@@ -64,3 +64,17 @@ it("keeps the old back office, with its old calls and session keys", async () =>
   act(() => { store.dispatch(logoutAdmin()); });
   expect(sessionStorage.getItem("adminToken")).toBeNull();
 });
+
+it("mô tả cách mua hàng khi đã xác định được HappyShop", () => {
+  const meta = document.createElement("meta");
+  meta.name = "description";
+  document.head.append(meta);
+  try {
+    window.history.replaceState({}, "", "/");
+    render(<Provider store={store}><App /></Provider>);
+    expect(document.title).toContain("HappyShop");
+    expect(meta.content).toMatch(/HappyShop.*đặt hàng.*nhận tại cửa hàng/i);
+  } finally {
+    meta.remove();
+  }
+});

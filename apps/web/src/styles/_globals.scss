@@ -4,6 +4,7 @@
   font-family: var(--hs-font-body);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 :where(body) {
@@ -13,31 +14,63 @@
   line-height: var(--hs-line-height-body);
 }
 
+h1, h2, h3 {
+  line-height: var(--hs-line-height-tight);
+  text-wrap: balance;
+}
+
 :where(button, input, select, textarea) {
   font: inherit;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--hs-color-ink-muted);
+  opacity: 1;
 }
 
 :where(img, picture, svg, video) {
   max-width: 100%;
 }
 
+.hs-visually-hidden {
+  block-size: 1px;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
+/* Keep live regions mounted for announcements without creating an empty grid row. */
+:is(p, div)[role="status"]:empty,
+p[aria-live]:empty {
+  position: absolute;
+  block-size: 0;
+  inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
 :where(a) {
   color: inherit;
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.22em;
 }
 
 :where(::selection) {
   background: var(--hs-color-brand-subtle);
-  color: var(--hs-color-ink);
+  color: var(--hs-color-brand);
 }
 
 :where(:focus-visible) {
-  outline: 3px solid var(--hs-color-focus);
+  outline: 2.5px solid var(--hs-color-focus);
   outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(html) {
+  html {
     scroll-behavior: auto;
   }
 

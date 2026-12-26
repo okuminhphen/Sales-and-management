@@ -1,4 +1,6 @@
 .hs-store-shell {
+  display: flex;
+  flex-direction: column;
   min-block-size: 100dvh;
   background: var(--hs-color-canvas);
   color: var(--hs-color-ink);
@@ -8,40 +10,62 @@
   position: fixed;
   inset-block-start: var(--hs-space-3);
   inset-inline-start: var(--hs-space-3);
-  z-index: var(--hs-z-toast);
-  padding: var(--hs-space-3) var(--hs-space-4);
-  border-radius: var(--hs-radius-sm);
-  background: var(--hs-color-ink);
-  color: var(--hs-color-surface);
-  font-weight: var(--hs-font-weight-semibold);
-  transform: translateY(calc(-100% - var(--hs-space-6)));
-  transition: transform var(--hs-motion-duration-fast)
-    var(--hs-motion-easing-standard);
+  z-index: calc(var(--hs-z-toast) + 30);
+  padding: var(--hs-space-3) var(--hs-space-5);
+  border-radius: var(--hs-radius-pill);
+  background: var(--hs-color-brand);
+  color: var(--hs-color-on-brand);
+  font-size: var(--hs-font-size-xs);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--hs-space-8)));
+  transition: transform var(--hs-motion-duration-fast) var(--hs-motion-easing-standard);
 }
 
 .hs-store-shell__skip-link:focus-visible {
-  color: var(--hs-color-surface);
+  color: var(--hs-color-on-brand);
   transform: translateY(0);
 }
 
 .hs-store-shell__header {
-  position: relative;
+  position: sticky;
+  inset-block-start: 0;
   z-index: var(--hs-z-sticky);
 }
 
 .hs-store-shell__announcement {
-  margin: 0;
-  padding: var(--hs-space-2) var(--hs-space-4);
-  background: var(--hs-color-ink);
-  color: var(--hs-color-surface);
-  font-size: var(--hs-font-size-sm);
-  letter-spacing: 0.04em;
-  text-align: center;
+  background: var(--hs-color-brand);
+  color: color-mix(in srgb, var(--hs-color-on-brand) 92%, transparent);
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 0.52rem var(--hs-page-gutter);
+}
+
+.hs-store-shell__announcement-inner {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.25rem;
+  justify-content: center;
+  margin-inline: auto;
+  max-inline-size: var(--hs-content-max-width);
+
+  span {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.4rem;
+  }
+
+  svg {
+    color: var(--hs-color-gold);
+    flex-shrink: 0;
+  }
 }
 
 .hs-store-shell__main {
+  flex: 1 0 auto;
   min-block-size: 60dvh;
-  scroll-margin-block-start: var(--hs-space-20);
+  scroll-margin-block-start: var(--hs-sticky-top);
 }
 
 .hs-store-shell__main:focus {

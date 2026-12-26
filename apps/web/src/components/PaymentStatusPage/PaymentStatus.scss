@@ -1,7 +1,7 @@
 .hs-payment-result {
   align-items: center;
   background:
-    radial-gradient(circle at 50% 10%, rgb(213 168 92 / 16%), transparent 27rem),
+    radial-gradient(circle at 50% 10%, color-mix(in srgb, var(--hs-color-brand-subtle) 16%, transparent), transparent 27rem),
     var(--hs-color-canvas);
   display: flex;
   justify-content: center;
@@ -19,7 +19,7 @@
   &--info { border-block-start-color: var(--hs-color-info); }
   &--warning { border-block-start-color: var(--hs-color-warning); }
   &--danger { border-block-start-color: var(--hs-color-danger); }
-  h1 { font-family: var(--hs-font-display); font-size: clamp(2.25rem, 6vw, 3.5rem); font-weight: var(--hs-font-weight-regular); letter-spacing: -.035em; margin: var(--hs-space-4) 0 var(--hs-space-3); }
+  h1 { font-family: var(--hs-font-display); font-size: clamp(2.25rem, 6vw, 3.5rem); font-weight: var(--hs-font-weight-regular); letter-spacing: var(--hs-letter-spacing-tight); margin: var(--hs-space-4) 0 var(--hs-space-3); }
 }
 .hs-payment-result__icon { color: var(--hs-color-brand); font-size: 4rem; line-height: 1; margin-block-end: var(--hs-space-4); }
 .hs-payment-result__card--success .hs-payment-result__icon { color: var(--hs-color-success); }

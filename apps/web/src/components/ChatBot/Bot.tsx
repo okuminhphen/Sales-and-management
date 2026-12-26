@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { FaRobot, FaTimes } from "react-icons/fa";
+import { useShop } from "../../providers/ShopProvider";
 import { shopPath } from "../../config/shop";
 import { sendMessage } from "../../services/chatBotService";
 import { formatV2Money, parseV2EntityId } from "../../services/database-v2.contract";
@@ -60,6 +61,7 @@ const toProductCard = (product: ChatbotProductPayload): ProductCard | null => {
 };
 
 const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
+  const { name } = useShop();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -125,6 +127,11 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
             </button>
           </header>
           <div className="chat-messages" aria-live="polite">
+            {messages.length === 0 && !isSending && !errorMessage && (
+              <p className="chat-empty-hint">
+                Nhập nhu cầu hoặc tầm giá để tìm sản phẩm tại {name}.
+              </p>
+            )}
             {messages.map((message) => (
               <div key={message.id}>
                 <div
@@ -142,6 +149,7 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
                         <article key={product.id} className="product-card">
                           <a href={shopPath(`/product/${product.id}`)}>
                             <img
+                              width="80" height="80" loading="lazy"
                               src={product.imageUrl ?? "/no-image.png"}
                               alt={product.name}
                               className="product-image"
@@ -171,7 +179,8 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
               type="text"
               value={inputMessage}
               onChange={(event) => setInputMessage(event.target.value)}
-              placeholder="Ví dụ: tìm đồ mặc nhà dưới 300.000đ"
+              aria-label="Nội dung cần tư vấn"
+              placeholder="Ví dụ: tìm sản phẩm dưới 300.000đ"
               className="chat-input"
               disabled={isSending}
               maxLength={2_000}

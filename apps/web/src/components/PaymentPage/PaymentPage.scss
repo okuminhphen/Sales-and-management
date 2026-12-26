@@ -11,7 +11,7 @@
 .hs-checkout__header {
   margin-block-end: var(--hs-space-8);
   p { color: var(--hs-color-brand); font-size: var(--hs-font-size-xs); font-weight: var(--hs-font-weight-semibold); letter-spacing: .16em; margin: 0; text-transform: uppercase; }
-  h1 { font-family: var(--hs-font-display); font-size: clamp(2.75rem, 7vw, 5rem); font-weight: var(--hs-font-weight-regular); letter-spacing: -.04em; line-height: var(--hs-line-height-tight); margin: var(--hs-space-2) 0; }
+  h1 { font-family: var(--hs-font-display); font-size: clamp(2.75rem, 7vw, 5rem); font-weight: var(--hs-font-weight-regular); letter-spacing: var(--hs-letter-spacing-tight); line-height: var(--hs-line-height-tight); margin: var(--hs-space-2) 0; }
   span { color: var(--hs-color-ink-muted); }
 }
 .hs-checkout__layout {

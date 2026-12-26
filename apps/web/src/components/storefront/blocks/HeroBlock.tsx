@@ -29,7 +29,7 @@ const HeroPicture = ({ shopName }: { shopName: string }) => {
   if (!picture || broken) return null;
   return (
     <Link className="hs-block-hero__media" to={picture.url}>
-      <img alt={picture.name} fetchPriority="high" onError={() => setBroken(true)} src={picture.imageUrl} />
+      <img width="1152" height="864" alt={picture.name} fetchPriority="high" onError={() => setBroken(true)} src={picture.imageUrl} />
     </Link>
   );
 };
