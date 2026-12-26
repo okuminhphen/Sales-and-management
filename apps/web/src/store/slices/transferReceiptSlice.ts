@@ -1,5 +1,5 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import {
   getAllTransferReceipts,
   getTransferReceiptDetail,
@@ -9,10 +9,6 @@ import {
 } from "../../services/transferReceiptService";
 import { toast } from "react-toastify";
 import type { TransferReceiptDto } from "../../types/inventory";
-import type { ApiEnvelope } from "../../types/http";
-
-const requestError = (error: unknown, fallback: string): string =>
-  isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
 
 interface TransferReceiptState {
   receipts: TransferReceiptDto[];
@@ -39,9 +35,9 @@ export const fetchTransferReceipts = createAsyncThunk<
     try {
       const res = await getAllTransferReceipts();
       if (+res.data.EC === 0) return res.data.DT;
-      return rejectWithValue(res.data.EM);
+      return rejectWithValue(apiMessage(res.data.EM, "Không thể tải danh sách phiếu chuyển kho"));
     } catch (error: unknown) {
-      return rejectWithValue(requestError(error, "Không thể tải danh sách phiếu chuyển kho"));
+      return rejectWithValue(apiErrorMessage(error, "Không thể tải danh sách phiếu chuyển kho"));
     }
   }
 );
@@ -57,9 +53,9 @@ export const fetchTransferReceiptDetail = createAsyncThunk<
     try {
       const res = await getTransferReceiptDetail(id);
       if (+res.data.EC === 0) return res.data.DT;
-      return rejectWithValue(res.data.EM);
+      return rejectWithValue(apiMessage(res.data.EM, "Không thể tải chi tiết phiếu chuyển kho"));
     } catch (error: unknown) {
-      return rejectWithValue(requestError(error, "Không thể tải chi tiết phiếu chuyển kho"));
+      return rejectWithValue(apiErrorMessage(error, "Không thể tải chi tiết phiếu chuyển kho"));
     }
   }
 );
@@ -75,13 +71,14 @@ export const approveTransferReceiptThunk = createAsyncThunk<
     try {
       const res = await approveTransferReceipt(id);
       if (+res.data.EC === 0) {
-        toast.success(res.data.EM || "Đã duyệt phiếu chuyển kho");
+        toast.success("Đã duyệt phiếu chuyển kho");
         return id;
       }
-      toast.error(res.data.EM);
-      return rejectWithValue(res.data.EM);
+      const message = apiMessage(res.data.EM, "Không thể duyệt phiếu chuyển kho");
+      toast.error(message);
+      return rejectWithValue(message);
     } catch (error: unknown) {
-      const message = requestError(error, "Lỗi khi duyệt phiếu chuyển kho");
+      const message = apiErrorMessage(error, "Lỗi khi duyệt phiếu chuyển kho");
       toast.error(message);
       return rejectWithValue(message);
     }
@@ -99,13 +96,14 @@ export const rejectTransferReceiptThunk = createAsyncThunk<
     try {
       const res = await rejectTransferReceipt(id, reason);
       if (+res.data.EC === 0) {
-        toast.success(res.data.EM || "Đã từ chối phiếu chuyển kho");
+        toast.success("Đã từ chối phiếu chuyển kho");
         return id;
       }
-      toast.error(res.data.EM);
-      return rejectWithValue(res.data.EM);
+      const message = apiMessage(res.data.EM, "Không thể từ chối phiếu chuyển kho");
+      toast.error(message);
+      return rejectWithValue(message);
     } catch (error: unknown) {
-      const message = requestError(error, "Lỗi khi từ chối phiếu chuyển kho");
+      const message = apiErrorMessage(error, "Lỗi khi từ chối phiếu chuyển kho");
       toast.error(message);
       return rejectWithValue(message);
     }
@@ -123,13 +121,14 @@ export const cancelTransferReceiptThunk = createAsyncThunk<
     try {
       const res = await cancelTransferReceipt(id);
       if (+res.data.EC === 0) {
-        toast.success(res.data.EM || "Đã hủy phiếu chuyển kho");
+        toast.success("Đã hủy phiếu chuyển kho");
         return id;
       }
-      toast.error(res.data.EM);
-      return rejectWithValue(res.data.EM);
+      const message = apiMessage(res.data.EM, "Không thể hủy phiếu chuyển kho");
+      toast.error(message);
+      return rejectWithValue(message);
     } catch (error: unknown) {
-      const message = requestError(error, "Lỗi khi hủy phiếu chuyển kho");
+      const message = apiErrorMessage(error, "Lỗi khi hủy phiếu chuyển kho");
       toast.error(message);
       return rejectWithValue(message);
     }

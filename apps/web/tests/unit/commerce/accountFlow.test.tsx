@@ -60,7 +60,11 @@ describe("AccountPage through real Redux, services and Axios", () => {
     expect(screen.getByLabelText("Số điện thoại")).toHaveValue("");
   });
 
-  it.each([[400, "Current password is incorrect"], [409, "Password changed concurrently or is unchanged"], [503, "Password service unavailable"]])("shows real HTTP %i password failures without losing inputs", async (status, message) => {
+  it.each([
+    [400, "Current password is incorrect", "Mật khẩu hiện tại không đúng."],
+    [409, "Password changed concurrently or is unchanged", "Mật khẩu đã thay đổi hoặc trùng với mật khẩu mới."],
+    [503, "Password service unavailable", "Tạm thời không thể đổi mật khẩu."],
+  ] as const)("shows real HTTP %i password failures without losing inputs", async (status, message, translated) => {
     customerApi.defaults.adapter = async config => {
       if (config.method === "put") throw failure(config, status, message);
       return response(config, profile);
@@ -68,7 +72,7 @@ describe("AccountPage through real Redux, services and Axios", () => {
     renderAccount();
     await screen.findByDisplayValue("customer@example.com");
     submitPassword();
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(await screen.findByRole("alert")).toHaveTextContent(translated);
     expect(screen.getByLabelText("Mật khẩu mới")).toHaveValue("new-password");
     expect(screen.getByRole("button", { name: "Cập nhật mật khẩu" })).toBeEnabled();
   });

@@ -1,37 +1,32 @@
 import { choiceText } from "../../utils/choices";
 import { fulfillmentStatusText } from "../../utils/fulfillmentText";
-import type { OrderDto, OrderStatus } from "../../types/order";
+import type { OrderDto } from "../../types/order";
 import { formatMoney, paymentModeText } from "../PaymentPage/checkoutText";
-import { StatusBadge, Surface, type UiStatus } from "../ui";
+import { StatusBadge, Surface } from "../ui";
 import { OrderMoney } from "./OrderMoney";
-
-export const orderStatusView: Record<OrderStatus, { label: string; status: UiStatus }> = {
-  CANCELLED: { label: "Đã hủy", status: "danger" },
-  COMPLETED: { label: "Hoàn tất", status: "success" },
-  CONFIRMED: { label: "Đã xác nhận", status: "info" },
-  PENDING: { label: "Chờ xác nhận", status: "warning" },
-};
+import { orderStatusView } from "./orderStatusView";
 
 export const formatDate = (value: string): string => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
 };
 
-export const fulfillmentLabel = (order: OrderDto): string => {
+export const fulfillmentLabel = (order: OrderDto, branchName?: string): string => {
   if (order.fulfillmentType === "delivery") return order.shipment?.trackingNumber ? `Giao hàng · ${order.shipment.trackingNumber}` : "Giao hàng";
-  if (order.fulfillmentType === "store_pickup") return `Nhận tại chi nhánh #${order.branchId}`;
-  return `Tại quầy chi nhánh #${order.branchId}`;
+  const branch = branchName || `#${order.branchId}`;
+  if (order.fulfillmentType === "store_pickup") return `Nhận tại chi nhánh ${branch}`;
+  return `Tại quầy chi nhánh ${branch}`;
 };
 
-type OrderDetailProps = { canRefund: boolean; onChanged: () => void; onReport: () => void; order: OrderDto };
+type OrderDetailProps = { branchName?: string; canRefund: boolean; onChanged: () => void; onReport: () => void; order: OrderDto };
 
-export const OrderDetail = ({ canRefund, onChanged, onReport, order }: OrderDetailProps) => {
+export const OrderDetail = ({ branchName, canRefund, onChanged, onReport, order }: OrderDetailProps) => {
   const { label, status } = orderStatusView[order.status];
   return (
     <div className="hs-manage-orders__detail">
       <div className="hs-manage-orders__detail-summary">
         <div><span>Khách hàng</span><strong>{order.customerName || "Khách tại quầy"}</strong></div>
-        <div><span>Hình thức</span><strong>{fulfillmentLabel(order)}</strong></div>
+        <div><span>Hình thức</span><strong>{fulfillmentLabel(order, branchName)}</strong></div>
         <div><span>Trạng thái</span><StatusBadge status={status}>{label}</StatusBadge>
           {order.fulfillmentStatus === "exception" && <StatusBadge status="danger">{fulfillmentStatusText.exception}</StatusBadge>}</div>
         {order.paymentMode && <div><span>Cách trả tiền</span><strong>{paymentModeText[order.paymentMode].label}</strong></div>}

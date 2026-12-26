@@ -1,10 +1,9 @@
+import { loginErrorMessage, loginMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { shopKey } from "../../config/shop";
 import { loginAdmin as loginAdminService } from "../../services/authService";
 import type { AdminSession } from "../../types/auth";
-import type { ApiEnvelope } from "../../types/http";
 
 interface AdminState {
   adminInfo: AdminSession | null;
@@ -60,18 +59,15 @@ export const loginAdmin = createAsyncThunk<
           }
         }
 
-        toast.success(response.data.EM || "Đăng nhập admin thành công");
+        toast.success("Đăng nhập thành công");
         return adminData;
       }
 
-      const errorMessage =
-        response?.data?.EM || "Đăng nhập admin không thành công";
+      const errorMessage = loginMessage(response?.data?.EM);
       toast.error(errorMessage);
       return rejectWithValue(errorMessage);
     } catch (error: unknown) {
-      const errorMessage = isAxiosError<ApiEnvelope<unknown>>(error)
-        ? error.response?.data?.EM || "Không thể kết nối đến máy chủ"
-        : "Không thể kết nối đến máy chủ";
+      const errorMessage = loginErrorMessage(error);
       toast.error(errorMessage);
       return rejectWithValue(errorMessage);
     }
@@ -109,7 +105,7 @@ const adminSlice = createSlice({
       })
       .addCase(loginAdmin.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload ?? "Đăng nhập admin thất bại";
+        state.error = action.payload ?? "Đăng nhập thất bại";
       });
   },
 });

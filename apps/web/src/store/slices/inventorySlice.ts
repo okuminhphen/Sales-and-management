@@ -1,7 +1,7 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import { getInventoryByBranch } from "../../services/inventoryService";
-import type { ApiEnvelope, EntityId } from "../../types/http";
+import type { EntityId } from "../../types/http";
 
 type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
 
@@ -30,13 +30,10 @@ export const fetchInventoryByBranch = createAsyncThunk<
       }
 
       return rejectWithValue(
-        response?.data?.EM || "Không thể tải dữ liệu tồn kho"
+        apiMessage(response?.data?.EM, "Không thể tải dữ liệu tồn kho")
       );
     } catch (error: unknown) {
-      const message = isAxiosError<ApiEnvelope<unknown>>(error)
-        ? error.response?.data?.EM
-        : undefined;
-      return rejectWithValue(message || "Không thể kết nối đến máy chủ");
+      return rejectWithValue(apiErrorMessage(error, "Không thể tải dữ liệu tồn kho"));
     }
   }
 );

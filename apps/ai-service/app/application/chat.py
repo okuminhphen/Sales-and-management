@@ -1,11 +1,16 @@
 """Điều phối tìm sản phẩm, gọi model và đối chiếu kết quả với catalog."""
 
+import asyncio
+import logging
+
 from app.application.contracts.chat_result import ChatReply
 from app.application.ports import ChatModel, ChatTurn, StoreDirectory
 from app.application.product_mapper import to_public_product
-from app.application.recommendations import RecommendationService
+from app.application.provider_failure import provider_failure
+from app.application.recommendations import REQUEST_SECONDS, RecommendationService
 from app.domain.models import Product
 
+logger = logging.getLogger(__name__)
 _FALLBACK_REPLY = "Mình chưa tìm được câu trả lời phù hợp."
 
 
@@ -64,13 +69,19 @@ class ChatService:
     async def reply(
         self, store_id: int, message: str, history: list[ChatTurn] | None = None
     ) -> ChatReply:
-        store_name = await self._stores.find_store_name(store_id)
-        if store_name is None:
-            raise LookupError(f"Store {store_id} was not found")
-        relevant_products = await self._recommendations.products_for_query(
-            store_id, message, self._product_limit
-        )
-        model_result = await self._model.reply(
-            store_name, message, relevant_products, history or []
-        )
-        return canonicalize_chat_result(model_result, relevant_products)
+        async with asyncio.timeout(REQUEST_SECONDS):
+            store_name = await self._stores.find_store_name(store_id)
+            if store_name is None:
+                raise LookupError(f"Store {store_id} was not found")
+            relevant_products = await self._recommendations.products_for_query(
+                store_id, message, self._product_limit
+            )
+            try:
+                model_result = await self._model.reply(
+                    store_name, message, relevant_products, history or []
+                )
+            except Exception as error:
+                logger.warning("chat.model.unavailable", extra=provider_failure(error))
+                # Provider exceptions can include prompts or credentials. Keep the HTTP 500 path.
+                raise RuntimeError("Chat model unavailable") from None
+            return canonicalize_chat_result(model_result, relevant_products)

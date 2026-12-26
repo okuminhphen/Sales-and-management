@@ -35,7 +35,7 @@ describe("banner editor recovery (BNR01/BNR03)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Tên banner/ }), { target: { value: "Banner đã chỉnh" } });
     fireEvent.change(screen.getByRole("textbox", { name: "URL đích" }), { target: { value: "/products?search=linen" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Banner temporarily unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.");
     expect(screen.getByRole("dialog", { name: "Sửa banner" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: /Tên banner/ })).toHaveValue("Banner đã chỉnh");
     expect(screen.getByRole("textbox", { name: "URL đích" })).toHaveValue("/products?search=linen");

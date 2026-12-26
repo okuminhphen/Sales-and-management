@@ -18,10 +18,9 @@ class GeminiStoreDesigner:
                 response_mime_type="application/json",
                 temperature=0.6,
                 max_output_tokens=max_output_tokens,
-                # Phần suy nghĩ cũng tính vào hạn mức đầu ra, nên tắt.
-                thinking_config=types.ThinkingConfig(thinking_budget=0),
             ),
         )
+        # Gemini 3.5 Flash-Lite không nhận thinking_budget. Tính cả token suy nghĩ nếu có.
         used = response.usage_metadata
         return DesignReply(
             response.text or "",

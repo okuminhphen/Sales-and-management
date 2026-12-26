@@ -84,6 +84,10 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Chat và trợ lý dựng shop mặc định dùng `gemini-3.5-flash-lite`. Log cảnh báo ghi loại lỗi, mã HTTP và trạng thái nhà cung cấp. Khi khách ngắt kết nối, dịch vụ AI ghi nhận 499 thay vì lỗi máy chủ 500.
+- Trang Đơn hàng hiển thị tên chi nhánh nhận hàng và dùng chung nhãn “Hoàn tất” với Tổng quan.
+- Gợi ý sản phẩm và chat dùng Gemini bất đồng bộ. Khi tìm kiếm ngữ nghĩa quá 2,5 giây, hệ thống dùng TF-IDF. Mỗi yêu cầu có tối đa 9 giây để API kịp trả kết quả hoặc báo lỗi.
+- Web hiển thị thông báo tiếng Việt khi đăng nhập và thao tác trong cửa hàng. Giá bán và số liệu chính trên trang Tổng quan dùng phông chữ của trang.
 - Trên Windows, trình khởi động kiểm tra riêng từng tiến trình đã lưu, bỏ qua PID được dùng lại và báo đúng tên dịch vụ còn chạy. Studio dùng thử mô tả đúng trợ lý nhận diện từ khóa.
 - Trình đọc màn hình đọc rời tên và phần đi kèm trên nút và đường dẫn, ví dụ “Sản phẩm, Cần sửa”.
 - API dừng gọn khi còn người mở chat. Trước đây nó chờ các kết nối đó tự đóng cho tới khi Docker ngắt ngang.

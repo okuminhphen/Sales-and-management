@@ -1,4 +1,3 @@
-import anyio
 from google import genai
 from google.genai import types
 
@@ -12,13 +11,13 @@ class GeminiEmbeddingModel:
         self._dimensions = dimensions
 
     async def embed_document(self, text: str) -> list[float]:
-        return await anyio.to_thread.run_sync(self._embed, text, "RETRIEVAL_DOCUMENT")
+        return await self._embed(text, "RETRIEVAL_DOCUMENT")
 
     async def embed_query(self, text: str) -> list[float]:
-        return await anyio.to_thread.run_sync(self._embed, text, "RETRIEVAL_QUERY")
+        return await self._embed(text, "RETRIEVAL_QUERY")
 
-    def _embed(self, text: str, task_type: str) -> list[float]:
-        response = self._client.models.embed_content(
+    async def _embed(self, text: str, task_type: str) -> list[float]:
+        response = await self._client.aio.models.embed_content(
             model=self._model,
             contents=text,
             config=types.EmbedContentConfig(

@@ -395,7 +395,7 @@ describe("Register component OTP flow", () => {
     fireEvent.click(screen.getByTestId("verify-otp-btn"));
 
     await waitFor(() => {
-      expect(screen.getByText(/The email is already exist/i)).toBeInTheDocument();
+      expect(screen.getByText(/Email đã tồn tại/i)).toBeInTheDocument();
       expect(screen.queryByTestId("retry-register-btn")).not.toBeInTheDocument();
       expect(screen.getByTestId("return-to-form-btn")).toBeInTheDocument();
     });

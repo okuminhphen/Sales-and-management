@@ -8,7 +8,7 @@ import { linkEmployeeAccount, transferEmployee } from "../../services/employeeSe
 import { parseV2EntityId } from "../../services/database-v2.contract";
 import type { BranchDto, EmployeeDto } from "../../types/organization";
 import { StaffRole } from "./StaffRole";
-import { assignmentFailure as failureMessage } from "./assignmentFailure";
+import { assignmentMessage, assignmentFailure as failureMessage } from "./assignmentFailure";
 
 type Operation = "account" | "unlink" | "transfer";
 const OPERATIONS: Readonly<Record<Operation, { title: string; effect: string }>> = {
@@ -48,7 +48,7 @@ export function EmployeeAssignments({ employee, onChanged }: { employee: Employe
     try {
       const response = operation === "transfer" ? await transferEmployee(employee.id, branchId)
         : await linkEmployeeAccount(employee.id, operation === "account" ? account : null);
-      if (+response.data.EC !== 0) throw new Error(response.data.EM);
+      if (+response.data.EC !== 0) throw new Error(assignmentMessage(response.data.EM));
       setNeedsRefresh(true);
       if (operationGeneration.current !== generation) return;
       setOperation(null);

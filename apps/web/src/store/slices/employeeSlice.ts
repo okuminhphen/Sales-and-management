@@ -1,12 +1,11 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import {
   fetchEmployeesByBranchId,
   createEmployee,
   updateEmployee,
   deleteEmployee,
 } from "../../services/employeeService";
-import type { ApiEnvelope } from "../../types/http";
 import type { CreateEmployeeInput, EmployeeDto, UpdateEmployeeInput } from "../../types/organization";
 
 type RequestStatus = "idle" | "loading" | "succeeded" | "failed";
@@ -24,11 +23,6 @@ interface UpdateEmployeeCommand {
   updatedData: UpdateEmployeeInput;
 }
 
-const apiErrorMessage = (error: unknown, fallback: string): string => {
-  if (!isAxiosError<ApiEnvelope<unknown>>(error)) return fallback;
-  return error.response?.data?.EM || fallback;
-};
-
 export const fetchEmployeesByBranchThunk = createAsyncThunk<
   EmployeeDto[],
   string,
@@ -40,7 +34,7 @@ export const fetchEmployeesByBranchThunk = createAsyncThunk<
       const response = await fetchEmployeesByBranchId(branchId);
 
       if (+response.data.EC !== 0) {
-        return rejectWithValue(response.data.EM);
+        return rejectWithValue(apiMessage(response.data.EM, "Không thể tải danh sách nhân viên"));
       }
 
       return response.data.DT;
@@ -62,12 +56,12 @@ export const createEmployeeThunk = createAsyncThunk<
       const response = await createEmployee(employeeData);
 
       if (Number(response.data.EC) !== 0) {
-        return rejectWithValue(response.data.EM);
+        return rejectWithValue(apiMessage(response.data.EM, "Không thể tạo nhân viên"));
       }
 
       return response.data.DT;
     } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi khi tạo employee!"));
+      return rejectWithValue(apiErrorMessage(error, "Lỗi khi tạo nhân viên!"));
     }
   }
 );
@@ -87,11 +81,11 @@ export const updateEmployeeThunk = createAsyncThunk<
         return response.data.DT;
       } else {
         return rejectWithValue(
-          response.data?.EM || "Không thể cập nhật employee!"
+          apiMessage(response.data?.EM, "Không thể cập nhật nhân viên!")
         );
       }
     } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi khi cập nhật employee!"));
+      return rejectWithValue(apiErrorMessage(error, "Lỗi khi cập nhật nhân viên!"));
     }
   }
 );
@@ -110,10 +104,10 @@ export const deleteEmployeeThunk = createAsyncThunk<
       if (Number(response.data.EC) === 0) {
         return employeeId;
       } else {
-        return rejectWithValue(response.data?.EM || "Không thể xóa employee!");
+        return rejectWithValue(apiMessage(response.data?.EM, "Không thể xóa nhân viên!"));
       }
     } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi khi xóa employee!"));
+      return rejectWithValue(apiErrorMessage(error, "Lỗi khi xóa nhân viên!"));
     }
   }
 );

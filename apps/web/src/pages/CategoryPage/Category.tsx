@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "../../utils/apiMessage";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { FaEdit, FaPlus, FaTags, FaTrash } from "react-icons/fa";
 import { isAxiosError } from "axios";
@@ -32,9 +33,6 @@ export const normalizeCategoryPayload = (form: CategoryFormState): CategoryFormS
   name: form.name.trim(),
 });
 
-const requestError = (error: unknown, fallback: string): string =>
-  isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
-
 const Category = () => {
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +57,7 @@ const Category = () => {
       if (+data.EC !== 0 || !Array.isArray(data.DT) || !data.DT.every(isCategory)) throw new TypeError("Invalid category response");
       setCategories(data.DT);
     } catch (loadError) {
-      setError(requestError(loadError, "Không thể tải danh sách danh mục."));
+      setError(apiErrorMessage(loadError, "Không thể tải danh sách danh mục."));
     } finally {
       setLoading(false);
     }
@@ -113,7 +111,7 @@ const Category = () => {
       setFormOpen(false);
       await load();
     } catch (saveError) {
-      setMutationError(requestError(saveError, "Không thể lưu danh mục. Hãy kiểm tra lại thông tin."));
+      setMutationError(apiErrorMessage(saveError, "Không thể lưu danh mục. Hãy kiểm tra lại thông tin."));
     } finally {
       mutationBusy.current = false;
       setSaving(false);
@@ -129,7 +127,7 @@ const Category = () => {
       setToDelete(current => current?.id === toDelete.id ? null : current);
       await load();
     } catch (deleteError) {
-      setMutationError(requestError(deleteError, "Không thể xóa danh mục vì đang được sử dụng hoặc bạn không có quyền."));
+      setMutationError(apiErrorMessage(deleteError, "Không thể xóa danh mục vì đang được sử dụng hoặc bạn không có quyền."));
       setToDelete(current => current?.id === toDelete.id ? null : current);
       if (isAxiosError(deleteError) && deleteError.response?.status === 404) await load();
     } finally {
