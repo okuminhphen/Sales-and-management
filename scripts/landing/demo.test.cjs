@@ -173,6 +173,22 @@ test("Manual template, escaped shop name and free-form watch request", (t) => {
   send("#description");
   assert.equal(el("#sector").value, "3");
 });
+// Run classic scripts in document order, including the original inline version.
+function runLanding(win) {
+  const scripts = [...win.document.scripts].map((script) =>
+    script.hasAttribute("src") ? read(script.getAttribute("src")) : script.textContent,
+  );
+  win.eval(scripts.join("\n"));
+}
+function landing(t) {
+  const dom = new JSDOM(read("index.html"), { runScripts: "outside-only" });
+  t.after(() => dom.window.close());
+  return dom.window;
+}
+function catalog(win) {
+  return JSON.parse(win.eval(read("catalog.js") + "\nJSON.stringify(sectors)"));
+}
+
 test("Landing assets and examples work without a remote service", (t) => {
   const source = read("index.html");
   const dom = new JSDOM(source, { runScripts: "outside-only" });
@@ -183,7 +199,7 @@ test("Landing assets and examples work without a remote service", (t) => {
     const target = ref.split("#")[0];
     if (target) assert.ok(fs.existsSync(path.resolve(dir, target)), ref);
   }
-  dom.window.eval(read("illustrations.js") + "\n" + doc.querySelector("script:not([src])").textContent);
+  runLanding(dom.window);
   const buttons = doc.querySelectorAll(".switch button");
   assert.equal(buttons.length, 4);
   buttons.forEach((b, i) => {
@@ -199,5 +215,158 @@ test("No file of the landing asks another host for anything", () => {
       .replaceAll("http://www.w3.org/2000/svg", "")
       .match(/(?:https?:|["'(=]\s*)\/\/[\w.-]+|\b(?:fetch|importScripts|import)\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/g);
     assert.deepEqual(calls ?? [], [], file);
+  }
+
+  const fonts = read("base.css").match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  assert.ok(fonts.length > 0);
+  const weights = new Map();
+  for (const face of fonts) {
+    assert.match(face, /font-family:\s*["']Be Vietnam Pro["']/);
+    assert.match(face, /font-display:\s*swap/);
+    const [, file, subset, weight] = face.match(/url\(["']?(fonts\/be-vietnam-pro-(latin|vietnamese)-(\d+)-normal\.woff2)["']?\)/) ?? [];
+    assert.ok(file && fs.existsSync(path.join(dir, file)), face);
+    assert.equal(fs.readFileSync(path.join(dir, file)).subarray(0, 4).toString(), "wOF2");
+    assert.equal(face.match(/font-weight:\s*(\d+)/)?.[1], weight);
+    if (!weights.has(weight)) weights.set(weight, []);
+    weights.get(weight).push(subset);
+  }
+  for (const subsets of weights.values()) assert.deepEqual(subsets.sort(), ["latin", "vietnamese"]);
+  assert.match(read("fonts/OFL.txt"), /SIL OPEN FONT LICENSE/i);
+});
+
+test("Landing states the limits of the trial and avoids unverified claims", (t) => {
+  const win = landing(t);
+  const doc = win.document;
+  const check = () => {
+    const body = doc.body.cloneNode(true);
+    body.querySelectorAll("script, style, [hidden]").forEach((node) => node.remove());
+    const text = [doc.title, doc.querySelector('meta[name="description"]').content, body.textContent,
+      ...Array.from(body.querySelectorAll("[aria-label]"), (node) => node.getAttribute("aria-label")),
+    ].join(" ").replace(/\s+/g, " ");
+    assert.doesNotMatch(text, /★|[45][.,][89] sao|Minh Anh|Hoàng Nam|(?:24|18|16|42) sản phẩm mẫu|5 phút|100\s*%|(?:^|\s)0\s*[đ₫]|miễn phí|không giới hạn|tuyệt đối|04\+|2026|live preview|platform|tenant|storefront|IPN|idempotent|realtime|checkout|lookbook|trending|0[123] ·/i);
+    const intro = body.querySelector("main section").textContent.replace(/\s+/g, " ");
+    assert.match(intro, /dữ liệu mẫu/i);
+    assert.match(intro, /không phát sinh đơn.*tiền thật/i);
+    assert.match(intro, /từ khóa.*không dùng mô hình AI/i);
+  };
+  check();
+  runLanding(win);
+  for (const button of doc.querySelectorAll(".switch button, #filters button")) {
+    button.click();
+    check();
+  }
+});
+
+test("The main copy and all four shop links work before scripts run", (t) => {
+  const win = landing(t);
+  const doc = win.document;
+  assert.equal(doc.querySelectorAll("h1").length, 1);
+  assert.ok(doc.querySelector("main#main h1"));
+  assert.ok(doc.querySelector('body > a[href="#main"]'));
+  assert.ok(doc.querySelector('main section a[href="studio.html"]'));
+  assert.equal(doc.querySelectorAll("#how li").length, 3);
+  for (const { key, brand } of catalog(win)) {
+    const card = doc.querySelector('#shops a[href="studio.html#' + key + '"]');
+    assert.equal(card?.querySelector("h3")?.textContent.trim(), brand);
+    assert.ok(!card.closest("[hidden]"));
+  }
+  assert.equal(doc.querySelectorAll("script:not([src])").length, 0);
+  assert.ok(doc.querySelector('script[src="landing.js"]'));
+});
+
+test("Landing links resolve locally and open the intended screen in Studio", (t) => {
+  const win = landing(t);
+  const studio = harness();
+  t.after(() => studio.win.close());
+  const sectors = catalog(win);
+  const seen = new Set();
+  function verify() {
+    for (const link of win.document.querySelectorAll("[href], [src]")) {
+      const ref = link.getAttribute("href") ?? link.getAttribute("src");
+      if (seen.has(ref)) continue;
+      seen.add(ref);
+      const [file, hash] = ref.split("#");
+      if (file) {
+        assert.equal(path.dirname(path.resolve(dir, file)), dir, ref);
+        assert.ok(fs.statSync(path.resolve(dir, file)).isFile(), ref);
+      }
+      if (file !== "studio.html") {
+        if (hash) assert.ok(win.document.getElementById(hash), ref);
+        continue;
+      }
+      studio.hash(hash ?? "");
+      if (hash === "manual") assert.ok(studio.el("#identity"));
+      else if (hash === "stores") assert.ok(studio.el(".shops"));
+      else if (hash) {
+        const sector = sectors.find((item) => item.key === hash);
+        assert.ok(sector, ref);
+        assert.equal(studio.el("#brief").value, sector.sample);
+      } else assert.equal(studio.el("#brief").value, "");
+    }
+  }
+  verify();
+  runLanding(win);
+  for (const button of win.document.querySelectorAll(".switch button, #filters button")) {
+    button.click();
+    verify();
+  }
+  for (const target of ["#main", "#how", "studio.html", "studio.html#manual", "studio.html#stores"]) {
+    assert.ok(seen.has(target), target);
+  }
+});
+
+test("Preview and industry filters show the right shops, products, prices and pressed states", (t) => {
+  const win = landing(t);
+  const doc = win.document;
+  const sectors = catalog(win);
+  runLanding(win);
+  const press = (group, key) => {
+    const buttons = [...doc.querySelectorAll(group + '[role="group"] button')];
+    const button = buttons.find((item) => item.dataset.sector === key);
+    assert.ok(button, group + " " + key);
+    button.click();
+    for (const item of buttons) assert.equal(item.getAttribute("aria-pressed"), String(item === button));
+  };
+  const price = (p) => p[3].toLocaleString("vi-VN") + " ₫";
+  for (const sector of sectors) {
+    press(".switch", sector.key);
+    assert.equal(doc.querySelector("#brand").textContent, sector.brand);
+    assert.equal(doc.querySelector("#headline").textContent, sector.heading);
+    assert.equal(doc.querySelector("#preview-link").getAttribute("href"), "studio.html#" + sector.key);
+    const shown = sector.products.find((p) => p[0] === doc.querySelector("#name").textContent);
+    assert.ok(shown);
+    assert.equal(doc.querySelector("#price").textContent, price(shown));
+    assert.ok(doc.querySelector("#picture svg"));
+    press("#filters", sector.key);
+    const shops = [...doc.querySelectorAll("#shops a:not([hidden]) h3")];
+    assert.deepEqual(shops.map((node) => node.textContent), [sector.brand]);
+    const cards = [...doc.querySelectorAll("#products article")];
+    assert.equal(cards.length, sector.products.length);
+    for (const [i, product] of sector.products.entries()) {
+      assert.equal(cards[i].querySelector("h3").textContent, product[0]);
+      assert.equal(cards[i].querySelector("strong").textContent, price(product));
+      assert.match(cards[i].textContent, new RegExp(sector.brand));
+    }
+    assert.match(doc.querySelector('#results[role="status"]').textContent, new RegExp("1 shop.*" + cards.length + " sản phẩm"));
+  }
+  press("#filters", "all");
+  assert.equal(doc.querySelectorAll("#shops a:not([hidden])").length, sectors.length);
+  assert.equal(doc.querySelectorAll("#products article").length, sectors.length);
+  assert.match(doc.querySelector("#results").textContent, /4 shop.*4 sản phẩm/);
+});
+
+test("Only six product cards switch the desktop grid to three columns, regardless of SVG children", (t) => {
+  const win = landing(t);
+  const doc = win.document;
+  const style = doc.createElement("style");
+  style.textContent = read("landing.css");
+  doc.head.append(style);
+  runLanding(win);
+  const grid = doc.querySelector("#products");
+  assert.ok(grid.querySelector("svg :nth-child(6)"), "Exercise the nested SVG selector regression");
+  for (const key of ["all", "general", "fashion", "electronics", "furniture"]) {
+    doc.querySelector('#filters button[data-sector="' + key + '"]').click();
+    const columns = key === "general" ? 3 : 4;
+    assert.equal(win.getComputedStyle(grid).gridTemplateColumns, "repeat(" + columns + ", minmax(0, 1fr))", key);
   }
 });

@@ -115,7 +115,7 @@ function begin(index = -1, brief = "") {
   <form id="description" class="pad panel">
    <label for="brief"><span class="spark">✦</span> Trợ lý thiết kế <small>· Mô phỏng</small></label>
    <textarea id="brief" maxlength="2000" required rows="3" placeholder="Ví dụ, tôi bán đồng hồ thông minh, tên shop là Mộc Watch. Tôi muốn trang màu đen và dễ so sánh cấu hình.">${safe(form.brief)}</textarea>
-   <div class="row">${btn("manual", "Tự chọn mẫu", "plain")}<button class="btn primary">Nhận gợi ý →</button></div>
+   <div class="row">${btn("manual", "Tự chọn mẫu", "plain")}<button class="btn primary">Nhận gợi ý&ensp;→</button></div>
   </form>
   <div class="row samples-title"><h2>Thử một tình huống</h2><small>4 giải pháp bán lẻ</small></div>
   <div class="cards four">${sectors
@@ -125,7 +125,7 @@ function begin(index = -1, brief = "") {
         j,
       ) => `<button type="button" class="sample panel" data-do="sample" data-id="${j}" aria-pressed="${j === index}">
    <div class="drawing tone${j}">${illustration(s.feature, ["#bd793b", "#829aa9", "#93976b"][j])}</div>
-   <div class="pad"><h3>${s.name}</h3><p>${["Quần áo, túi xách và phụ kiện", "Điện thoại và đồng hồ", "Sofa và bàn trà cho căn hộ nhỏ", "Giày dép, quần áo, điện tử và tạp hóa"][j]}</p><strong>Dùng ví dụ này ↗</strong></div>
+   <div class="pad"><h3>${s.name}</h3><p>${["Quần áo, túi xách và phụ kiện", "Điện thoại và đồng hồ", "Sofa và bàn trà cho căn hộ nhỏ", "Giày dép, quần áo, điện tử và tạp hóa"][j]}</p><strong>Dùng ví dụ này&ensp;↗</strong></div>
   </button>`,
     )
     .join("")}</div>
@@ -172,7 +172,7 @@ function confirmBasics() {
  <label>Tên cửa hàng<input id="brand" value="${safe(form.name)}" required minlength="2" maxlength="100" placeholder="Tên thương hiệu của bạn"></label>
  <label>Địa chỉ cửa hàng <span class="muted">· Ví dụ /s/may-studio</span><span class="url"><span>/s/</span><input id="slug" value="${safe(form.slug)}" required maxlength="48" placeholder="may-studio"></span></label>
  <p class="error" role="alert" id="error"></p>
- <div class="row">${btn("back", "← Quay lại", "plain")}<button class="btn primary">Xem 3 phương án →</button></div>
+ <div class="row">${btn("back", "←&ensp;Quay lại", "plain")}<button class="btn primary">Xem 3 phương án&ensp;→</button></div>
  </form>`,
   );
 }
@@ -196,10 +196,10 @@ function options() {
           ) => `<article class="panel ${j === d.layout && !form.manual ? "best" : ""}">
  <div class="mini" style="--wash:${themes[d.tone][1]}"><div class="mini-title">${safe(form.name)}<span>☰</span></div>${mini(s, j, d.lead)}</div>
  <div class="pad stack"><h2>${title} ${j === d.layout && !form.manual ? '<small class="tag">AI gợi ý</small>' : ""}</h2><p>${reason}</p>
- ${btn("choose", "Xem phương án " + (j + 1) + " →", j === d.layout && !form.manual ? "primary" : "outline", j)}</div></article>`,
+ ${btn("choose", "Xem phương án " + (j + 1) + "&ensp;→", j === d.layout && !form.manual ? "primary" : "outline", j)}</div></article>`,
         )
         .join("")}</div>
- <div class="row end">${btn("basics", "← Sửa thông tin", "plain")}${form.manual ? "" : btn("auto", "✦ Chọn giúp tôi", "primary")}</div>`,
+ <div class="row end">${btn("basics", "←&ensp;Sửa thông tin", "plain")}${form.manual ? "" : btn("auto", "✦ Chọn giúp tôi", "primary")}</div>`,
   );
 }
 function mini(s, layout, first) {
@@ -262,11 +262,11 @@ function editor(scroll = true) {
   ];
   show(
     `<div class="row editorHead"><div><div class="overline">Bước 4 · Xem thử</div><h1>${safe(active.name)}</h1><small>${s.name} · /s/${safe(active.slug)}</small></div>
- <div class="actions">${btn("undo", "↶ Hoàn tác", "outline")}${btn("save", "Lưu bản nháp →", "primary")}</div></div>
+ <div class="actions">${btn("undo", "↶&ensp;Hoàn tác", "outline")}${btn("save", "Lưu bản nháp&ensp;→", "primary")}</div></div>
  <div class="workspace">
  <section class="assistant panel pad stack"><h2><span class="spark">✦</span> Trợ lý thiết kế</h2>
  <div class="chat" aria-live="polite">${log.map(([ai, t]) => `<p class="${ai ? "answer" : "human"}">${safe(t)}</p>`).join("")}</div>
- <form id="editForm"><textarea id="edit" aria-label="Yêu cầu chỉnh trang" rows="2" maxlength="300" placeholder="Thử nhập “đổi nền sang kem”…" required></textarea><div class="row"><small>Mô phỏng theo từ khóa</small><button class="btn primary">Gửi ↑</button></div></form>
+ <form id="editForm"><textarea id="edit" aria-label="Yêu cầu chỉnh trang" rows="2" maxlength="300" placeholder="Thử nhập “đổi nền sang kem”…" required></textarea><div class="row"><small>Mô phỏng theo từ khóa</small><button class="btn primary">Gửi&ensp;↑</button></div></form>
  <details><summary>Gợi ý yêu cầu</summary>${examples.map((x, n) => btn("suggest", x, "suggest", n)).join("")}</details>
  <hr><label>Bố cục<select id="layout">${s.ideas.map((idea, n) => `<option value="${n}" ${n === temp.layout ? "selected" : ""}>${idea[0]}</option>`).join("")}</select></label>
  <div><b>Màu chủ đạo</b><div class="swatches">${Object.entries(themes)
@@ -373,7 +373,7 @@ function screen() {
       compare = home && d.layout === 2;
     if (hero) {
       const p = s.products[d.lead];
-      html = `<div class="hero"><div><span>${s.tag}</span><h2>${safe(d.headline)}</h2>${btn("item", "Khám phá ngay →", "buy", d.lead)}</div>${illustration(p[1], p[2])}</div>`;
+      html = `<div class="hero"><div><span>${s.tag}</span><h2>${safe(d.headline)}</h2>${btn("item", "Khám phá ngay&ensp;→", "buy", d.lead)}</div>${illustration(p[1], p[2])}</div>`;
     } else if (home)
       html = `<div class="banner"><span>${s.ideas[d.layout][0]}</span><h2>${safe(d.headline)}</h2></div>`;
     html += '<div class="selection"><h3>' + (home ? s.tag : "Tất cả sản phẩm") + "</h3>";
@@ -447,7 +447,7 @@ function manage(note = "") {
     .filter((o) => o.status === "completed")
     .reduce((sum, o) => sum + o.total, 0);
   show(`<div class="row editorHead"><div><div class="overline">${s.name} · ${active.live ? "Đang bán thử" : "Chưa mở bán"}</div><h1>${safe(active.name)}</h1><small>/s/${safe(active.slug)}</small></div>
- <div class="actions">${btn("resume", "Sửa bản nháp")}${active.live ? btn("buyer", "Mua thử ↗") : ""}${btn("publish", active.live ? "Dùng bản nháp mới" : "Mở bán thử", "primary")}</div></div>
+ <div class="actions">${btn("resume", "Sửa bản nháp")}${active.live ? btn("buyer", "Mua thử&ensp;↗") : ""}${btn("publish", active.live ? "Dùng bản nháp mới" : "Mở bán thử", "primary")}</div></div>
  ${note ? `<div class="success" role="status">${safe(note)}</div>` : ""}
  <div class="metrics panel pad"><div><span>Đơn thử</span><b>${active.orders.length}</b></div><div><span>Doanh thu đã giao</span><b>${money(paid)}</b></div><div><span>Tồn khả dụng</span><b>${active.stock.flat().reduce((a, b) => a + b, 0)}</b></div></div>
  <div class="management">
@@ -463,7 +463,7 @@ function manage(note = "") {
      .join("") || "<p>Chưa có đơn. Mở bán thử rồi chọn Mua thử để đặt đơn mẫu cho shop này.</p>"
  }</section>
  <section class="panel pad stack"><h2>Sản phẩm và kho</h2><small>Dữ liệu mẫu của riêng shop này. Bấm một sản phẩm để chỉnh số lượng.</small>
- ${s.products.map((p, n) => `<button class="stock entry" data-id="${n}" data-do="stock">${illustration(p[1], p[2])}<div><b>${p[0]}</b><p>${money(p[3])}</p></div><span>Còn ${active.stock[n].reduce((a, b) => a + b, 0)} ↗</span></button>`).join("")}</section></div>
+ ${s.products.map((p, n) => `<button class="stock entry" data-id="${n}" data-do="stock">${illustration(p[1], p[2])}<div><b>${p[0]}</b><p>${money(p[3])}</p></div><span>Còn ${active.stock[n].reduce((a, b) => a + b, 0)}&ensp;↗</span></button>`).join("")}</section></div>
  <p class="muted">Mọi thao tác nằm trong bản demo trên trình duyệt. Đơn và doanh thu đều là số liệu thử.</p>`);
 }
 function buyer() {
@@ -472,7 +472,7 @@ function buyer() {
   view = newView();
   view.item = active.live.lead;
   show(
-    `<div class="row editorHead"><div><div class="overline">Trải nghiệm người mua</div><h1>${safe(active.name)}</h1></div>${btn("manage", "← Về quản lý")}</div><section id="screen" class="stage panel"></section>`,
+    `<div class="row editorHead"><div><div class="overline">Trải nghiệm người mua</div><h1>${safe(active.name)}</h1></div>${btn("manage", "←&ensp;Về quản lý")}</div><section id="screen" class="stage panel"></section>`,
   );
   screen();
 }
