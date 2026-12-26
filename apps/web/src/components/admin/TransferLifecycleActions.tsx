@@ -1,3 +1,4 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import { useState } from "react";
 import { isAxiosError } from "axios";
 import { AdminFormField } from "./AdminOperations";
@@ -40,11 +41,11 @@ export default function TransferLifecycleActions({ receipt, accountId, globalAct
         response = discrepancy ? await recordTransferDiscrepancy(receipt.id, { items: current, note })
           : await completeTransferReceipt(receipt.id, { items: current });
       }
-      if (+response.data.EC !== 0) throw new Error(response.data.EM || "Thao tác chưa hoàn tất");
+      if (+response.data.EC !== 0) throw new Error(apiMessage(response.data.EM, "Thao tác chưa hoàn tất"));
       setConfirm(null);
       await onChanged();
     } catch (failure) {
-      setError(isAxiosError(failure) ? failure.response?.data?.EM || "Không thể xử lý phiếu. Kiểm tra quyền và tải lại." : failure instanceof Error ? failure.message : "Không thể xử lý phiếu.");
+      setError(isAxiosError(failure) ? apiErrorMessage(failure, "Không thể xử lý phiếu. Kiểm tra quyền và tải lại.") : failure instanceof Error ? failure.message : "Không thể xử lý phiếu.");
     } finally { setBusy(false); }
   };
   return <section aria-label="Xử lý giao nhận phiếu">

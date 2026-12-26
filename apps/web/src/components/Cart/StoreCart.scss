@@ -117,7 +117,6 @@
 }
 
 .hs-cart-item__unit-price {
-  font-family: var(--hs-font-mono);
   font-variant-numeric: tabular-nums;
   margin-block-start: var(--hs-space-2) !important;
 }
@@ -140,7 +139,6 @@
   text-align: end;
 
   strong {
-    font-family: var(--hs-font-mono);
     font-size: var(--hs-font-size-sm);
     font-variant-numeric: tabular-nums;
   }
@@ -190,7 +188,6 @@
   }
 
   dd {
-    font-family: var(--hs-font-mono);
     font-variant-numeric: tabular-nums;
     font-weight: var(--hs-font-weight-semibold);
     margin: 0;

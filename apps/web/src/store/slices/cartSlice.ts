@@ -1,3 +1,4 @@
+import { apiMessage } from "../../utils/apiMessage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { deleteItemInCart, setCartLine } from "../../services/cartService";
 import {
@@ -103,7 +104,7 @@ export const addToCartAsync = createAsyncThunk<
       return addToCustomerCart(userId, cartItem, assertOwner);
     });
   } catch (error) {
-    return rejectWithValue(error instanceof Error ? error.message : "Lỗi khi thêm vào giỏ hàng!");
+    return rejectWithValue(apiMessage(error instanceof Error ? error.message : null, "Lỗi khi thêm vào giỏ hàng!"));
   }
 });
 
@@ -146,7 +147,7 @@ export const removeCartItemAsync = createAsyncThunk<
     return await runCartOperation(async () => { assertOwner();
       if (!userId) return removeFromLocalStorageCart(itemId);
       const response = await deleteItemInCart(itemId); assertOwner();
-      if (Number(response.data.EC) !== 0) throw new Error(response.data.EM);
+      if (Number(response.data.EC) !== 0) throw new Error("Không thể xóa sản phẩm khỏi giỏ hàng.");
       const rows = await loadCart(userId); assertOwner(); return rows;
     });
   } catch {

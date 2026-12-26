@@ -12,6 +12,7 @@ import { readShopOrder, takeOrderStep } from "../../../src/services/orderService
 import { shopOrders, type OrderNeed, type ShopOrder } from "../../../src/services/shopOrdersService";
 import type { OrderDto } from "../../../src/types/order";
 
+vi.mock("../../../src/services/branchService", () => ({ getAllBranches: async () => ({ data: { DT: [{ id: "2", name: "Vườn Mẫu" }] } }) }));
 vi.mock("../../../src/services/orderService", () => ({ getOrder: vi.fn(), getOrdersByUserId: vi.fn(), readShopOrder: vi.fn(), takeOrderStep: vi.fn() }));
 vi.mock("../../../src/services/shopOrdersService", async (original) => ({ ...await original<object>(), shopOrders: { list: vi.fn() } }));
 vi.mock("../../../src/services/orderMoneyService", () => ({ orderMoney: { load: vi.fn(async () => []) }, orderMoneyProblem: vi.fn() }));
@@ -66,6 +67,12 @@ describe("the next step of an order", () => {
 
 describe("ManageOrders", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("shows the matching pickup branch name and keeps an unknown branch identifiable", async () => {
+    await open(order(), order({ id: "3" as ShopOrder["id"], code: "ORD-3", branchId: "4" as ShopOrder["branchId"] }));
+    expect(await screen.findByText("Nhận tại chi nhánh Vườn Mẫu")).toBeVisible();
+    expect(screen.getByText("Nhận tại chi nhánh #4")).toBeVisible();
+  });
 
   it("opens with what waits for the shop, and says why each order waits", async () => {
     vi.mocked(shopOrders.list).mockResolvedValue(answer([order({ need: "overdue", ...ready }), order({ id: "2" as ShopOrder["id"], code: "ORD-2", need: "refund" })],

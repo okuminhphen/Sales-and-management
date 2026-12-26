@@ -1,12 +1,11 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import {
   getAllBranches,
   createBranch,
   updateBranch,
 } from "../../services/branchService";
 import { toast } from "react-toastify";
-import type { ApiEnvelope } from "../../types/http";
 import type { BranchCreateInput, BranchDto, BranchUpdateInput } from "../../types/organization";
 
 interface BranchState {
@@ -19,11 +18,6 @@ interface UpdateBranchInput {
   branchId: string;
   branchData: BranchUpdateInput;
 }
-
-const apiErrorMessage = (error: unknown, fallback: string): string => {
-  if (!isAxiosError<ApiEnvelope<unknown>>(error)) return fallback;
-  return error.response?.data?.EM || fallback;
-};
 
 // 🔹 Lấy danh sách chi nhánh
 export const fetchBranches = createAsyncThunk<
@@ -38,10 +32,10 @@ export const fetchBranches = createAsyncThunk<
       if (+response.data.EC === 0) {
         return response.data.DT;
       } else {
-        return thunkAPI.rejectWithValue(response.data.EM);
+        return thunkAPI.rejectWithValue(apiMessage(response.data.EM, "Không thể tải danh sách chi nhánh"));
       }
-    } catch {
-      return thunkAPI.rejectWithValue("Không thể kết nối đến server");
+    } catch (error) {
+      return thunkAPI.rejectWithValue(apiErrorMessage(error, "Không thể tải danh sách chi nhánh"));
     }
   }
 );
@@ -57,11 +51,12 @@ export const createBranchThunk = createAsyncThunk<
     try {
       const response = await createBranch(branchData);
       if (response && response.data && +response.data.EC === 0) {
-        toast.success(response.data.EM || "Tạo chi nhánh thành công");
+        toast.success("Tạo chi nhánh thành công");
         return response.data.DT;
       } else {
-        toast.error(response.data.EM || "Tạo chi nhánh thất bại");
-        return rejectWithValue(response.data.EM);
+        const message = apiMessage(response.data.EM, "Tạo chi nhánh thất bại");
+        toast.error(message);
+        return rejectWithValue(message);
       }
     } catch (error: unknown) {
       const message = apiErrorMessage(error, "Lỗi khi tạo chi nhánh");
@@ -82,11 +77,12 @@ export const updateBranchThunk = createAsyncThunk<
     try {
       const response = await updateBranch(branchId, branchData);
       if (response && response.data && +response.data.EC === 0) {
-        toast.success(response.data.EM || "Cập nhật chi nhánh thành công");
+        toast.success("Cập nhật chi nhánh thành công");
         return response.data.DT;
       } else {
-        toast.error(response.data.EM || "Cập nhật chi nhánh thất bại");
-        return rejectWithValue(response.data.EM);
+        const message = apiMessage(response.data.EM, "Cập nhật chi nhánh thất bại");
+        toast.error(message);
+        return rejectWithValue(message);
       }
     } catch (error: unknown) {
       const message = apiErrorMessage(error, "Lỗi khi cập nhật chi nhánh");

@@ -1,5 +1,5 @@
+import { apiErrorMessage, apiMessage, loginErrorMessage, loginMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import { shopKey } from "../../config/shop";
 import {
   loginUser,
@@ -12,7 +12,7 @@ import type {
   UserDto,
   UserSession,
 } from "../../types/auth";
-import type { ApiEnvelope, EntityId } from "../../types/http";
+import type { EntityId } from "../../types/http";
 
 interface UserState {
   currentUser: UserSession | null;
@@ -39,11 +39,6 @@ interface UpdatePasswordCommand {
   userId: EntityId;
   updatedPassword: UpdatePasswordInput;
 }
-
-const apiErrorMessage = (error: unknown, fallback: string): string => {
-  if (!isAxiosError<ApiEnvelope<unknown>>(error)) return fallback;
-  return error.response?.data?.EM || fallback;
-};
 
 const readPersistedUser = (): UserSession | null => {
   const value = sessionStorage.getItem(shopKey("user"));
@@ -74,10 +69,10 @@ export const loginByUser = createAsyncThunk<
         return response.data.DT;
       } else {
         // Nếu API trả về lỗi
-        return rejectWithValue(response.data.EM || "Đăng nhập thất bại");
+        return rejectWithValue(loginMessage(response.data.EM));
       }
     } catch (error: unknown) {
-      return rejectWithValue(apiErrorMessage(error, "Lỗi kết nối đến server"));
+      return rejectWithValue(loginErrorMessage(error));
     }
   }
 );
@@ -96,7 +91,7 @@ export const updateUserThunk = createAsyncThunk<
 
         return updatedUser;
       } else {
-        return rejectWithValue(response.data.EM || "Cập nhật thất bại");
+        return rejectWithValue(apiMessage(response.data.EM, "Cập nhật thất bại"));
       }
     } catch (error: unknown) {
       return rejectWithValue(apiErrorMessage(error, "Lỗi khi cập nhật thông tin"));
@@ -117,7 +112,7 @@ export const updatePasswordThunk = createAsyncThunk<
         if (+response.data.EC === 0) {
           return;
         } else if (+response.data.EC === 1) {
-          return rejectWithValue(response.data.EM);
+          return rejectWithValue(apiMessage(response.data.EM, "Không thể cập nhật mật khẩu"));
         }
       }
       return rejectWithValue("Không thể cập nhật mật khẩu");

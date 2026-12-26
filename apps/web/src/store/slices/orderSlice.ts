@@ -1,11 +1,11 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { isAxiosError } from "axios";
 import {
   getOrder,
   getOrdersByUserId,
 } from "../../services/orderService";
 import type { UserSession } from "../../types/auth";
-import type { ApiEnvelope, EntityId } from "../../types/http";
+import type { EntityId } from "../../types/http";
 import type { OrderDto } from "../../types/order";
 
 interface OrderState {
@@ -25,11 +25,6 @@ interface OrderThunkConfig {
   rejectValue: string;
 }
 
-const apiErrorMessage = (error: unknown, fallback: string): string => {
-  if (!isAxiosError<ApiEnvelope<unknown>>(error)) return fallback;
-  return error.response?.data?.EM || fallback;
-};
-
 export const fetchOrdersUserThunk = createAsyncThunk<
   OrderDto[],
   void,
@@ -40,7 +35,7 @@ export const fetchOrdersUserThunk = createAsyncThunk<
     if (!userId) return rejectWithValue("Người dùng chưa đăng nhập!");
     const response = await getOrdersByUserId(userId);
     if (Number(response.data.EC) !== 0 || !Array.isArray(response.data.DT)) {
-      return rejectWithValue(response.data.EM || "Dữ liệu đơn hàng không hợp lệ");
+      return rejectWithValue(apiMessage(response.data.EM, "Dữ liệu đơn hàng không hợp lệ"));
     }
     return response.data.DT;
   } catch (error) {
@@ -58,7 +53,7 @@ export const fetchOrderDetailThunk = createAsyncThunk<
   try {
     const response = await getOrder(orderId);
     if (Number(response.data.EC) !== 0) {
-      return rejectWithValue(response.data.EM || "Không thể lấy chi tiết đơn hàng!");
+      return rejectWithValue(apiMessage(response.data.EM, "Không thể lấy chi tiết đơn hàng!"));
     }
     return response.data.DT;
   } catch (error) {

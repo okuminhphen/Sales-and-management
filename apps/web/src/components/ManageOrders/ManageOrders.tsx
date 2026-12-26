@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FaEye, FaTimes } from "react-icons/fa";
 import { useSearchParams } from "react-router-dom";
 
+import { getAllBranches } from "../../services/branchService";
 import { readShopOrder } from "../../services/orderService";
 import { orderNeeds, shopOrders, type OrderNeed, type ShopOrder, type ShopOrderPage, type ShopOrderQuery } from "../../services/shopOrdersService";
 import { useAppSelector } from "../../store/hooks";
@@ -11,7 +12,8 @@ import { AdminDialog, AdminFormField, AdminPageHeader, AdminToolbar, DataTableSh
 import { isShopWideRole } from "../AdminShell/adminNavigation";
 import { formatMoney, paymentModeText } from "../PaymentPage/checkoutText";
 import { Button, StatusBadge } from "../ui";
-import { formatDate, fulfillmentLabel, OrderDetail, orderStatusView } from "./OrderDetail";
+import { formatDate, fulfillmentLabel, OrderDetail } from "./OrderDetail";
+import { orderStatusView } from "./orderStatusView";
 import { isAboutMoney, needView } from "./orderNeeds";
 import { canCancel, doneText, nextStep, stepText, type StepAction } from "./orderSteps";
 import { OrderStepDialog } from "./OrderStepDialog";
@@ -55,6 +57,15 @@ const ManageOrders = () => {
   const [done, setDone] = useState<string | null>(null);
   const [stale, setStale] = useState<string | null>(null);
   const latest = useRef(0);
+
+  const [branchNames, setBranchNames] = useState(new Map<string, string>());
+  useEffect(() => {
+    let active = true;
+    getAllBranches().then(({ data }) => {
+      if (active) setBranchNames(new Map(data.DT.map(({ id, name }) => [String(id), name])));
+    }, () => { /* Keep the branch ID when the directory is unavailable. */ });
+    return () => { active = false; };
+  }, []);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -122,7 +133,7 @@ const ManageOrders = () => {
           return <tr key={order.id}>
             <td><strong>{order.code}</strong><small>{formatDate(order.orderDate)}</small></td>
             <td><span>{order.customerName || "Khách tại quầy"}</span><small>{order.customerPhone || order.customerEmail || "Không có liên hệ"}</small></td>
-            <td>{fulfillmentLabel(order)}</td>
+            <td>{fulfillmentLabel(order, branchNames.get(order.branchId))}</td>
             <td><strong>{formatMoney(order.totalPrice)}</strong>{order.paymentMode && <small>{paymentModeText[order.paymentMode].label}</small>}</td>
             <td><OrderState order={order} /></td>
             <td><div className="hs-manage-orders__actions">
@@ -144,7 +155,7 @@ const ManageOrders = () => {
       </nav>}
 
       <AdminDialog onClose={() => setDetail(null)} open={Boolean(detail)} title={detail ? `Chi tiết ${detail.code}` : "Chi tiết đơn hàng"}>
-        {detail && <OrderDetail canRefund={Boolean(adminInfo && isShopWideRole(adminInfo.role))} onChanged={() => refreshDetail(detail.id)}
+        {detail && <OrderDetail branchName={branchNames.get(detail.branchId)} canRefund={Boolean(adminInfo && isShopWideRole(adminInfo.role))} onChanged={() => refreshDetail(detail.id)}
           onReport={() => { setDetail(null); openStep(detail, "exception"); }} order={detail} />}
       </AdminDialog>
 

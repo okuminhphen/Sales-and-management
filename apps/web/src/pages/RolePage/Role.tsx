@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "../../utils/apiMessage";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card, Col, Container, Form, Modal, Row, Table } from "react-bootstrap";
 import { FaEdit, FaPlus, FaTrash, FaUsers, FaUserShield } from "react-icons/fa";
@@ -30,14 +31,6 @@ interface RoleFormState {
 
 const emptyForm = (): RoleFormState => ({ code: "", name: "", description: "", permissionCodes: [] });
 
-const errorMessage = (error: unknown, fallback: string): string => {
-  if (typeof error === "object" && error !== null && "response" in error) {
-    const response = (error as { response?: { data?: { EM?: unknown } } }).response;
-    if (typeof response?.data?.EM === "string") return response.data.EM;
-  }
-  return fallback;
-};
-
 const Role = () => {
   const [roles, setRoles] = useState<RoleDto[]>([]);
   const [permissions, setPermissions] = useState<PermissionDto[]>([]);
@@ -57,7 +50,7 @@ const Role = () => {
       setRoles(roleResponse.data.DT);
       setPermissions(permissionResponse.data.DT);
     } catch (error) {
-      toast.error(errorMessage(error, "Không thể tải danh sách vai trò và quyền."));
+      toast.error(apiErrorMessage(error, "Không thể tải danh sách vai trò và quyền."));
     }
   };
 
@@ -132,7 +125,7 @@ const Role = () => {
       closeEditor();
       toast.success(wasEditing ? "Đã cập nhật vai trò." : "Đã tạo vai trò.");
     } catch (error) {
-      toast.error(errorMessage(error, "Không thể lưu vai trò."));
+      toast.error(apiErrorMessage(error, "Không thể lưu vai trò."));
     } finally {
       setSaving(false);
     }
@@ -148,7 +141,7 @@ const Role = () => {
       await fetchDirectory();
       toast.success("Đã xóa vai trò.");
     } catch (error) {
-      toast.error(errorMessage(error, "Không thể xóa vai trò."));
+      toast.error(apiErrorMessage(error, "Không thể xóa vai trò."));
     } finally {
       setSaving(false);
     }

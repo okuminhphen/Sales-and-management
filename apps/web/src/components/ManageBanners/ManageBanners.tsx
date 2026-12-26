@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "../../utils/apiMessage";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { FaEdit, FaImage, FaPlus, FaTrash } from "react-icons/fa";
 import { isAxiosError } from "axios";
@@ -49,9 +50,6 @@ export const buildBannerPayload = (form: BannerFormState, file: File | null): Fo
   return payload;
 };
 
-const requestError = (error: unknown, fallback: string): string =>
-  isAxiosError<ApiEnvelope<unknown>>(error) ? error.response?.data?.EM || fallback : fallback;
-
 const ManageBanners = () => {
   const [banners, setBanners] = useState<BannerDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,7 +78,7 @@ const ManageBanners = () => {
       if (!parsed.every((banner): banner is BannerDto => banner !== null)) throw new TypeError("Invalid banner response");
       setBanners(parsed);
     } catch (loadError) {
-      setError(requestError(loadError, "Không thể tải danh sách banner."));
+      setError(apiErrorMessage(loadError, "Không thể tải danh sách banner."));
     } finally {
       setLoading(false);
     }
@@ -138,7 +136,7 @@ const ManageBanners = () => {
       setFormOpen(false);
       await load();
     } catch (saveError) {
-      setMutationError(requestError(saveError, "Không thể lưu banner. Hãy kiểm tra ảnh và thông tin đã nhập."));
+      setMutationError(apiErrorMessage(saveError, "Không thể lưu banner. Hãy kiểm tra ảnh và thông tin đã nhập."));
     } finally {
       mutationBusy.current = false;
       setSaving(false);
@@ -154,7 +152,7 @@ const ManageBanners = () => {
       setToDelete(current => current?.id === toDelete.id ? null : current);
       await load();
     } catch (deleteError) {
-      setMutationError(requestError(deleteError, "Không thể xóa banner."));
+      setMutationError(apiErrorMessage(deleteError, "Không thể xóa banner."));
       setToDelete(current => current?.id === toDelete.id ? null : current);
       if (isAxiosError(deleteError) && deleteError.response?.status === 404) await load();
     } finally {

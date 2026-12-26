@@ -1,3 +1,4 @@
+import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
 import "../Login/Login.scss";
 import "./Register.scss";
 import FormField from "../storefront/FormField";
@@ -30,17 +31,6 @@ import { CUSTOMER_PHONE_ERROR, isValidCustomerPhone } from "../../utils/customer
 import { customerReturnState } from "../../utils/customerReturnPath";
 
 type RegisterStep = "FORM" | "OTP_PENDING" | "REGISTRATION_FAILED";
-
-/**
- * Extracts a user-facing error message from an unknown caught value.
- * Prioritises the API envelope EM field, then falls back to a safe generic message.
- */
-const extractErrorMessage = (error: unknown, fallback: string): string => {
-  if (isAxiosError<ApiEnvelope<unknown>>(error)) {
-    return error.response?.data?.EM || fallback;
-  }
-  return fallback;
-};
 
 const Register = () => {
   const { isHappyshop, name } = useShop();
@@ -206,10 +196,10 @@ const Register = () => {
         setStep("OTP_PENDING");
         toast.success("Mã xác thực OTP đã được gửi đến email của bạn!");
       } else {
-        toast.error(data.EM || "Không thể gửi mã xác thực");
+        toast.error(apiMessage(data.EM, "Không thể gửi mã xác thực"));
       }
     } catch (error: unknown) {
-      const msg = extractErrorMessage(error, "Lỗi khi gửi yêu cầu xác thực email");
+      const msg = apiErrorMessage(error, "Lỗi khi gửi yêu cầu xác thực email");
       if (active.current) toast.error(msg);
     }
   });
@@ -235,10 +225,10 @@ const Register = () => {
         setOtp("");
         toast.success("Đã gửi mã xác thực mới vào email của bạn!");
       } else {
-        toast.error(data.EM || "Không thể gửi lại mã xác thực");
+        toast.error(apiMessage(data.EM, "Không thể gửi lại mã xác thực"));
       }
     } catch (error: unknown) {
-      const msg = extractErrorMessage(error, "Lỗi khi gửi lại mã xác thực");
+      const msg = apiErrorMessage(error, "Lỗi khi gửi lại mã xác thực");
       if (active.current) toast.error(msg);
     }
   });
@@ -261,9 +251,9 @@ const Register = () => {
         toast.success("Đăng ký tài khoản thành công! Vui lòng đăng nhập.");
         navigate("/login", { state: returnState });
       } else {
-        const errorMsg = regData.EM || "Đăng ký không thành công";
+        const errorMsg = apiMessage(regData.EM, "Đăng ký không thành công");
         const isEmailExists =
-          errorMsg.includes("already exist") || errorMsg.includes("đã tồn tại");
+          regData.EM?.includes("already exist") || errorMsg.includes("đã tồn tại");
         setIsRetryableError(!isEmailExists);
         setRegistrationError(errorMsg);
         setStep("REGISTRATION_FAILED");
@@ -271,7 +261,7 @@ const Register = () => {
       }
     } catch (error: unknown) {
       if (!active.current) return;
-      const msg = extractErrorMessage(
+      const msg = apiErrorMessage(
         error,
         "Có lỗi xảy ra khi tạo tài khoản. Vui lòng thử lại."
       );
@@ -302,7 +292,7 @@ const Register = () => {
           setAttemptsRemaining(remaining);
           setOtpError(`Mã không đúng. Bạn còn ${remaining} lần thử.`);
         } else {
-          setOtpError(verifyData.EM || "Xác minh OTP thất bại");
+          setOtpError(apiMessage(verifyData.EM, "Xác minh OTP thất bại"));
         }
         return;
       }
@@ -316,7 +306,7 @@ const Register = () => {
       if (!active.current) return;
       if (isAxiosError<ApiEnvelope<{ attemptsRemaining?: number }>>(error)) {
         const errorData = error.response?.data;
-        const msg = errorData?.EM || "Có lỗi xảy ra khi xác thực mã OTP";
+        const msg = apiMessage(errorData?.EM, "Có lỗi xảy ra khi xác thực mã OTP");
         if (typeof errorData?.DT?.attemptsRemaining === "number") {
           setAttemptsRemaining(errorData.DT.attemptsRemaining);
           setOtpError(`Mã không đúng. Bạn còn ${errorData.DT.attemptsRemaining} lần thử.`);
