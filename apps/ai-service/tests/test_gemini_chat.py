@@ -16,11 +16,12 @@ async def test_the_prompt_introduces_the_shop_and_keeps_its_name_quoted(
 ) -> None:
     sent: dict[str, Any] = {}
 
-    def generate_content(**request: Any) -> SimpleNamespace:
+    async def generate_content(**request: Any) -> SimpleNamespace:
         sent.update(request)
         return SimpleNamespace(text='{"reply": "Chào bạn", "products": []}')
 
-    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    models = SimpleNamespace(generate_content=generate_content)
+    client = SimpleNamespace(aio=SimpleNamespace(models=models))
     monkeypatch.setattr(gemini_chat.genai, "Client", lambda **_: client)
 
     await GeminiChatModel("unused", "unused").reply(name, "Xin chào", [], [])

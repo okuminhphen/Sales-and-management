@@ -1,10 +1,19 @@
-import anyio
+import asyncio
+import logging
+
+from anyio.to_thread import run_sync
 from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[import-untyped]
 from sklearn.metrics.pairwise import cosine_similarity  # type: ignore[import-untyped]
 
 from app.application.ports import EmbeddingModel, ProductRepository, ProductVectorStore
 from app.application.product_mapper import to_search_document
+from app.application.provider_failure import provider_failure
 from app.domain.models import Product
+
+# Leave one second of the API’s default ten for transport and serialization.
+REQUEST_SECONDS = 9.0
+SEMANTIC_SECONDS = 2.5
+logger = logging.getLogger(__name__)
 
 
 class RecommendationService:
@@ -34,7 +43,7 @@ class RecommendationService:
             for item_id in semantic_ids
             if item_id != product_id and item_id in product_by_id
         ]
-        fallback = await anyio.to_thread.run_sync(self._rank_similar, products, product_id, limit)
+        fallback = await run_sync(self._rank_similar, products, product_id, limit)
         return self._merge(semantic, fallback, limit)
 
     async def products_for_user(
@@ -43,7 +52,7 @@ class RecommendationService:
         products = await self._repository.list_products(store_id)
         signals = await self._repository.get_user_signals(store_id, account_id)
         weights = {signal.product_id: signal.score for signal in signals}
-        return await anyio.to_thread.run_sync(self._rank_for_user, products, weights, limit)
+        return await run_sync(self._rank_for_user, products, weights, limit)
 
     async def products_for_query(
         self, store_id: int, query: str, limit: int = 20
@@ -52,7 +61,7 @@ class RecommendationService:
         product_by_id = {product.id: product for product in products}
         semantic_ids = await self._semantic_ids(store_id, query, limit)
         semantic = [product_by_id[item_id] for item_id in semantic_ids if item_id in product_by_id]
-        fallback = await anyio.to_thread.run_sync(self._rank_query, products, query, limit)
+        fallback = await run_sync(self._rank_query, products, query, limit)
         return self._merge(semantic, fallback, limit)
 
     async def _semantic_ids(
@@ -61,14 +70,18 @@ class RecommendationService:
         if self._embeddings is None or self._vector_store is None:
             return []
         try:
-            vector = await (
-                self._embeddings.embed_document(text)
-                if document
-                else self._embeddings.embed_query(text)
-            )
-            return await self._vector_store.search(store_id, vector, limit)
-        except Exception:
-            # Search remains available through TF-IDF if the optional read model is unavailable.
+            async with asyncio.timeout(SEMANTIC_SECONDS):
+                vector = await (
+                    self._embeddings.embed_document(text)
+                    if document
+                    else self._embeddings.embed_query(text)
+                )
+                return await self._vector_store.search(store_id, vector, limit)
+        except TimeoutError:
+            logger.warning("recommendations.semantic.timeout")
+            return []
+        except Exception as error:
+            logger.warning("recommendations.semantic.unavailable", extra=provider_failure(error))
             return []
 
     @staticmethod

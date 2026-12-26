@@ -113,7 +113,7 @@ def test_gemini_adapter_builds_tool_and_output_schemas_without_calling_provider(
         return value
 
     model = ChatGoogleGenerativeAI(
-        model="gemini-2.5-flash", api_key="offline-placeholder", max_retries=0
+        model="gemini-3.5-flash-lite", api_key="offline-placeholder", max_retries=0
     )
     bound = model.bind_tools([echo_probe])
     structured = model.with_structured_output(ProbeReply, method="json_schema")

@@ -90,7 +90,8 @@ Cả ba cách đã thử ngày 2026-12-26, [biên bản](../platform/evidence/ac
 | Mọi chat và gợi ý trả 502 sau khi cập nhật | Log AI có `422` thiếu `storeId` không | AI mới đang nhận lời gọi từ API cũ. Triển khai API |
 | Khách báo khung hỗ trợ bị ngắt | Log API `socket.ended`, trường `reason` | `session_expired`: đăng nhập lại. `access_changed`: vai trò, hồ sơ hoặc trạng thái tài khoản vừa đổi trong shop ở `storeId` |
 | Log `socket.recheck_failed` hoặc `socket.authorization_unavailable` | PostgreSQL. `connections` là số kết nối chưa kiểm được | Khôi phục PostgreSQL. Kết nối cũ được giữ, lượt sau tự kiểm lại. Kết nối mới bị từ chối cho tới lúc đó |
-| Chat chậm/timeout | `AI_SERVICE_TIMEOUT_MS`, quota Gemini | Giảm `RAG_PRODUCT_LIMIT`; bot vẫn chạy fallback |
+| Chat chậm/timeout | Đối chiếu `duration_ms`, `recommendations.semantic.timeout`, `recommendations.semantic.unavailable` và quota Gemini. Kiểm tra kết nối IPv4/IPv6 và Qdrant. | Tìm theo ngữ nghĩa có tối đa 2,5 giây cho cả embedding và Qdrant, sau đó dùng TF-IDF. Gợi ý và chat có tổng hạn 9 giây mỗi yêu cầu, thấp hơn `AI_SERVICE_TIMEOUT_MS` mặc định 10 giây. Nếu model chat lỗi hoặc hết thời gian, API trả 502 và web giữ câu hỏi để thử lại. Worker lập chỉ mục không dùng hạn tìm kiếm này. |
+| Chat trả 502 | Tìm `chat.model.unavailable` với `provider_http_code=404` và `provider_status=NOT_FOUND` trong log AI. | Đổi `GEMINI_MODEL` sang model mà khóa hiện tại được dùng, rồi khởi động lại dịch vụ AI. |
 | Form địa chỉ lỗi 502 | Log `address.directory`; `GHN_TOKEN`, `GHN_BASE_URL` | Sửa cấu hình GHN; cache 12 giờ giúp giảm ảnh hưởng |
 
 ## Dừng API

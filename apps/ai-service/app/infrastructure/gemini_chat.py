@@ -1,6 +1,5 @@
 import json
 
-import anyio
 from google import genai
 from google.genai import types
 
@@ -26,13 +25,6 @@ class GeminiChatModel:
     async def reply(
         self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
     ) -> dict[str, object]:
-        return await anyio.to_thread.run_sync(
-            self._reply_sync, store_name, message, products, history
-        )
-
-    def _reply_sync(
-        self, store_name: str, message: str, products: list[Product], history: list[ChatTurn]
-    ) -> dict[str, object]:
         catalog = "\n".join(
             f"- id={product.id}; name={product.name}; category={product.category_name}; "
             f"price={product.price}; image={product.primary_image or ''}; "
@@ -41,7 +33,7 @@ class GeminiChatModel:
         )
         # The owner chose this name, so it stays one quoted string in the prompt.
         quoted_name = json.dumps(store_name, ensure_ascii=False)
-        response = self._client.models.generate_content(
+        response = await self._client.aio.models.generate_content(
             model=self._model,
             contents=[
                 *[

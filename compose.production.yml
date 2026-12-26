@@ -8,7 +8,8 @@ services:
     restart: unless-stopped
     environment:
       AI_INTERNAL_TOKEN: "${AI_INTERNAL_TOKEN:-}"
-      STORE_ASSISTANT_MODEL: "${STORE_ASSISTANT_MODEL:-gemini-2.5-flash}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-3.5-flash-lite}"
+      STORE_ASSISTANT_MODEL: "${STORE_ASSISTANT_MODEL:-gemini-3.5-flash-lite}"
       DATABASE_HOST: "${DATABASE_HOST:?Set DATABASE_HOST}"
       DATABASE_PORT: "${DATABASE_PORT:-5432}"
       DATABASE_NAME: "${DATABASE_NAME:?Set DATABASE_NAME}"

@@ -4,6 +4,8 @@ from urllib.parse import quote_plus
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -21,12 +23,12 @@ class Settings(BaseSettings):
     database_user: str = Field(default="postgres", alias="DATABASE_USER")
     database_password: str = Field(default="", alias="DATABASE_PASSWORD")
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
-    gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
+    gemini_model: str = Field(default=DEFAULT_GEMINI_MODEL, alias="GEMINI_MODEL")
     gemini_embedding_model: str = Field(
         default="gemini-embedding-001", alias="GEMINI_EMBEDDING_MODEL"
     )
     ai_internal_token: str | None = Field(default=None, alias="AI_INTERNAL_TOKEN")
-    store_assistant_model: str = Field(default="gemini-2.5-flash", alias="STORE_ASSISTANT_MODEL")
+    store_assistant_model: str = Field(default=DEFAULT_GEMINI_MODEL, alias="STORE_ASSISTANT_MODEL")
     embedding_dimensions: int = Field(default=768, alias="EMBEDDING_DIMENSIONS")
     qdrant_enabled: bool = Field(default=False, alias="QDRANT_ENABLED")
     qdrant_url: str = Field(default="http://localhost:6333", alias="QDRANT_URL")

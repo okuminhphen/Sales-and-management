@@ -79,7 +79,8 @@ Tắt mặc định. Khi tắt, Studio vẫn tạo shop, gợi ý mẫu có sẵ
 | --- | --- | --- |
 | `STORE_ASSISTANT_ENABLED` | API, worker | Mở các đường của trợ lý. Cần `V2_STORE_STUDIO_ENABLED=true` |
 | `AI_INTERNAL_TOKEN` | API, worker, AI | Khóa dùng chung giữa ba tiến trình. Production cần ít nhất 32 ký tự ngẫu nhiên |
-| `STORE_ASSISTANT_MODEL` | AI | Mặc định `gemini-2.5-flash`. Cần `GEMINI_API_KEY` |
+| `GEMINI_MODEL` | AI | Model chat, mặc định `gemini-3.5-flash-lite`. Cần `GEMINI_API_KEY` |
+| `STORE_ASSISTANT_MODEL` | AI | Model dựng shop, mặc định `gemini-3.5-flash-lite`. Cần `GEMINI_API_KEY` |
 | `VITE_STORE_ASSISTANT_ENABLED` | Web, lúc build | Form tạo shop gửi mô tả tới AI và báo rõ điều đó |
 
 - Worker chạy bằng `docker compose --profile store-assistant up -d`, hoặc `npm run store-assistant:work --workspace @sales/api`. Không có worker thì lượt tự thất bại sau hai phút.

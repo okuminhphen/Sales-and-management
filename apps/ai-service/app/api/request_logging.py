@@ -23,25 +23,33 @@ def register_request_logging(application: FastAPI, logger: logging.Logger) -> No
         try:
             response = await call_next(request)
         except Exception as error:
-            logger.exception(
-                "http.request.failed",
-                extra={
-                    "request_id": request_id,
-                    "method": request.method,
-                    "path": request.url.path,
-                    "error": error,
-                },
-            )
-            response = JSONResponse(
-                status_code=500,
-                content={
-                    "error": {
-                        "code": "INTERNAL_ERROR",
-                        "message": "Internal server error",
-                        "requestId": request_id,
-                    }
-                },
-            )
+            # Starlette reports a cancelled downstream handler as a missing response.
+            if (
+                getattr(request.state, "client_disconnected", False)
+                and isinstance(error, RuntimeError)
+                and error.args == ("No response returned.",)
+            ):
+                response = Response(status_code=499)
+            else:
+                logger.exception(
+                    "http.request.failed",
+                    extra={
+                        "request_id": request_id,
+                        "method": request.method,
+                        "path": request.url.path,
+                        "error": error,
+                    },
+                )
+                response = JSONResponse(
+                    status_code=500,
+                    content={
+                        "error": {
+                            "code": "INTERNAL_ERROR",
+                            "message": "Internal server error",
+                            "requestId": request_id,
+                        }
+                    },
+                )
 
         response.headers["X-Request-ID"] = request_id
         logger.info(
