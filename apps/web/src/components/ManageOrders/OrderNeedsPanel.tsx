@@ -14,7 +14,7 @@ export const OrderNeedsPanel = ({ needs }: { needs: OrderNeeds }) => {
       {waiting.length === 0
         ? <FeedbackState headingLevel={4} message="Đơn mới, đơn quá hạn và tiền cần hoàn sẽ hiện ở đây." state="empty" title="Không có đơn nào đang chờ" />
         : <ul className="hs-chart-panel__links">{waiting.map((need) => <li key={need}>
-            <Link to={`?tab=orders&need=${need}`}><span>{needView[need].label}</span><strong>{needs[need]}</strong></Link></li>)}</ul>}
+            <Link to={`?tab=orders&need=${need}`}><span>{needView[need].label}</span>{" "}<strong>{needs[need]}</strong></Link></li>)}</ul>}
     </Surface>
   );
 };

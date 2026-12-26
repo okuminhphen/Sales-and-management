@@ -64,6 +64,7 @@ const looks = () => sent.filter(({ method, path }) => method === "get" && path =
 /** The page the studio sends to its frame. */
 const shown = async () => {
   const post = vi.spyOn(screen.getByTitle<HTMLIFrameElement>("Trang cửa hàng xem thử").contentWindow!, "postMessage").mockImplementation(() => undefined);
+  post.mockClear();
   await waitFor(() => expect(post).toHaveBeenCalled());
   return (post.mock.lastCall![0] as { page: StoreDraft["config"] }).page.home[0].title;
 };

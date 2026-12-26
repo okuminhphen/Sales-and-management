@@ -84,7 +84,7 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
 
   const list = (items: readonly DesignCandidate[]) => items.map(({ candidateId, parentId, recommended, reason, tradeoff, changed }) =>
     <button aria-pressed={current?.candidateId === candidateId} key={candidateId} onClick={() => choose(candidateId)} type="button">
-      <strong>{names.get(candidateId)}</strong>{recommended && <span>Đề xuất</span>}
+      <strong>{names.get(candidateId)}</strong>{" "}{recommended && <span>Đề xuất</span>}
       <small>{reason}</small>
       {tradeoff && <small>Cân nhắc: {tradeoff}</small>}
       {parentId && <small>Sửa từ “{names.get(parentId)}”{changed.length > 0 && `. Đã đổi: ${changed.map((part) => parts[part].toLowerCase()).join(", ")}`}</small>}

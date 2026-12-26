@@ -122,7 +122,7 @@ describe("the home page of a shop", () => {
     const { unmount } = show({ type: "categories", title: "Nhóm", style: "tiles" });
     const group = await screen.findByRole("region", { name: "Nhóm" });
     // Trousers have nothing on sale. Shirts are inside tops.
-    expect(within(group).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Áo5 sản phẩm", "/products?category=1"]]);
+    expect(within(group).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Áo 5 sản phẩm", "/products?category=1"]]);
     unmount();
     show({ type: "categories", title: "Nhóm", style: "chips", categoryIds: ["4", "99", "1"] });
     expect((await screen.findAllByRole("link", { name: /sản phẩm/ })).map((link) => link.getAttribute("href"))).toEqual(["/products?category=4", "/products?category=1"]);

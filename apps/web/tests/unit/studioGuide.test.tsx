@@ -32,6 +32,7 @@ const fill = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const previewedPage = async () => {
   const frame = screen.getByTitle<HTMLIFrameElement>("Trang cửa hàng xem thử");
   const post = vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation(() => undefined);
+  post.mockClear();
   await waitFor(() => expect(post).toHaveBeenCalled());
   return (post.mock.lastCall![0] as { page: StorefrontPage }).page;
 };

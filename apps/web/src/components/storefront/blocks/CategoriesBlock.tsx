@@ -20,7 +20,7 @@ const CategoriesBlock = ({ block: { title, style, categoryIds } }: { block: Bloc
     <BlockSection loading={loading} name="categories" retry={failed ? retry : undefined} title={title}>
       <ul className={`hs-block-groups hs-block-groups--${style}`}>
         {groups.map(({ id, name }) => (
-          <li key={id}><Link to={`/products?category=${id}`}><strong>{name}</strong><small>{data?.counts.get(id)} sản phẩm</small></Link></li>
+          <li key={id}><Link to={`/products?category=${id}`}><strong>{name}</strong>{" "}<small>{data?.counts.get(id)} sản phẩm</small></Link></li>
         ))}
       </ul>
     </BlockSection>

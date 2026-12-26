@@ -74,6 +74,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Trình đọc màn hình đọc rời tên và phần đi kèm trên nút và đường dẫn, ví dụ “Sản phẩm, Cần sửa”.
 - API dừng gọn khi còn người mở chat. Trước đây nó chờ các kết nối đó tự đóng cho tới khi Docker ngắt ngang.
 - Danh sách đơn cần xử lý không còn đọc khoản thu và đơn đã hủy của shop khác, nên không chậm đi khi nền tảng có thêm shop. Schema revision 18 thêm một chỉ mục. Khi cập nhật: chạy `db:migrate`.
 - Khu quản trị, đơn hàng và thanh toán có lại khoảng cách lề. Trước đây trình duyệt bỏ các dòng CSS dùng token chưa khai báo.

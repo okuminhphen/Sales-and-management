@@ -193,7 +193,7 @@ const PaymentPage = () => {
                 <legend><FiCreditCard aria-hidden="true" /> Cách trả tiền</legend>
                 {quote.paymentModes.map((option) => <label className={option === mode ? "is-selected" : undefined} key={option}>
                   <input checked={option === mode} name="paymentMode" onChange={() => setChosenMode(option)} type="radio" />
-                  <span><strong>{paymentModeText[option].label}</strong><small>{paymentModeText[option].note}</small></span>
+                  <span><strong>{paymentModeText[option].label}</strong>{" "}<small>{paymentModeText[option].note}</small></span>
                 </label>)}
               </fieldset>)}
 
