@@ -2,7 +2,9 @@
 
 ## Resend Email và OTP
 
-- [ ] Chạy OTP concurrency/infrastructure suite với Redis thật và database `_test`; suite không được skip.
+- [x] Chạy OTP concurrency/infrastructure suite với Redis thật và database `_test`; suite không được skip. CI chạy ở job
+  `infrastructure-integration`, 622/622 test, không skip
+  ([lượt chạy 2026-12-26](https://github.com/okuminhphen/Sales-and-management/actions/runs/51845512539)).
 - [ ] Kiểm chứng live delivery Resend tới recipient test được người dùng cấu hình rõ ràng; không gửi
   email thật tới địa chỉ tùy ý và không ghi recipient/secret vào source hoặc log.
 
