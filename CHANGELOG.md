@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- Lệnh `npm run db:seed:demo --workspace @sales/api` nạp 12 sản phẩm có ảnh và tồn tại hai điểm nhận hàng của `happyshop` trên máy cá nhân. Chạy lại giữ nguyên các món đã nhập.
+
 - Bảng lệnh nhanh trong quản trị mở bằng Ctrl+K hoặc Cmd+K, tìm được tiếng Việt không dấu và chỉ hiện các tab theo vai trò.
 
 - Bản nháp Store Studio: tạo shop, chọn giải pháp ngành, xem thử và lưu nháp riêng tư. Tắt mặc định bằng cờ.

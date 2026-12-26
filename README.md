@@ -60,6 +60,8 @@ Cách chạy từng phần, đổi cổng và bật index AI nằm ở [hướng
 | `http://localhost:8000/docs` | AI, tài liệu OpenAPI |
 
 Tài khoản chủ shop được tạo riêng, xem [gán chủ cho `happyshop`](docs/database.md#gán-chủ-cho-happyshop).
+Sau khi gán chủ, có thể chạy `npm run db:seed:demo --workspace @sales/api` trên máy cá nhân
+để xem 12 sản phẩm mẫu có ảnh, giá và tồn tại hai điểm nhận hàng. Chạy lại giữ nguyên các món đã sửa.
 
 ## Kiểm tra
 

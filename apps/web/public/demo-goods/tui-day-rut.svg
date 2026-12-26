@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Túi dây rút đáy tròn</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#edae9d"/><stop offset="1" stop-color="#bc625e"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#733f40" stop-opacity=".23"/><stop offset="1" stop-color="#733f40" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#f6e4df"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#733f40" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M165 182C100 10 380 10 315 182" stroke-width="25" fill="none"/>
+    <path d="M165 182C100 10 380 10 315 182" stroke-width="17" stroke="#c97863" fill="none"/>
+    <path d="M165 182C100 10 380 10 315 182" stroke-width="2" stroke="#ffd6ac" stroke-dasharray="5 5" fill="none"/>
+    <path d="M124 133Q151 118 179 140Q205 111 234 139Q264 112 294 139Q322 115 356 134L331 204Q392 275 381 359C370 425 110 425 99 359Q88 275 149 204Z"/>
+    <path d="M136 190Q241 217 344 190M116 332Q148 372 363 342M180 142L189 202M233 142L236 184M292 140L284 200" fill="none" opacity=".55"/>
+    <path d="M149 206Q180 255 159 360Q169 260 197 214M327 206Q305 265 322 365Q308 283 282 214M184 144L207 188 193 181M295 140L278 184 293 178" stroke="none" fill="#8e434c" opacity=".29"/>
+    <path d="M99 344Q232 382 381 344L381 359C370 425 110 425 99 359Z" fill="#a75049"/>
+    <path d="M111 358Q240 396 369 358" stroke="#f3c193" fill="none" stroke-width="2" stroke-dasharray="4 5"/>
+    <path d="M144 190Q240 219 336 190M240 206C122 198 160 301 240 206C347 180 323 290 240 206Q207 239 201 310M240 206Q270 232 279 283" stroke="#733f40" stroke-width="11" fill="none"/>
+    <path d="M144 190Q240 219 336 190M240 206C122 198 160 301 240 206C347 180 323 290 240 206Q207 239 201 310M240 206Q270 232 279 283" stroke="#ffe0ad" stroke-width="6" fill="none"/>
+    <g fill="#c7924d"><circle cx="240" cy="207" r="11"/><path d="M195 300H207V316H195ZM272 277H284V293H272Z"/></g>
+  </g>
+</svg>

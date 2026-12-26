@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Túi vải hai quai</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#fff5d8"/><stop offset="1" stop-color="#d4bb8a"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#645641" stop-opacity=".23"/><stop offset="1" stop-color="#645641" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#e6ede1"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#645641" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M166 172V127C166 11 314 11 314 127V172" fill="none" stroke="#365e50" stroke-width="22"/>
+    <path d="M166 172V127C166 11 314 11 314 127V172" fill="none" stroke="#71947a" stroke-width="11"/>
+    <path d="M78 147Q237 161 402 147L382 371 356 403H124L98 371Z"/>
+    <path d="M78 147L125 185 124 403 98 371Z" fill="#bfa675"/>
+    <path d="M79 147Q240 128 402 147L354 177H126Z" fill="#978362"/>
+    <path d="M91 152Q233 173 389 152L363 398Q240 415 117 398Z"/>
+    <path d="M93 174Q240 193 387 174M113 375Q240 390 367 375" stroke-dasharray="5 5" stroke-width="2" fill="none"/>
+    <path d="M166 211V132C166 32 314 32 314 132V211" stroke="#315d4a" stroke-width="24" fill="none"/>
+    <path d="M166 206V132C166 32 314 32 314 132V206" stroke="#60816a" stroke-width="14" fill="none"/>
+    <path d="M157 183L174 205M174 183L157 205M305 183L322 205M322 183L305 205" stroke="#f4d7a5" stroke-width="2"/>
+    <path d="M174 233H306V334Q240 352 174 334Z" fill="#ecd7ac"/>
+    <path d="M180 248H300M181 254V328Q240 344 299 328V254" stroke-dasharray="4 4" stroke-width="2" fill="none"/>
+    <path d="M219 226H261V255H219Z" fill="#bd7347" stroke-width="2"/>
+  </g>
+</svg>

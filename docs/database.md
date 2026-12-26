@@ -76,6 +76,25 @@ chối tài khoản `SUPER_ADMIN` và không thay chủ hiện có. Xóa mật k
 Chủ shop đăng nhập tại `/admin/login`, hoặc tại `/login` như khách để vào `/studio` khi Studio được bật.
 Nếu đã gán chủ bằng bản cũ của lệnh, chạy lại một lần để tài khoản đó đăng nhập được ở `/login`.
 
+### Dữ liệu mẫu cho HappyShop trên máy cá nhân
+
+Sau `db:migrate`, `db:seed` và `db:claim-store`, có thể nạp danh mục mẫu bằng lệnh sau.
+
+```powershell
+npm run db:seed:demo --workspace @sales/api
+```
+
+Lệnh chỉ chạy ngoài production, với PostgreSQL tại `localhost`, `127.0.0.1` hoặc `::1` và
+`V2_MIGRATIONS_TARGET_DATABASE` khớp `DATABASE_NAME`. Lệnh dùng chủ hiện có của `happyshop`
+để ghi phiếu nhập tồn, không cần mật khẩu tài khoản. Ảnh lấy từ `FRONTEND_URL` dưới đường dẫn
+`/demo-goods/`. Kiểm tra địa chỉ này trước lần chạy đầu tiên.
+
+Hai chi nhánh mẫu cho nhận hàng, bốn nhóm và 12 sản phẩm được lưu vào database cục bộ.
+Mỗi sản phẩm, các SKU, ảnh, sự kiện và tồn đầu kỳ được lưu cùng nhau. Nếu lệnh bị ngắt,
+chạy lại để thêm các món còn thiếu. Món đã nhập vẫn giữ tên, giá, trạng thái và tồn hiện tại.
+
+### Đặt lại database local
+
 Cutover/reset local chỉ dành cho database development mới và có target guard riêng:
 
 ```powershell

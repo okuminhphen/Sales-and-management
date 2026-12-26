@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Quần bò ống đứng</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#6388aa"/><stop offset="1" stop-color="#294766"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#25394e" stop-opacity=".23"/><stop offset="1" stop-color="#25394e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#e6eaf2"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#25394e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M152 47Q240 61 328 47L346 155 354 404 258 411 240 188 222 411 126 404 134 155Z"/>
+    <path d="M152 47Q240 61 328 47L332 77Q240 89 148 77Z" fill="#426586"/>
+    <path d="M148 97Q187 106 198 84M332 97Q293 106 282 84M226 84V143Q228 171 241 171" fill="none"/>
+    <path d="M145 122Q193 129 211 85M335 122Q287 129 269 85M241 85V188M258 82V141Q258 162 243 167M134 391L217 397 237 190M346 391L263 397 243 190" stroke="#f2c179" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+    <path d="M176 48L191 50 187 91 172 89ZM304 48L289 50 293 91 308 89Z" fill="#577997"/>
+    <circle cx="241" cy="69" r="7" fill="#c88f48"/>
+    <path d="M158 162L205 171M147 183L190 192M322 162L275 171M333 183L290 192M156 322L198 312M324 322L282 312" stroke="#a0c3d6" stroke-width="6" opacity=".34"/>
+    <path d="M135 162L157 178 138 401M345 162L323 178 342 401" fill="#152d42" opacity=".22" stroke="none"/>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Túi đeo chéo nắp gập</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#de935a"/><stop offset="1" stop-color="#914427"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#683823" stop-opacity=".23"/><stop offset="1" stop-color="#683823" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#f4e9dd"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#683823" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M98 237C44 15 374 -37 380 220" fill="none" stroke-width="22"/>
+    <path d="M98 237C44 15 374 -37 380 220" fill="none" stroke="#b86639" stroke-width="15"/>
+    <path d="M98 237C44 15 374 -37 380 220" fill="none" stroke="#f0bc77" stroke-width="2" stroke-dasharray="4 5"/>
+    <rect x="98" y="97" width="37" height="43" rx="6" transform="rotate(31 116 119)" fill="none" stroke="#c18b43" stroke-width="6"/>
+    <g fill="#dfb25e"><circle cx="96" cy="220" r="20"/><circle cx="384" cy="220" r="20"/></g>
+    <path d="M92 196Q98 152 154 154H326Q382 152 388 196L397 311Q400 405 270 406H210Q80 405 83 311Z"/>
+    <path d="M106 228L100 309Q97 392 210 392H270Q383 392 380 309L374 228" fill="none" stroke="#f5c986" stroke-dasharray="4 5" stroke-width="2"/>
+    <path d="M92 206C90 318 390 318 388 206L393 255Q384 330 240 336Q96 330 87 255Z" fill="#622e23" opacity=".42" stroke="none"/>
+    <path d="M91 195Q93 153 149 149Q240 141 331 149Q387 153 389 195L386 227C386 336 94 336 94 227Z"/>
+    <path d="M103 194Q102 164 149 161Q240 153 331 161Q378 164 377 194L374 227C374 319 106 319 106 227Z" stroke="#f2c17b" fill="none" stroke-width="2" stroke-dasharray="4 5"/>
+    <rect x="217" y="257" width="46" height="88" rx="15" fill="#8b4429"/>
+    <rect x="207" y="285" width="66" height="38" rx="12" fill="#dba756"/>
+    <rect x="219" y="298" width="42" height="11" rx="5" fill="#ffe7a5"/>
+  </g>
+</svg>
