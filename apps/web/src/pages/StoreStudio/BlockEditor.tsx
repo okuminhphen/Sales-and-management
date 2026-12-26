@@ -59,7 +59,7 @@ export function BlockEditor({ draft, page, problems, onChange, open, onOpen }: P
         return <li data-wrong={wrong || undefined} key={`${block.type}-${index}`}>
           <div className="studio-blocks__head">
             <button aria-expanded={open === index} data-block onClick={() => onOpen(open === index ? null : index)} type="button">
-              <strong>{name}</strong><small>{wrong ? "Cần sửa" : block.title}</small>
+              <strong>{name}</strong>{" "}<small>{wrong ? "Cần sửa" : block.title}</small>
             </button>
             <IconButton disabled={index === 0} label={`Đưa ${name} lên`} onClick={() => shift(index, index - 1)} size="sm"><FaArrowUp /></IconButton>
             <IconButton disabled={index === home.length - 1} label={`Đưa ${name} xuống`} onClick={() => shift(index, index + 1)} size="sm"><FaArrowDown /></IconButton>

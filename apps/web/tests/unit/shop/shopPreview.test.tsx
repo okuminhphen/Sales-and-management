@@ -114,7 +114,7 @@ describe("the preview of a shop", () => {
     vi.spyOn(window, "parent", "get").mockReturnValue(parent);
     visit();
     await heading("Góc của bạn");
-    expect(post).toHaveBeenCalledWith({ type: "preview:ready" }, window.location.origin);
+    await waitFor(() => expect(post).toHaveBeenCalledWith({ type: "preview:ready" }, window.location.origin));
     const page = pageWith([{ type: "hero", style: "plain", title: "Đang gõ" }], { palette: "rose" });
     const send = (init: MessageEventInit) => act(() => { window.dispatchEvent(new MessageEvent("message", { data: { type: "preview:page", page }, ...init })); });
     send({ origin: "https://evil.test", source: parent }); send({ origin: window.location.origin, source: window });

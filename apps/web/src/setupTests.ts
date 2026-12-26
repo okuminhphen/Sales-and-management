@@ -17,11 +17,3 @@ class ResizeObserverMock implements ResizeObserver {
 }
 
 globalThis.ResizeObserver ??= ResizeObserverMock;
-
-// jsdom resolves ":modal" by calling element.matches(":modal"), which is itself again. It recurses until the stack
-// overflows, over and over, and blocks the worker for seconds each time floating-ui positions an overlay: the tooltip
-// tests take a minute instead of two seconds with jsdom 29. jsdom has no top layer, so nothing is ever modal.
-const nativeMatches = Element.prototype.matches;
-Element.prototype.matches = function matches(this: Element, selectors: string) {
-  return selectors === ":modal" ? false : nativeMatches.call(this, selectors);
-};

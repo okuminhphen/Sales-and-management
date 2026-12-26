@@ -22,6 +22,6 @@ describe("DashboardView", () => {
   it("leads from each reason to the orders that wait for it", () => {
     show({ ...needs, refund: 2, prepare: 1 });
     expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Chờ hoàn tiền2", "/?tab=orders&need=refund"], ["Cần chuẩn bị1", "/?tab=orders&need=prepare"]]);
+      ["Chờ hoàn tiền 2", "/?tab=orders&need=refund"], ["Cần chuẩn bị 1", "/?tab=orders&need=prepare"]]);
   });
 });

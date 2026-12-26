@@ -64,7 +64,7 @@ export function DesignAssistant({ draft, page, start, busy, stale, feedback, onC
         <div className="studio-guide__options" role="group" aria-label="Ba hướng thiết kế">
           {options.map((option, index) => <button type="button" key={option.config.layout}
             aria-pressed={current.config.layout === option.config.layout} onClick={() => show(option)}>
-            <strong>{option.title}</strong>{index === 0 && <span>Đề xuất</span>}
+            <strong>{option.title}</strong>{" "}{index === 0 && <span>Đề xuất</span>}
             <small>{option.reason}</small>
           </button>)}
         </div>
