@@ -370,3 +370,15 @@ test("Only six product cards switch the desktop grid to three columns, regardles
     assert.equal(win.getComputedStyle(grid).gridTemplateColumns, "repeat(" + columns + ", minmax(0, 1fr))", key);
   }
 });
+
+test("Studio describes the keyword-based trial without promising AI", (t) => {
+  const { win, doc, hash, act, send } = harness();
+  t.after(() => win.close());
+  assert.equal(doc.title, "HappyShop Studio · Thử tạo cửa hàng online");
+  hash("create");
+  act("sample", 0);
+  send("#description");
+  send("#identity");
+  assert.ok(doc.querySelector(".ideas .tag"));
+  assert.doesNotMatch(doc.body.textContent, /\bAI gợi ý|tạo cửa hàng với AI/i);
+});
