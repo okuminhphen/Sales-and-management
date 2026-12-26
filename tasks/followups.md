@@ -19,8 +19,8 @@ Cập nhật 2026-12-23. `npm audit --omit=dev` giảm từ 20 gói (1 critical,
 - [x] Nâng `react-router-dom` 6 lên 7 (2026-12-26). `npm audit --omit=dev` của Web không còn cảnh báo, CI chặn từ mức `high`.
 - [ ] Theo dõi `sequelize`/`uuid` (2 moderate). Lỗi nằm ở UUID v3, v5, v6, còn Sequelize chỉ gọi v1 và v4.
   Không chạy `npm audit fix --force`: lệnh này hạ Sequelize về bản 3.
-- [ ] Nâng `vitest` 3 lên 5 và `jsdom` 26 lên 29 trở lên. Advisory (2 critical, 2 high, 1 moderate) chỉ nằm trong công cụ
-  test, không vào bản chạy.
+- [x] Nâng `vitest` 3 lên 5 và `jsdom` 26 lên 29 (2026-12-26). `npm audit` chỉ còn `sequelize`/`uuid`. `jsdom` 30 trở lên cần
+  Node 24.15.
 - [ ] Bỏ override `semver` của `@rushstack/node-core-library` trong `package.json` khi `umzug` phát hành
   bản không còn ghim `semver` cũ.
 
