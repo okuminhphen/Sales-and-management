@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Giày vải cổ thấp</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#fcf5e0"/><stop offset="1" stop-color="#cfc0a5"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#4b574d" stop-opacity=".23"/><stop offset="1" stop-color="#4b574d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#dfece8"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#4b574d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <g transform="translate(149 230) rotate(12)">
+          <path d="M-59 118C-53 44 -91 -30 -71 -120C-55 -206 67 -196 76 -110C90 -19 48 42 57 116C70 208 -71 214 -59 118Z" fill="#fef8e8"/>
+          <path d="M-52 115C-47 44 -82 -30 -64 -118C-48 -194 59 -187 69 -108C80 -19 41 43 50 114C64 193 -66 199 -52 115Z" stroke="#357160" stroke-width="5"/>
+          <path d="M-47 99C-49 55 -63 25 -65 -75Q-4 -109 69 -75C67 18 41 60 45 104Q42 171 -5 170Q-53 165 -47 99Z"/>
+          <path d="M-64 -98Q0 -131 68 -96M-62 -86Q-2 -118 66 -84" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+          <path d="M-41 70Q0 46 39 70C53 180 -54 187 -41 70Z" fill="#5e837a"/>
+          <path d="M-31 78Q0 60 29 78C36 167 -40 167 -31 78Z" fill="#d4b985"/>
+          <path d="M-39 -64L-32 74Q0 90 33 74L39 -64Z" fill="#b1a889"/>
+          <path d="M-52 -54L-41 66M52 -54L42 66" stroke-dasharray="3 4" fill="none" stroke-width="2"/>
+          <g transform="translate(0 -48)"><circle cx="-38" r="7" fill="#ac905c"/><circle cx="38" r="7" fill="#ac905c"/><path d="M-38 0L38 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 -22)"><circle cx="-37" r="7" fill="#ac905c"/><circle cx="37" r="7" fill="#ac905c"/><path d="M-37 0L37 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 4)"><circle cx="-36" r="7" fill="#ac905c"/><circle cx="36" r="7" fill="#ac905c"/><path d="M-36 0L36 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 30)"><circle cx="-35" r="7" fill="#ac905c"/><circle cx="35" r="7" fill="#ac905c"/><path d="M-35 0L35 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 56)"><circle cx="-34" r="7" fill="#ac905c"/><circle cx="34" r="7" fill="#ac905c"/><path d="M-34 0L34 0" stroke="#fffae8" stroke-width="8"/></g>
+        </g>
+        <g transform="translate(331 230) rotate(-12) scale(-1 1)">
+          <path d="M-59 118C-53 44 -91 -30 -71 -120C-55 -206 67 -196 76 -110C90 -19 48 42 57 116C70 208 -71 214 -59 118Z" fill="#fef8e8"/>
+          <path d="M-52 115C-47 44 -82 -30 -64 -118C-48 -194 59 -187 69 -108C80 -19 41 43 50 114C64 193 -66 199 -52 115Z" stroke="#357160" stroke-width="5"/>
+          <path d="M-47 99C-49 55 -63 25 -65 -75Q-4 -109 69 -75C67 18 41 60 45 104Q42 171 -5 170Q-53 165 -47 99Z"/>
+          <path d="M-64 -98Q0 -131 68 -96M-62 -86Q-2 -118 66 -84" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
+          <path d="M-41 70Q0 46 39 70C53 180 -54 187 -41 70Z" fill="#5e837a"/>
+          <path d="M-31 78Q0 60 29 78C36 167 -40 167 -31 78Z" fill="#d4b985"/>
+          <path d="M-39 -64L-32 74Q0 90 33 74L39 -64Z" fill="#b1a889"/>
+          <path d="M-52 -54L-41 66M52 -54L42 66" stroke-dasharray="3 4" fill="none" stroke-width="2"/>
+          <g transform="translate(0 -48)"><circle cx="-38" r="7" fill="#ac905c"/><circle cx="38" r="7" fill="#ac905c"/><path d="M-38 0L38 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 -22)"><circle cx="-37" r="7" fill="#ac905c"/><circle cx="37" r="7" fill="#ac905c"/><path d="M-37 0L37 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 4)"><circle cx="-36" r="7" fill="#ac905c"/><circle cx="36" r="7" fill="#ac905c"/><path d="M-36 0L36 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 30)"><circle cx="-35" r="7" fill="#ac905c"/><circle cx="35" r="7" fill="#ac905c"/><path d="M-35 0L35 0" stroke="#fffae8" stroke-width="8"/></g>
+          <g transform="translate(0 56)"><circle cx="-34" r="7" fill="#ac905c"/><circle cx="34" r="7" fill="#ac905c"/><path d="M-34 0L34 0" stroke="#fffae8" stroke-width="8"/></g>
+        </g>
+  </g>
+</svg>

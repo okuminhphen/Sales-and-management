@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Áo khoác len cài cúc</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#9fc2b7"/><stop offset="1" stop-color="#527e75"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#315c54" stop-opacity=".23"/><stop offset="1" stop-color="#315c54" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#e2ecea"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#315c54" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M190 63L116 94Q94 103 87 150L52 346 106 365 141 232 132 385Q240 402 348 385L339 232 374 365 428 346 393 150Q386 103 364 94L290 63Z"/>
+    <path d="M190 63Q240 48 290 63L240 207Z" fill="#365d55"/>
+    <path d="M185 65L230 205V395H250V205L295 65 279 61 240 174 201 61Z" fill="#adcbbd"/>
+    <path d="M132 361Q240 378 348 361V388Q240 405 132 388ZM54 339L110 355 101 388 46 370ZM426 339L370 355 379 388 434 370Z" fill="#679186"/>
+    <path d="M116 94Q150 151 141 232M364 94Q330 151 339 232M158 259L213 265V325Q185 341 158 322ZM322 259L267 265V325Q295 341 322 322Z" fill="none"/>
+    <path d="M162 269L209 274M318 269L271 274M87 172L64 325M393 172L416 325M159 140V244M174 148V243M321 140V244M306 148V243" stroke="#f1edcc" stroke-opacity=".55" stroke-dasharray="4 7" fill="none"/>
+    <path d="M139 375Q240 390 341 375" stroke-width="15" stroke-dasharray="1 7" stroke-linecap="butt" opacity=".55" fill="none"/>
+    <g fill="#9a5f3c" stroke="#593e31" stroke-width="2"><circle cx="240" cy="218" r="7"/><circle cx="240" cy="261" r="7"/><circle cx="240" cy="304" r="7"/><circle cx="240" cy="347" r="7"/></g>
+  </g>
+</svg>

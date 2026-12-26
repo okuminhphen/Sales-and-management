@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Áo sơ mi lanh tay ngắn</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#edaa7b"/><stop offset="1" stop-color="#b85f46"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#753d30" stop-opacity=".23"/><stop offset="1" stop-color="#753d30" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#f5e6d6"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#753d30" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M191 70L118 99 52 207 121 245 146 202 134 379Q163 403 240 391Q317 403 346 379L334 202 359 245 428 207 362 99 289 70Z"/>
+    <path d="M191 70L207 58H273L289 70 240 148Z" fill="#994737"/>
+    <path d="M207 58L174 81 158 147 205 128 240 151Z M273 58L306 81 322 147 275 128 240 151Z" fill="#f4b68e"/>
+    <path d="M118 99Q151 142 146 202M362 99Q329 142 334 202M60 195L129 232M420 195L351 232M237 150V391M252 146V391" stroke-width="2" fill="none"/>
+    <path d="M272 177H322V233L297 244 272 233Z" fill="#cc7453"/>
+    <path d="M275 187H319M139 369Q172 391 238 381Q302 391 341 369" fill="none" stroke-width="1.7" stroke-dasharray="4 4"/>
+    <path d="M148 216L171 286 141 250M333 272L302 351 339 326" fill="#763b26" opacity=".14" stroke="none"/>
+    <g fill="#ffe9ba" stroke-width="1.6"><circle cx="244" cy="169" r="5"/><circle cx="244" cy="217" r="5"/><circle cx="244" cy="265" r="5"/><circle cx="244" cy="313" r="5"/><circle cx="244" cy="361" r="5"/></g>
+  </g>
+</svg>

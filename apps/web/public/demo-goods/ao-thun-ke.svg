@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Áo thun kẻ ngang</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#fff9e9"/><stop offset="1" stop-color="#e5d7bd"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#294d43" stop-opacity=".23"/><stop offset="1" stop-color="#294d43" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="cut"><path d="M187 73Q240 93 293 73L363 102 430 205 360 245 332 199 340 388Q240 406 140 388L148 199 120 245 50 205 117 102Z"/></clipPath>
+  </defs>
+  <rect width="480" height="480" fill="#e2ebe2"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#294d43" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M187 73Q240 93 293 73L363 102 430 205 360 245 332 199 340 388Q240 406 140 388L148 199 120 245 50 205 117 102Z"/>
+    <path clip-path="url(#cut)" d="M50 133H430M50 166H430M50 199H430M50 232H430M50 265H430M50 298H430M50 331H430M50 364H430" stroke="#44715b" stroke-width="13"/>
+    <path d="M117 102Q155 138 148 199M363 102Q325 138 332 199M140 376Q240 394 340 376M58 194L128 233M422 194L352 233" fill="none" stroke-width="2"/>
+    <path d="M186 73Q240 91 294 73Q289 128 240 129T186 73Z" fill="#416b56"/>
+    <path d="M201 78Q240 91 279 78C273 125 207 125 201 78Z" fill="#b3b397"/>
+    <path d="M146 247L165 210 143 340M331 223L311 345 333 302" opacity=".1" fill="#294d43" stroke="none"/>
+    <path d="M265 175H315V224L290 235 265 224Z" fill="#fff5dc"/>
+    <path d="M270 186H310M272 219L290 228 308 219" fill="none" stroke-width="1.7" stroke-dasharray="4 4"/>
+  </g>
+</svg>

@@ -37,6 +37,17 @@ npm run db:seed --workspace @sales/api
 
 Cửa hàng `happyshop` cần một tài khoản chủ riêng, xem [Gán chủ cho `happyshop`](../database.md#gán-chủ-cho-happyshop).
 
+Sau khi gán chủ, nếu muốn xem trang bán hàng có sẵn sản phẩm, giữ
+`V2_MIGRATIONS_TARGET_DATABASE` trùng với `DATABASE_NAME` và chạy trên máy cá nhân
+
+```powershell
+npm run db:seed:demo --workspace @sales/api
+```
+
+Lệnh thêm 12 món vào bốn nhóm và nhập tồn tại hai điểm nhận hàng mẫu của `happyshop`.
+Đặt `FRONTEND_URL` đúng địa chỉ web trước khi nạp vì mỗi ảnh được lưu bằng URL đầy đủ.
+Nếu bị ngắt, chạy lại để hoàn tất các món còn thiếu. Lệnh không cộng thêm tồn cho món đã nhập.
+
 Chạy từng ứng dụng ở ba terminal:
 
 Trước khi chạy API/AI trực tiếp trên máy, dùng `npm run db:check` để kiểm tra

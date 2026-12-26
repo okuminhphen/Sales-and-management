@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Giày lười da nâu</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#aa6440"/><stop offset="1" stop-color="#512b24"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#472a21" stop-opacity=".23"/><stop offset="1" stop-color="#472a21" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#f4e4d2"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#472a21" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <g transform="translate(149 230) rotate(9)">
+          <path d="M-58 120C-60 35 -82 -51 -70 -122C-57 -191 53 -202 73 -123C89 -45 53 33 57 119Q58 182 -1 183Q-60 180 -58 120Z" fill="#34261f"/>
+          <path d="M-54 112C-51 36 -76 -52 -65 -119C-53 -185 48 -196 68 -120C82 -45 48 34 53 111Q56 171 -1 173Q-57 170 -54 112Z"/>
+          <path d="M-41 32Q0 -2 41 32L40 108C42 183 -44 182 -41 108Z" fill="#ca8d57"/>
+          <path d="M-33 42Q0 19 31 42L31 107C33 172 -34 168 -33 107Z" stroke="#ffe0a2" stroke-width="2" stroke-dasharray="3 4" fill="none"/>
+          <path d="M-52 -114C-48 -164 45 -178 54 -116L45 25Q1 41 -45 25Z"/>
+          <path d="M-48 -10L-46 -110C-44 -155 39 -166 48 -110L43 -10" stroke="#eab278" stroke-width="3" stroke-dasharray="3 6" fill="none"/>
+          <path d="M-62 -58Q-12 -75 62 -58L58 -14Q-1 -29 -57 -14Z" fill="#713a29"/>
+          <path d="M-56 -49Q-1 -64 56 -49M-52 -23Q1 -36 52 -23" stroke="#d99c64" stroke-dasharray="3 4" stroke-width="1.6" fill="none"/>
+          <rect x="-19" y="-47" width="38" height="11" rx="5" fill="#351d16"/>
+          <path d="M-28 -123Q-18 -137 11 -136" fill="none" stroke="#f9c38c" stroke-width="6" opacity=".4"/>
+        </g>
+        <g transform="translate(331 230) rotate(-9) scale(-1 1)">
+          <path d="M-58 120C-60 35 -82 -51 -70 -122C-57 -191 53 -202 73 -123C89 -45 53 33 57 119Q58 182 -1 183Q-60 180 -58 120Z" fill="#34261f"/>
+          <path d="M-54 112C-51 36 -76 -52 -65 -119C-53 -185 48 -196 68 -120C82 -45 48 34 53 111Q56 171 -1 173Q-57 170 -54 112Z"/>
+          <path d="M-41 32Q0 -2 41 32L40 108C42 183 -44 182 -41 108Z" fill="#ca8d57"/>
+          <path d="M-33 42Q0 19 31 42L31 107C33 172 -34 168 -33 107Z" stroke="#ffe0a2" stroke-width="2" stroke-dasharray="3 4" fill="none"/>
+          <path d="M-52 -114C-48 -164 45 -178 54 -116L45 25Q1 41 -45 25Z"/>
+          <path d="M-48 -10L-46 -110C-44 -155 39 -166 48 -110L43 -10" stroke="#eab278" stroke-width="3" stroke-dasharray="3 6" fill="none"/>
+          <path d="M-62 -58Q-12 -75 62 -58L58 -14Q-1 -29 -57 -14Z" fill="#713a29"/>
+          <path d="M-56 -49Q-1 -64 56 -49M-52 -23Q1 -36 52 -23" stroke="#d99c64" stroke-dasharray="3 4" stroke-width="1.6" fill="none"/>
+          <rect x="-19" y="-47" width="38" height="11" rx="5" fill="#351d16"/>
+          <path d="M-28 -123Q-18 -137 11 -136" fill="none" stroke="#f9c38c" stroke-width="6" opacity=".4"/>
+        </g>
+  </g>
+</svg>

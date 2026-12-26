@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Quần lanh ống rộng</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#f3debb"/><stop offset="1" stop-color="#bd9974"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#785b42" stop-opacity=".23"/><stop offset="1" stop-color="#785b42" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#f1e9da"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#785b42" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M155 55Q240 66 325 55L343 123 390 394Q327 415 257 410L240 174 223 410Q153 415 90 394L137 123Z"/>
+    <path d="M155 55Q240 66 325 55L332 87Q240 100 148 87Z" fill="#d8b98e"/>
+    <path d="M156 72Q240 82 324 72" stroke-width="21" stroke-dasharray="2 7" stroke-linecap="butt" opacity=".45" fill="none"/>
+    <path d="M182 92Q168 134 131 155M298 92Q312 134 349 155M206 95L176 394M274 95L304 394M97 382Q154 399 221 397M383 382Q326 399 259 397" fill="none" stroke-width="2"/>
+    <path d="M172 154L116 395 139 399M308 154L364 395 341 399M232 214L198 409 220 409M248 214L282 409 260 409" fill="#76573d" stroke="none" opacity=".15"/>
+    <path d="M237 91C146 54 202 151 240 91C302 33 316 130 240 91Q216 111 222 164M240 91Q264 122 257 143" stroke="#796044" stroke-width="7" fill="none"/>
+    <path d="M237 91C146 54 202 151 240 91C302 33 316 130 240 91Q216 111 222 164M240 91Q264 122 257 143" stroke="#ffedcd" stroke-width="4" fill="none"/>
+  </g>
+</svg>

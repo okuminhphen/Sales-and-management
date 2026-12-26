@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <title>Quần đùi túi hộp</title>
+  <defs>
+    <linearGradient id="cloth" x2="85%" y2="100%">
+      <stop stop-color="#a4ac77"/><stop offset="1" stop-color="#68734c"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#424e37" stop-opacity=".23"/><stop offset="1" stop-color="#424e37" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="480" fill="#ebeddb"/>
+  <circle cx="240" cy="227" r="194" fill="#fff" opacity=".46"/>
+  <ellipse cx="240" cy="415" rx="184" ry="19" fill="url(#shade)"/>
+  <g stroke="#424e37" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="url(#cloth)">
+    <path d="M124 87Q240 103 356 87L373 165 404 368 260 390 240 265 220 390 76 368 107 165Z"/>
+    <path d="M124 87Q240 103 356 87L363 119Q240 136 117 119Z" fill="#818b5b"/>
+    <path d="M154 90H169L164 133H149ZM326 90H311L316 133H331Z" fill="#acb482"/>
+    <path d="M166 129L100 187M314 129L380 187M239 128V264M255 128V219Q255 237 240 237M82 354L218 375M398 354L262 375" stroke-width="2" fill="none"/>
+    <circle cx="240" cy="111" r="7" fill="#ddc18b"/>
+    <path d="M96 208L185 221 173 328 83 313ZM384 208L295 221 307 328 397 313Z" fill="#778455"/>
+    <path d="M93 201L189 214 184 252 134 260 89 239ZM387 201L291 214 296 252 346 260 391 239Z" fill="#acb67f"/>
+    <path d="M132 264L125 316M348 264L355 316" stroke-width="7" opacity=".45"/>
+    <g fill="#dfc698"><circle cx="136" cy="240" r="6"/><circle cx="344" cy="240" r="6"/></g>
+  </g>
+</svg>
