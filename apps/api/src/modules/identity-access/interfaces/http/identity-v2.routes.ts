@@ -2,25 +2,27 @@ import { Router, type RequestHandler } from "express";
 import { validateRequest } from "../../../../middlewares/validateRequest.js";
 import { rateLimit } from "../../../../middlewares/rateLimit.js";
 import { createV2HttpAudit, type V2HttpAuditWriter } from "../../../../observability/v2-http-audit.js";
-import { signV2AccessToken } from "../../../../security/v2-access-token.js";
-import { STORE_OWNER_ROLE, type V2AccessContext, type V2AccessContextReader } from "../../application/access-context.js";
+import { getReadyRedisClient } from "../../../../config/redis.js";
+import { readRenewableSession, sessionLifetime, signSessionToken, type RenewalClaims } from "../../../../security/v2-access-token.js";
+import { isBackofficeContext, STORE_OWNER_ROLE, type V2AccessContext, type V2AccessContextReader } from "../../application/access-context.js";
 import type { CustomerAuthV2Service, CustomerRegistrationResult } from "../../application/customer-auth-v2.service.js";
 import type { BackofficeAuthV2Service } from "../../application/backoffice-auth-v2.service.js";
 import type { CustomerProfileV2Service } from "../../application/customer-profile-v2.service.js";
 import type { AccountPasswordV2Service } from "../../application/account-password-v2.service.js";
 import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
 import type { ShopRequest, StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
-import type { V2AuthenticatedRequest } from "./v2-auth.middleware.js";
+import { readBearerToken, unauthenticated, type V2AuthenticatedRequest } from "./v2-auth.middleware.js";
 import { backofficeLoginV2Body, customerLoginV2Body, ownCustomerParamsV2,
     ownCustomerPatchV2, ownCustomerUpdateParamsV2, ownPasswordChangeV2,
     createRegisterV2Body } from "./identity-v2.dto.js";
 
 const envelope = (EM: string, EC: number, DT: unknown) => ({ EM, EC, DT });
-const tokenFor = (context: V2AccessContext): string => signV2AccessToken({
+const revokedKey = (sid: string) => "session:revoked:" + sid;
+const tokenFor = (context: V2AccessContext, tag: string, previous?: RenewalClaims): string => signSessionToken({
     version: 2, accountId: context.accountId, customerId: context.customerId,
     employeeId: context.employeeId,
     roleGrants: context.grants.map(({ roleCode, scope }) => ({ roleCode, scope })),
-});
+}, tag, previous);
 const setCookie = (response: Parameters<RequestHandler>[1], token: string): void => {
     response.cookie("token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production",
         sameSite: "lax", maxAge: 15 * 60 * 1000 });
@@ -90,7 +92,7 @@ export const createIdentityV2Routes = (dependencies: {
                 if (!context || context.customerId !== result.customerId) {
                     response.status(401).json(envelope("Invalid credentials", 1, null)); return;
                 }
-                const token = tokenFor(context);
+                const token = tokenFor(context, result.passwordTag);
                 setCookie(response, token);
                 response.status(200).json(envelope("Login successfully", 0, { token,
                     accountId: result.accountId, customerId: result.customerId, userId: result.customerId,
@@ -113,7 +115,7 @@ export const createIdentityV2Routes = (dependencies: {
                 ?? context.grants.find((grant) => grant.roleCode !== "CUSTOMER");
             if (!internal) { response.status(401).json(envelope("Invalid credentials", 1, null)); return; }
             try {
-                const token = tokenFor(context);
+                const token = tokenFor(context, result.passwordTag);
                 setCookie(response, token);
                 response.status(200).json(envelope("Login successfully", 0, { token,
                     accountId: context.accountId, adminId: context.accountId,
@@ -124,7 +126,51 @@ export const createIdentityV2Routes = (dependencies: {
             }
         });
 
-    router.post("/logout", (_request, response) => {
+    const sessions = new WeakMap<Parameters<RequestHandler>[0], RenewalClaims>();
+    const identify: RequestHandler = (request, response, next) => {
+        const session = readRenewableSession(readBearerToken(request));
+        if (!session) return unauthenticated(response);
+        sessions.set(request, session);
+        next();
+    };
+    const limitRenewal = rateLimit({ keyPrefix: "rate-limit:v2-auth:renew", maxRequests: 10,
+        windowSeconds: 60, failClosed: true, keyGenerator: request => sessions.get(request)!.sid });
+    const renew = (admin: boolean): RequestHandler => async (request, response) => {
+        const session = sessions.get(request)!;
+        try {
+            const redis = getReadyRedisClient();
+            if (!redis) throw new Error("Redis unavailable");
+            if (await redis.get(revokedKey(session.sid))) return unauthenticated(response);
+            const { storeId } = await dependencies.store(request);
+            const context = await dependencies.contexts.findActiveByAccountId(session.accountId, storeId);
+            if (!context || context.storeId !== storeId || context.accountId !== session.accountId
+                || (admin ? !isBackofficeContext(context) : !context.customerId)
+                || !await dependencies.passwords.matchesSession(session.accountId, session.passwordTag)) {
+                return unauthenticated(response);
+            }
+            const token = tokenFor(context, session.passwordTag, session);
+            response.setHeader("Cache-Control", "no-store");
+            response.status(200).json(envelope("Session renewed", 0, { token }));
+        } catch (error) {
+            reportDependencyFailure("identity-access.renew", error);
+            response.status(503).json(envelope("Authentication unavailable", -1, null));
+        }
+    };
+    router.post("/renew", identify, limitRenewal, renew(false));
+    router.post("/admin/renew", identify, limitRenewal, renew(true));
+
+    router.post("/logout", async (request, response) => {
+        const session = readRenewableSession(readBearerToken(request));
+        if (session) {
+            try {
+                const redis = getReadyRedisClient();
+                if (!redis) throw new Error("Redis unavailable");
+                const ttl = session.startedAt + sessionLifetime - Math.floor(Date.now() / 1000);
+                await redis.set(revokedKey(session.sid), "1", { EX: ttl });
+            } catch (error) {
+                reportDependencyFailure("identity-access.logout", error);
+            }
+        }
         response.clearCookie("token", { httpOnly: true, secure: process.env.NODE_ENV === "production",
             sameSite: "lax" });
         response.status(200).json(envelope("Logout successfully", 0, null));
@@ -202,9 +248,12 @@ export const createIdentityV2Routes = (dependencies: {
                 context, request.body.currentPassword, request.body.newPassword,
             );
             switch (result.kind) {
-                case "password_changed":
+                case "password_changed": {
                     response.locals.auditResourceId = context.accountId;
-                    response.status(200).json(envelope("Update password successfully", 0, null)); return;
+                    const session = readRenewableSession(readBearerToken(request));
+                    const data = session ? { token: tokenFor(context, result.passwordTag, session) } : null;
+                    response.status(200).json(envelope("Update password successfully", 0, data)); return;
+                }
                 case "invalid_current_password":
                     response.status(400).json(envelope("Current password is incorrect", 1, null)); return;
                 case "password_change_conflict":

@@ -35,7 +35,7 @@ Làm theo [onboarding](process/onboarding.md) để vừa chạy vừa đọc. C
 | [`architecture/`](architecture/) | Tổng quan hệ thống, backend, frontend, AI service | Dev, reviewer |
 | [`api/`](api/) | Quy ước HTTP/realtime và danh mục endpoint | Dev FE/BE, QA |
 | [`database.md`](database.md), [`database-v2/`](database-v2/README.md), [`sql/`](sql/) | Quy ước database, schema V2, manifest, script kiểm tra | Dev BE, vận hành |
-| [`adr/`](adr/) | Architecture Decision Record: quyết định quan trọng và lý do | Tech lead, reviewer |
+| [`adr/`](adr/) | Quyết định kiến trúc và lý do, gồm [gia hạn phiên](adr/0008-session-renewal.md) | Tech lead, reviewer |
 | [`design/`](design/) | Design system, checklist responsive, ghi chú migration UI | Dev FE, designer |
 | [`ai/`](ai/) | Contract và nhật ký kỹ thuật của chatbot agent | Dev AI |
 | [`operations/`](operations/) | [Cấu hình](operations/configuration.md), [triển khai](operations/deployment.md), [runbook](operations/runbook.md), [xử lý sự cố](operations/incident-response.md) | DevOps, on-call |

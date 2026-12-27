@@ -1,3 +1,4 @@
+import { sameLogin } from "../config/session";
 import { shopKey } from "../config/shop";
 import { setCartLine } from "./cartService";
 import { readCompleteCart } from "./cartRead";
@@ -12,7 +13,7 @@ export function runCartOperation<T>(operation: () => Promise<T>): Promise<T> {
 }
 export function cartSessionGuard() {
   const token = sessionStorage.getItem(shopKey("token"));
-  return () => { if (sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Phiên đăng nhập đã thay đổi. Hãy tải lại giỏ hàng."); };
+  return () => { if (!sameLogin(sessionStorage.getItem(shopKey("token")), token)) throw new Error("Phiên đăng nhập đã thay đổi. Hãy tải lại giỏ hàng."); };
 }
 export const responseStatus = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status;
 

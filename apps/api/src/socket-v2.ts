@@ -25,6 +25,7 @@ interface ClientEvents {
     sendMessage: (payload: MessagePayload) => void;
 }
 interface ServerEvents {
+    session_expired: () => void;
     newMessage: (message: unknown) => void;
     "payment-success": (payload: unknown) => void;
     socketError: (payload: { code: string; message: string }) => void;
@@ -135,6 +136,7 @@ export const initV2Socket = async (
     const end = (socket: ClientSocket, reason: "session_expired" | "access_changed"): void => {
         const { accountId, storeId } = socket.data.context;
         logger.info("socket.ended", { accountId, storeId, reason });
+        if (reason === "session_expired") socket.emit("session_expired");
         socket.disconnect(true);
     };
     /** Comparing the whole context covers every way to lose access, so no revoking code has to know about sockets. */

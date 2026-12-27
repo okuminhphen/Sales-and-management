@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { env } from "../config/env.js";
@@ -66,6 +67,51 @@ export const signV2AccessToken = (claims: V2AccessTokenInput): string =>
         issuer: JWT_ISSUER,
         audience: JWT_AUDIENCE,
     });
+
+export const sessionLifetime = 12 * 3600;
+const MAX_FUTURE_IAT_SECONDS = 60;
+const seconds = () => Math.floor(Date.now() / 1000);
+const sessionSchema = z.object({
+    sid: z.string().uuid(),
+    startedAt: z.number().int().positive(),
+    passwordTag: z.string().regex(/^[a-f0-9]{32}$/),
+    iat: z.number().int().positive(),
+    exp: z.number().int().positive(),
+});
+export type RenewalClaims = V2AccessTokenClaims & z.infer<typeof sessionSchema>;
+
+// Domain-separated, truncated marker of the exact credential checked by the login service.
+export const passwordTag = (hash: string): string =>
+    createHmac("sha256", env.JWT_SECRET).update("sales:session:password:v1\0").update(hash).digest("hex").slice(0, 32);
+
+export const signSessionToken = (claims: V2AccessTokenInput, tag: string,
+    previous?: Pick<RenewalClaims, "sid" | "startedAt">): string => {
+    const now = seconds();
+    const startedAt = previous?.startedAt ?? now;
+    // A slower replica cannot issue a token dated before the original login.
+    const iat = Math.max(now, startedAt);
+    const exp = Math.min(now + 900, startedAt + sessionLifetime);
+    const session = sessionSchema.parse({ sid: previous?.sid ?? randomUUID(), startedAt, passwordTag: tag, iat, exp });
+    return jwt.sign({ ...v2AccessTokenClaimsSchema.parse(claims), ...session }, env.JWT_SECRET, {
+        algorithm: JWT_ALGORITHM, issuer: JWT_ISSUER, audience: JWT_AUDIENCE,
+    });
+};
+
+/** Only for renewal and closing a session. Never use this to authorize a resource. */
+export const readRenewableSession = (token: string | null): RenewalClaims | null => {
+    if (!token) return null;
+    try {
+        const payload = jwt.verify(token, env.JWT_SECRET, {
+            algorithms: [JWT_ALGORITHM], issuer: JWT_ISSUER, audience: JWT_AUDIENCE, ignoreExpiration: true,
+        });
+        const session = sessionSchema.parse(payload);
+        const { startedAt, iat, exp } = session;
+        const now = seconds();
+        if (startedAt > iat || iat > now + MAX_FUTURE_IAT_SECONDS || exp <= iat || exp > iat + 900 || exp > startedAt + sessionLifetime
+            || now >= iat + 7200 || now >= startedAt + sessionLifetime) return null;
+        return { ...v2AccessTokenClaimsSchema.parse(payload), ...session };
+    } catch { return null; }
+};
 
 export const verifyV2AccessToken = (token: string): V2AccessTokenClaims =>
     v2AccessTokenClaimsSchema.parse(jwt.verify(token, env.JWT_SECRET, {

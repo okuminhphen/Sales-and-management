@@ -1,5 +1,7 @@
 import { combineReducers, configureStore, type Middleware, type UnknownAction } from "@reduxjs/toolkit";
-import { forgetSession } from "../config/shop";
+import { forgetSession, shopKey } from "../config/shop";
+import { sameLogin, renewable } from "../config/session";
+import { adminApi } from "../middlewares/axiosConfig";
 import cartReducer from "./slices/cartSlice"; // Nếu bạn có giỏ hàng
 import userReducer, { logout } from "./slices/userSlice";
 import orderReducer from "./slices/orderSlice";
@@ -26,6 +28,16 @@ const customerBoundary = new Set(["user/logout", "user/setUser", "user/login/ful
 const adminBoundary = new Set(["admin/logoutAdmin", "admin/login/fulfilled"]);
 const resetAction = { type: "session/reset" };
 const reducer = (state: State | undefined, action: UnknownAction): State => {
+  if (state && action.type === "session/renewed" && typeof action.payload === "string") {
+    const token = action.payload;
+    const { user, admin } = state;
+    if (user.currentUser && sameLogin(user.currentUser.token, token)) {
+      state = { ...state, user: { ...user, currentUser: { ...user.currentUser, token } } };
+    }
+    if (admin.adminInfo && sameLogin(admin.token, token)) {
+      state = { ...state, admin: { ...admin, token, adminInfo: { ...admin.adminInfo, token } } };
+    }
+  }
   if (state && customerBoundary.has(action.type)) {
     state = { ...state, cart: cartReducer(undefined, resetAction), orders: orderReducer(undefined, resetAction) };
   }
@@ -68,17 +80,26 @@ const signOut: Middleware<{}, State> = ({ dispatch, getState }) => next => input
   const { user, admin } = getState();
   const token = logout.match(input) ? user.currentUser?.token
     : logoutAdmin.match(input) && input.payload === undefined ? admin.token : null;
+  // Expiry already removed this shop's key. Only explicit sign-out closes sibling copies.
+  const explicit = token && sameLogin(sessionStorage.getItem(shopKey(logout.match(input) ? "token" : "adminToken")), token);
+  if (explicit && logoutAdmin.match(input) && renewable(token)) {
+    void adminApi.post("/logout").catch(() => { /* Local sign-out must work offline. */ });
+  }
   const result = next(input);
-  if (token) {
+  if (token && explicit) {
     forgetSession(token);
-    if (getState().admin.token === token) dispatch(logoutAdmin());
-    if (getState().user.currentUser?.token === token) dispatch(logout());
+    if (sameLogin(getState().admin.token, token)) dispatch(logoutAdmin());
+    if (sameLogin(getState().user.currentUser?.token, token)) dispatch(logout());
   }
   return result;
 };
 const store = configureStore({
   reducer,
   middleware: getDefaultMiddleware => getDefaultMiddleware().concat(signOut, sessionGuard),
+});
+
+window.addEventListener("sales:session-renewed", event => {
+  store.dispatch({ type: "session/renewed", payload: (event as CustomEvent<string>).detail });
 });
 
 export type RootState = ReturnType<typeof store.getState>;

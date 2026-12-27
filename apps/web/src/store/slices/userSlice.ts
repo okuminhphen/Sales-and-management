@@ -1,3 +1,4 @@
+import { rememberReceipt } from "../../config/session";
 import { apiErrorMessage, apiMessage, loginErrorMessage, loginMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { shopKey } from "../../config/shop";
@@ -134,6 +135,7 @@ const initialState: UserState = {
 };
 
 const persistSession = (session: UserSession) => {
+  rememberReceipt(session.token);
   sessionStorage.setItem(shopKey("token"), session.token);
   sessionStorage.setItem(shopKey("role"), session.userRole.name);
   sessionStorage.setItem(shopKey("userId"), JSON.stringify(session.userId));

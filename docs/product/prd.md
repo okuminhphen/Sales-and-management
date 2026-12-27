@@ -76,7 +76,7 @@ hành, P1 quan trọng, P2 có thì tốt.
 
 | Nhóm | Yêu cầu |
 | --- | --- |
-| Bảo mật | JWT HS256 15 phút gửi qua header `Authorization` (web lưu `sessionStorage`); phân quyền đọc lại từ DB mỗi request; DTO Zod `.strict()`; rate limit Redis cho auth, chat, địa chỉ; không log PII/secret. Chi tiết: [security](../quality/security.md) |
+| Bảo mật | JWT HS256 tối đa 15 phút trong `sessionStorage`, gửi bằng `Authorization`. Gia hạn trong 2 giờ từ lần cấp gần nhất và tối đa 12 giờ từ đăng nhập. Phân quyền đọc lại từ DB mỗi request; DTO Zod `.strict()`; rate limit Redis cho auth, chat, địa chỉ; không log PII/secret. Chi tiết: [security](../quality/security.md) |
 | Toàn vẹn dữ liệu | Tiền `DECIMAL(19,4)`, ID `BIGINT` serialize chuỗi; mutation đơn/kho/thanh toán dùng transaction, row lock, idempotency key; event qua transactional outbox |
 | Hiệu năng | API p95 < 300 ms cho đọc catalog; chat AI timeout `AI_SERVICE_TIMEOUT_MS` (mặc định 10 s); upload tối đa 1 MB JSON |
 | Sẵn sàng | Web/API/AI/worker scale độc lập; API fail-closed khi schema sai revision |
@@ -95,7 +95,7 @@ Cloudinary (ảnh), Gemini (LLM + embedding), Qdrant (vector), RabbitMQ, Redis, 
    Chăm sóc khách hàng và các quyền còn lại chưa cấp; cần chốt bảng trong [roles-and-permissions](roles-and-permissions.md#ma-trận-đề-xuất-cần-chốt).
 2. **Giao hàng tận nơi (C-11)** có phải P0 cho bản phát hành đầu không? Hiện khách chỉ đặt nhận tại cửa hàng.
 3. **Khách tự hủy (C-15)**: cho phép khi `pending` và chưa thanh toán?
-4. **Phiên đăng nhập 15 phút không có refresh token**: chấp nhận hay cần refresh/sliding session?
+4. **Đã chốt ngày 2026-12-27.** Tự gia hạn khi còn làm việc, giới hạn nghỉ 2 giờ và tổng tuổi phiên 12 giờ. Xem [ADR-0008](../adr/0008-session-renewal.md).
 5. **Voucher (A-05)**: có cần màn hình tạo/sửa voucher không?
 6. **Đơn nhận tại cửa hàng trả tiền khi nhận**: hiện xác nhận đơn yêu cầu payment `completed`
    đủ tổng tiền, nên chỉ đơn đã trả VNPay mới xác nhận được. Cần luồng ghi nhận thanh toán
@@ -107,6 +107,6 @@ Cloudinary (ảnh), Gemini (LLM + embedding), Qdrant (vector), RabbitMQ, Redis, 
 
 | Giai đoạn | Nội dung |
 | --- | --- |
-| Now | Chốt ma trận quyền; refresh token; khách tự hủy đơn |
+| Now | Đã có gia hạn phiên. Còn chốt ma trận quyền và khách tự hủy đơn |
 | Next | Checkout giao hàng GHN + COD; quản lý voucher |
 | Later | Trả hàng/hoàn tiền; handoff chat cho nhân viên; Google OAuth có account-linking |

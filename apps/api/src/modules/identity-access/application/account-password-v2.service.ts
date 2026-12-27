@@ -1,3 +1,4 @@
+import { passwordTag } from "../../../security/v2-access-token.js";
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import type { PasswordHasher } from "./password-hasher.js";
 import type { V2AccessContext } from "./access-context.js";
@@ -8,7 +9,7 @@ export interface AccountPasswordV2Repository {
 }
 
 export type ChangeOwnPasswordResult =
-    | { kind: "password_changed" }
+    | { kind: "password_changed"; passwordTag: string }
     | { kind: "invalid_current_password" | "password_change_conflict" | "password_change_unavailable" };
 
 export class AccountPasswordV2Service {
@@ -16,6 +17,11 @@ export class AccountPasswordV2Service {
         repository: AccountPasswordV2Repository;
         passwordHasher: PasswordHasher;
     }) {}
+
+    async matchesSession(accountId: string, tag: string): Promise<boolean> {
+        const current = await this.dependencies.repository.getActivePasswordHash(accountId);
+        return current !== null && passwordTag(current) === tag;
+    }
 
     async changeOwnPassword(context: V2AccessContext, currentPassword: string, newPassword: string): Promise<ChangeOwnPasswordResult> {
         try {
@@ -29,7 +35,7 @@ export class AccountPasswordV2Service {
             const nextHash = await this.dependencies.passwordHasher.hash(newPassword);
             return await this.dependencies.repository.replacePasswordHash({
                 accountId: context.accountId, expectedHash: currentHash, nextHash,
-            }) ? { kind: "password_changed" } : { kind: "password_change_conflict" };
+            }) ? { kind: "password_changed", passwordTag: passwordTag(nextHash) } : { kind: "password_change_conflict" };
         } catch (error) { reportDependencyFailure("identity-access.account-password", error);
             return { kind: "password_change_unavailable" };
         }

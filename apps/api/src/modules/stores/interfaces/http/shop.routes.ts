@@ -8,7 +8,7 @@ import { shopSlug, type ManagedShop, type OpenShopFinder, type ShopPageReader } 
  */
 const openWhileClosed: Readonly<Record<string, readonly RegExp[]>> = {
     GET: [/^\/$/, /^\/profile$/, /^\/user\/\d+$/, /^\/order\/(read\/\d+|\d+(\/payment-status)?)$/, /^\/branch\/pickup\/read$/, /^\/notifications\/(my|count)$/],
-    POST: [/^\/(login|logout|orders)$/],
+    POST: [/^\/(login|renew|logout|orders)$/],
 };
 
 /**

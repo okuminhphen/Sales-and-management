@@ -54,6 +54,18 @@ describe("guest cart session merge avoids duplicate increments", () => {
     vi.restoreAllMocks();
   });
 
+  it("finishes merging when the same session renews between cart calls", async () => {
+    const token = (time: number) => "a." + btoa(JSON.stringify({ sid: "0d31b1c7-1642-4539-84d5-bc34b3bef790", iat: time })) + ".b";
+    sessionStorage.setItem("token", token(100));
+    cartApi.getCart.mockImplementationOnce(async () => {
+      sessionStorage.setItem("token", token(701));
+      return cartResponse(server);
+    });
+    await merge("21");
+    expect(getLocalStorageCart()).toEqual([]);
+    expect(quantities()).toEqual([["111", 2]]);
+  });
+
   it.each([true, false])("finishes after a lost answer without adding twice (command arrived: %s)", async (arrived) => {
     server = [row("511", "11", "111", 3), row("512", "12", "112", 7)];
     let durable = false;

@@ -1,3 +1,5 @@
+import { renewable, sameLogin } from "../../config/session";
+import { renewSession } from "../../middlewares/sessionRenewal";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { io, type Socket } from "socket.io-client";
 import { Card, Form, Button, InputGroup } from "react-bootstrap";
@@ -157,9 +159,25 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
       return;
     }
 
+    let disposed = false;
+    let lastAction = 0;
+    let expired = false;
+    let triedRenewal = false;
+    let connectedToken = token;
+    const activity = () => { lastAction = Date.now(); };
+    const actions = ["pointerdown", "keydown", "input", "wheel", "touchstart"];
+    actions.forEach(name => window.addEventListener(name, activity, { passive: true }));
     const s = io(BACKEND_WEBHOOK, {
       transports: ["websocket"],
-      auth: { token, ...(storeId && { storeId }) },
+      auth: {
+        // Socket.IO serializes auth again for every handshake, including automatic reconnection.
+        get token() {
+          const current = sessionStorage.getItem(shopKey("token"));
+          connectedToken = current && sameLogin(current, token) ? current : "";
+          return connectedToken;
+        },
+        ...(storeId && { storeId }),
+      },
       withCredentials: true,
       autoConnect: false,
     });
@@ -175,8 +193,24 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
       window.clearTimeout(connectTimer);
       connectTimer = window.setTimeout(() => s.connect(), delay);
     };
+    const resume = async () => {
+      if (triedRenewal || !lastAction || Date.now() - lastAction >= 7_200_000 || !renewable(connectedToken)) {
+        setSyncError(true);
+        return;
+      }
+      triedRenewal = true;
+      try {
+        await renewSession("customer", connectedToken, "socket");
+        if (!disposed) s.connect();
+      } catch { if (!disposed) setSyncError(true); }
+    };
+    s.on("session_expired", () => { expired = true; });
+    if (renewable(token)) s.on("connect", () => { triedRenewal = false; expired = false; });
     s.on("disconnect", (reason) => {
-      if (reason === "io server disconnect") connectIn(1_000);
+      if (reason === "io server disconnect") {
+        if (expired) void resume();
+        else connectIn(1_000);
+      }
       // HTTP acknowledgements can arrive while the socket is offline. They
       // must not move the boundary past replies we still need to recover.
       if (active.current && syncAnchor.current === null) syncAnchor.current = highestSequence(messagesRef.current);
@@ -185,13 +219,14 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
     s.on("connect_error", (error) => {
       if (s.active) return;
       if (error.message === "AUTHORIZATION_UNAVAILABLE") connectIn(5_000);
-      // Checking over HTTP right away would sign out a customer who may be
-      // filling in another form. They decide when to try again.
+      else if (error.message === "UNAUTHORIZED" && renewable(connectedToken)) void resume();
       else setSyncError(true);
     });
 
     setSocket(s);
     return () => {
+      disposed = true;
+      actions.forEach(name => window.removeEventListener(name, activity));
       window.clearTimeout(connectTimer);
       s.disconnect();
     };

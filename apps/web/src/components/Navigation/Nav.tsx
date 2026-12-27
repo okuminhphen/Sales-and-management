@@ -1,3 +1,4 @@
+import { sameLogin } from "../../config/session";
 import {
   type FormEvent,
   useEffect,
@@ -108,12 +109,12 @@ const Navigation = () => {
     logoutBusy.current = true; setLoggingOut(true);
     try {
       await logoutUser();
-      if (sessionStorage.getItem(shopKey("token")) !== issuingToken) return;
+      if (!sameLogin(sessionStorage.getItem(shopKey("token")), issuingToken)) return;
       dispatch(logout());
       closeNavigation();
       navigate("/login");
     } catch {
-      if (sessionStorage.getItem(shopKey("token")) === issuingToken) toast.error("Không thể đăng xuất. Vui lòng thử lại.");
+      if (sameLogin(sessionStorage.getItem(shopKey("token")), issuingToken)) toast.error("Không thể đăng xuất. Vui lòng thử lại.");
     } finally {
       logoutBusy.current = false; setLoggingOut(false);
     }

@@ -10,8 +10,8 @@ import { entityId } from "../../application/studio.contract.js";
  * Many routes below are public for the storefront, so this gate comes before all of them, including those added later.
  * A shop that does not exist answers like a shop of someone else.
  */
-export const createStoreAdminRouter = (dependencies: { auth: RequestHandler; find: ManagedShopFinder; api: Router }): Router => {
-    const { auth, find, api } = dependencies;
+export const createStoreAdminRouter = (dependencies: { auth: RequestHandler; logoutAuth?: RequestHandler; find: ManagedShopFinder; api: Router }): Router => {
+    const { auth, logoutAuth = auth, find, api } = dependencies;
     const router = Router();
     router.use("/stores/:storeId", (request, response, next) => {
         const storeId = entityId.safeParse(request.params.storeId);
@@ -21,9 +21,10 @@ export const createStoreAdminRouter = (dependencies: { auth: RequestHandler; fin
         }
         request.storeScope = { storeId: storeId.data };
         response.setHeader("Cache-Control", "private, no-store");
-        // Signing in is the only thing a visitor can do here, and it checks the rights in this shop itself.
-        if (request.method === "POST" && request.path === "/admin/login") return next();
-        return auth(request, response, (error?: unknown) => {
+        // These POST handlers check credentials themselves, including a recently expired bearer.
+        if (request.method === "POST" && ["/admin/login", "/admin/renew", "/renew"].includes(request.path)) return next();
+        const authorize = request.method === "POST" && request.path === "/logout" ? logoutAuth : auth;
+        return authorize(request, response, (error?: unknown) => {
             if (error) return next(error);
             const context = (request as V2AuthenticatedRequest).v2AccessContext;
             return context && isBackofficeContext(context) ? next() : unauthenticated(response);

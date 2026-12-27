@@ -1,3 +1,4 @@
+import { sameLogin } from "../config/session";
 import { shopKey } from "../config/shop";
 import { creatPayment, getOrderPaymentStatus } from "./paymentService";
 
@@ -21,7 +22,7 @@ export async function continueOrderPayment(orderId: string, requestKey: string,
   rememberKey: (key: string) => void, isCurrent: () => boolean) {
   const token = sessionStorage.getItem(shopKey("token"));
   const assertCurrent = () => {
-    if (!isCurrent() || sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Payment session changed");
+    if (!isCurrent() || !sameLogin(sessionStorage.getItem(shopKey("token")), token)) throw new Error("Payment session changed");
   };
   const payment = (await getOrderPaymentStatus(orderId)).data.DT;
   assertCurrent();

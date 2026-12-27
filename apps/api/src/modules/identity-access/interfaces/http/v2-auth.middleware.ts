@@ -19,7 +19,7 @@ export const unauthenticated = (response: Response): void => {
     });
 };
 
-const readBearerToken = (request: Request): string | null => {
+export const readBearerToken = (request: Request): string | null => {
     const authorization = request.header("authorization");
     if (!authorization) return null;
 

@@ -165,6 +165,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Realtime connecti
     it("accepts only a shop the account can use, and happyshop when none is named", async () => {
         const stranger = await openTestShop(persistence);
         expect(await refusal(lan, stranger.storeId)).toBe("UNAUTHORIZED");
+        const expired = jwt.sign(claims(lan), env.JWT_SECRET, { algorithm: "HS256", expiresIn: -1,
+            issuer: "sales-and-management-api", audience: "sales-and-management-web" });
+        await expect(connect(lan, { storeId: a.owner.storeId, token: expired })).rejects.toThrow("UNAUTHORIZED");
         await expect(connect(lan, { storeId: a.owner.storeId, token: "forged" })).rejects.toThrow("UNAUTHORIZED");
         // The buyer role is not tied to a shop, so without a customer profile there is nothing to connect to.
         expect(await refusal(lan, undefined)).toBe("UNAUTHORIZED");
@@ -245,11 +248,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Realtime connecti
         const session = () => jwt.sign(claims(lan), env.JWT_SECRET, { algorithm: "HS256", expiresIn: 3,
             issuer: "sales-and-management-api", audience: "sales-and-management-web" });
         const lasting = await connect(lan, { storeId: a.owner.storeId });
-        const expiring = ended(await connect(lan, { storeId: a.owner.storeId, token: session() }));
+        const short = await connect(lan, { storeId: a.owner.storeId, token: session() });
+        const notified = vi.fn();
+        short.once("session_expired", notified);
+        const expiring = ended(short);
         await connect(a.owner.accountId, { storeId: a.owner.storeId });
         const log = vi.spyOn(logger, "error").mockReturnValue(undefined), info = vi.spyOn(logger, "info");
         const lookup = vi.spyOn(SequelizeV2AccessContextRepository.prototype, "findActiveByAccountId").mockRejectedValue(new Error("down"));
         expect(await expiring).toBe(KICKED);
+        expect(notified).toHaveBeenCalledOnce();
         expect(info).toHaveBeenCalledWith("socket.ended", { accountId: lan, storeId: a.owner.storeId, reason: "session_expired" });
         expect(log).toHaveBeenLastCalledWith("socket.recheck_failed", { error: new Error("down"), connections: 2 });
         expect(lookup.mock.calls.length).toBeGreaterThan(3);

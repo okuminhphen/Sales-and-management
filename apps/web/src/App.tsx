@@ -1,5 +1,6 @@
+import { sessionId } from "./config/session";
 import { BrowserRouter as Router, useLocation } from "react-router-dom";
-import { ToastContainer, Bounce } from "react-toastify";
+import { ToastContainer, Bounce, toast } from "react-toastify";
 import { useState, useEffect, useRef } from "react";
 import Bot from "./components/ChatBot/Bot";
 import ChatRealTime from "./components/ChatRealTime/ChatRealTime";
@@ -20,15 +21,15 @@ const AppContent = () => {
   const { preview, closed } = useShop();
   const dispatch = useAppDispatch();
   const userId = useAppSelector((state) => state.user.currentUser?.userId);
-  const customerToken = useAppSelector((state) => state.user.currentUser?.token);
+  const customerSid = useAppSelector((state) => sessionId(state.user.currentUser?.token));
   const sessionEpoch = useAppSelector((state) => state.user.sessionEpoch);
   const adminId = useAppSelector((state) => state.admin.adminInfo?.accountId);
   // Keep the key opaque and stable across profile edits, but reset private local
   // state for a new login, including a replacement session for the same account.
-  const customerSession = useRef({ userId, token: customerToken, sessionEpoch, epoch: 0 });
-  if (customerSession.current.userId !== userId || customerSession.current.token !== customerToken
+  const customerSession = useRef({ userId, sid: customerSid, sessionEpoch, epoch: 0 });
+  if (customerSession.current.userId !== userId || customerSession.current.sid !== customerSid
       || customerSession.current.sessionEpoch !== sessionEpoch) {
-    customerSession.current = { userId, token: customerToken, sessionEpoch, epoch: customerSession.current.epoch + 1 };
+    customerSession.current = { userId, sid: customerSid, sessionEpoch, epoch: customerSession.current.epoch + 1 };
   }
   const customerEpoch = customerSession.current.epoch;
   useEffect(() => {
@@ -37,8 +38,13 @@ const AppContent = () => {
       if (scope === "customer") { dispatch(logout()); setOpenWidget(null); }
       if (scope === "admin") dispatch(logoutAdmin("Phiên đã kết thúc hoặc quyền của bạn đã thay đổi. Hãy đăng nhập lại."));
     };
+    const unavailable = (event: Event) => toast.error((event as CustomEvent<string>).detail, { toastId: "session-unavailable" });
     window.addEventListener("sales:session-expired", expire);
-    return () => window.removeEventListener("sales:session-expired", expire);
+    window.addEventListener("sales:renewal-unavailable", unavailable);
+    return () => {
+      window.removeEventListener("sales:session-expired", expire);
+      window.removeEventListener("sales:renewal-unavailable", unavailable);
+    };
   }, [dispatch]);
 
   const authHiddenPaths = ["/login", "/register", "/admin/login"];

@@ -1,3 +1,5 @@
+import { replaceSession } from "../config/session";
+import { shopKey } from "../config/shop";
 import { customerApi as axios } from "../middlewares/axiosConfig";
 import type { AxiosResponse } from "axios";
 import type {
@@ -87,7 +89,11 @@ const updateUserById = (userId: EntityId, userData: UpdateProfileInput) => {
 };
 const updatePasswordById = (userId: EntityId, passwordData: UpdatePasswordInput) => {
   const id = requireCustomerId(userId);
-  return axios.put<ApiEnvelope<null>>(`/user/update-password/${id}`, passwordData);
+  const issuing = sessionStorage.getItem(shopKey("token"));
+  return axios.put<ApiEnvelope<{ token: string } | null>>(`/user/update-password/${id}`, passwordData).then(response => {
+    if (issuing && response.data.EC === 0 && response.data.DT?.token) replaceSession(issuing, response.data.DT.token);
+    return response;
+  });
 };
 export {
   registerNewUser,

@@ -11,7 +11,7 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 
 | Rủi ro | Kiểm soát |
 | --- | --- |
-| Đánh cắp phiên | JWT hết hạn 15 phút; quyền đọc lại từ DB nên khóa tài khoản có hiệu lực ngay với HTTP và lệnh Socket.IO. Kết nối Socket.IO đang mở bị ngắt trong khoảng 30 giây. **Hạn chế:** web giữ token trong `sessionStorage` và gửi qua `Authorization`, nên XSS đọc được token; cookie `httpOnly` chỉ Socket.IO dùng. Xem [business-review](business-review-2026-12-17.md#s1) |
+| Đánh cắp phiên | JWT trong `sessionStorage` sống tối đa 15 phút. Quyền được đọc lại từ DB khi gọi HTTP và xử lý lệnh Socket.IO. Kết nối đang mở được kiểm tra lại trong khoảng 30 giây. XSS trong tab có thể lấy JWT và gia hạn liên tiếp đến 12 giờ từ lúc đăng nhập, trừ khi đăng xuất có lưu thu hồi hoặc đổi mật khẩu. Xem [ADR-0008](../adr/0008-session-renewal.md). |
 | Giả mạo token | HS256 cố định thuật toán khi ký và verify; issuer/audience; claims kiểm bằng Zod; production yêu cầu `JWT_SECRET` ≥ 32 ký tự |
 | Leo thang quyền | Quyền đọc lại từ DB mỗi request; quyền theo chi nhánh; kiểm tra chính chủ |
 | Lẫn dữ liệu giữa hai shop | Khóa ngoại ghép theo `store_id`, repository nhận `StoreScope`, dữ liệu shop khác trả như không tồn tại. CI đỏ khi một câu SQL được test chạy qua mà quên nêu shop. Sự kiện gửi đi nêu rõ shop. AI service từ chối lời gọi thiếu shop và lọc theo shop ở PostgreSQL và Qdrant. Mỗi kết nối Socket.IO thuộc một shop, tên phòng có shop. Đường dẫn `/shops/{slug}` tìm shop trước mọi route và phân giải quyền trong shop đó. Đường dẫn quản trị `/stores/{storeId}` chặn trước mọi route, chỉ người điều hành shop đi qua, và trả lời như nhau cho shop không tồn tại và shop của người khác. **Hạn chế:** mọi shop chung một origin, nên XSS ở một shop đọc được phiên của shop khác trong cùng tab |
@@ -27,7 +27,7 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 
 | Rủi ro | Mức | Đề xuất |
 | --- | --- | --- |
-| Không có refresh token; không thu hồi được JWT trước hạn | Trung bình | Refresh token lưu DB, xoay vòng, thu hồi khi đổi mật khẩu |
+| JWT đã cấp còn hiệu lực đến 15 phút | Trung bình | Đăng xuất đánh dấu `sid` trong Redis tới mốc 12 giờ. Đổi mật khẩu thay dấu HMAC. Cả hai chặn lần gia hạn tiếp theo bằng token cũ. Nếu Redis không ghi được khi đăng xuất, xem [runbook](../operations/runbook.md#sự-cố-thường-gặp). |
 | API → AI không xác thực | Trung bình | Header token nội bộ |
 | AI dùng chung user PostgreSQL với API | Trung bình | User chỉ-đọc riêng |
 | Thiếu `Content-Security-Policy`, `Strict-Transport-Security` | Thấp | Đặt ở reverse proxy/Nginx |
