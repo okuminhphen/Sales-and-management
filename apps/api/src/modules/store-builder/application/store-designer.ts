@@ -2,7 +2,7 @@ import type { IntakeResult, ProposeRequest, Usage } from "./assistant.contract.j
 
 export type RunError = "TIMEOUT" | "ASSISTANT_UNAVAILABLE" | "INVALID_PROPOSAL";
 
-/** The assistant gave no answer. The call may still have cost something, so nobody makes it again by itself. */
+/** Only the AI service handles a provider 503. The API never resubmits the whole request. */
 export class DesignerFailed extends Error {
     constructor(readonly code: RunError, readonly usage: Usage | null = null) { super(code); }
 }

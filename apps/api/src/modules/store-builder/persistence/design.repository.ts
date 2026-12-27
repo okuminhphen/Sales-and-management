@@ -3,9 +3,9 @@ import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { RequestProblem } from "../../../shared/http/data-endpoint.js";
-import { pageChoices, type Solution } from "../../catalog/application/product-profiles.js";
+import type { Solution } from "../../catalog/application/product-profiles.js";
 import type { StorefrontConfig } from "../../stores/application/storefront-config.js";
-import { plainPage, readPage } from "../../stores/application/storefront-page.js";
+import { designRequest } from "../application/design-request.js";
 import { contractVersion, type PagePart } from "../application/assistant.contract.js";
 import type { ClaimedRun, DesignRuns, RunOutcome } from "../application/store-assistant.worker.js";
 import type { StudioRepository } from "../../stores/persistence/studio.repository.js";
@@ -227,14 +227,11 @@ export class DesignRepository implements DesignRuns {
             WHERE d.store_id = ? AND d.id = ?`, [run.parentId, storeId, sessionId], tx) as [{ name: string; solution: Solution; config: unknown }];
         const list = (table: "categories" | "products", only = "") => this.select<{ id: string; name: string }>(
             `SELECT id, name FROM ${table} WHERE store_id = ?${only} ORDER BY id DESC LIMIT 40`, [storeId], tx);
-        const { name, solution, config } = shop;
-        const about = {
-            solution, shopName: name, page: readPage(solution, config) ?? plainPage(solution, name), ...pageChoices(solution),
+        const request = designRequest({
+            ...shop,
             categories: await list("categories"), products: await list("products", " AND status = 'active'"),
-        };
-        return { storeId, runId, sessionId, lease, request: run.kind === "options"
-            ? { kind: "options", description: run.words, ...about }
-            : { kind: "refine", instruction: run.words, locked: run.locked, ...about } };
+        }, run);
+        return { storeId, runId, sessionId, lease, request };
     }
 
     finish({ storeId, runId, sessionId, lease }: ClaimedRun, outcome: RunOutcome): Promise<boolean> {

@@ -3,7 +3,7 @@
 import secrets
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
 
 from app.application.contracts.store_builder import IntakeRequest, ProposeRequest, Usage
 from app.application.store_builder import DesignFailed, StoreBuilderService
@@ -16,7 +16,10 @@ def create_store_builder_router(service: StoreBuilderService, token: str | None)
         if not token:
             raise HTTPException(503, detail={"code": "ASSISTANT_UNAVAILABLE", "usage": None})
         if not secrets.compare_digest(sent.encode(), token.encode()):
-            raise HTTPException(401, detail={"code": "WRONG_SERVICE_TOKEN", "usage": None})
+            raise HTTPException(
+                401, detail={"code": "WRONG_SERVICE_TOKEN", "usage": None},
+                headers={"X-Model-Calls": "0"},
+            )
 
     router = APIRouter(
         prefix="/internal/store-builder",
@@ -25,23 +28,24 @@ def create_store_builder_router(service: StoreBuilderService, token: str | None)
     )
 
     @router.post("/intake")
-    async def intake(payload: IntakeRequest) -> dict[str, Any]:
+    async def intake(payload: IntakeRequest, response: Response) -> dict[str, Any]:
         try:
-            return _answer(*await service.intake(payload))
+            return _answer(response, *await service.intake(payload))
         except DesignFailed as failure:
             raise _refusal(failure) from failure
 
     @router.post("/propose")
-    async def propose(payload: ProposeRequest) -> dict[str, Any]:
+    async def propose(payload: ProposeRequest, response: Response) -> dict[str, Any]:
         try:
-            return _answer(*await service.propose(payload))
+            return _answer(response, *await service.propose(payload))
         except DesignFailed as failure:
             raise _refusal(failure) from failure
 
     return router
 
 
-def _answer(result: Any, usage: Usage) -> dict[str, Any]:
+def _answer(response: Response, result: Any, usage: Usage) -> dict[str, Any]:
+    response.headers["X-Model-Calls"] = str(usage.calls)
     # Tên của gợi ý có thể là null và vẫn phải có mặt.
     body = result.model_dump(by_alias=True)
     return {
@@ -58,4 +62,7 @@ def _filled(value: Any) -> Any:
 
 def _refusal(failure: DesignFailed) -> HTTPException:
     usage = failure.usage.model_dump() if failure.usage else None
-    return HTTPException(_STATUS[failure.code], detail={"code": failure.code, "usage": usage})
+    headers = {"X-Model-Calls": str(failure.usage.calls if failure.usage else 0)}
+    return HTTPException(
+        _STATUS[failure.code], detail={"code": failure.code, "usage": usage}, headers=headers
+    )

@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- Bài B có 20 đầu bài tiếng Việt và 8 bài giữ kín, lệnh chấm lại ngoại tuyến, [kết quả ban đầu](docs/platform/evidence/assistant-briefs-2026-12-27.md) và [hướng dẫn thử với chủ shop](docs/platform/pilot-guide.md).
+
 - Web tự gia hạn phiên khách và quản trị khi còn làm việc. Mỗi JWT sống tối đa 15 phút. Cần đăng nhập lại sau 2 giờ từ lần cấp gần nhất hoặc 12 giờ từ lúc đăng nhập. Đăng xuất và đổi mật khẩu chặn gia hạn bằng token cũ khi các dịch vụ hoạt động bình thường.
 
 - Lệnh `npm run db:seed:demo --workspace @sales/api` nạp 12 sản phẩm có ảnh và tồn tại hai điểm nhận hàng của `happyshop` trên máy cá nhân. Chạy lại giữ nguyên các món đã nhập.
@@ -85,6 +87,14 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
 
 ### Fixed
+
+- Trợ lý hỏi rõ trở ngại khi không sửa được trang, nhắc những phần đang khóa và hỏi lại ngành nếu chủ shop chỉ nêu nhóm hàng chung và kiểu trang. Dịch vụ ghi mã từ chối theo từng lần trả lời để tra lỗi mà không ghi lời người dùng.
+
+- Trên Windows, `start-local.cmd` tự chạy và chờ worker dựng shop khi bật trợ lý, báo cấu hình còn thiếu và tránh chạy trùng với Compose. `stop-local.cmd` dừng cả worker này.
+
+- Trợ lý vẫn dựng ba phương án khi mô tả có lời hứa bán hàng và bỏ các lời hứa đó khỏi trang. Khi sửa trang, trợ lý dùng câu hỏi viết sẵn để hướng dẫn chủ shop tự nhập chính sách bán hàng trong Studio.
+- Trợ lý có thể sửa lời giải thích lệch bố cục. Báo cáo tách vi phạm, câu cần đọc và lỗi giải thích.
+- Trợ lý giữ câu hỏi khi ngành chưa rõ, kiểm lời hứa bán hàng, dữ kiện, màu, tìm kiếm và ảnh trước khi trả trang. Dịch vụ thử lại một lần khi Gemini trả 503, vẫn giữ lượt sửa và đếm số lần gọi.
 
 - Chat và trợ lý dựng shop mặc định dùng `gemini-3.5-flash-lite`. Log cảnh báo ghi loại lỗi, mã HTTP và trạng thái nhà cung cấp. Khi khách ngắt kết nối, dịch vụ AI ghi nhận 499 thay vì lỗi máy chủ 500.
 - Trang Đơn hàng hiển thị tên chi nhánh nhận hàng và dùng chung nhãn “Hoàn tất” với Tổng quan.

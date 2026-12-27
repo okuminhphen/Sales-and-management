@@ -119,7 +119,7 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 **Mốc 6a** · Không có lỗi cách ly dữ liệu, thất thoát tiền hoặc xuất bản trái ý.
 
-- [ ] **T37 ← 36** · Product. Chạy bài B với Gemini thật. Đọc lại PRD với hai chủ shop thật (chuyển từ T01), rồi thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
+- [ ] **T37 ← 36** · Product. Bài B với Gemini thật đạt 58/60 bài chính và 6/8 bài giữ kín. Bản cuối đạt 20/20 bài chính. Tám bài đã lộ dùng để kiểm tra hồi quy, đạt 8/8 theo tiêu chí cũ và 7/8 khi kiểm cả khối điểm nhận ở H5. Sau khi sửa, H5 đạt 2/2. [Số liệu](evidence/assistant-briefs-2026-12-27.md) · [Hướng dẫn thử](pilot-guide.md). Đọc lại PRD với hai chủ shop thật (chuyển từ T01), rồi thử với 20 người theo PRD, lưu số đo và vướng mắc theo ngành.
 - [ ] **T38 ← 37** · Vận hành. Chỉ sau khi duyệt phát hành, mở lần lượt từng shop trong danh sách pilot và kiểm tra lỗi.
 - [ ] **T39 ← 38** · Product và kỹ thuật. Review kết quả 14 ngày, chốt ưu tiên P1 và điều kiện M5.
 

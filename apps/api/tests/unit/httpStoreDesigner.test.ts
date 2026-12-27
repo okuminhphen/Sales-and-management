@@ -24,6 +24,12 @@ describe("calling the private AI service", () => {
     });
     afterEach(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); });
 
+    it("preserves token usage when rejecting unsafe intake copy", async () => {
+        const result = { outcome: "suggestion", industryCode: "furniture", name: null, reason: "Giá rẻ" };
+        reply = { status: 200, body: { result, usage } };
+        await expect(designer.intake("Bàn ghế")).rejects.toMatchObject({ code: "INVALID_PROPOSAL", usage });
+    });
+
     it("sends the service token and the request id and reads the answer", async () => {
         const result = { outcome: "suggestion", industryCode: "furniture", name: null, reason: "Bán bàn ghế." };
         reply = { status: 200, body: { result, usage } };

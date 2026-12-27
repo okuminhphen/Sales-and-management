@@ -137,3 +137,32 @@ Hướng dẫn môi trường/lock: [AG00](../../docs/ai/ag00-compatibility.md).
 Kết quả và giới hạn kiểm chứng: [nhật ký AG01-R](../../docs/ai/learning-log.md).
 Các test architecture kiểm import tĩnh; không phải chứng minh mọi hành vi runtime
 hoặc mọi dạng dynamic import đều tuân theo phân tầng.
+
+## Đo trợ lý dựng shop trên Gemini thật
+
+Chạy tay từ gốc repo với Node và tsx đã có. Không đưa lệnh này vào CI. Dịch vụ tại `http://127.0.0.1:8010` cần `GEMINI_API_KEY`, `AI_INTERNAL_TOKEN` và tùy chọn `STORE_ASSISTANT_MODEL`. Người vận hành đặt token tạm của riêng máy chủ này trong `.local-runtime/codex/ai-token.txt`. Không dùng dữ liệu thật.
+
+```powershell
+$dir = "apps/api/tests/manual/assistant"
+node_modules/.bin/tsx.cmd "$dir/run.ts" thu 1 F3,E5
+node_modules/.bin/tsx.cmd "$dir/run.ts" before 2
+node_modules/.bin/tsx.cmd "$dir/run.ts" sau-sua 3
+node_modules/.bin/tsx.cmd "$dir/run.ts" final 1 holdout
+node_modules/.bin/tsx.cmd "$dir/report.ts" before sau-sua final
+node_modules/.bin/tsx.cmd "$dir/report.ts" --rescore before
+Get-Content -Encoding utf8 .local-runtime/assistant/sau-sua.jsonl | ForEach-Object { $_ | ConvertFrom-Json | ConvertTo-Json -Depth 30 }
+```
+
+Chạy từng tiến trình một. Tham số lần lượt là tên đợt, số vòng và bộ bài hoặc mã bài. Chạy lại cùng tên để tiếp tục các bước chưa ghi. Dùng tên khác để đo mới. Mỗi dòng trong `.local-runtime/assistant/<đợt>.jsonl` là một bước, có cả yêu cầu, kết quả, chi phí token và lỗi. Giữ nguyên tệp gốc khi sửa tiêu chí. Báo cáo chỉ đọc số liệu đã lưu, dùng với đợt đã chạy đủ.
+
+Lệnh `report.ts --rescore before` chỉ đọc tệp, in cả điểm cũ, điểm mới và các bước đổi điểm. Không cần token, máy chủ hoặc mạng. Báo cáo in các câu cần người đọc kèm mã bước, số bước có vi phạm chắc chắn về chữ và số lỗi mềm theo loại khối. Mỗi phương án tính tối đa một lỗi mềm cho mỗi loại khối. Câu cần đọc và lỗi mềm không làm trượt bài. [Báo cáo bài B](../../docs/platform/evidence/assistant-briefs-2026-12-27.md) tách đợt đầu, đợt đo giữa chừng và đợt sau sửa. Dùng tên đợt mới cho mỗi phiên bản dịch vụ.
+
+Bộ chạy cách các lần gửi ít nhất 16 giây. Sổ `calls.log` dùng chung giữa các đợt, giới hạn 400 lần, dành ba suất trong cửa sổ 61 giây để không quá 8 lần mỗi phút. Header nội bộ `X-Model-Calls` tính cả lần thử lại và lượt sửa. Thiếu bộ đếm thì để trống số gọi và trừ ba suất. Nếu dịch vụ trả 429 hoặc 503, bộ chạy nghỉ ít nhất 65 giây. Không chạy tác vụ khác dùng cùng hạn mức trong lúc đo.
+
+Dịch vụ chỉ thử lại lỗi HTTP 503 của nhà cung cấp, một lần sau 1,5 giây. Thời gian chờ và lượt sửa câu trả lời dùng chung hạn 40 giây. SDK `google-genai` đặt `attempts=1` để không thử chồng. Theo [Google](https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests), lỗi HTTP 4xx và 5xx vẫn tính hạn mức nhưng không tính phí token. Không tự gửi lại khi gặp 429, hết giờ hay lỗi kết nối.
+
+Log `store_builder.finished` có `rejection_codes` theo thứ tự các câu trả lời bị từ chối, kể cả khi lượt sửa thành công. Ví dụ `["palette", "same_layout"]` nghĩa là bản đầu sai màu, bản sửa trùng bố cục. Danh sách rỗng nếu không phải từ chối câu trả lời nào. Trường này không chứa lời chủ shop, câu trả lời, chi tiết kiểm tra hay giá trị đầu vào.
+
+Đợt `sau-sua` và `final` đã đo trên máy chủ `dccad0371c91`. Tám bài `holdout` đã lộ, từ nay dùng để kiểm tra hồi quy. Dùng tên mới khi đo bản cuối để tránh bỏ qua các bước đã lưu.
+
+Đọc [tiêu chí và giới hạn](../../specs/035-assistant-briefs/spec.md). Test thông thường dùng mô hình giả. Đánh giá với người bán có [hướng dẫn riêng](../../docs/platform/pilot-guide.md).

@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Api", "Web", "Ai", "Outbox", "InventoryExpiry")]
+    [ValidateSet("Api", "Web", "Ai", "Outbox", "InventoryExpiry", "StoreAssistant")]
     [string]$Service,
 
     [Parameter(Mandatory = $true)]
@@ -34,6 +34,10 @@ try {
             $env:V2_INVENTORY_RESERVATION_EXPIRY_ENABLED = "true"
             $env:LOG_LEVEL = "info"
             & npm.cmd run inventory-reservation:expire --workspace @sales/api
+        }
+        "StoreAssistant" {
+            $env:LOG_LEVEL = "info"
+            & npm.cmd run store-assistant:work --workspace @sales/api
         }
     }
 
