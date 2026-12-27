@@ -101,6 +101,89 @@ describe("the store assistant in the studio", () => {
     expect(commands()).toEqual([]);
   });
 
+  it.each(["options", "refine"] as const)("keeps %s feedback and focus at the submitting form", async (kind) => {
+    session = sessionOf();
+    await open(); await options();
+    const editing = kind === "refine";
+    fill(editing ? /^Sửa “/ : /Bạn muốn cửa hàng/, "Đẹp hơn");
+    const submit = button(editing ? "Sửa phương án" : "Xin 3 phương án mới");
+    const form = submit.closest("form")!;
+    const run = { runId: "32", kind, status: "queued", question: null, errorCode: null } as const;
+    answer = ({ path }) => { if (path.endsWith("/runs")) session = sessionOf({ run }); return undefined; };
+    submit.focus();
+    fireEvent.click(submit);
+    // jsdom does not blur an already focused button when disabled, but browsers do.
+    expect(submit).toBeEnabled();
+    expect(submit).toHaveFocus();
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(submit);
+    fireEvent.submit(form);
+    const region = within(form).getByRole("status");
+    await within(region).findByText(editing ? /đang sửa trang/ : /đang soạn ba trang/);
+    await waitFor(() => expect(looks()).toBe(1));
+    fireEvent.submit(form);
+    expect(submit).toHaveFocus();
+    expect(submit).toBeEnabled();
+    session = sessionOf({ run: { ...run, status: "succeeded", question: "Bạn muốn đổi gì?" } });
+    await within(region).findByText(/Trợ lý cần hỏi lại: Bạn muốn đổi gì/, {}, { timeout: 3000 });
+    expect(within(screen.getByRole("region", { name: "Trợ lý thiết kế" })).getAllByRole("status")).toEqual([region]);
+    expect(submit).toHaveFocus();
+    expect(submit).not.toHaveAttribute("aria-disabled", "true");
+    expect(commands()).toHaveLength(1);
+  });
+
+  it("places a restored question with the edit that prompted it", async () => {
+    session = sessionOf({ run: { runId: "32", kind: "refine", status: "succeeded", errorCode: null, question: "Bạn muốn đổi gì?" } });
+    await open(); await options();
+    const form = button("Sửa phương án").closest("form")!;
+    expect(within(form).getByRole("status")).toHaveTextContent("Trợ lý cần hỏi lại: Bạn muốn đổi gì?");
+    expect(commands()).toHaveLength(0);
+  });
+
+  it("blocks both forms during polling and keeps a failed edit beside the instruction", async () => {
+    const run = { runId: "32", kind: "refine", status: "running", errorCode: null, question: null } as const;
+    session = sessionOf({ run });
+    await open(); await options();
+    const form = button("Sửa phương án").closest("form")!;
+    fill(/^Sửa “/, "Đổi màu");
+    fill(/Bạn muốn cửa hàng/, "Bán bàn ghế");
+    fireEvent.submit(form);
+    fireEvent.submit(button("Xin 3 phương án mới").closest("form")!);
+    session = sessionOf({ run: { ...run, status: "failed", errorCode: "TIMEOUT" } });
+    await screen.findByText(/làm quá lâu/, {}, { timeout: 3000 });
+    expect(commands()).toHaveLength(0);
+    expect(within(form).getByRole("status")).toHaveTextContent(/làm quá lâu/);
+  });
+
+  it("keeps keyboard focus on the edit field and reports a rejected request there", async () => {
+    session = sessionOf();
+    await open(); await options();
+    refuse("/runs", 429, "QUOTA_EXCEEDED");
+    const input = screen.getByLabelText(/^Sửa “/);
+    fill(/^Sửa “/, "Đẹp hơn");
+    input.focus();
+    const form = input.closest("form")!;
+    fireEvent.submit(form);
+    expect(input).toBeEnabled();
+    expect(input).toHaveFocus();
+    await within(form).findByText(/hết lượt/);
+    expect(input).toHaveFocus();
+  });
+
+  it("returns focus without scrolling if the expired session removes the edit form", async () => {
+    session = sessionOf();
+    await open(); await options();
+    refuse("/runs", 404, "SESSION_NOT_FOUND");
+    fill(/^Sửa “/, "Đổi màu");
+    const brief = screen.getByLabelText(/Bạn muốn cửa hàng/);
+    const focus = vi.spyOn(brief, "focus");
+    button("Sửa phương án").focus();
+    click("Sửa phương án");
+    await within(brief.closest("form")!).findByText(/Bộ phương án này đã hết hạn/);
+    expect(brief).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
   it("asks less and less often, and stops once the run ended or the screen is left", async () => {
     session = working();
     await open();
@@ -158,6 +241,7 @@ describe("the store assistant in the studio", () => {
     const made = await screen.findByRole("button", { name: /^Theo phòng · bản 2/ });
     expect(made).toHaveAttribute("aria-pressed", "true");
     expect(made).toHaveTextContent("Sửa từ “Theo phòng”. Đã đổi: trang chủ");
+    expect(within(button("Sửa phương án").closest("form")!).getByRole("status")).toHaveTextContent("Đã đổi: trang chủ");
     expect(commands()).toEqual([expect.objectContaining({ path: `${root}/9/runs`, body: { kind: "refine", candidateId: "2", instruction: "Đưa tìm theo kích thước lên đầu", locked: ["palette"] } })]);
     click(/Ảnh lớn/);
     expect(await shown()).toBe("Ảnh lớn");

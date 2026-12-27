@@ -88,6 +88,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Trợ lý thiết kế báo kết quả ngay cạnh biểu mẫu vừa gửi và giữ tiêu điểm bàn phím trong lúc chờ lẫn khi nhận câu trả lời.
+
 - Trợ lý hỏi rõ trở ngại khi không sửa được trang, nhắc những phần đang khóa và hỏi lại ngành nếu chủ shop chỉ nêu nhóm hàng chung và kiểu trang. Dịch vụ ghi mã từ chối theo từng lần trả lời để tra lỗi mà không ghi lời người dùng.
 
 - Trên Windows, `start-local.cmd` tự chạy và chờ worker dựng shop khi bật trợ lý, báo cấu hình còn thiếu và tránh chạy trùng với Compose. `stop-local.cmd` dừng cả worker này.
