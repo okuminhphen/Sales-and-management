@@ -5,7 +5,7 @@ Máy phát triển Windows, PostgreSQL 17, dữ liệu thử. Bài thử nằm �
 | Bài | Kết quả | Bằng chứng |
 | --- | --- | --- |
 | A · Hai shop trùng tên | Đạt | [Đơn hàng](../../../apps/api/tests/integration/storeScopeOrders.test.ts), [địa chỉ web](../../../apps/api/tests/integration/storeScopeWeb.test.ts), [hàng và ảnh](../../../apps/api/tests/integration/storeScopeCatalog.test.ts), [kho](../../../apps/api/tests/integration/storeScopeInventory.test.ts), [tiền](../../../apps/api/tests/integration/storeScopePayments.test.ts), [socket](../../../apps/api/tests/integration/storeScopeRealtime.test.ts), [worker](../../../apps/api/tests/integration/storeScopeEvents.test.ts), [AI](../../../apps/ai-service/tests/test_store_scope.py) |
-| B · Trợ lý tiếng Việt | **Một phần** | [Ca lỗi](../../../apps/api/tests/integration/storeAssistant.test.ts) đạt: đầu ra sai, bịa giá, quá hạn, mất quyền. Chưa chạy 20 đầu bài với Gemini thật và chưa có chủ shop đánh giá |
+| B · Trợ lý tiếng Việt | **Một phần** | [Ca lỗi](../../../apps/api/tests/integration/storeAssistant.test.ts) đạt: đầu ra sai, bịa giá, quá hạn, mất quyền. Cập nhật 27/12, [Gemini thật](assistant-briefs-2026-12-27.md) đạt 20/40 theo điểm gốc, 21/40 khi chấm lại. Sau sửa đạt 58/60 bài chính và 6/8 bài giữ kín. Bản cuối đạt 20/20 bài chính và 8/8 bài hồi quy, còn 7/8 khi bắt buộc có khối điểm nhận ở H5. Sau khi sửa, H5 đạt 2/2. Không ghi nhận vi phạm chắc chắn hay lỗi mềm ở bản cuối. Chưa có chủ shop đánh giá |
 | C · Vòng đời nháp | Đạt | [Trợ lý và sửa tay ở hai tab](../../../apps/api/tests/integration/storeAssistant.test.ts), [xuất bản, gỡ, khôi phục](../../../apps/api/tests/integration/storefrontPublish.test.ts) |
 | D · Một đơn trọn vẹn | Đạt | [Từ đặt hàng tới báo cáo](../../../apps/api/tests/integration/acceptance.test.ts), [hoàn tiền và đối soát](../../../apps/api/tests/integration/refunds.test.ts). VNPay là cổng giả ký đúng cách |
 | E · Chuyển giao | Đạt với dữ liệu thử | [Biên bản diễn tập](release-rehearsal-2026-12-26.md) |
@@ -49,7 +49,7 @@ Diễn tập sao lưu, phục hồi và đối soát với bộ dữ liệu này
 
 ## Còn mở
 
-- Bài B với Gemini thật và người thật: T37.
+- T37 còn [thử với chủ shop](../pilot-guide.md).
 - VNPay với tài khoản merchant thật, gồm cả hoàn tiền: trước khi shop đầu tiên nhận tiền thật.
 - Số đo trên máy chủ thật. Tìm đơn ở shop có hơn 50.000 đơn đã sát mức 300 ms, khi lớn hơn nữa cần chỉ mục tìm kiếm.
 - Bộ test bỏ qua khi thiếu dịch vụ: RabbitMQ, Gemini. Chạy tay trước khi phát hành.

@@ -1,6 +1,6 @@
 # Chạy và phát triển trên máy cá nhân
 
-Cập nhật: 2026-12-22. Người mới đọc [onboarding](onboarding.md) trước. Biến môi trường: [configuration](../operations/configuration.md).
+Cập nhật ngày 2026-12-27. Người mới đọc [onboarding](onboarding.md) trước. Xem thêm [cấu hình](../operations/configuration.md).
 
 ## Yêu cầu môi trường
 
@@ -64,11 +64,21 @@ npm run dev:api
 cd apps/ai-service; .venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
-Trên Windows có thể double-click `start-local.cmd` ở root để launcher tự kiểm tra môi
-trường, gọi `infra:up` rồi chạy Web/API/AI, outbox và inventory expiry trong năm process
-nền. Log riêng của từng service nằm tại `.local-runtime/<Service>.stdout.log` và
-`.stderr.log`. Launcher kiểm tra HTTP của ba app và startup marker của hai worker;
-hai worker do launcher quản lý dùng `LOG_LEVEL=info` để marker luôn quan sát được.
+Trên Windows, thay cho các lệnh chạy riêng, mở PowerShell ở gốc dự án và chạy
+`.\start-local.cmd`. Bộ khởi động kiểm tra cấu hình, gọi `infra:up` rồi chạy Web, API,
+AI, outbox và tiến trình nhả tồn quá hạn.
+
+Trợ lý dựng shop mặc định tắt. Để bật, đặt `STORE_ASSISTANT_ENABLED`, `V2_STORE_STUDIO_ENABLED`,
+`VITE_STORE_STUDIO_ENABLED` và `VITE_STORE_ASSISTANT_ENABLED` thành `true` trong `.env` ở gốc dự án.
+Điền `AI_INTERNAL_TOKEN` và `GEMINI_API_KEY` trước khi khởi động. Không đưa hai giá trị này vào
+biến `VITE_*`. Nếu thiếu cấu hình, bộ khởi động báo tên biến cần bổ sung trước khi mở dịch vụ.
+Nếu worker tương ứng đang chạy trong Compose, bộ khởi động dừng để tránh chạy trùng.
+
+Khi bật trợ lý, cùng lệnh trên mở thêm `StoreAssistant` và chờ `store_assistant.worker_started`
+trong `.local-runtime/StoreAssistant.stdout.log`. Không cần mở thêm terminal. Bộ khởi động
+kiểm tra HTTP của ba ứng dụng và chờ từng worker báo sẵn sàng với `LOG_LEVEL=info`.
+Log từng dịch vụ nằm tại `.local-runtime/<Service>.stdout.log` và `.stderr.log`.
+
 Dùng `stop-local.cmd` để dừng đúng các process do launcher tạo, có guard PID/start-time;
 Docker và dữ liệu trong named volume vẫn được giữ.
 Khi muốn dừng cả PostgreSQL, Redis, Qdrant và RabbitMQ, chạy `stop-infrastructure.cmd`;
@@ -121,12 +131,12 @@ npm run inventory-reservation:expire --workspace @sales/api
 $env:PAYMENT_RECONCILE_ENABLED='true'
 npm run payment:reconcile --workspace @sales/api
 
-# Terminal trợ lý dựng cửa hàng, chỉ khi cần. Đặt AI_INTERNAL_TOKEN trong .env trước.
-$env:STORE_ASSISTANT_ENABLED='true'
+# Chỉ khi chạy thủ công và đã bật trợ lý trong .env trước khi mở Web, API và AI
 npm run store-assistant:work --workspace @sales/api
 ```
 
-Local/production Compose đều chạy ba worker bằng compiled JS của image API, với flag
+Muốn chạy trợ lý bằng Compose, bật hồ sơ `store-assistant`. Local/production Compose đều
+chạy các worker bằng compiled JS của image API, với flag
 enable tường minh. Production worker chỉ cần cấu hình PostgreSQL, `NODE_ENV`/`LOG_LEVEL` và
 RabbitMQ đối với outbox; không cần JWT, email hay reCAPTCHA. Chỉ worker đối soát cần khóa thanh toán và địa chỉ API của VNPay. API HTTP vẫn
 giữ các guard production riêng. `outbox.v2.broker_ready` và

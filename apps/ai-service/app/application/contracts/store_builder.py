@@ -1,8 +1,9 @@
 """Yêu cầu và kết quả giữa API và trợ lý dựng cửa hàng. Mẫu: contracts/store-builder.v1.json."""
 
+import re
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
 from app.application.contracts.store_page import (
     Block,
@@ -18,8 +19,25 @@ from app.application.contracts.store_page import (
 )
 from app.application.contracts.validation import EntityId, MessageText, StrictContract
 
+# Chỉ đổi cách gọi người được hỏi, giữ các cụm như "thông tin người bán".
+_READER = re.compile(
+    r"(?P<lead>^|[.!?…,:;]\s*|\b(?:vậy|thì|nếu|hay|hoặc|còn|liệu|mời|xin|mong|"
+    r"hỏi|rõ|biết|hiểu|ý|cho|của|theo|giúp|để|với|khi|vì|do|mà|là|rằng)\s+)"
+    r"(?:chủ shop|người bán|chủ cửa hàng)\b(?!\s+(?:khác|nào)\b)",
+    re.IGNORECASE,
+)
+
+
+def _address_reader(question: str) -> str:
+    def pronoun(match: re.Match[str]) -> str:
+        lead = match["lead"]
+        return lead + ("Bạn" if not lead or lead[0] in ".!?…" else "bạn")
+
+    return _READER.sub(pronoun, question)
+
+
 Reason = Annotated[str, plain_text(2, 500)]
-Question = Annotated[str, plain_text(2, 200)]
+Question = Annotated[str, plain_text(2, 200), AfterValidator(_address_reader)]
 Part = Literal["palette", "fontPair", "home", "listing", "detail"]
 
 
@@ -183,6 +201,7 @@ Proposal = Annotated[Options | Changes | ChangeQuestion, Field(discriminator="ou
 
 
 class Usage(StrictContract):
+    calls: int = Field(default=0, exclude=True)
     model: Annotated[str, Field(max_length=100)]
     inputTokens: Annotated[int, Field(ge=0)] | None
     outputTokens: Annotated[int, Field(ge=0)] | None

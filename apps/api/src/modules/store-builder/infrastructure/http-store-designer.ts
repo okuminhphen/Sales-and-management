@@ -1,6 +1,7 @@
 import axios, { isAxiosError } from "axios";
 import { z } from "zod";
 import { intakeResult, usage, type IntakeResult, type ProposeRequest, type Usage } from "../application/assistant.contract.js";
+import { readIntake } from "../application/intake.js";
 import { DesignerFailed, type StoreDesigner } from "../application/store-designer.js";
 
 const failure = z.object({ detail: z.object({ code: z.enum(["TIMEOUT", "ASSISTANT_UNAVAILABLE", "INVALID_PROPOSAL"]), usage: usage.nullable() }) });
@@ -11,7 +12,10 @@ const proposeAnswer = z.strictObject({ result: z.unknown(), usage });
 export class HttpStoreDesigner implements StoreDesigner {
     constructor(private readonly options: { url: string; token: string; timeoutMs?: number }) {}
 
-    async intake(description: string, requestId?: string) { return this.ask<IntakeResult>("intake", { description }, intakeAnswer, requestId); }
+    async intake(description: string, requestId?: string) {
+        const reply = await this.ask<IntakeResult>("intake", { description }, intakeAnswer, requestId);
+        return { ...reply, result: readIntake(description, reply.result, reply.usage) };
+    }
     async propose(request: ProposeRequest, requestId: string) { return this.ask<unknown>("propose", request, proposeAnswer, requestId); }
 
     private async ask<T>(path: string, body: object, answer: z.ZodType, requestId?: string): Promise<{ result: T; usage: Usage }> {

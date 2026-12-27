@@ -113,7 +113,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
         const view = await read(sessionId);
         expect(view.run).toEqual({ runId, kind: "options", status: "succeeded", errorCode: null, question: null });
         expect(view.candidates.map(({ title, recommended, parentId }: Record<string, unknown>) => [title, recommended, parentId]))
-            .toEqual([["Vừa căn hộ", true, null], ["Theo phòng", false, null], ["Có sẵn hôm nay", false, null]]);
+            .toEqual([["Vừa căn hộ", true, null], ["Theo phòng", false, null], ["Gợi ý hôm nay", false, null]]);
         expect(view.candidates[0].config).toMatchObject({ schemaVersion: 2, detail: { layout: "specsFirst" } });
         // Only what the model needs, and nothing that reaches a person.
         const sent = propose.mock.calls[0]![0] as ProposeRequest & { description: string };
@@ -147,7 +147,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
         propose.mockResolvedValueOnce({ result: answer("question about a change"), usage });
         await post(`/${sessionId}/runs`, { kind: "refine", candidateId: view.candidates[0].candidateId, instruction: "Đẹp hơn", locked: [] }).expect(202);
         await worker.runOnce();
-        expect(await read(sessionId)).toMatchObject({ run: { status: "succeeded", question: "Bạn muốn đổi màu nền hay đổi tiêu đề?" }, candidates: { length: 3 } });
+        expect(await read(sessionId)).toMatchObject({ run: { status: "succeeded", question: "Mình chưa rõ phần cần đổi. Bạn muốn đổi màu nền hay đổi tiêu đề?" }, candidates: { length: 3 } });
     });
 
     it("keeps nothing of an answer that breaks a rule (AI6)", async () => {

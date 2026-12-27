@@ -50,7 +50,7 @@ npm run db:migrate --workspace @sales/api
 npm run db:seed --workspace @sales/api
 ```
 
-Trên Windows, mở `start-local.cmd` để chạy Web, API, AI và hai worker. Dừng bằng `stop-local.cmd`.
+Trên Windows, mở `start-local.cmd` để chạy Web, API, AI, hai worker mặc định và worker trợ lý nếu đã bật. Dừng bằng `stop-local.cmd`.
 Cách chạy từng phần, đổi cổng và bật index AI nằm ở [hướng dẫn chạy local](docs/process/local-development.md).
 
 | Địa chỉ | Dịch vụ |

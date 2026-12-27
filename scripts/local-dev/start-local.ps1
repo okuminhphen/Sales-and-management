@@ -22,7 +22,11 @@ function Test-PortAvailable([int]$Port) {
 }
 
 function Wait-ForWorkers([array]$Entries, [int]$TimeoutSeconds) {
-    $markers = @{ Outbox = "outbox.v2.broker_ready"; InventoryExpiry = "inventory_reservation.expiry_worker_started" }
+    $markers = @{
+        Outbox = "outbox.v2.broker_ready"
+        InventoryExpiry = "inventory_reservation.expiry_worker_started"
+        StoreAssistant = "store_assistant.worker_started"
+    }
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     while ([DateTime]::UtcNow -lt $deadline) {
         $ready = $true
@@ -83,6 +87,19 @@ try {
     if (-not (Test-Path -LiteralPath (Join-Path $root "node_modules") -PathType Container)) {
         throw "Thieu node_modules. Chay 'npm ci' mot lan truoc khi dung launcher."
     }
+    $assistant = & node.exe (Join-Path $PSScriptRoot "check-assistant.cjs") (Join-Path $root ".env")
+    if ($LASTEXITCODE -ne 0 -or -not $assistant) { throw "Khong doc duoc cau hinh tro ly trong .env." }
+    if ($assistant -notin @("enabled", "disabled")) {
+        throw "Tro ly da bat. Hay bat cac co con thieu hoac dien khoa trong .env cho cac bien sau: $assistant."
+    }
+    $services = @("Api", "Web", "Ai", "Outbox", "InventoryExpiry")
+    $composeServices = @("outbox-publisher", "inventory-reservation-expiry")
+    $profileArgs = @()
+    if ($assistant -eq "enabled") {
+        $services += "StoreAssistant"
+        $composeServices += "store-assistant"
+        $profileArgs = @("--profile", "store-assistant")
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $root "apps/ai-service/.venv/Scripts/python.exe") -PathType Leaf)) {
         throw "Thieu AI virtual environment. Tao apps/ai-service/.venv va cai package truoc."
     }
@@ -90,7 +107,7 @@ try {
     & docker.exe info --format "{{.ServerVersion}}" *> $null
     if ($LASTEXITCODE -ne 0) { throw "Docker daemon chua san sang. Hay mo Docker Desktop." }
 
-    $composeWorkers = & docker.exe compose -f compose.yml ps --status running --services outbox-publisher inventory-reservation-expiry 2>$null
+    $composeWorkers = & docker.exe compose -f compose.yml @profileArgs ps --status running --services @composeServices 2>$null
     if ($LASTEXITCODE -ne 0) { throw "Khong kiem tra duoc Compose worker topology." }
     if ($composeWorkers) { throw "Compose workers dang chay. Khong start host worker trung; dung Compose app stack truoc." }
     if (Test-Path -LiteralPath $stateFile -PathType Leaf) {
@@ -145,7 +162,7 @@ try {
     $shellExecutable = if ($shellCommand) { $shellCommand.Source } else { "powershell.exe" }
     New-Item -ItemType Directory -Path $stateDirectory -Force | Out-Null
 
-    foreach ($service in @("Api", "Web", "Ai", "Outbox", "InventoryExpiry")) {
+    foreach ($service in $services) {
         $arguments = @(
             "-NoProfile",
             "-ExecutionPolicy", "Bypass",
@@ -179,7 +196,7 @@ try {
     Write-Host "  Web:      http://localhost:3000"
     Write-Host "  API:      http://localhost:8080/health/live"
     Write-Host "  FastAPI:  http://localhost:8000/docs"
-    Write-Host "Workers: outbox va inventory expiry da duoc launcher quan ly. Logs: .local-runtime/"
+    Write-Host "Dich vu dang chay: $($services -join ', '). Logs: .local-runtime/"
     Write-Host "Dung stop-local.cmd de dung app va workers; Docker va du lieu se duoc giu lai."
 }
 catch {

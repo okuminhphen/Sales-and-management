@@ -45,6 +45,10 @@ class DesignReply:
     output_tokens: int | None
 
 
+class DesignUnavailable(Exception):
+    """Nhà cung cấp trả HTTP 503 trước khi có câu trả lời."""
+
+
 class DesignModel(Protocol):
     name: str
 
