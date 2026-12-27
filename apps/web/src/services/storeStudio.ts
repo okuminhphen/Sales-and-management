@@ -1,3 +1,5 @@
+import { renewable, sameLogin, tokenAge } from "../config/session";
+import { renewSession } from "../middlewares/sessionRenewal";
 import { isAxiosError } from "axios";
 import { backOffice, shopKey } from "../config/shop";
 import { customerApi } from "../middlewares/axiosConfig";
@@ -64,20 +66,27 @@ export const storeStudio = {
   },
   /**
    * Signs this browser tab in to the back office of a shop with the session of the list, and returns its address.
-   * The shop itself confirms the role first. The token stays the same, so nothing lasts longer than that session.
+   * The shop itself confirms the role first. The list and back office share one login deadline.
    */
   async enter(store: Pick<MyStore, "storeId" | "slug">, signal: AbortSignal) {
+    const original = sessionStorage.getItem(shopKey("token"));
+    if (!original) throw new Error("Session changed");
+    // A store refusal must not end the list session. Only the list can renew it.
+    const sent = tokenAge(original).due ? await renewSession("customer", original, "early") : original;
+    const check = (credential: string) => customerApi.get<{ DT?: unknown }>(`/stores/${encodeURIComponent(store.storeId)}/profile`,
+      { signal, headers: { Authorization: `Bearer ${credential}` } });
+    const { data } = await check(sent).catch(async error => {
+      if (!renewable(sent) || !isAxiosError(error) || error.response?.status !== 401 || signal.aborted) throw error;
+      return check(await renewSession("customer", sent, "required"));
+    });
     const token = sessionStorage.getItem(shopKey("token"));
-    // Named here and not by the client, so a shop that refuses does not end the session of the list.
-    const { data } = await customerApi.get<{ DT?: unknown }>(`/stores/${encodeURIComponent(store.storeId)}/profile`,
-      { signal, headers: { Authorization: `Bearer ${token}` } });
+    if (!token || !sameLogin(token, original) || signal.aborted) throw new Error("Session changed");
     const profile = parseV2OwnProfile(data.DT);
     // The same choice as the back-office sign-in makes.
     const grant = profile?.roles.find(({ roleCode }) => roleCode === "STORE_OWNER") ?? profile?.roles.find(({ roleCode }) => roleCode !== "CUSTOMER");
     const session = parseV2BackofficeSession({ token, accountId: profile?.accountId, adminId: profile?.accountId, employeeId: profile?.employeeId,
       role: grant?.roleCode, roleGrants: profile?.roles });
-    if (!token || !session || (grant?.scope.type === "store" && grant.scope.storeId !== store.storeId)) throw new TypeError("Store scope mismatch");
-    if (sessionStorage.getItem(shopKey("token")) !== token) throw new Error("Session changed");
+    if (!session || (grant?.scope.type === "store" && grant.scope.storeId !== store.storeId)) throw new TypeError("Store scope mismatch");
     const { path, key } = backOffice(store);
     sessionStorage.setItem(key("adminInfo"), JSON.stringify(session));
     sessionStorage.setItem(key("adminToken"), token);

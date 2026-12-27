@@ -44,13 +44,21 @@ nhập backoffice với quyền theo chi nhánh.
   shop này và shop không tồn tại nhận cùng câu trả lời. `/admin` là của `happyshop`. Xem
   [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 
+- **BR-13** Mỗi lần đăng nhập có `sid`, `startedAt` và `passwordTag` từ chuỗi băm vừa được kiểm tra. Gia hạn giữ hai trường đầu, đọc lại quyền và dấu mật khẩu. JWT cũ thiếu các trường này chỉ dùng để truy cập trước khi hết hạn.
+- **BR-14** Từ chối gia hạn khi đủ 2 giờ từ lúc cấp JWT hoặc 12 giờ từ lúc đăng nhập. Token cấp lại sống tối đa 15 phút, không vượt hạn 12 giờ. Giới hạn 10 lần/phút cho mỗi `sid`. Xem [ADR-0008](../adr/0008-session-renewal.md).
+- **BR-15** Đổi mật khẩu trả `DT.token` mang dấu mới cho phiên có thể gia hạn. Đăng xuất nhận cả token vừa hết hạn và lưu thu hồi trong Redis đến mốc 12 giờ. Nếu Redis lỗi khi đăng xuất, trả 200 và ghi log phụ thuộc.
+
 ## 4. API
+
+Các đường gia hạn dùng `Authorization: Bearer` dưới `/api/v1`, có thể thêm `/shops/{slug}` hoặc `/stores/{storeId}`. Thành công trả `DT.token`. Phiên không hợp lệ hoặc mất quyền trả 401, vượt giới hạn trả 429, lỗi Redis hoặc DB trả 503.
 
 | Method | Path | Quyền |
 | --- | --- | --- |
 | POST | `/auth/email-verification/challenges` | Công khai + reCAPTCHA + rate limit |
 | POST | `/auth/email-verification/challenges/:challengeId/verify` | Công khai |
 | POST | `/register`, `/login`, `/admin/login`, `/logout` | Công khai / đã đăng nhập |
+| POST | `/renew` | Hồ sơ khách đang hoạt động trong shop |
+| POST | `/admin/renew` | Quyền nội bộ trong shop |
 | GET | `/profile` | Đã đăng nhập |
 | GET | `/user/:id` | Chính chủ |
 | PUT | `/user/update/:userId`, `/user/update-password/:userId` | Chính chủ |
@@ -63,9 +71,9 @@ nhập backoffice với quyền theo chi nhánh.
 - Given tài khoản đã mua ở shop A, when đăng nhập lần đầu ở shop B bằng email, then vào được với giỏ trống và không có số điện thoại từ shop A.
 - Given chủ shop A, when đăng nhập khu quản trị của shop B, then 401 như sai mật khẩu.
 - Given nhân viên bị thu hồi vai trò, when thao tác tiếp trong khu quản trị, then 401 và về trang đăng nhập.
-- Given token hết hạn 15 phút, when gọi API cần đăng nhập, then 401.
+- Given token hết hạn, when gọi API nghiệp vụ hoặc mở kết nối Socket.IO, then 401 hoặc `UNAUTHORIZED`.
+- Given token hết hạn còn trong cửa sổ gia hạn, when gọi đúng đường gia hạn với quyền còn hiệu lực, then 200 và `DT.token` mới.
 
 ## 6. Câu hỏi mở
 
-- Thêm refresh token / sliding session để khách không bị đăng xuất giữa lúc checkout.
 - Thay `:userId` trên URL bằng endpoint `/me` để bỏ hẳn tham số dư thừa.

@@ -1,3 +1,4 @@
+import { rememberReceipt } from "../../config/session";
 import { loginErrorMessage, loginMessage } from "../../utils/apiMessage";
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { toast } from "react-toastify";
@@ -55,6 +56,7 @@ export const loginAdmin = createAsyncThunk<
         if (adminData) {
           sessionStorage.setItem(shopKey("adminInfo"), JSON.stringify(adminData));
           if (adminData.token) {
+            rememberReceipt(adminData.token);
             sessionStorage.setItem(shopKey("adminToken"), adminData.token);
           }
         }

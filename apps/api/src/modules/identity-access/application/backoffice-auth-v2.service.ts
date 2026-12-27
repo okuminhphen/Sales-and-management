@@ -1,3 +1,4 @@
+import { passwordTag } from "../../../security/v2-access-token.js";
 import { logger } from "../../../observability/logger.js";
 import { isBackofficeContext, type V2AccessContext, type V2AccessContextReader } from "./access-context.js";
 import { PASSWORD_TIMING_HASH, type PasswordHasher } from "./password-hasher.js";
@@ -22,7 +23,7 @@ export type BackofficeLoginInput = {
 };
 
 export type BackofficeLoginResult =
-    | { kind: "authenticated"; context: V2AccessContext }
+    | { kind: "authenticated"; passwordTag: string; context: V2AccessContext }
     | { kind: "invalid_credentials" }
     | { kind: "authentication_unavailable" };
 
@@ -81,7 +82,7 @@ export class BackofficeAuthV2Service {
             // a best-effort audit timestamp must not turn a valid login into a failure.
         }
 
-        return { kind: "authenticated", context };
+        return { kind: "authenticated", passwordTag: passwordTag(credential.passwordHash), context };
     }
 
     private logUnavailable(operation: string, error: unknown): void {

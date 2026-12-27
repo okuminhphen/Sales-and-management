@@ -19,7 +19,7 @@ const setup = () => {
 describe("AccountPasswordV2Service", () => {
     it("changes only the authenticated account password with compare-and-swap", async () => {
         const { service, repository } = setup();
-        await expect(service.changeOwnPassword(context, "current", "new-secret")).resolves.toEqual({ kind: "password_changed" });
+        await expect(service.changeOwnPassword(context, "current", "new-secret")).resolves.toEqual({ kind: "password_changed", passwordTag: expect.stringMatching(/^[a-f0-9]{32}$/) });
         expect(repository.replacePasswordHash).toHaveBeenCalledWith({ accountId: "7", expectedHash: "old-hash", nextHash: "new-hash" });
     });
 

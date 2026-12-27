@@ -76,6 +76,8 @@ Cả ba cách đã thử ngày 2026-12-26, [biên bản](../platform/evidence/ac
 | Triệu chứng | Kiểm tra | Xử lý |
 | --- | --- | --- |
 | API không khởi động, báo schema | `npm run db:migrate:status --workspace @sales/api` | Chạy migration job đã review; **không** reset DB production |
+| `/renew` hoặc `/admin/renew` trả 401 | Đối chiếu shop, trạng thái tài khoản, quyền, đổi mật khẩu, đăng xuất và giờ máy chủ. Kiểm tra hai hạn 2 giờ từ lần cấp và 12 giờ từ đăng nhập. | Đăng nhập lại tại shop bị từ chối. JWT cũ thiếu `sid` không gia hạn được. Không yêu cầu người dùng gửi JWT hay mật khẩu. |
+| Gia hạn trả 503 hoặc 429 | Tra `requestId`, `rate_limit.redis_unavailable`, `rate_limit.failed` và `application.dependency_failed` với phạm vi `identity-access.renew` hoặc `identity-access.store-scope`. | 503 thì kiểm tra Redis và PostgreSQL. 429 thì chờ `Retry-After` (10 lần/phút/phiên). Giữ nguyên form. Nếu thấy lỗi `identity-access.logout`, Redis có thể đã không lưu thu hồi dù đăng xuất trả 200. |
 | Đăng nhập trả 503 `RATE_LIMIT_UNAVAILABLE` | Redis | Khôi phục Redis (rate limit auth fail-closed có chủ đích) |
 | Khách trả tiền VNPay nhưng đơn chưa cập nhật | Log `/vnpay/ipn` theo `vnp_TxnRef`, bảng `payment_events` | Kiểm tra IPN URL cấu hình ở cổng VNPay, firewall. Worker đối soát tự hỏi VNPay từ phút thứ 17. IPN idempotent nên cũng có thể yêu cầu VNPay gửi lại |
 | IPN trả `99`, log có `payment.vnpay-payment-callback` | `PAYMENT_CONFIG_KEY` có còn khóa đã mã hóa cấu hình của khoản đó không | Đặt lại khóa cũ vào danh sách rồi khởi động lại. VNPay tự gửi lại IPN |

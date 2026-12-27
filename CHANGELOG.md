@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- Web tự gia hạn phiên khách và quản trị khi còn làm việc. Mỗi JWT sống tối đa 15 phút. Cần đăng nhập lại sau 2 giờ từ lần cấp gần nhất hoặc 12 giờ từ lúc đăng nhập. Đăng xuất và đổi mật khẩu chặn gia hạn bằng token cũ khi các dịch vụ hoạt động bình thường.
+
 - Lệnh `npm run db:seed:demo --workspace @sales/api` nạp 12 sản phẩm có ảnh và tồn tại hai điểm nhận hàng của `happyshop` trên máy cá nhân. Chạy lại giữ nguyên các món đã nhập.
 
 - Bảng lệnh nhanh trong quản trị mở bằng Ctrl+K hoặc Cmd+K, tìm được tiếng Việt không dấu và chỉ hiện các tab theo vai trò.

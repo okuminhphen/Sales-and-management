@@ -172,7 +172,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 customer profile on PostgreSQL
         const repository = new SequelizeAccountPasswordV2Repository(persistence);
         const service = new AccountPasswordV2Service({ repository, passwordHasher: bcryptPasswordHasher });
         await expect(service.changeOwnPassword(context, currentPassword, newPassword))
-            .resolves.toEqual({ kind: "password_changed" });
+            .resolves.toEqual({ kind: "password_changed", passwordTag: expect.stringMatching(/^[a-f0-9]{32}$/) });
 
         const changedHash = await repository.getActivePasswordHash(registration.accountId);
         expect(changedHash).not.toBeNull();

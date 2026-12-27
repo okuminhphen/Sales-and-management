@@ -1,3 +1,4 @@
+import { passwordTag } from "../../../security/v2-access-token.js";
 import { reportDependencyFailure } from "../../../observability/dependency-failure.js";
 import { logger } from "../../../observability/logger.js";
 import {
@@ -82,6 +83,7 @@ export type CustomerLoginInput = {
 export type CustomerLoginResult =
     | {
         kind: "authenticated";
+        passwordTag: string;
         accountId: string;
         customerId: string;
         email: string;
@@ -207,6 +209,7 @@ export class CustomerAuthV2Service {
 
         return {
             kind: "authenticated",
+            passwordTag: passwordTag(credential.passwordHash),
             accountId: credential.accountId,
             customerId: profile.customerId,
             email: credential.email,

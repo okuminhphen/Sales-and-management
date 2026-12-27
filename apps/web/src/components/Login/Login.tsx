@@ -1,3 +1,4 @@
+import { sameLogin } from "../../config/session";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { TokenResponse } from "@react-oauth/google";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
@@ -44,7 +45,7 @@ const Login = () => {
   }, []);
 
   const completeLogin = async (userId: string, token: string) => {
-    const ownsSession = () => active.current && sessionStorage.getItem(shopKey("token")) === token;
+    const ownsSession = () => active.current && sameLogin(sessionStorage.getItem(shopKey("token")), token);
     if (!ownsSession()) return;
     // A closed shop has no cart to merge into. The guest cart waits on this device.
     if (closed) { navigate(returnPath, { replace: true }); return; }

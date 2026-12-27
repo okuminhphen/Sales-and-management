@@ -1,3 +1,4 @@
+import { readRenewableSession, verifyV2AccessToken } from "../security/v2-access-token.js";
 import { Router } from "express";
 import type { V2Persistence } from "../database/v2/persistence.js";
 import type { CatalogMediaCleanupLog } from "../modules/catalog/application/catalog-media-cleanup-log.js";
@@ -50,7 +51,10 @@ export const createApiV2Router = (dependencies: {
 }): Router => {
     const { persistence, audit } = dependencies;
     const router = Router();
-    const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
+    const accessContexts = new SequelizeV2AccessContextRepository(persistence);
+    const auth = createV2AuthMiddleware({ accessContexts });
+    const logoutAuth = createV2AuthMiddleware({ accessContexts,
+        verifyToken: token => readRenewableSession(token) ?? verifyV2AccessToken(token) });
     const studio = new StudioRepository(persistence);
     if (env.V2_STORE_STUDIO_ENABLED) {
         router.use(createStudioRouter(auth, studio));
@@ -80,7 +84,7 @@ export const createApiV2Router = (dependencies: {
     api.use(createRecommendationProxyRouter({ store, auth }));
     api.use(createAddressRouter());
     router.use(createShopRouter(createOpenShopFinder(persistence), createShopPageReader(persistence), api));
-    router.use(createStoreAdminRouter({ auth, find: createManagedShopFinder(persistence), api }));
+    router.use(createStoreAdminRouter({ auth, logoutAuth, find: createManagedShopFinder(persistence), api }));
     router.use(api);
     return router;
 };

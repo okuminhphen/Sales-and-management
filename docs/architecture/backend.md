@@ -68,6 +68,10 @@ apps/api/src/
 Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `inventory-transfer`,
 `communication-ai`, `review`, `chatbot` (proxy AI), `address` (GHN master-data), `auth/otp`, `outbox`.
 
+## Phiên đăng nhập
+
+HTTP và Socket.IO kiểm JWT truy cập tối đa 15 phút. Chỉ đường gia hạn và đăng xuất dùng bộ kiểm riêng cho token vừa hết hạn. API giới hạn gia hạn theo `sid`, kiểm tra thu hồi trong Redis rồi đọc lại tài khoản, dấu mật khẩu và quyền đúng shop từ PostgreSQL. Không tạo hồ sơ mới khi gia hạn. Xem [ADR-0008](../adr/0008-session-renewal.md) và [hợp đồng tài khoản](../specs/auth-account.md).
+
 ## Quy tắc khi viết code mới
 
 1. Route chỉ: middleware → validate DTO → gọi service → map `kind` sang HTTP. Không SQL, không luật.
@@ -103,5 +107,4 @@ Module hiện có: `identity-access`, `catalog`, `commerce`, `payment`, `invento
 | Endpoint kiểu RPC (`/category/create`, `/banner/delete`) | Thấp | Đổi sang REST khi ra version mới, giữ alias |
 | Hậu tố `-v2` khắp tên file dù v1 đã xóa | Thấp | Đổi tên hàng loạt trong một PR riêng |
 | Use case nằm trong repository | Trung bình | Lộ trình ở trên |
-| Không refresh token | Trung bình | Xem [PRD](../product/prd.md#6-câu-hỏi-mở--quyết-định-cần-po) |
 | `PAYMENT_WEBHOOK_SECRET`, `DEFAULT_FULFILLMENT_BRANCH_ID` có trong env nhưng không dùng | Thấp | Xóa hoặc dùng |

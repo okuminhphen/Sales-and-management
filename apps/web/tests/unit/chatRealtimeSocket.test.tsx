@@ -1,3 +1,4 @@
+import axios from "axios";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +38,37 @@ describe("ChatRealTime socket lifecycle", () => {
     mocks.getMessages.mockResolvedValue({ data: { EC: 0, DT: [] } });
   });
 
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it.each(["active", "idle", "refused"])("renews a disconnected socket once and keeps the browser session (%s)", async state => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jwt = (iat: number) => "header." + btoa(JSON.stringify({
+      sid: "4dd7ca50-f01d-4c8a-a7b7-a88c63540fff", iat, exp: iat + 900,
+    })) + ".signature";
+    const token = jwt(100);
+    sessionStorage.setItem("token", token);
+    mocks.useSelector.mockReturnValue({ currentUser: { userId: "7" } });
+    const call = vi.spyOn(axios, "post").mockResolvedValue({ data: { DT: { token: jwt(1000) } } });
+    if (state === "refused") call.mockRejectedValue({ response: { status: 401 } });
+    render(<ChatRealTime isOpen />);
+    await waitFor(() => expect(mocks.socket.connect).toHaveBeenCalled());
+    mocks.socket.connect.mockClear();
+    fireEvent.keyDown(window, { key: "a" });
+    vi.setSystemTime(Date.now() + (state === "idle" ? 121 : 16) * 60_000);
+    const fire = (name: string, payload?: unknown) =>
+      act(async () => { mocks.socket.on.mock.calls.find(([event]) => event === name)?.[1](payload); });
+    await fire("session_expired");
+    await fire("disconnect", "io server disconnect");
+    expect(call).toHaveBeenCalledTimes(state === "idle" ? 0 : 1);
+    if (state === "active") {
+      expect(mocks.socket.connect).toHaveBeenCalledOnce();
+      expect(mocks.io.mock.calls[0][1].auth.token).toBe(jwt(1000));
+    } else {
+      expect(mocks.socket.connect).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Thử đồng bộ hội thoại" })).toBeVisible();
+      expect(sessionStorage.getItem("token")).toBe(token);
+    }
+  });
 
   it("retains a failed draft and reuses its client message ID until the API acknowledges it", async () => {
     sessionStorage.setItem("token", "signed-token");

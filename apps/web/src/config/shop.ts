@@ -1,3 +1,4 @@
+import { forgetUnusedReceipt, sameLogin } from "./session";
 /**
  * The shop of this page, read once from the address. Another shop is another page load, so the browser itself
  * drops the state, the pending requests and the chat connection of the previous shop.
@@ -41,9 +42,10 @@ const sessionKeys: Record<string, string[]> = { token: ["token", "user", "role",
 /** Removes one sign-in from this tab: the list of shops and every back office opened with it. Other sign-ins stay. */
 export const forgetSession = (token: string): void => {
   for (const key of Object.keys(sessionStorage)) {
-    const [, shop, name] = /^((?:store:\d+:)?)(token|adminToken)$/.exec(key) ?? [];
-    if (name && sessionStorage.getItem(key) === token) sessionKeys[name].forEach((part) => sessionStorage.removeItem(shop + part));
+    const [, shop, name] = /^((?:store:\d+:|shop:[^:]+:)?)(token|adminToken)$/.exec(key) ?? [];
+    if (name && sameLogin(sessionStorage.getItem(key), token)) sessionKeys[name].forEach((part) => sessionStorage.removeItem(shop + part));
   }
+  forgetUnusedReceipt(token);
 };
 /** Address of the back office of any shop, and the storage keys its pages will read. */
 export const backOffice = ({ storeId, slug }: { storeId: string; slug: string }) => slug === "happyshop"

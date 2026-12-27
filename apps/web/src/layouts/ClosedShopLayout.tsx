@@ -1,3 +1,4 @@
+import { sameLogin } from "../config/session";
 import { useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -18,7 +19,7 @@ const ClosedShopLayout = () => {
 
   const leave = async () => {
     const token = sessionStorage.getItem(shopKey("token"));
-    const sameSession = () => sessionStorage.getItem(shopKey("token")) === token;
+    const sameSession = () => sameLogin(sessionStorage.getItem(shopKey("token")), token);
     setLeaving(true);
     try {
       await logoutUser();
