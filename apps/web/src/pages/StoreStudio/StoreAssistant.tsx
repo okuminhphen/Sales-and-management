@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AdminDialog } from "../../components/admin/AdminOperations/AdminOperations";
 import { Button } from "../../components/ui";
 import { studioProblem, type DesignCandidate, type DesignSession, type PagePart, type StoreDraft } from "../../services/storeStudio";
@@ -11,6 +11,15 @@ const parts: Record<PagePart, string> = {
 };
 const partNames = Object.keys(parts) as PagePart[];
 const enough = (text: string) => text.trim().length >= 2;
+const changes = (changed: PagePart[]) => `Đã đổi: ${changed.map((part) => parts[part].toLowerCase()).join(", ")}`;
+
+function Reply({ message, error }: { message?: string; error?: string }) {
+  // Mount the live region empty before announcing a reply, including a restored one.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const text = ready && (error ?? message);
+  return <div role="status" data-error={error ? true : undefined}>{text && <p>{text}</p>}</div>;
+}
 
 /** Pages of one request together with every page made from them, newest request first. */
 function families(candidates: readonly DesignCandidate[]): DesignCandidate[][] {
@@ -46,6 +55,8 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
   const { session, problem, busy: sending, lost, running, ask, cancel, discard } = useDesignSession(draft.storeId, opened);
   const [brief, setBrief] = useState(description);
   const [instruction, setInstruction] = useState("");
+  const [submitted, setSubmitted] = useState<"options" | "refine">();
+  const briefField = useRef<HTMLTextAreaElement>(null);
   const [locked, setLocked] = useState<PagePart[]>([]);
   const [original, setOriginal] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -68,12 +79,41 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
   const run = session?.run;
   const failure = run?.status === "failed" ? studioProblem(run.errorCode ?? "ASSISTANT_UNAVAILABLE").message : undefined;
   const waiting = busy || sending || running;
+  const kind = submitted ?? run?.kind;
+  const atEdit = current && within && kind === "refine";
+  const edited = run?.kind === "refine" && run.status === "succeeded"
+    ? latest.find((item) => item.runId === run.runId) : undefined;
+  const pending = running || (sending && submitted);
+  function replyText() {
+    if (pending) {
+      if (lost) return "Mất kết nối. Trợ lý vẫn đang làm, trang sẽ tự hỏi lại.";
+      return kind === "refine" ? "Trợ lý đang sửa trang, thường dưới một phút." : "Trợ lý đang soạn ba trang, thường dưới một phút.";
+    }
+    if (run?.question) return `Trợ lý cần hỏi lại: ${run.question}`;
+    if (run?.status === "cancelled") return "Đã hủy yêu cầu.";
+    return edited && (edited.changed.length ? changes(edited.changed) : edited.reason);
+  }
+  const reply = <>
+    <Reply message={replyText()} error={problem?.message ?? (pending ? undefined : failure)} />
+    {running && <Button disabled={sending} onClick={() => void cancel()} variant="ghost">Hủy yêu cầu</Button>}
+  </>;
 
-  const propose = (words: string) => void ask({ kind: "options", description: words.trim() }, draft.version, within);
+  const propose = (words: string) => {
+    setSubmitted("options");
+    void ask({ kind: "options", description: words.trim() }, draft.version, within);
+  };
   useEffect(() => { if (session === null && enough(description)) propose(description); }, [session === null]);
+  useEffect(() => {
+    // An expired session removes the edit form itself.
+    if (submitted === "refine" && !within && document.activeElement === document.body) {
+      briefField.current?.focus({ preventScroll: true });
+    }
+  }, [submitted, within]);
 
+  const canRefine = enough(instruction) && locked.length < partNames.length;
   async function refine() {
-    if (!current || !within) return;
+    if (waiting || !canRefine || !current || !within) return;
+    setSubmitted("refine");
     const candidateId = current.candidateId;
     setPicked({ id: candidateId, among: candidates.length });
     setOriginal(false);
@@ -87,7 +127,7 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
       <strong>{names.get(candidateId)}</strong>{" "}{recommended && <span>Đề xuất</span>}
       <small>{reason}</small>
       {tradeoff && <small>Cân nhắc: {tradeoff}</small>}
-      {parentId && <small>Sửa từ “{names.get(parentId)}”{changed.length > 0 && `. Đã đổi: ${changed.map((part) => parts[part].toLowerCase()).join(", ")}`}</small>}
+      {parentId && <small>Sửa từ “{names.get(parentId)}”{changed.length > 0 && `. ${changes(changed)}`}</small>}
     </button>);
 
   return <div className="hs-studio__grid">
@@ -97,31 +137,24 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
       <p>Mô tả được gửi tới dịch vụ AI, nên đừng ghi thông tin riêng. Phương án chưa được lưu và khách chưa thấy.</p>
       {session === undefined ? <p role="status">Đang mở trợ lý…</p> : <>
         {outdated && <p role="alert">Bản nháp đã đổi từ khi trợ lý soạn các trang này. Hãy xin bộ mới cho bản nháp hiện tại.</p>}
-        <form onSubmit={(event) => { event.preventDefault(); if (enough(brief)) propose(brief); }}>
+        <form onSubmit={(event) => { event.preventDefault(); if (!waiting && enough(brief)) propose(brief); }}>
           <label>Bạn muốn cửa hàng trông thế nào?
-            <textarea disabled={waiting} maxLength={2000} onChange={(event) => setBrief(event.target.value)}
+            <textarea ref={briefField} readOnly={waiting} maxLength={2000} onChange={(event) => setBrief(event.target.value)}
               placeholder="Ví dụ, khách của tôi ở căn hộ nhỏ và cần xem số đo trước" rows={3} value={brief} />
           </label>
-          <Button disabled={waiting || !enough(brief)} loading={sending} type="submit" variant="secondary">
+          <Button disabled={!enough(brief)} aria-disabled={waiting || undefined} type="submit" variant="secondary">
             {candidates.length > 0 ? "Xin 3 phương án mới" : "Xin 3 phương án"}
           </Button>
+          {!atEdit && reply}
         </form>
-        <div role="status">
-          {running && <p>{lost ? "Mất kết nối. Trợ lý vẫn đang làm, trang sẽ tự hỏi lại." : run?.kind === "refine"
-            ? "Trợ lý đang sửa trang, thường dưới một phút." : "Trợ lý đang soạn ba trang, thường dưới một phút."}</p>}
-          {!running && run?.question && <p>Trợ lý cần hỏi lại: {run.question}</p>}
-          {run?.status === "cancelled" && <p>Đã hủy yêu cầu.</p>}
-        </div>
-        {running && <Button disabled={sending} onClick={() => void cancel()} variant="ghost">Hủy yêu cầu</Button>}
-        {(problem?.message ?? failure) && <p role="alert">{problem?.message ?? failure}</p>}
         {newest.length > 0 && <div aria-label="Các phương án" className="studio-guide__options" role="group">{list(newest)}</div>}
         {earlier.length > 0 && <details className="studio-guide__earlier">
           <summary>Các bộ trước ({earlier.flat().length})</summary>
           <div className="studio-guide__options">{list(earlier.flat())}</div>
         </details>}
-        {current && within && <form onSubmit={(event) => { event.preventDefault(); if (enough(instruction)) void refine(); }}>
+        {current && within && <form onSubmit={(event) => { event.preventDefault(); void refine(); }}>
           <label>Sửa “{names.get(current.candidateId)}” bằng lời
-            <input disabled={waiting} maxLength={500} onChange={(event) => setInstruction(event.target.value)}
+            <input readOnly={waiting} maxLength={500} onChange={(event) => setInstruction(event.target.value)}
               placeholder="Đưa phần tìm theo kích thước lên đầu" value={instruction} />
           </label>
           <fieldset className="studio-guide__locks" disabled={waiting}>
@@ -129,7 +162,8 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
             {partNames.map((part) => <label key={part}><input checked={locked.includes(part)} type="checkbox"
               onChange={({ target }) => setLocked(target.checked ? [...locked, part] : locked.filter((one) => one !== part))} />{parts[part]}</label>)}
           </fieldset>
-          <Button disabled={waiting || !enough(instruction) || locked.length === partNames.length} type="submit" variant="secondary">Sửa phương án</Button>
+          <Button disabled={!canRefine} aria-disabled={waiting || undefined} type="submit" variant="secondary">Sửa phương án</Button>
+          {atEdit && reply}
         </form>}
         {session && <p>Còn {session.runsLeft} lượt hỏi trong 24 giờ.</p>}
         {feedback}
@@ -140,7 +174,10 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
         <div className="studio-guide__actions">
           <Button disabled={busy} onClick={onClose} variant="ghost">Tự chỉnh trang</Button>
           <Button disabled={busy} onClick={() => onSamples(brief)} variant="ghost">Dùng mẫu có sẵn</Button>
-          {session && <Button disabled={busy || sending} onClick={() => void discard().then((gone) => { if (gone) onClose(); })} variant="ghost">Bỏ các phương án</Button>}
+          {session && <Button disabled={busy || sending} onClick={() => {
+            setSubmitted(undefined);
+            void discard().then((gone) => { if (gone) onClose(); });
+          }} variant="ghost">Bỏ các phương án</Button>}
         </div>
       </>}
     </section>

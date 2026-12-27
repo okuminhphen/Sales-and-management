@@ -72,7 +72,8 @@
     margin: 0;
   }
 
-  [role="alert"] {
+  [role="alert"],
+  [role="status"][data-error] {
     background: var(--hs-color-danger-subtle);
     border: 1px solid var(--hs-color-danger-border);
     border-radius: var(--hs-radius-sm);
@@ -81,7 +82,7 @@
     padding: var(--hs-space-3) var(--hs-space-4);
   }
 
-  [role="status"]:not(:empty) {
+  [role="status"]:not(:empty, [data-error]) {
     background: var(--hs-color-success-subtle);
     border: 1px solid var(--hs-color-success-border);
     border-radius: var(--hs-radius-sm);
