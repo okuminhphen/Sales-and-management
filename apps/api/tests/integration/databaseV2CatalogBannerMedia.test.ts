@@ -235,18 +235,36 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 banner media lifecycle on Post
 
     it("claims and acknowledges a durable media job through the PostgreSQL adapter", async () => {
         const repository = new SequelizeCatalogMediaCleanupV2Repository(createSalesV2Persistence(sequelize));
-        const job = await repository.claimNext();
-        expect(job).not.toBeNull();
+        const publicId = `banners/${crypto.randomUUID()}`;
+        const [event] = await sequelize.query<{ id: string }>(
+            `INSERT INTO outbox_events
+             (store_id, event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at, attempts, created_at, updated_at)
+             VALUES (?, ?, 'catalog.banner.media_cleanup_requested', 'banner_media', ?, ?, now(), 0, now(), now())
+             RETURNING id::text AS id`,
+            { replacements: [manager.storeId, crypto.randomUUID(), publicId, JSON.stringify({ publicId, reason: "banner_deleted" })],
+                type: QueryTypes.SELECT },
+        );
+        const job = await sequelize.transaction(async (transaction) => {
+            await sequelize.query(
+                `/* every shop: claimNext skips locked rows in the shared media queue */
+                 SELECT id FROM outbox_events
+                 WHERE published_at IS NULL AND id <> ?
+                   AND event_type IN ('catalog.banner.media_cleanup_requested', 'catalog.product.media_cleanup_requested',
+                                      'catalog.shop.media_cleanup_requested', 'catalog.banner.media_upload_reserved',
+                                      'catalog.product.media_upload_reserved', 'catalog.shop.media_upload_reserved')
+                 FOR UPDATE`,
+                { replacements: [event!.id], type: QueryTypes.SELECT, transaction },
+            );
+            return repository.claimNext();
+        });
+        expect(job).toMatchObject({ id: event!.id, storeId: manager.storeId, publicId, kind: "cleanup_requested", attempts: 1 });
         if (!job) return;
-        expect(job.attempts).toBeGreaterThan(0);
-        expect(job.publicId).toMatch(/^(banners|products)\//);
-        if (!await repository.isReferenced(job.publicId)) {
-            expect(await media.delete(job.publicId)).toEqual({ kind: "deleted" });
-        }
+        expect(await repository.isReferenced(job.publicId)).toBe(false);
+        expect(await media.delete(job.publicId)).toEqual({ kind: "deleted" });
         await repository.markCompleted(job, job.id);
         const rows = await sequelize.query<{ publishedAt: Date | null; lockedAt: Date | null }>(
-            "SELECT published_at AS \"publishedAt\", locked_at AS \"lockedAt\" FROM outbox_events WHERE id = ?",
-            { replacements: [job.id], type: QueryTypes.SELECT },
+            "SELECT published_at AS \"publishedAt\", locked_at AS \"lockedAt\" FROM outbox_events WHERE store_id = ? AND id = ?",
+            { replacements: [manager.storeId, job.id], type: QueryTypes.SELECT },
         );
         expect(rows[0]?.publishedAt).not.toBeNull();
         expect(rows[0]?.lockedAt).toBeNull();
