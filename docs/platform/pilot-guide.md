@@ -32,6 +32,23 @@ Ghi riêng lúc chọn cách tạo, nhận ba bản, ưng bản xem thử, dùng
 - Trong **Quản lý bán hàng**, tạo chi nhánh có **Khách nhận hàng tại đây**. Tạo danh mục nếu thiếu. **Thêm sản phẩm**, chọn danh mục, loại hàng, điền thuộc tính, giá, mã SKU và **Đăng bán**. Vào **Sửa tồn**, nhập thêm ở đúng chi nhánh, **Ghi nhận**.
 - Về **Soạn trang**, tải lại, kiểm danh sách việc cần làm, **Mở bán** và xác nhận. Mở `/s/<địa-chỉ-ngắn>` ở cửa sổ khách, đăng nhập, chọn hàng, vào giỏ, chọn điểm nhận và **Tiền mặt khi nhận hàng**. Trong đơn của shop, xác nhận đơn, báo hàng đã sẵn sàng, giả lập nhận đủ tiền và giao hàng.
 
+## Đọc số sau buổi thử
+
+**Ngay sau mỗi buổi**, mở cửa sổ lệnh ở thư mục gốc dự án trên máy đã cấu hình kết nối dữ liệu. Chạy dòng đầu để xem bảng, dòng sau để cất kết quả. Thay ngày, địa chỉ ngắn của shop nội bộ và tên tệp cho từng buổi. Dùng tên mới để giữ lại lần trước.
+
+```powershell
+npm run pilot:report
+npm run --silent pilot:report -- --from 2026-12-21 --to 2026-12-25 --exclude thu-noi-bo,shop-mau --json > buoi-01.json
+```
+
+- Hai ngày là **ngày tạo shop**, tính từ đầu ngày đầu đến hết ngày cuối theo giờ Việt Nam. Bỏ cả hai để xem mọi ngày. Bỏ `--exclude` và danh sách phía sau nếu không có shop nội bộ. Shop cũ luôn được loại. Dùng `--silent` để npm không in lại dòng lệnh và danh sách loại vào tệp. Muốn xem bảng cùng nhóm, bỏ `--json > buoi-01.json`.
+- Chạy lại với cùng ngày và danh sách loại sau 24 giờ từ khi tạo shop và sau 14 ngày từ khi mở bán. Báo cáo theo dõi đến lúc chạy. Phiên trợ lý, lượt và phương án bị xóa sau **7 ngày**. Giữ bản đã lưu sau mỗi buổi để đối chiếu. Không cộng các lần chụp có cùng shop.
+- Đọc cột tổng và từng giải pháp. Ví dụ, **3/5 (60%)** nghĩa là 3 trong 5 phiên đã nhận phương án có bản được dùng trong tối đa hai lượt sửa. Tính cả phiên bỏ dở và xóa nháp. Mỗi lần gửi yêu cầu sửa trước khi dùng đều tính một lượt, kể cả khi lỗi hoặc phải hỏi lại.
+- Ba dòng “Đã dùng” tính theo **phương án ban đầu**, kể cả sau hơn hai lượt sửa. Nếu chủ shop sửa bản gợi ý rồi dùng thì vẫn tính là “đúng gợi ý”. Nếu không có bản nào khớp bản lưu, có nhiều bản khớp hoặc không tìm được bản ban đầu thì ghi “chưa xác định”. Vẫn ghi tay việc bấm chọn hộ.
+- **Giữ nháp đầu** đo gần đúng từ tạo shop đến lần đầu lưu tay hoặc dùng phương án. Hệ thống không biết lúc chọn cách tạo, lúc thấy ưng hay có ai giúp. Dùng giờ ghi trên phiếu để đối chiếu mục tiêu 5 phút và 16/20 người tự làm được.
+- Mở bán tính từ lần đăng đầu có hàng thật, dù sau đó gỡ rồi đăng lại. Đơn hoàn tất tính lúc giao hàng cho khách. Shop chưa đủ 24 giờ từ khi tạo hoặc 14 ngày từ lần mở đầu được đếm riêng, dù đã làm xong sớm. **0/0** là chưa đủ dữ liệu.
+- Trung vị là mức ở giữa khi xếp thời gian từ ngắn đến dài. p95 là mốc mà ít nhất 95% lượt đã xong hoặc báo lỗi. Thời gian gồm cả chờ xử lý. Hỏi lại nằm trong số lượt xong. Token là lượng văn bản trợ lý xử lý đã ghi được, không phải số tiền. Lượt khách và việc bỏ dở đặt hàng chưa ghi nhận.
+
 ## Phỏng vấn sau thử
 
 Với hai chủ shop đọc lại [PRD](prd.md), mời họ đọc mục 1–3 và 5 trước câu 6. Tách lần đọc này khỏi số đo của 20 người mới, 5 người mỗi giải pháp.
