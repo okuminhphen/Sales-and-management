@@ -3,7 +3,7 @@ import type { palettes } from "./storeStudio";
 /** The page a shop shows, version 2. Contract: specs/011-storefront-contract/contracts/storefront-config.md. */
 type Target = { to: "products" } | { to: "category"; categoryId: string } | { to: "product"; productId: string };
 export type StorefrontBlock =
-  | { type: "hero"; style: "photo" | "plain"; title: string; text?: string; imageAssetId?: string; action?: { label: string } & Target }
+  | { type: "hero"; style: "photo" | "plain"; title: string; text?: string; imageAssetId?: string; imageAlt?: string; action?: { label: string } & Target }
   | { type: "search"; title: string }
   | { type: "categories"; title: string; style: "tiles" | "chips"; categoryIds?: string[] }
   | ({ type: "products"; title: string } & (
@@ -12,11 +12,13 @@ export type StorefrontBlock =
     | { source: "picked"; productIds: string[] }))
   | { type: "finder"; title: string; field: string; categoryId?: string }
   | { type: "compare"; title: string; productKind: string }
-  | { type: "story"; title: string; text: string; imageAssetId?: string }
+  | { type: "story"; title: string; text: string; imageAssetId?: string; imageAlt?: string }
   | { type: "pickup"; title: string };
 export type BlockOf<T extends StorefrontBlock["type"]> = Extract<StorefrontBlock, { type: T }>;
 export type CardLayout = "portrait" | "square" | "wide" | "rows";
 export type StorefrontPage = {
+  /** URLs for display only, resolved for the visible revision. */
+  images?: Record<string, string>;
   schemaVersion: 2; palette: keyof typeof palettes; fontPair: "clean" | "book"; home: StorefrontBlock[];
   listing: { layout: CardLayout; facets: string[] };
   detail: { layout: "galleryFirst" | "specsFirst" };

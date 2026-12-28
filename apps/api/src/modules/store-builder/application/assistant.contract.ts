@@ -38,7 +38,7 @@ const about = {
     fields: coded, kinds: coded, categories: named, products: named,
 };
 export const proposeRequest = z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("options"), description, ...about }),
+    z.strictObject({ kind: z.literal("options"), description, hasPhotos: z.boolean().optional(), ...about }),
     z.strictObject({ kind: z.literal("refine"), instruction: runInstruction, locked: z.array(pagePart).max(5), ...about }),
 ]);
 export type ProposeRequest = z.infer<typeof proposeRequest>;

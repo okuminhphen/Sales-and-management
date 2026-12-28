@@ -128,6 +128,61 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The store assista
         expect(await rows("SELECT version FROM storefronts WHERE store_id = ?", [owner.storeId])).toEqual([{ version: "1" }]);
     });
 
+    it.each(["deleted", "discarded", "expired", "stale"])("protects applicable candidates and checks late proposals (%s)", async scenario => {
+        const { sessionId } = await open();
+        const claim = (await designs.claim())!;
+        const id = "778899";
+        await run("INSERT INTO store_assets (store_id, id, provider_key, url, created_at) VALUES (?, ?, 'late', 'https://example.test/late', now())",
+            [owner.storeId, id]);
+        const remove = () => request(app).delete(`/api/v1/stores/${owner.storeId}/storefront/assets/${id}`).set("Authorization", bearer(owner.accountId));
+        if (scenario === "deleted") await remove().expect(200);
+        expect(await designs.finish(claim, { usage, proposal: { pages: [{
+            title: "Góc nhà", reason: "Gọn", recommended: true, tradeoff: "Ít chữ", changed: [],
+            page: { schemaVersion: 2, palette: "cream", fontPair: "clean", listing: { layout: "wide", facets: [] }, detail: { layout: "galleryFirst" },
+                home: [{ type: "story", title: "Xưởng", text: "Nhà", imageAssetId: id, imageAlt: "Sân" }] },
+        }] } })).toBe(true);
+        const view = await read(sessionId);
+        if (scenario === "deleted") {
+            expect(view.candidates).toEqual([]);
+            expect(view.run.question).toMatch(/đã bị xóa/);
+        } else {
+            expect(view.candidates).toHaveLength(1);
+            expect(error(await remove().expect(409))).toBe("PHOTO_IN_USE");
+            if (scenario === "discarded") await post(`/${sessionId}/discard`).expect(200);
+            if (scenario === "expired") await run(`UPDATE design_sessions SET created_at = created_at - interval '8 days',
+                expires_at = expires_at - interval '7 days 1 minute' WHERE store_id = ? AND id = ?`, [owner.storeId, sessionId]);
+            if (scenario === "stale") await run("UPDATE storefronts SET version = version + 1 WHERE store_id = ?", [owner.storeId]);
+            await remove().expect(200);
+        }
+    });
+
+    it("keeps photos on the server across options, moves, replacements and locked changes", async () => {
+        const media = { imageAssetId: "88112233", imageAlt: "Góc xưởng riêng" };
+        await run("INSERT INTO store_assets (store_id, id, provider_key, url, created_at) VALUES (?, ?, 'x', 'https://example.test/secret', now())",
+            [owner.storeId, media.imageAssetId]);
+        const page = { schemaVersion: 2, palette: "cream", fontPair: "clean", listing: { layout: "wide", facets: [] },
+            detail: { layout: "galleryFirst" }, home: [{ type: "hero", style: "photo", title: "Nếp nhà", ...media }] };
+        await run("UPDATE storefront_revisions SET config = ? WHERE store_id = ?", [JSON.stringify(page), owner.storeId]);
+        const { sessionId, view } = await proposed();
+        const parent = view.candidates[1];
+        expect(propose.mock.calls[0]![0]).toMatchObject({ hasPhotos: true });
+        expect(parent.config.home[0]).toMatchObject(media);
+        const refine = async (candidateId: string, changes: object[], locked: string[] = []) => {
+            propose.mockResolvedValueOnce({ result: { outcome: "changes", reason: "Theo yêu cầu của bạn.", changes }, usage });
+            await post(`/${sessionId}/runs`, { kind: "refine", candidateId, instruction: "Sửa trang", locked }).expect(202);
+            await worker.runOnce();
+            return read(sessionId);
+        };
+        const block = { type: "hero", style: "photo", title: "Một góc mới" };
+        const moved = (await refine(parent.candidateId, [{ do: "move", from: 0, to: 1 }, { do: "replace", at: 1, block }])).candidates.at(-1);
+        expect(moved.config.home[1]).toEqual({ ...block, ...media });
+        const locked = await refine(moved.candidateId, [{ do: "palette", palette: "blue" }], ["home"]);
+        expect(locked.run.status).toBe("succeeded");
+        expect(JSON.stringify(locked.candidates.at(-1).config.home)).toBe(JSON.stringify(moved.config.home));
+        expect((await refine(moved.candidateId, [{ do: "replace", at: 1, block: { ...block, ...media } }])).run.errorCode).toBe("INVALID_PROPOSAL");
+        expect(JSON.stringify(propose.mock.calls)).not.toMatch(/imageAssetId|imageAlt|88112233|Góc xưởng riêng|https:/);
+    });
+
     it("changes one page into a new one and keeps the first", async () => {
         const { sessionId, view } = await proposed();
         const [, parent] = view.candidates;

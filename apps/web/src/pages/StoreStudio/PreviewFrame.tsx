@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { StorefrontPage } from "../../services/storefrontPage";
+import { usePhotos } from "./ShopPhotos";
 import { previewOf } from "./pageEditing";
 
 const wide = 1280;
@@ -12,8 +13,14 @@ export function PreviewFrame({ storeId, page, revisionId }: Props) {
   const [scale, setScale] = useState(1);
   const frame = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const photos = usePhotos()?.photos;
   const latest = useRef(page);
-  latest.current = page;
+  const images = Object.fromEntries(page.home.flatMap(block => {
+    if (block.type !== "hero" && block.type !== "story") return [];
+    const photo = photos?.find(item => item.id === block.imageAssetId);
+    return photo ? [[photo.id, photo.url]] : [];
+  }));
+  latest.current = Object.keys(images).length ? { ...page, images } : page;
   const send = () => frame.current?.contentWindow?.postMessage({ type: "preview:page", page: previewOf(latest.current) }, window.location.origin);
 
   useEffect(() => {
@@ -29,7 +36,7 @@ export function PreviewFrame({ storeId, page, revisionId }: Props) {
     // Waits for a pause in the typing, because every change draws the whole page again.
     const pause = window.setTimeout(send, 250);
     return () => window.clearTimeout(pause);
-  }, [page, revisionId]);
+  }, [page, revisionId, photos]);
   // A desktop page keeps its real width and is made smaller, so its own rules for wide screens apply.
   useLayoutEffect(() => {
     if (!box.current || typeof ResizeObserver === "undefined") return;

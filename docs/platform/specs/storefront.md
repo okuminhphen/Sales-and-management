@@ -1,6 +1,6 @@
 # Spec · Trình dựng, bản nháp và xuất bản
 
-Cập nhật 2026-12-25 · Đã có soạn trang, xuất bản, gỡ, khôi phục và trang công khai. Đủ tám loại khối. Còn kho ảnh của trang · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
+Cập nhật 2026-12-25 · Đã có soạn trang, xuất bản, gỡ, khôi phục và trang công khai. Đủ tám loại khối. Đã có [ảnh trang](../../../specs/036-shop-photos/spec.md) · PL-04 · Module `storefront` · [Các màn hình](../templates.md)
 
 ## Mục tiêu và luật
 
@@ -17,11 +17,14 @@ Chủ shop có thể mở trang từ bộ mẫu mà không có AI, hoặc nhận
 
 Nháp dùng cấu hình phiên bản 2. Bản lưu phiên bản 1 của [M1a](../studio-m1a.md) được đổi khi đọc bằng quy tắc cố định và không bị sửa. Chi tiết trường và lỗi nằm ở [hợp đồng](../../../specs/022-publish-shop/contracts/storefront-http.md).
 
-Dưới `/api/v1/stores/:storeId/storefront` chỉ owner có quyền. Lệnh ghi gửi `expectedVersion` và `Idempotency-Key`. Khóa trùng nội dung hợp lệ trả kết quả lần đầu trước khi kiểm xung đột phiên bản, sau khi kiểm quyền.
+Dưới `/api/v1/stores/:storeId/storefront` chỉ owner có quyền. Lệnh đổi trang gửi `expectedVersion` và `Idempotency-Key`. Khóa trùng nội dung hợp lệ trả kết quả lần đầu trước khi kiểm xung đột phiên bản, sau khi kiểm quyền.
 
 | Route | Kết quả |
 | --- | --- |
 | `GET /` | Nháp, live ID, version, việc còn thiếu trước khi xuất bản và 20 bản lưu gần nhất |
+| `GET /assets` | Các ảnh đã tải của chủ shop, tối đa 100 ảnh |
+| `DELETE /assets/:assetId` | Xóa ảnh chưa dùng. Giữ ảnh của mọi revision và phương án còn áp dụng được. |
+| `POST /assets` | Một tệp image kèm khóa lệnh, không cần expectedVersion |
 | `PUT /draft` | Kiểm cấu hình, tạo revision mới, trả ID và version |
 | `GET /revisions/:id/preview` | Một bản lưu để xem thử tại `/stores/:storeId/preview?revision=` |
 | `POST /publish` | Nhận revisionId, trả URL, liveRevisionId, version, phát `storefront.published` |
@@ -29,6 +32,8 @@ Dưới `/api/v1/stores/:storeId/storefront` chỉ owner có quyền. Lệnh ghi
 | `POST /restore` | Nhận revisionId cũ, trả draftRevisionId mới |
 
 `GET /api/v1/shops/:slug` chỉ trả cấu hình công khai, hồ sơ hiển thị, các điểm nhận công khai và liveRevisionId. URL không tồn tại, shop bị ngưng hoặc chưa xuất bản cùng trả 404. Không tự chuyển sang shop mặc định. Người mua vẫn có thể xem đơn cũ của mình qua đường dẫn có xác thực.
+
+Khối hero và story nhận `imageAssetId` và `imageAlt` tùy chọn (1–255 ký tự). Bản công khai và xem trước revision có thêm `page.images` ánh xạ ID sang URL của ảnh cần hiển thị. Không ghi trường này vào bản lưu. Trợ lý chỉ nhận cờ `hasPhotos` khi dựng phương án, không nhận dữ liệu ảnh. Máy chủ giữ ảnh theo khối khi sửa bằng lời. Mỗi phương án mới giữ ảnh cho phần mở đầu kiểu ảnh và ghép ảnh giới thiệu theo thứ tự khối.
 
 ## Nghiệm thu
 

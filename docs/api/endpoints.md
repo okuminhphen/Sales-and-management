@@ -1,6 +1,6 @@
 # Danh mục endpoint API
 
-Cập nhật: 2026-12-25. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
+Cập nhật: 2026-12-27. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
 rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [conventions.md](conventions.md).
 
 - **Công khai**: không cần đăng nhập (có thể vẫn bị rate limit hoặc reCAPTCHA).
@@ -13,6 +13,8 @@ rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [convent
   `GET /stores/:storeId` trả tên, slug và shop đã mở bán hay chưa. Xem [hợp đồng](../../specs/008-store-scope-admin/contracts/admin-address.md).
 - **Store Studio**: `/stores/:storeId/storefront` chỉ dành cho chủ shop, gồm nháp, lịch sử, mở bán và ngừng bán. `/platform/stores/:storeId/suspend|resume` chỉ dành cho quản trị nền tảng.
   Xem [hợp đồng](../../specs/022-publish-shop/contracts/storefront-http.md).
+- **Xóa ảnh trang** bằng `DELETE /stores/:storeId/storefront/assets/:assetId` với quyền sửa trang. Trả 200 `{data:null}` cả khi đã xóa, không có ảnh hoặc ảnh thuộc shop khác. Trả 409 `PHOTO_IN_USE` nếu một bản đã lưu hoặc phương án còn áp dụng được đang dùng ảnh. Không cần khóa lệnh, không tăng phiên bản. Worker dọn tệp sau khi giao dịch thành công.
+- **Ảnh trang shop** tại `/stores/:storeId/storefront/assets` chỉ dành cho chủ có quyền sửa. GET trả mảng `{id,url}` mới nhất trước. POST dùng `Idempotency-Key` và multipart một tệp `image` JPEG, PNG hoặc WebP tối đa 5 MiB. Trả 201 và `{id,url}`, không tăng version. 400 khi sai tệp, 409 khi khác nội dung cùng khóa, đang xử lý hoặc đủ 100 ảnh (`PHOTO_LIMIT`), 503 khi tải lỗi. Gửi lại lệnh đã xóa ảnh trả 409 `PHOTO_DELETED` và không tải lên lần nữa. Muốn tải lại tệp, dùng khóa mới. [Quy tắc lưu và khôi phục](../../specs/036-shop-photos/spec.md).
 - **Trợ lý dựng cửa hàng**: `POST /store-intake` cho tài khoản chưa có shop, `/stores/:storeId/design-sessions` cho chủ shop, gồm mở lại phiên và dùng một phương án làm bản nháp. Lệnh gọi mô hình trả 503 khi trợ lý tắt, đọc và áp phương án vẫn chạy. Hợp đồng: [phiên](../../specs/024-store-assistant/contracts/store-assistant-http.md), [áp phương án](../../specs/025-assistant-studio/contracts/apply-http.md).
   Xem [hợp đồng](../../specs/024-store-assistant/contracts/store-assistant-http.md).
 

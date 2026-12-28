@@ -101,6 +101,7 @@ Ba trang phải khác nhau ở loại khối hoặc thứ tự khối, không ch
 tìm nhanh trước, một trang ảnh lớn trước, một trang lưới hàng trước. Gợi ý đúng một trang.
 Cấu hình cũ là điểm xuất phát. Yêu cầu rõ trong mô tả về màu và chức năng áp dụng cho cả ba.
 Màu hồng là rose, kem là cream, xanh lá là green, xanh biển hoặc xanh dương là blue.
+Nếu hasPhotos là true thì shop đã có ảnh, kể cả khi mô tả cũ nói chưa có.
 Thiếu ảnh thì không gợi ý trang dùng ảnh lớn. Kiểm lý do và đánh đổi khớp từng trang.
 Nếu cần ô tìm kiếm thì cả ba trang phải có khối search. Khi được nhờ chọn, giải thích nhu cầu cụ thể
 của khách và khối hoặc bộ lọc nào trong trang đã chọn giải quyết nhu cầu đó.

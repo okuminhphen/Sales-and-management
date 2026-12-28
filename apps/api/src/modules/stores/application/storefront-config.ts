@@ -31,7 +31,7 @@ const action = z.discriminatedUnion("to", [
 
 const hero = z.strictObject({
     type: z.literal("hero"), style: z.enum(["photo", "plain"]), title, text: plainText(2, 200).optional(),
-    imageAssetId: v2EntityId.optional(), action: action.optional(),
+    imageAssetId: v2EntityId.optional(), imageAlt: plainText(1, 255).optional(), action: action.optional(),
 });
 const search = z.strictObject({ type: z.literal("search"), title });
 const categories = z.strictObject({
@@ -43,7 +43,7 @@ const products = z.discriminatedUnion("source", [
     z.strictObject({ type: z.literal("products"), title, source: z.literal("picked"), productIds: ids }),
 ]);
 const story = z.strictObject({
-    type: z.literal("story"), title, text: plainParagraph(2, 600), imageAssetId: v2EntityId.optional(),
+    type: z.literal("story"), title, text: plainParagraph(2, 600), imageAssetId: v2EntityId.optional(), imageAlt: plainText(1, 255).optional(),
 });
 const pickup = z.strictObject({ type: z.literal("pickup"), title });
 

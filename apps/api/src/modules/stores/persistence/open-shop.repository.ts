@@ -4,6 +4,7 @@ import { reportDependencyFailure } from "../../../observability/dependency-failu
 import type { Solution } from "../../catalog/application/product-profiles.js";
 import type { ManagedShop, ManagedShopFinder, OpenShopFinder, ShopPageReader } from "../application/open-shop.js";
 import { plainPage, readPage } from "../application/storefront-page.js";
+import { withPageImages } from "./page-images.js";
 import { LEGACY_STORE_SLUG } from "./legacy-store.js";
 
 const shops = `SELECT CAST(s.id AS TEXT) AS "storeId", s.slug, s.name`;
@@ -32,7 +33,7 @@ export const createShopPageReader = (persistence: V2Persistence): ShopPageReader
     if (!live) return null;
     const page = readPage(live.solution, live.config);
     if (!page) reportDependencyFailure("stores.page", new Error(`Revision ${live.revision} cannot be read`));
-    return page ?? plainPage(live.solution, live.name);
+    return withPageImages(persistence, storeId, page ?? plainPage(live.solution, live.name));
 };
 
 /** Finds a shop in any state, for the people who run it. */

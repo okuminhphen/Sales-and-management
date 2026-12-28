@@ -236,6 +236,15 @@ def test_capitalizes_only_display_fields_without_another_call() -> None:
     assert len(model.calls) == 1
 
 
+def test_uploaded_photos_override_a_stale_description() -> None:
+    answer = copy.deepcopy(THREE)
+    answer["options"][0]["page"]["home"][0]["style"] = "photo"
+    model = FakeDesignModel(answer)
+    request = {**OPTIONS, "description": "Chưa có ảnh.", "hasPhotos": True}
+    assert ask(client_of(model), "propose", request).json()["result"] == answer
+    assert len(model.calls) == 1
+
+
 @pytest.mark.parametrize("problem", ["palette", "search", "pickup", "needs_photos", "tradeoff"])
 def test_can_fix_a_mismatch_in_one_repair(problem: str) -> None:
     good = copy.deepcopy(THREE)

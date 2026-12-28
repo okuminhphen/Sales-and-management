@@ -7,6 +7,7 @@ import { unsavedForm } from "../../utils/unsavedForm";
 import { BlockEditor } from "./BlockEditor";
 import { DesignAssistant } from "./DesignAssistant";
 import { pageOfChoice, problemsOf, serverProblems, tidy, type Problem } from "./pageEditing";
+import { ShopPhotos } from "./ShopPhotos";
 import { PreviewFrame } from "./PreviewFrame";
 import { PublishPanel, type Asked } from "./PublishPanel";
 import { preferences, type Preferences } from "./designGuide";
@@ -80,6 +81,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
   }, [page, base, dirty, unsaved]);
 
   function edit(next: StorefrontPage) {
+    setViewing(null);
     setPage(next);
     setMessage("");
     setRefused([]);
@@ -185,7 +187,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
     {stale && <div className="studio-guide__actions">{reload}<Button disabled={busy} variant="ghost" onClick={() => void keepMine()}>Giữ nội dung của tôi</Button></div>}
   </>;
   const problems = [...(checking ? problemsOf(page) : []), ...refused];
-  return <>
+  return <ShopPhotos key={storeId} storeId={storeId} home={page.home}>
     <h1>{draft.name}</h1>
     {suggestions && !samples ? <StoreAssistant busy={busy} description={suggestions.description} dirty={dirty} draft={draft} feedback={feedback}
       onApply={(sessionId, candidateId) => void run({ do: "design", sessionId, candidateId })} onClose={closeAssistant}
@@ -203,7 +205,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
             Gợi ý 3 phương án
           </Button>
           <fieldset disabled={busy}>
-            <BlockEditor draft={draft} onChange={edit} onOpen={setOpen} open={open} page={page} problems={problems} />
+            <BlockEditor key={draft.draftRevisionId} draft={draft} onChange={edit} onOpen={setOpen} open={open} page={page} problems={problems} />
           </fieldset>
           <div className="studio-save" data-active={dirty || Boolean(error) || undefined}>
             {feedback}
@@ -214,5 +216,5 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
       </div>
       <PreviewFrame page={page} revisionId={viewing ?? undefined} storeId={storeId} />
     </div>}
-  </>;
+  </ShopPhotos>;
 }

@@ -1,10 +1,18 @@
 # Studio M1a · Tạo và lưu nháp theo chủ cửa hàng
 
-Cập nhật 2026-12-25 · Đã kiểm thử cục bộ · [Review](review-2026-12-19.md) · [Kế hoạch](plan.md)
+Cập nhật 2026-12-27 · Đã kiểm thử cục bộ · [Review](review-2026-12-19.md) · [Kế hoạch](plan.md)
 
 ## Có thể làm gì
 
 Đăng nhập bằng tài khoản khách hàng hiện có, vào **Tài khoản → Cửa hàng của tôi** hoặc `/studio`. Chọn thẻ của một trong bốn giải pháp, nhập tên và địa chỉ. Ô nào sai thì lỗi hiện ngay tại ô đó. Nội dung đang nhập còn nguyên khi tải lại trang hoặc phải đăng nhập lại. Khi lưu, API tạo shop, các danh mục của giải pháp và phiên bản đầu tiên. Mở lại từng shop để sửa trang theo khối, xem trước bằng trang thật, mở bán, ngừng bán hoặc dùng lại bản cũ ([spec 022](../../specs/022-publish-shop/spec.md)). **Quản lý bán hàng** mở khu quản trị của shop, không hỏi lại mật khẩu, để sửa danh mục, nhập sản phẩm và chi nhánh. **Đổi cửa hàng** trong menu tài khoản đưa về danh sách. Danh sách gồm shop bạn sở hữu và shop bạn làm nhân viên, kèm vai trò. Chỉ người sở hữu thấy **Soạn trang**, được đọc và ghi bản nháp.
+
+## Ảnh trong Chỉnh trang
+
+Mở **Phần mở đầu → Có ảnh** hoặc **Giới thiệu**. Bấm **Tải ảnh lên** hoặc chọn một ảnh thu nhỏ. Dùng JPG, PNG hoặc WebP tối đa 5 MiB. Viết **Mô tả ảnh** cho người dùng trình đọc màn hình, tối đa 255 ký tự. Có thể để trống với ảnh trang trí. Kiểm tra khung điện thoại, **Lưu bản nháp**, rồi **Mở bán**.
+
+Mỗi cửa hàng giữ tối đa 100 ảnh. **Bỏ ảnh** chỉ gỡ ảnh ở khối đang sửa. Để lấy lại chỗ, bấm **Xóa** dưới ảnh chưa dùng, rồi **Xác nhận xóa**. Nếu ảnh còn ở khối khác, hãy bỏ ảnh khỏi khối đó trước. Cửa hàng giữ ảnh trong mọi bản đã lưu để có thể khôi phục, kể cả khi bạn đổi ảnh rồi lưu bản mới. Phương án trợ lý còn áp dụng được cũng giữ ảnh.
+
+Khi đổi chỗ khối, ảnh đang tải đi theo khối. Nếu bạn đóng hoặc bỏ khối, ảnh tải xong vẫn có trong danh sách. Phần mở đầu sẽ thử banner rồi món mới nhất. Khi mạng lỗi, **Thử lại** dùng cùng khóa. [Spec 036](../../specs/036-shop-photos/spec.md).
 
 ## Thử trợ lý chọn mẫu
 
@@ -56,7 +64,7 @@ Trên DB thử mới chưa có role, seed theo [quy trình V2](../database.md) v
 
 ## Hợp đồng đã chạy được
 
-Tất cả route dưới `/api/v1` yêu cầu Bearer hợp lệ. Tài khoản phải active và có `email_verified_at` khi ghi. Client không gửi owner, quyền, giá hoặc storeId trong body. Hai lệnh ghi nhận header `Idempotency-Key` 1–120 ký tự chữ số ASCII, chữ cái, dấu chấm, gạch dưới, hai chấm hoặc gạch nối. Retry cùng ý định dùng cùng khóa. ID và version là chuỗi số thập phân.
+Tất cả route dưới `/api/v1` yêu cầu Bearer hợp lệ. Tài khoản phải active và có `email_verified_at` khi ghi. Client không gửi owner, quyền, giá hoặc storeId trong body. Các lệnh ghi nhận header `Idempotency-Key` 1–120 ký tự chữ số ASCII, chữ cái, dấu chấm, gạch dưới, hai chấm hoặc gạch nối. Retry cùng ý định dùng cùng khóa. ID và version là chuỗi số thập phân.
 
 | Lệnh | Kết quả hiện có |
 | --- | --- |
@@ -64,9 +72,12 @@ Tất cả route dưới `/api/v1` yêu cầu Bearer hợp lệ. Tài khoản ph
 | `GET /me/stores` | Các shop tài khoản sở hữu hoặc đang làm nhân viên, kèm `role`, mới nhất trước |
 | `POST /stores` | Tạo shop, danh mục của giải pháp, revision đầu, con trỏ nháp, log chống lặp và outbox cùng transaction. Trả 201 và `storeId, slug, draftRevisionId, version`. |
 | `GET /stores/:storeId/storefront` | Cấu hình nháp mới nhất, tên, slug và danh mục gợi ý, không cache chung |
+| `GET /stores/:storeId/storefront/assets` | Danh sách ảnh của shop, mới nhất trước. |
+| `DELETE /stores/:storeId/storefront/assets/:assetId` | Xóa ảnh chưa dùng. Nếu ảnh cần giữ, trả 409 `PHOTO_IN_USE`. |
+| `POST /stores/:storeId/storefront/assets` | Một tệp `image` dạng multipart, trả 201 và `{id,url}`. Không đổi phiên bản nháp. |
 | `PUT /stores/:storeId/storefront/draft` | Kiểm owner và phiên bản nền, lưu revision bất biến, tăng version, trả receipt. Không sửa bản công khai. |
 
-Ví dụ tạo shop và lưu thay đổi đầu tiên với hai khóa lệnh khác nhau
+Ví dụ tạo shop và dữ liệu lưu theo phiên bản 1 trước đây
 
 ```json
 {"name":"Góc Phố","slug":"goc-pho","industryCode":"general"}
@@ -76,7 +87,7 @@ Ví dụ tạo shop và lưu thay đổi đầu tiên với hai khóa lệnh kh�
 {"expectedVersion":"1","config":{"schemaVersion":1,"headline":"Mỗi ngày một món mới","layout":"categories","palette":"green"}}
 ```
 
-Phiên bản cấu hình nháp này hỗ trợ layout `hero`, `categories`, `list` và palette `rose`, `green`, `blue`, `cream`. Template được cố định trên revision, không cho client thay tùy ý. Không diễn giải lại v1 thành cấu trúc khác. Cấu hình có khối là [phiên bản 2](../../specs/011-storefront-contract/contracts/storefront-config.md), đã chốt hợp đồng và cách chuyển từ v1. API nháp vẫn chỉ nhận v1 cho tới T14.
+Phiên bản cấu hình nháp này hỗ trợ layout `hero`, `categories`, `list` và palette `rose`, `green`, `blue`, `cream`. Template được cố định trên revision, không cho client thay tùy ý. Không diễn giải lại v1 thành cấu trúc khác. Cấu hình có khối là [phiên bản 2](../../specs/011-storefront-contract/contracts/storefront-config.md), đã chốt hợp đồng và cách chuyển từ v1. API sửa nháp nhận v2. Ví dụ trên là dữ liệu v1 cũ.
 
 Lỗi 400 cho tên, slug, version, khóa hoặc trường không hợp lệ. 401 cho phiên không hợp lệ. 403 khi shop bị tạm ngưng hoặc tài khoản ghi chưa xác minh. 404 cho ID ngoài quyền. 409 cho slug đã có, retry khác nội dung hoặc bản nền đã đổi. 503 cho lỗi hạ tầng. Yêu cầu bị lỗi lưu không làm thay đổi con trỏ nháp.
 
@@ -93,7 +104,7 @@ npm run typecheck
 npm run build
 ```
 
-Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 55 bảng của schema hiện tại.
+Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 62 bảng của schema hiện tại.
 
 ## Giới hạn trước khi mở cho người bán thật
 

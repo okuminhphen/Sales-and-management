@@ -1,5 +1,8 @@
 import { Router, type Request, type RequestHandler } from "express";
-import { dataEndpoint } from "../../../../shared/http/data-endpoint.js";
+import multer from "multer";
+import { BANNER_IMAGE_MIME_TYPES, MAX_BANNER_IMAGE_BYTES, type CatalogMediaProvider } from "../../../catalog/application/catalog-media-provider.js";
+import { uploadPhoto, type PhotoStore } from "../../application/shop-photos.js";
+import { dataEndpoint, RequestProblem } from "../../../../shared/http/data-endpoint.js";
 import type { V2AuthenticatedRequest } from "../../../identity-access/interfaces/http/v2-auth.middleware.js";
 import { chooseRevision, closeShop, commandKey, createShop, editDraft, entityId } from "../../application/studio.contract.js";
 import type { StudioRepository } from "../../persistence/studio.repository.js";
@@ -13,10 +16,17 @@ export const notCached: RequestHandler = (_request, response, next) => {
     next();
 };
 
+const image = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_BANNER_IMAGE_BYTES, files: 1, fields: 0, parts: 2 },
+    fileFilter: (_request, file, done) => done(null, BANNER_IMAGE_MIME_TYPES.has(file.mimetype)),
+}).single("image");
+
 /** The shops of an account and the pages of each one. Only its owner reaches a page here. */
 export const createStudioRouter = (
     auth: RequestHandler,
-    repository: Pick<StudioRepository, "industries" | "list" | "create" | "read" | "save" | "preview" | "publish" | "unpublish" | "restore">,
+    repository: Pick<StudioRepository, "industries" | "list" | "create" | "read" | "save" | "preview" | "publish" | "unpublish" | "restore"> & PhotoStore,
+    provider?: CatalogMediaProvider,
 ): Router => {
     const router = Router();
     const handle = (action: (request: Request) => Promise<unknown>, status = 200) =>
@@ -26,6 +36,19 @@ export const createStudioRouter = (
     router.post("/stores", handle((request) => repository.create(actorOf(request), keyOf(request), createShop.parse(request.body)), 201));
 
     const page = "/stores/:storeId/storefront";
+    router.get(`${page}/assets`, handle(request => repository.photos(actorOf(request), shopOf(request))));
+    router.delete(`${page}/assets/:assetId`, handle(request =>
+        repository.deletePhoto(actorOf(request), shopOf(request), entityId.parse(request.params.assetId))));
+    router.post(`${page}/assets`, handle(async request => {
+        const actor = actorOf(request), storeId = shopOf(request), key = keyOf(request);
+        await repository.checkEditor(actor, storeId);
+        if (!provider) throw new RequestProblem(503, "MEDIA_UNAVAILABLE");
+        await new Promise<void>((resolve, reject) => image(request, request.res!, (error?: unknown) => {
+            if (!error) return resolve();
+            reject(new RequestProblem(400, error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE" ? "PHOTO_TOO_LARGE" : "INVALID_PHOTO"));
+        }));
+        return uploadPhoto(repository, provider, actor, storeId, key, request.file);
+    }, 201));
     router.get(page, handle((request) => repository.read(actorOf(request), shopOf(request))));
     router.get(`${page}/revisions/:revisionId/preview`, handle((request) =>
         repository.preview(actorOf(request), shopOf(request), entityId.parse(request.params.revisionId))));

@@ -279,7 +279,7 @@ def _palette(name: str) -> str:
     return "green" if name.endswith(("la", "reu", "luc")) else "blue"
 
 
-def _preferences(description: str, proposal: OptionsProposal) -> None:
+def _preferences(description: str, proposal: OptionsProposal, has_photos: bool) -> None:
     words = _fold(description)
     palettes = {_palette(name) for name in _COLOUR.findall(words)}
     wants_search = _SEARCH.search(words) and not _NO_SEARCH.search(words)
@@ -296,6 +296,7 @@ def _preferences(description: str, proposal: OptionsProposal) -> None:
             raise UnusableProposal("pickup", "Cả ba trang cần khối pickup, sửa cả lời giải thích.")
         if (
             option.recommended
+            and not has_photos
             and _NO_PHOTO.search(words)
             and any(b.type == "hero" and b.style == "photo" for b in page.home)
         ):
@@ -414,7 +415,7 @@ def read_proposal(
             raise UnusableProposal("one_recommendation")
         if len({_layout_key(option.page) for option in proposal.options}) != 3:
             raise UnusableProposal("same_layout")
-        _preferences(request.description, proposal)
+        _preferences(request.description, proposal, request.hasPhotos)
         return proposal, None
     if not isinstance(proposal, Changes):
         if isinstance(request, RefineRequest) and commercial_request(words):

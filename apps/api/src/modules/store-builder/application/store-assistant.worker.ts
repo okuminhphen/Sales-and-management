@@ -5,7 +5,7 @@ import { readProposal, UnusableProposal, type Proposal } from "./proposal.js";
 import { DesignerFailed, type RunError, type StoreDesigner } from "./store-designer.js";
 
 /** One run this worker may answer until its deadline. The lease proves it when the answer is written. */
-export type ClaimedRun = StoreScope & Readonly<{ runId: string; sessionId: string; lease: string; request: ProposeRequest }>;
+export type ClaimedRun = StoreScope & Readonly<{ runId: string; sessionId: string; lease: string; request: ProposeRequest; original: ProposeRequest["page"] }>;
 export type RunOutcome = Readonly<{ usage: Usage | null } & ({ proposal: Proposal } | { error: RunError })>;
 
 export interface DesignRuns {
@@ -36,12 +36,12 @@ export class StoreAssistantWorker {
         return true;
     }
 
-    private async answer({ request, runId }: ClaimedRun): Promise<RunOutcome> {
+    private async answer({ request, runId, original }: ClaimedRun): Promise<RunOutcome> {
         let usage: Usage | null = null;
         try {
             const reply = await this.dependencies.designer.propose(request, `design-run-${runId}`);
             usage = reply.usage;
-            return { proposal: readProposal(request, reply.result), usage };
+            return { proposal: readProposal({ ...request, page: original }, reply.result), usage };
         } catch (error) {
             if (error instanceof DesignerFailed) return { error: error.code, usage: error.usage };
             if (error instanceof UnusableProposal) {

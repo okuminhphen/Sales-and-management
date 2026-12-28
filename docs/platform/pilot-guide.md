@@ -16,7 +16,7 @@ Mã buổi ___ · Giải pháp ___ · Cách dựng ___ · Dùng gợi ý chính 
 | --- | --- | --- | --- |
 | Mở một shop thử cho mặt hàng anh/chị bán | | | |
 | Dùng trợ lý dựng trang, xem và giữ bản mình ưng | | | |
-| Tự chỉnh một phần bằng tay và lưu | | | |
+| Tự thêm ảnh mở đầu, dùng lại ở phần giới thiệu, mô tả và lưu | | | |
 | Thêm một món để khách có thể tới lấy | | | |
 | Đăng trang cho khách xem | | | |
 | Làm khách đặt thử một đơn | | | |
@@ -27,6 +27,8 @@ Ghi riêng lúc chọn cách tạo, nhận ba bản, ưng bản xem thử, dùng
 ## Đối chiếu sau khi đã ghi chỗ vướng
 
 - Bản gợi ý được chọn sẵn. **Dùng phương án này làm bản nháp** rồi chỉnh trong **Chỉnh trang** và **Lưu bản nháp**. Hàng minh họa không mua được.
+- Thử tải ảnh rồi đưa khối lên trên. Kiểm tra ảnh đi theo đúng khối. **Bỏ ảnh** ở mọi khối trước khi lưu, bấm **Xóa**, thử **Giữ ảnh** rồi **Xác nhận xóa**. Kiểm tra tiêu điểm quay về **Tải ảnh lên**. Với ảnh đã lưu, kiểm tra lời giải thích vì sao cần giữ ảnh. Nếu đủ 100 ảnh, xóa ảnh chưa dùng rồi thử tải lại.
+- Ở **Chỉnh trang**, mở **Phần mở đầu → Có ảnh → Tải ảnh lên**. Thử chọn lại ảnh ở **Giới thiệu**, viết mô tả khác, bỏ ảnh ở một khối rồi kiểm tra khối kia. Dùng ảnh mẫu không có thông tin cá nhân. Sau khi lưu, thử đổi tiêu đề bằng lời, xem trước trên điện thoại và khôi phục bản cũ.
 - Trong **Quản lý bán hàng**, tạo chi nhánh có **Khách nhận hàng tại đây**. Tạo danh mục nếu thiếu. **Thêm sản phẩm**, chọn danh mục, loại hàng, điền thuộc tính, giá, mã SKU và **Đăng bán**. Vào **Sửa tồn**, nhập thêm ở đúng chi nhánh, **Ghi nhận**.
 - Về **Soạn trang**, tải lại, kiểm danh sách việc cần làm, **Mở bán** và xác nhận. Mở `/s/<địa-chỉ-ngắn>` ở cửa sổ khách, đăng nhập, chọn hàng, vào giỏ, chọn điểm nhận và **Tiền mặt khi nhận hàng**. Trong đơn của shop, xác nhận đơn, báo hàng đã sẵn sàng, giả lập nhận đủ tiền và giao hàng.
 

@@ -17,10 +17,12 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
                 `/* every shop: one worker cleans up for all of them */
                  SELECT id, store_id AS "storeId", aggregate_id AS "aggregateId", event_type AS "eventType", attempts
                  FROM outbox_events
-                 WHERE published_at IS NULL AND attempts < 20
-                   AND (locked_at IS NULL OR locked_at < statement_timestamp() - INTERVAL '60 SECOND')
-                   AND (event_type IN ('catalog.banner.media_cleanup_requested', 'catalog.product.media_cleanup_requested')
-                        OR (event_type IN ('catalog.banner.media_upload_reserved', 'catalog.product.media_upload_reserved')
+                 WHERE published_at IS NULL
+                   AND (attempts < 20 OR event_type IN ('catalog.shop.media_upload_reserved', 'catalog.shop.media_cleanup_requested'))
+                   AND (locked_at IS NULL OR locked_at < statement_timestamp() -
+                       CASE WHEN attempts >= 20 THEN INTERVAL '1 HOUR' ELSE INTERVAL '60 SECOND' END)
+                   AND (event_type IN ('catalog.banner.media_cleanup_requested', 'catalog.product.media_cleanup_requested', 'catalog.shop.media_cleanup_requested')
+                        OR (event_type IN ('catalog.banner.media_upload_reserved', 'catalog.product.media_upload_reserved', 'catalog.shop.media_upload_reserved')
                             AND created_at < statement_timestamp() - INTERVAL '5 MINUTE'))
                  ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED`,
                 { type: QueryTypes.SELECT, transaction },
@@ -44,7 +46,13 @@ export class SequelizeCatalogMediaCleanupV2Repository implements CatalogMediaCle
         });
     }
 
-    async isReferenced(publicId: string): Promise<boolean> {
+    async isReferenced(publicId: string, scope?: StoreScope): Promise<boolean> {
+        if (publicId.startsWith("shop-photos/")) {
+            if (!scope) throw new Error("Missing shop for photo cleanup");
+            const photos = await this.persistence.sequelize.query("SELECT id FROM store_assets WHERE store_id = ? AND provider_key = ?",
+                { replacements: [scope.storeId, publicId], type: QueryTypes.SELECT });
+            return photos.length > 0;
+        }
         const rows = await this.persistence.sequelize.query<{ id: unknown }>(
             `/* every shop: deleting a picture cannot be undone, so nobody may still show it */
              SELECT id FROM banners

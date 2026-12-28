@@ -1,6 +1,6 @@
 # Database · Từ một cửa hàng sang nhiều shop
 
-Cập nhật 2026-12-26 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Schema đang chạy](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
+Cập nhật 2026-12-27 · [DBML mục tiêu đầy đủ](target-schema.dbml) · [Schema đang chạy](../database-v2/target-schema.dbml) · [M1a](studio-m1a.md)
 
 **Phân biệt các mốc schema.** PostgreSQL 17 là nguồn chuẩn. Bảng metadata migration do runner quản lý riêng.
 
@@ -21,10 +21,15 @@ Cập nhật 2026-12-26 · [DBML mục tiêu đầy đủ](target-schema.dbml) �
 | V2 revision 15 | 61 / 180 | [Migration 0018](../../apps/api/src/database/v2/migrations/0018-shop-payment-config.ts) thêm `store_payment_configs` và `payments.payment_config_id`, bỏ `stores.vnpay_binding_ref` chưa từng dùng. |
 | V2 revision 16 | 61 / 180 | [Migration 0019](../../apps/api/src/database/v2/migrations/0019-unsettled-payments.ts) thêm `payments.next_check_at` cho worker đối soát. Mã giao dịch hoàn duy nhất trong cả shop, thay vì trong một khoản thu. |
 | V2 revision 17 | 61 / 180 | [Migration 0020](../../apps/api/src/database/v2/migrations/0020-order-reports.ts) thêm bốn chỉ mục cho danh sách đơn cần xử lý và báo cáo theo ngày giao. |
-| **V2 revision 18 (đang chạy)** | 61 / 180 | [Migration 0021](../../apps/api/src/database/v2/migrations/0021-cancelled-orders.ts) thêm chỉ mục cho đơn đã hủy, tìm được nhờ [thử tải](evidence/acceptance-2026-12-26.md). |
-| Đích P0 sau M5, bản phác | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Chỉ còn thiếu `store_assets`. `store_payment_configs` lấy theo migration 0018 và chưa có trong DBML đích. Ba bảng `design_*` lấy theo migration 0016, khác bản phác trong DBML đích ở vài cột. Không gồm các bảng kênh ngoài P1. |
+| V2 revision 18 | 61 / 180 | [Migration 0021](../../apps/api/src/database/v2/migrations/0021-cancelled-orders.ts) thêm chỉ mục cho đơn đã hủy, tìm được nhờ [thử tải](evidence/acceptance-2026-12-26.md). |
+| **V2 revision 19 (đang chạy)** | 62 / 181 | [Migration 0022](../../apps/api/src/database/v2/migrations/0022-shop-photos.ts) thêm `store_assets`, khóa chính (store_id, id), duy nhất (store_id, provider_key), FK tới stores. |
+| Đích P0 sau M5, bản phác | 61 / 173 | Giữ và điều chỉnh 48 bảng V2, thay `sizes` bằng tùy chọn, thêm tổng cộng 13 bảng. Bản chạy lưu thêm URL, giữ mô tả ảnh tại khối trong revision và bảo vệ ảnh của mọi bản đã lưu. `store_payment_configs` lấy theo migration 0018 và chưa có trong DBML đích. Ba bảng `design_*` lấy theo migration 0016, khác bản phác trong DBML đích ở vài cột. Không gồm các bảng kênh ngoài P1. |
 
 M1a ghi `store.created` cùng giao dịch vào outbox V2, kèm ID shop trong payload. Publisher hiện chưa phát loại event này. Migration 0008 gán event `store.created` cũ cho đúng shop tạo ra nó, không gán cho `happyshop`.
+
+Mỗi shop có 100 chỗ tính cả lượt đang tải. Xóa ảnh dùng cùng khóa hàng với lưu nháp, kiểm tra mã trong `home` bằng JSONB trên mọi revision và phương án đang mở, còn hạn, đúng chủ và đúng phiên bản. Xóa hàng và ghi `catalog.shop.media_cleanup_requested` trong cùng giao dịch. Giữ lệnh tải cũ để chặn tải lại ngoài ý muốn. Worker kiểm tra lại `store_assets` trước khi xóa tệp.
+
+Ảnh trang được giữ chỗ dưới khóa shop bằng `catalog.shop.media_upload_reserved` trong outbox. Sau khi tải, một transaction kiểm lại quyền, ghi ảnh, lưu ID vào `store_commands.result_ref` và đóng giữ chỗ. Sau 5 phút worker dọn ảnh catalog nhận các lượt chưa chốt, kiểm tra lại theo shop và khóa nhà cung cấp trước khi xóa. Lệnh tới muộn không thể chốt ảnh hết hạn. Worker cần bật `BANNER_MEDIA_CLEANUP_ENABLED`. Sau 20 lần dọn không thành công, worker thử lại mỗi giờ cho ảnh trang. [Quy tắc giữ ảnh](../../specs/036-shop-photos/spec.md).
 
 ## 1. Đọc sơ đồ theo ba cụm
 
@@ -117,7 +122,7 @@ ID số lớn giữ dạng chuỗi qua HTTP. Tiền `DECIMAL(19,4)`, thời gian
 
 ## 4. Kế hoạch chuyển dữ liệu từ V2
 
-**Đã làm ở revision 5.** Chưa có dữ liệu thật nên migration 0008 gộp phần `store_id`, FK ghép, unique theo shop và quyền theo shop của M1, M2, M4. Lý do và giới hạn nằm ở [ADR-0003](../adr/0003-multi-store-platform.md). Hồ sơ danh mục của M2 đã làm ở revision 7. Bảng dưới vẫn áp dụng cho phần còn lại gồm tùy chọn sản phẩm, `pickup_enabled`, `store_assets`, `design_*`, snapshot đơn và cấu hình nhận tiền. Trước khi có dữ liệu thật phải quay lại quy trình đầy đủ.
+**Đã làm ở revision 5.** Chưa có dữ liệu thật nên migration 0008 gộp phần `store_id`, FK ghép, unique theo shop và quyền theo shop của M1, M2, M4. Lý do và giới hạn nằm ở [ADR-0003](../adr/0003-multi-store-platform.md). Hồ sơ danh mục của M2 đã làm ở revision 7. Bảng dưới vẫn áp dụng cho phần còn lại gồm tùy chọn sản phẩm, `pickup_enabled`, `design_*`, snapshot đơn và cấu hình nhận tiền. Trước khi có dữ liệu thật phải quay lại quy trình đầy đủ.
 
 M0 dùng [kiểm kê cấu trúc](../sql/inspect_database.sql) và [số tổng nghiệp vụ](../sql/business_totals.sql) trên bản sao đã xác nhận. Từ 2026-12-26 lệnh [`db:rehearse`](../operations/runbook.md#diễn-tập-trước-khi-phát-hành) làm trọn các bước này. Lưu kết quả theo từng lần chạy. Xác định chủ cho dữ liệu cũ bằng hồ sơ nghiệp vụ, không suy từ số lượng giao dịch. Báo cáo thứ hai dùng các cột V2 trước M5 và không thay thế kiểm tra khôi phục hoặc đối chiếu toàn bộ lịch sử. Đã thử cú pháp trên PostgreSQL cô lập có fixture.
 

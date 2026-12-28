@@ -9,6 +9,8 @@ const socket = vi.hoisted(() => {
 });
 vi.mock("socket.io-client", () => ({ io: socket.io }));
 vi.mock("../../../src/services/storeStudio", async (original) => ({ ...await original<object>(), storeStudioEnabled: true }));
+import * as banners from "../../../src/services/shopBanner";
+import { shopProducts } from "../../../src/services/shopProductService";
 import App from "../../../src/App";
 import sharedApi, { adminApi, customerApi } from "../../../src/middlewares/axiosConfig";
 import store from "../../../src/store/store";
@@ -69,6 +71,42 @@ describe("the storefront of another shop", () => {
     for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = adapter;
   });
   afterEach(() => { cleanup(); act(() => { store.dispatch(logout()); }); vi.restoreAllMocks(); });
+
+  it("shows chosen photos before banners and collapses broken images", async () => {
+    shop = () => may({ images: { "9": "https://res.cloudinary.com/shop/image/upload/v1/wood.jpg" }, home: [
+      { type: "hero", style: "photo", title: "Mây", imageAssetId: "9", imageAlt: "Gỗ sồi" },
+      { type: "story", title: "Giới thiệu", text: "Chuyện xưởng", imageAssetId: "9", imageAlt: "Tấm gỗ" },
+    ] });
+    visit("");
+    const hero = await screen.findByAltText("Gỗ sồi");
+    const story = screen.getByAltText("Tấm gỗ");
+    expect(hero.getAttribute("src")).toContain("w_1152");
+    expect(story.getAttribute("src")).toContain("w_960");
+    expect(story).toHaveAttribute("height");
+    expect(urls.some(url => url.includes("banner"))).toBe(false);
+    fireEvent.error(story);
+    fireEvent.error(hero);
+    expect(screen.queryByAltText("Tấm gỗ")).toBeNull();
+    expect(screen.queryByAltText("Gỗ sồi")).toBeNull();
+    expect(screen.getByText("Chuyện xưởng")).toBeVisible();
+  });
+
+  it("tries the banner and then the newest product only once when photos break", async () => {
+    const banner = vi.spyOn(banners, "readShopBanner").mockResolvedValue({ imageUrl: "/banner.jpg", name: "Ảnh bìa", url: "/products" });
+    const list = vi.spyOn(shopProducts, "list").mockResolvedValue({
+      page: 1, limit: 1, totalItems: 1, items: [{ ...chair, image: { url: "/chair.jpg" } }],
+    });
+    shop = () => may({ images: { "8": "/chosen.jpg" }, home: [
+      { type: "hero", style: "photo", title: "Mây", imageAssetId: "8", imageAlt: "Ảnh đã chọn" },
+    ] });
+    visit("");
+    fireEvent.error(await screen.findByAltText("Ảnh đã chọn"));
+    fireEvent.error(await screen.findByAltText("Ảnh bìa"));
+    fireEvent.error(await screen.findByAltText("Ghế mây"));
+    expect(document.querySelector(".hs-block-hero__media")).toBeNull();
+    expect(banner).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
 
   it("dùng tên shop làm mô tả sau khi tải xong", async () => {
     const meta = document.createElement("meta");
