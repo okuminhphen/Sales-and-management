@@ -19,6 +19,7 @@
     "test:local:launcher": "node --test scripts/local-dev/local-dev-launcher.test.cjs scripts/local-dev/check-database.test.cjs scripts/local-dev/worker-wiring.test.cjs",
     "test:landing": "node --test scripts/landing/demo.test.cjs",
     "docs:check": "node scripts/docs/check-links.mjs",
+    "pilot:report": "tsx apps/api/src/database/v2/pilot.ts",
     "db:check": "node scripts/local-dev/check-database.cjs",
     "infra:up": "docker compose --env-file .env -f infra/compose.infrastructure.yml up -d",
     "infra:down": "docker compose --env-file .env -f infra/compose.infrastructure.yml down",

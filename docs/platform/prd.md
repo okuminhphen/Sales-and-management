@@ -59,6 +59,8 @@ P0 là điều kiện mở thử nghiệm cho cả bốn giải pháp. P1 và P2
 
 Đây là ngưỡng thử nghiệm để review. Dự án chưa có số đo nền cho luồng mở shop.
 
+Lấy số bằng `npm run pilot:report` theo [hướng dẫn sau buổi thử](pilot-guide.md#đọc-số-sau-buổi-thử). Lưu JSON sau mỗi buổi vì phiên trợ lý chỉ giữ 7 ngày. Thời gian tới bản ưng ý và việc có cần giúp vẫn lấy từ phiếu quan sát.
+
 | Câu hỏi | Cách đo | Ngưỡng đề xuất |
 | --- | --- | --- |
 | Chủ shop có tự dựng được trang? | Thử với 20 người mới, 5 mỗi giải pháp, từ lúc chọn cách tạo đến khi có bản xem trước ưng ý, chưa tính nhập hàng. Ghi riêng đường AI và thủ công. | Ít nhất 16/20 hoàn thành không nhờ trợ giúp, trung vị ≤ 5 phút |

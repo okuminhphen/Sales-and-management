@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- `npm run pilot:report` đọc [số đo đợt thử với chủ shop](docs/platform/pilot-guide.md#đọc-số-sau-buổi-thử) theo bốn giải pháp. Có bảng tiếng Việt và JSON gộp, lọc theo ngày tạo và loại shop nội bộ. Lưu sau mỗi buổi vì phiên trợ lý chỉ giữ 7 ngày.
+
 - Chủ shop có thể [tải và dùng lại ảnh trong Studio](specs/036-shop-photos/spec.md) cho phần mở đầu và giới thiệu. Mỗi shop giữ tối đa 100 ảnh và có thể xóa ảnh chưa dùng. Bản đã lưu và phương án còn áp dụng được giữ nguyên ảnh. Tải ảnh vẫn tiếp tục khi chuyển khối. Trợ lý giữ cả ảnh và mô tả của các khối giới thiệu theo thứ tự khi tạo phương án. Chạy `db:migrate` lên revision 19 và duy trì worker dọn ảnh catalog.
 
 - Bài B có 20 đầu bài tiếng Việt và 8 bài giữ kín, lệnh chấm lại ngoại tuyến, [kết quả ban đầu](docs/platform/evidence/assistant-briefs-2026-12-27.md) và [hướng dẫn thử với chủ shop](docs/platform/pilot-guide.md).
