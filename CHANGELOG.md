@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- Chủ shop có thể [tải và dùng lại ảnh trong Studio](specs/036-shop-photos/spec.md) cho phần mở đầu và giới thiệu. Mỗi shop giữ tối đa 100 ảnh và có thể xóa ảnh chưa dùng. Bản đã lưu và phương án còn áp dụng được giữ nguyên ảnh. Tải ảnh vẫn tiếp tục khi chuyển khối. Trợ lý giữ cả ảnh và mô tả của các khối giới thiệu theo thứ tự khi tạo phương án. Chạy `db:migrate` lên revision 19 và duy trì worker dọn ảnh catalog.
+
 - Bài B có 20 đầu bài tiếng Việt và 8 bài giữ kín, lệnh chấm lại ngoại tuyến, [kết quả ban đầu](docs/platform/evidence/assistant-briefs-2026-12-27.md) và [hướng dẫn thử với chủ shop](docs/platform/pilot-guide.md).
 
 - Web tự gia hạn phiên khách và quản trị khi còn làm việc. Mỗi JWT sống tối đa 15 phút. Cần đăng nhập lại sau 2 giờ từ lần cấp gần nhất hoặc 12 giờ từ lúc đăng nhập. Đăng xuất và đổi mật khẩu chặn gia hạn bằng token cũ khi các dịch vụ hoạt động bình thường.

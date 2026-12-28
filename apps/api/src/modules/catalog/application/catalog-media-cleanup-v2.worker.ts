@@ -12,7 +12,7 @@ export type CatalogMediaCleanupJob = {
 
 export interface CatalogMediaCleanupV2Repository {
     claimNext: () => Promise<CatalogMediaCleanupJob | null>;
-    isReferenced: (publicId: string) => Promise<boolean>;
+    isReferenced: (publicId: string, scope: StoreScope) => Promise<boolean>;
     markCompleted: (scope: StoreScope, id: EntityId) => Promise<void>;
     markFailed: (scope: StoreScope, id: EntityId, error: string) => Promise<void>;
 }
@@ -29,11 +29,11 @@ export class CatalogMediaCleanupV2Worker {
         if (!job) return false;
 
         try {
-            if (!isOwnedCatalogAsset(job.publicId)) {
+            if (!isOwnedCatalogAsset(job.publicId) || (job.publicId.startsWith("shop-photos/") && !job.publicId.startsWith(`shop-photos/${job.storeId}/`))) {
                 await this.dependencies.repository.markFailed(job, job.id, "invalid_public_id");
                 return true;
             }
-            if (await this.dependencies.repository.isReferenced(job.publicId)) {
+            if (await this.dependencies.repository.isReferenced(job.publicId, job)) {
                 await this.dependencies.repository.markCompleted(job, job.id);
                 return true;
             }

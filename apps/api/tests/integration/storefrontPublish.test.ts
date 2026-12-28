@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { Router, type Express } from "express";
 import { QueryTypes, type Sequelize } from "sequelize";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CatalogMediaProvider } from "../../src/modules/catalog/application/catalog-media-provider.js";
+import { CatalogMediaCleanupV2Worker } from "../../src/modules/catalog/application/catalog-media-cleanup-v2.worker.js";
+import { SequelizeCatalogMediaCleanupV2Repository } from "../../src/modules/catalog/persistence/catalog-media-cleanup-v2.repository.js";
 import { createApp } from "../../src/app.js";
 import { env } from "../../src/config/env.js";
 import { createV2Sequelize } from "../../src/database/v2/connection.js";
@@ -25,6 +28,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
     let db: Sequelize, persistence: V2Persistence, app: Express, admin: string;
     let owner: V2AccessContext, other: V2AccessContext, slug: string;
 
+    const upload = vi.fn<CatalogMediaProvider["upload"]>(async (_, publicId) =>
+        ({ kind: "uploaded", asset: { publicId, url: "https://cdn.example.test/" + publicId } }));
+    const media: CatalogMediaProvider = { upload, delete: vi.fn(async () => ({ kind: "deleted" as const })) };
     const rows = <T extends object>(sql: string, replacements: unknown[] = []) => db.query<T>(sql, { type: QueryTypes.SELECT, replacements });
     const run = (sql: string, replacements: unknown[] = []) => db.query(sql, { replacements });
     const bearer = (accountId: string) => `Bearer ${signV2AccessToken({ version: 2, accountId, customerId: null, employeeId: null,
@@ -57,12 +63,14 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
         admin = (await rows<{ id: string }>("SELECT id FROM accounts WHERE email = ?", [email]))[0]!.id;
         const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
         const api = Router(), studio = new StudioRepository(persistence);
-        api.use(createStudioRouter(auth, studio));
+        api.use(createStudioRouter(auth, studio, media));
         api.use(createPlatformRouter(auth, studio));
         api.use(createShopRouter(createOpenShopFinder(persistence), createShopPageReader(persistence), Router()));
         app = createApp({ apiRouter: api });
     }, 60_000);
     beforeEach(async () => {
+        upload.mockClear();
+        vi.mocked(media.delete).mockClear();
         [owner, other] = [await openTestShop(persistence), await openTestShop(persistence)];
         // Everybody signs up as a customer of happyshop first.
         await run(`INSERT INTO account_roles (account_id, role_id, scope_type, scope_key, assigned_at)
@@ -75,6 +83,170 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
     afterAll(async () => db?.close());
 
     const stock = () => stockTestShop(persistence, owner, { price: "100.0000", suffix: randomUUID().slice(0, 8).toUpperCase() });
+
+    const photo = (key: string, shop = owner, bytes = [255, 216, 255, 1], as = shop.accountId) =>
+        request(app).post(at("/assets", shop)).set("Authorization", bearer(as)).set("Idempotency-Key", key)
+            .attach("image", Buffer.from(bytes), { filename: "private.jpg", contentType: "image/jpeg" });
+    const list = (shop = owner, as = shop.accountId) => request(app).get(at("/assets", shop)).set("Authorization", bearer(as));
+
+    const remove = (id: string, as = owner.accountId) => request(app).delete(at("/assets/" + id)).set("Authorization", bearer(as));
+
+    it("removes an unused photo once, forgets no upload key and delegates deletion to the worker", async () => {
+        const mine = (await photo("mine").expect(201)).body.data;
+        const theirs = (await photo("mine", other).expect(201)).body.data;
+        const key = upload.mock.calls[0]![1];
+        await remove(mine.id, other.accountId).expect(404);
+        const deleted = (await remove(mine.id).expect(200)).body;
+        expect(deleted).toEqual({ data: null });
+        for (const id of [mine.id, theirs.id, "999999999"]) expect((await remove(id).expect(200)).body).toEqual(deleted);
+        expect((await list()).body.data).toEqual([]);
+        expect((await list(other)).body.data).toEqual([theirs]);
+        expect((await photo("mine").expect(409)).body.error.code).toBe("PHOTO_DELETED");
+        expect(upload).toHaveBeenCalledTimes(2);
+        expect(media.delete).not.toHaveBeenCalled();
+        const worker = new CatalogMediaCleanupV2Worker({ repository: new SequelizeCatalogMediaCleanupV2Repository(persistence), mediaProvider: media });
+        while (await worker.runOnce()) { /* drain due jobs */ }
+        expect(vi.mocked(media.delete).mock.calls.filter(([id]) => id === key)).toHaveLength(1);
+    });
+
+    it("rolls back removal when the cleanup job cannot be recorded", async () => {
+        const mine = (await photo("keep").expect(201)).body.data;
+        db.addHook("beforeQuery", "failure", ({ type }) => {
+            if (type === QueryTypes.INSERT) throw new Error("outbox unavailable");
+        });
+        await remove(mine.id).expect(503);
+        db.removeHook("beforeQuery", "failure");
+        expect((await list()).body.data).toEqual([mine]);
+        expect((await photo("keep").expect(201)).body.data).toEqual(mine);
+        expect(media.delete).not.toHaveBeenCalled();
+    });
+
+    it("protects exact IDs in drafts, published pages and historical revisions", async () => {
+        await stock();
+        for (const id of ["1", "12"]) await run("INSERT INTO store_assets (store_id, id, provider_key, url, created_at) VALUES (?, ?, ?, ?, now())",
+            [owner.storeId, id, "fixture-" + id, "https://example.test/" + id]);
+        await write("Nhà", [{ type: "story", title: "Nếp", text: "Gỗ", imageAssetId: "12" }]);
+        await remove("1").expect(200);
+        expect((await list()).body.data).toEqual([expect.objectContaining({ id: "12" })]);
+        const blocked = async () => expect((await remove("12").expect(409)).body.error.code).toBe("PHOTO_IN_USE");
+        await blocked();
+        expect((await publish()).status).toBe(200);
+        await write("Mới");
+        await blocked();
+        expect((await publish()).status).toBe(200);
+        await blocked();
+    });
+
+    it("serializes removal and saving the same photo", async () => {
+        const { id } = (await photo("race").expect(201)).body.data;
+        const { version, config } = await read();
+        const home = [{ type: "hero", style: "photo", title: "Góc nhà", imageAssetId: id }];
+        const [save, deletion] = await Promise.all([send("/draft", { expectedVersion: version, config: { ...config, home } }), remove(id)]);
+        expect([[200, 409], [400, 200]]).toContainEqual([save.status, deletion.status]);
+        expect((await list()).body.data).toHaveLength(save.status === 200 ? 1 : 0);
+        expect((await read()).config.home[0].imageAssetId).toBe(save.status === 200 ? id : undefined);
+    });
+
+    it("scopes uploads, live images, saved descriptions and restoration to one shop", async () => {
+        await stock();
+        const mine = (await photo("same").expect(201)).body.data;
+        const theirs = (await photo("same", other).expect(201)).body.data;
+        expect(mine.url).toMatch(/shop-photos\//);
+        expect((await list().expect(200)).body.data).toEqual([mine]);
+        expect((await list(other).expect(200)).body.data).toEqual([theirs]);
+        const { config, version } = await read();
+        const save = (imageAssetId: string) => send("/draft", { expectedVersion: version, config: { ...config, home: [
+            { type: "hero", title: "Góc nhà", style: "photo", imageAssetId, imageAlt: "Bàn gỗ" },
+            { type: "story", title: "Nếp", text: "Chuyện nhà", imageAssetId, imageAlt: "Xưởng mộc" },
+        ] } });
+        const denied = (await save(theirs.id).expect(400)).body.error.details;
+        expect(denied).toEqual((await save("999999999").expect(400)).body.error.details);
+        expect(denied[1]).toEqual({ path: ["config", "home", 1, "imageAssetId"], code: "not_in_shop" });
+        const first = (await save(mine.id).expect(200)).body.data;
+        const savedDraft = await read();
+        expect(savedDraft.arrangements.hero.home[0]).toMatchObject({ imageAssetId: mine.id, imageAlt: "Bàn gỗ" });
+        expect((await request(app).get(at(`/revisions/${first.draftRevisionId}/preview`))
+            .set("Authorization", bearer(owner.accountId)).expect(200)).body.data.page.images).toEqual({ [mine.id]: mine.url });
+        await photo("unused").expect(201);
+        expect((await publish()).status).toBe(200);
+        expect((await visit()).body.data.page.images).toEqual({ [mine.id]: mine.url });
+        await write("Không ảnh");
+        await publish();
+        expect((await visit()).body.data.page.images).toBeUndefined();
+        await send("/restore", { expectedVersion: (await read()).version, revisionId: first.draftRevisionId }).expect(200);
+        expect((await read()).config.home[1]).toMatchObject({ imageAlt: "Xưởng mộc", imageAssetId: mine.id });
+        expect((await publish()).status).toBe(200);
+        expect((await visit()).body.data.page.images).toEqual({ [mine.id]: mine.url });
+        await run("UPDATE storefront_revisions SET config = jsonb_set(config, '{home,0,imageAssetId}', to_jsonb(?::text)) WHERE store_id = ? AND id = ?",
+            [theirs.id, owner.storeId, (await read()).draftRevisionId]);
+        expect((await publish()).body.error).toMatchObject({ code: "NOT_READY", details: [{ path: ["home", 0, "imageAssetId"], code: "MISSING_REFERENCE" }] });
+    });
+
+    it("checks ownership before parsing, validates bytes and checks ownership again after upload", async () => {
+        await list(owner, other.accountId).expect(404);
+        await photo("bad", owner, [1], other.accountId).expect(404);
+        await photo("bad", owner, [1]).expect(400);
+        const wrong = (contentType: string, size: number) => request(app).post(at("/assets")).set("Authorization", bearer(owner.accountId))
+            .set("Idempotency-Key", randomUUID()).attach("image", Buffer.alloc(size), { filename: "image", contentType });
+        expect((await wrong("image/svg+xml", 32).expect(400)).body.error.code).toBe("INVALID_PHOTO");
+        expect((await wrong("image/png", 5 * 1024 * 1024 + 1).expect(400)).body.error.code).toBe("PHOTO_TOO_LARGE");
+        expect(upload).not.toHaveBeenCalled();
+        upload.mockImplementationOnce(async (_, publicId) => {
+            await run("UPDATE stores SET owner_account_id = ? WHERE id = ?", [other.accountId, owner.storeId]);
+            return { kind: "uploaded", asset: { publicId, url: "https://example.test/a" } };
+        });
+        await photo("revoked").expect(404);
+        await list().expect(404);
+        expect((await list(owner, other.accountId)).body.data).toEqual([]);
+    });
+
+    it("serializes duplicate commands and concurrent uploads at the last place", async () => {
+        const pair = await Promise.all([photo("double"), photo("double")]);
+        expect(pair.map(result => result.status)).toEqual([201, 201]);
+        expect(pair[1].body).toEqual(pair[0].body);
+        expect(upload).toHaveBeenCalledTimes(1);
+        await photo("double", owner, [255, 216, 255, 2]).expect(409);
+        await run(`INSERT INTO store_assets (store_id, provider_key, url, created_at)
+            SELECT ?, 'fixture-' || n, 'https://example.test/' || n, now() FROM generate_series(1,98) n`, [owner.storeId]);
+        const last = await Promise.all([photo("one"), photo("two")]);
+        expect(last.map(result => result.status).sort()).toEqual([201, 409]);
+        expect(last.find(result => result.status === 409)?.body.error.code).toBe("PHOTO_LIMIT");
+        expect((await list()).body.data).toHaveLength(100);
+        await photo("double").expect(201);
+        await remove(pair[0].body.data.id).expect(200);
+        expect((await photo("double").expect(409)).body.error.code).toBe("PHOTO_DELETED");
+        await photo("replacement").expect(201);
+        expect((await list()).body.data).toHaveLength(100);
+        await photo("one", other).expect(201);
+    });
+
+    it("cleans failed and interrupted uploads but never a committed photo", async () => {
+        upload.mockResolvedValueOnce({ kind: "provider_error", message: "failed" });
+        await photo("retry").expect(503);
+        await photo("retry").expect(201);
+        upload.mockImplementationOnce(async (_, publicId) => {
+            db.addHook("beforeQuery", "failure", ({ type }) => {
+                if (type === QueryTypes.INSERT) throw new Error("lost after upload");
+            });
+            return { kind: "uploaded", asset: { publicId, url: "https://example.test/lost" } };
+        });
+        await photo("crash").expect(503);
+        db.removeHook("beforeQuery", "failure");
+        const interrupted = upload.mock.calls[2]![1];
+        const abandoned = upload.mock.calls[0]![1];
+        const saved = upload.mock.calls[1]![1];
+        await run("UPDATE outbox_events SET created_at = now() - interval '10 minutes' WHERE store_id = ? AND aggregate_id IN (?)", [owner.storeId, [abandoned, saved, interrupted]]);
+        // Even after a long provider outage a photo must remain eligible for cleanup.
+        await run("UPDATE outbox_events SET attempts = 20 WHERE store_id = ? AND aggregate_id = ?", [owner.storeId, abandoned]);
+        // Simulate a stale duplicate job that points at a committed photo.
+        await run("UPDATE outbox_events SET published_at = NULL WHERE store_id = ? AND aggregate_id = ?", [owner.storeId, saved]);
+        const worker = new CatalogMediaCleanupV2Worker({ repository: new SequelizeCatalogMediaCleanupV2Repository(persistence), mediaProvider: media });
+        // A prior test may have left other jobs due on the shared database.
+        while (await worker.runOnce()) { /* drain due reservations */ }
+        expect(media.delete).toHaveBeenCalledWith(interrupted);
+        expect(media.delete).toHaveBeenCalledWith(abandoned);
+        expect(media.delete).not.toHaveBeenCalledWith(saved);
+    });
 
     it("reads a starter saved as version 1 as a page of version 2, with every arrangement of the solution", async () => {
         const draft = await read();

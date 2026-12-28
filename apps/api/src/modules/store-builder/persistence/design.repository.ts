@@ -5,8 +5,9 @@ import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { RequestProblem } from "../../../shared/http/data-endpoint.js";
 import type { Solution } from "../../catalog/application/product-profiles.js";
 import type { StorefrontConfig } from "../../stores/application/storefront-config.js";
-import { designRequest } from "../application/design-request.js";
+import { prepareDesign } from "../application/design-request.js";
 import { contractVersion, type PagePart } from "../application/assistant.contract.js";
+import { pageReferences } from "../../stores/application/storefront-references.js";
 import type { ClaimedRun, DesignRuns, RunOutcome } from "../application/store-assistant.worker.js";
 import type { StudioRepository } from "../../stores/persistence/studio.repository.js";
 import type { Application, OpenSession, StartRun } from "../interfaces/http/store-assistant.routes.js";
@@ -227,11 +228,13 @@ export class DesignRepository implements DesignRuns {
             WHERE d.store_id = ? AND d.id = ?`, [run.parentId, storeId, sessionId], tx) as [{ name: string; solution: Solution; config: unknown }];
         const list = (table: "categories" | "products", only = "") => this.select<{ id: string; name: string }>(
             `SELECT id, name FROM ${table} WHERE store_id = ?${only} ORDER BY id DESC LIMIT 40`, [storeId], tx);
-        const request = designRequest({
-            ...shop,
+        const [photos] = await this.select<{ present: boolean }>(
+            "SELECT EXISTS (SELECT 1 FROM store_assets WHERE store_id = ?) AS present", [storeId], tx);
+        const { request, original } = prepareDesign({
+            ...shop, hasPhotos: photos.present,
             categories: await list("categories"), products: await list("products", " AND status = 'active'"),
         }, run);
-        return { storeId, runId, sessionId, lease, request };
+        return { storeId, runId, sessionId, lease, request, original };
     }
 
     finish({ storeId, runId, sessionId, lease }: ClaimedRun, outcome: RunOutcome): Promise<boolean> {
@@ -243,7 +246,14 @@ export class DesignRepository implements DesignRuns {
             const [run] = await this.select<{ parentId: string | null }>(`SELECT parent_candidate_id AS "parentId" FROM design_runs WHERE store_id = ? AND id = ?
                 AND status = 'running' AND lease_token = ? AND deadline_at > statement_timestamp() FOR UPDATE`, [storeId, runId, lease], tx);
             if (!session || !run) return false;
-            const proposal = "proposal" in outcome ? outcome.proposal : null;
+            let proposal = "proposal" in outcome ? outcome.proposal : null;
+            // A photo may have disappeared while the model was working. Never mutate a locked part to compensate.
+            if (proposal && "pages" in proposal) {
+                const photos = proposal.pages.flatMap(item => pageReferences(item.page)).filter(ref => ref.of === "asset");
+                if ((await this.studio.missing(storeId, photos, tx)).length) {
+                    proposal = { question: "Một ảnh đã bị xóa. Bạn muốn tạo lại phương án với những ảnh còn lại không?" };
+                }
+            }
             const { usage } = outcome;
             await this.run(`UPDATE design_runs SET status = ?, error_code = ?, question = ?, model_ref = ?, input_tokens = ?, output_tokens = ?,
                 lease_token = NULL, finished_at = statement_timestamp() WHERE store_id = ? AND id = ?`,

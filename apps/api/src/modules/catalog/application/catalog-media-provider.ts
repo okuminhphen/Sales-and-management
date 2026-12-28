@@ -48,8 +48,10 @@ export const isOwnedBannerAsset = (publicId: string): boolean =>
     /^banners\/[A-Za-z0-9_-]{1,92}$/.test(publicId);
 export const isOwnedProductAsset = (publicId: string): boolean =>
     /^products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(publicId);
+export const isOwnedShopPhoto = (publicId: string): boolean =>
+    /^shop-photos\/[1-9]\d{0,18}\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(publicId);
 export const isOwnedCatalogAsset = (publicId: string): boolean =>
-    isOwnedBannerAsset(publicId) || isOwnedProductAsset(publicId);
+    isOwnedBannerAsset(publicId) || isOwnedProductAsset(publicId) || isOwnedShopPhoto(publicId);
 
 export const MAX_BANNER_IMAGE_BYTES = 5 * 1024 * 1024;
 export const BANNER_IMAGE_MIME_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/webp"]);

@@ -68,6 +68,10 @@ const optional = (text: string | undefined) => text?.trim() ? { text: text.trim(
 /** What is sent: no spaces around the words and no empty optional text. */
 export const tidy = (page: StorefrontPage): StorefrontPage => ({ ...page, home: page.home.map((block): StorefrontBlock => {
   const title = block.title.trim();
+  if (block.type === "hero" || block.type === "story") {
+    const { imageAlt, ...other } = block;
+    block = imageAlt?.trim() ? { ...other, imageAlt: imageAlt.trim() } : other;
+  }
   if (block.type === "story") return { ...block, title, text: block.text.trim() };
   if (block.type !== "hero") return { ...block, title };
   const { text, action, ...rest } = block;
@@ -85,6 +89,7 @@ const wording = (text: string, min: number, max: number): string | null => {
 export const problemsOf = (page: StorefrontPage): Problem[] => page.home.flatMap((block, index): Problem[] => {
   const at = (message: string | null, ...path: Path): Problem[] => message ? [{ path: ["home", index, ...path], message }] : [];
   const title = at(wording(block.title, 2, 100), "title");
+  if ("imageAlt" in block && block.imageAlt?.trim()) title.push(...at(wording(block.imageAlt, 1, 255), "imageAlt"));
   switch (block.type) {
     case "hero": return [...title, ...(block.text?.trim() ? at(wording(block.text, 2, 200), "text") : []), ...(block.action ? [
       ...at(wording(block.action.label, 2, 40), "action", "label"),
@@ -120,7 +125,7 @@ export const todoText = ({ code, path }: TodoItem): TodoText => {
   switch (code) {
     case "PICKUP_BRANCH": return { text: "Cần một chi nhánh cho khách nhận hàng.", tab: "branch-manager", link: "Mở chi nhánh" };
     case "STOCKED_PRODUCT": return { text: "Cần ít nhất một sản phẩm đang bán, còn hàng ở chi nhánh nhận hàng.", tab: "products", link: "Mở sản phẩm" };
-    case "MISSING_REFERENCE": return { text: "Trang dẫn tới một nhóm hàng hoặc sản phẩm không còn nữa.", link: "Sửa khối này", ...(typeof path[1] === "number" && { block: path[1] }) };
+    case "MISSING_REFERENCE": return { text: path.includes("imageAssetId") ? "Hãy chọn lại ảnh cho khối này." : "Trang dẫn tới một nhóm hàng hoặc sản phẩm không còn nữa.", link: "Sửa khối này", ...(typeof path[1] === "number" && { block: path[1] }) };
     case "UNREADABLE_PAGE": return { text: "Bản đã lưu không đọc được. Hãy xem lại trang rồi lưu." };
     default: return { text: "Cần xem lại trang trước khi mở bán." };
   }

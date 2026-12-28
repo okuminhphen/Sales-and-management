@@ -5,6 +5,7 @@ import type { ProductCategoryOption } from "../../services/productService";
 import { shopProducts } from "../../services/shopProductService";
 import type { StoreDraft } from "../../services/storeStudio";
 import type { BlockOf, StorefrontBlock } from "../../services/storefrontPage";
+import { PhotoField } from "./ShopPhotos";
 import { OrderedPicks, ProductPicker } from "./GoodsPicker";
 import { maxPicked, problemAt, productSources, withSource, type Problem } from "./pageEditing";
 
@@ -47,7 +48,7 @@ const HeroFields = ({ block, index, draft, groups, problems, onChange }: Props<B
   const label = action?.label ?? "Xem sản phẩm";
   return <>
     <Words error={problemAt(problems, "home", index, "text")} label="Lời giới thiệu ngắn (không bắt buộc)" onChange={(text) => onChange({ ...block, text })} rows={2} value={block.text ?? ""} />
-    <Choice label="Kiểu trình bày" onChange={(style) => onChange({ ...block, style })} options={{ photo: "Có ảnh, lấy từ banner đang bật", plain: "Chỉ có chữ" }} value={block.style} />
+    <Choice label="Kiểu trình bày" onChange={(style) => onChange({ ...block, style })} options={{ photo: "Có ảnh", plain: "Chỉ có chữ" }} value={block.style} />
     <Choice label="Nút bấm dẫn tới" onChange={(to) => onChange({ ...block, action: to === "category" ? { label, to, categoryId: "" }
       : to === "product" ? { label, to, productId: "" } : { label, to: "products" } })}
       options={{ products: "Tất cả sản phẩm", category: "Một nhóm hàng", product: "Một sản phẩm" }} value={action?.to ?? "products"} />
@@ -109,5 +110,7 @@ export function BlockFields(props: Props) {
     <FormField error={problemAt(problems, "home", index, "title")} label="Tiêu đề" maxLength={100}
       onChange={(event) => onChange({ ...block, title: event.target.value })} value={block.title} />
     {rest()}
+    {(block.type === "story" || (block.type === "hero" && block.style === "photo")) &&
+      <PhotoField block={block} error={problemAt(problems, "home", index, "imageAssetId") ?? problemAt(problems, "home", index, "imageAlt")} onChange={onChange} />}
   </>;
 }

@@ -16,7 +16,7 @@ const noPickup = new RegExp(
     String.raw`|${pickup.source}(?: hang)?(?: thi)? khong can\b`);
 
 /** Validate only. The service can repair all three pages and their explanations together. */
-export function preferenceProblem(description: string, pages: ProposedPage[]) {
+export function preferenceProblem(description: string, pages: ProposedPage[], hasPhotos = false) {
     const words = normalize(description);
     const palettes = new Set([...words.matchAll(colour)].map(match => paletteOf(match[1])));
     const wantsSearch = search.test(words) && !noSearch.test(words);
@@ -27,6 +27,6 @@ export function preferenceProblem(description: string, pages: ProposedPage[]) {
         if (palettes.size === 1 && !negative.test(words) && !palettes.has(page.palette)) return "palette";
         if (wantsSearch && !page.home.some(b => b.type === "search")) return "search";
         if (wantsPickup && !page.home.some(b => b.type === "pickup")) return "pickup";
-        if (recommended && missingPhotos.test(words) && page.home.some(b => b.type === "hero" && b.style === "photo")) return "needs_photos";
+        if (!hasPhotos && recommended && missingPhotos.test(words) && page.home.some(b => b.type === "hero" && b.style === "photo")) return "needs_photos";
     }
 }

@@ -64,6 +64,7 @@ const migrationNames = [
     "0019-unsettled-payments",
     "0020-order-reports",
     "0021-cancelled-orders",
+    "0022-shop-photos",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 

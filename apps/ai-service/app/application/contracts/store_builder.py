@@ -95,6 +95,7 @@ class AboutShop(StrictContract):
 
 class OptionsRequest(AboutShop):
     kind: Literal["options"]
+    hasPhotos: bool = False
     description: MessageText
 
 

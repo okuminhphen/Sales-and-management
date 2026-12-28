@@ -30,6 +30,7 @@ import { createPlatformRouter } from "../modules/stores/interfaces/http/platform
 import { HttpStoreDesigner } from "../modules/store-builder/infrastructure/http-store-designer.js";
 import { createStoreAssistantRouter } from "../modules/store-builder/interfaces/http/store-assistant.routes.js";
 import { DesignRepository } from "../modules/store-builder/persistence/design.repository.js";
+import { CloudinaryCatalogMediaProvider } from "../modules/catalog/infrastructure/cloudinary-catalog-media.provider.js";
 import { actorOf, createStudioRouter } from "../modules/stores/interfaces/http/studio.routes.js";
 import { createStoreAdminRouter } from "../modules/stores/interfaces/http/store-admin.routes.js";
 import { createManagedShopFinder, createOpenShopFinder, createShopPageReader } from "../modules/stores/persistence/open-shop.repository.js";
@@ -57,7 +58,7 @@ export const createApiV2Router = (dependencies: {
         verifyToken: token => readRenewableSession(token) ?? verifyV2AccessToken(token) });
     const studio = new StudioRepository(persistence);
     if (env.V2_STORE_STUDIO_ENABLED) {
-        router.use(createStudioRouter(auth, studio));
+        router.use(createStudioRouter(auth, studio, dependencies.mediaProvider ?? new CloudinaryCatalogMediaProvider()));
         const designer = env.STORE_ASSISTANT_ENABLED ? new HttpStoreDesigner({ url: env.AI_SERVICE_URL, token: env.AI_INTERNAL_TOKEN }) : null;
         // Every question to the model costs money, so without Redis nobody may ask.
         router.use(createStoreAssistantRouter(auth, new DesignRepository(persistence, studio), designer,

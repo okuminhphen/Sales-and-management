@@ -28,7 +28,7 @@ describe("Database V2 shop scope of models", () => {
         expect(Object.values(saved.where())).toHaveLength(keys.length);
     });
 
-    it("gives the revisions and commands of a shop the same key", () => {
-        for (const name of ["StorefrontRevision", "StoreCommand"]) expect(models.get(name).primaryKeyAttributes).toEqual(["id", "store_id"]);
+    it("gives the revisions, assets and commands of a shop the same key", () => {
+        for (const name of ["StorefrontRevision", "StoreCommand", "StoreAsset"]) expect(models.get(name).primaryKeyAttributes).toEqual(["id", "store_id"]);
     });
 });

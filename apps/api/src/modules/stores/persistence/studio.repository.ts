@@ -7,6 +7,8 @@ import { pageChoices, type Solution } from "../../catalog/application/product-pr
 import { insertStarterCategories } from "../../catalog/persistence/catalog-category-command-v2.repository.js";
 import { inStock } from "../../catalog/persistence/shop-products.repository.js";
 import { STORE_OWNER_ROLE } from "../../identity-access/application/access-context.js";
+import { photoLimit, type PhotoCommand, type ShopPhoto } from "../application/shop-photos.js";
+import { withPageImages } from "./page-images.js";
 import { LEGACY_STORE_SLUG } from "./legacy-store.js";
 import { storefrontConfig } from "../application/storefront-config.js";
 import { plainPage, readPage } from "../application/storefront-page.js";
@@ -99,6 +101,99 @@ export class StudioRepository {
         return row;
     }
 
+    /** Before multipart parsing, and again under the same locks as a draft save. */
+    async checkEditor(actor: string, storeId: string): Promise<void> {
+        await this.transaction(actor, tx => this.owned(actor, storeId, tx));
+    }
+
+    photos(actor: string, storeId: string) {
+        return this.transaction(actor, async tx => {
+            await this.owned(actor, storeId, tx);
+            return this.select<ShopPhoto>("SELECT id, url FROM store_assets WHERE store_id = ? ORDER BY id DESC", [storeId], tx);
+        });
+    }
+
+    deletePhoto(actor: string, storeId: string, assetId: string) {
+        return this.transaction(actor, async tx => {
+            const shop = await this.owned(actor, storeId, tx);
+            const [asset] = await this.select<{ key: string }>(
+                "DELETE FROM store_assets WHERE store_id = ? AND id = ? RETURNING provider_key AS key", [storeId, assetId], tx);
+            if (!asset) return null;
+
+            // The shop lock also serializes draft saves and candidate creation. A conflict rolls back the delete.
+            const reference = JSON.stringify({ home: [{ imageAssetId: assetId }] });
+            const [used] = await this.select(`SELECT 1 FROM storefront_revisions WHERE store_id = ? AND config @> ?::jsonb
+                UNION ALL
+                SELECT 1 FROM design_candidates c
+                JOIN design_sessions d ON d.store_id = c.store_id AND d.id = c.session_id
+                WHERE c.store_id = ? AND d.owner_account_id = ? AND d.base_version = ?
+                    AND d.status = 'open' AND d.expires_at > statement_timestamp() AND c.config @> ?::jsonb
+                LIMIT 1`, [storeId, reference, storeId, actor, shop.version, reference], tx);
+            if (used) throw new RequestProblem(409, "PHOTO_IN_USE");
+
+            await this.insert(`INSERT INTO outbox_events
+                (store_id, event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at, created_at, updated_at)
+                VALUES (?, ?, 'catalog.shop.media_cleanup_requested', 'shop_photo', ?, '{}', statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            [storeId, randomUUID(), asset.key], tx);
+            return null;
+        });
+    }
+
+    async reservePhoto({ actor, storeId, key, hash, publicId }: PhotoCommand) {
+        return this.transaction<"reserved" | "waiting" | ShopPhoto>(actor, async tx => {
+            await this.owned(actor, storeId, tx);
+            const [sent] = await this.select<{ id: string | null; url: string | null; hash: string }>(`SELECT a.id, a.url, c.request_hash AS hash
+                FROM store_commands c LEFT JOIN store_assets a ON a.store_id = c.store_id AND a.id::text = c.result_ref
+                WHERE c.store_id = ? AND c.actor_account_id = ? AND c.action = 'photo' AND c.command_key = ?`, [storeId, actor, key], tx);
+            if (sent) {
+                if (sent.hash !== hash) throw new RequestProblem(409, "IDEMPOTENCY_CONFLICT");
+                if (!sent.id || !sent.url) throw new RequestProblem(409, "PHOTO_DELETED");
+                return { id: sent.id, url: sent.url };
+            }
+            // Count unexpired reservations as well as completed photos. The worker owns expired ones.
+            const pending = await this.select<{ command: string; hash: string }>(`SELECT payload->>'command' AS command, payload->>'hash' AS hash
+                FROM outbox_events WHERE store_id = ? AND event_type = 'catalog.shop.media_upload_reserved'
+                AND published_at IS NULL AND last_error IS NULL AND created_at >= statement_timestamp() - INTERVAL '5 MINUTE'`, [storeId], tx);
+            const command = hashOf({ actor, key });
+            const prior = pending.find(item => item.command === command);
+            if (prior) {
+                if (prior.hash !== hash) throw new RequestProblem(409, "IDEMPOTENCY_CONFLICT");
+                return "waiting";
+            }
+            const [used] = await this.select<{ total: number }>("SELECT count(*)::int AS total FROM store_assets WHERE store_id = ?", [storeId], tx);
+            if (used.total + pending.length >= photoLimit) throw new RequestProblem(409, "PHOTO_LIMIT");
+            await this.insert(`INSERT INTO outbox_events
+                (store_id, event_id, event_type, aggregate_type, aggregate_id, payload, occurred_at, created_at, updated_at)
+                VALUES (?, ?, 'catalog.shop.media_upload_reserved', 'shop_photo', ?, ?, statement_timestamp(), statement_timestamp(), statement_timestamp())`,
+            [storeId, randomUUID(), publicId, JSON.stringify({ command, hash })], tx);
+            return "reserved";
+        });
+    }
+
+    async abandonPhoto({ storeId, publicId }: PhotoCommand) {
+        // Free the slot immediately, retaining the cleanup job even on an ambiguous provider failure.
+        await this.persistence.sequelize.query(`UPDATE outbox_events SET last_error = 'upload_failed', updated_at = statement_timestamp()
+            WHERE store_id = ? AND aggregate_id = ? AND event_type = 'catalog.shop.media_upload_reserved' AND published_at IS NULL`,
+        { replacements: [storeId, publicId] });
+    }
+
+    finishPhoto({ actor, storeId, key, hash, publicId }: PhotoCommand, url: string) {
+        return this.transaction(actor, async tx => {
+            await this.owned(actor, storeId, tx);
+            const [claim] = await this.select(`UPDATE outbox_events SET published_at = statement_timestamp(), updated_at = statement_timestamp()
+                WHERE store_id = ? AND aggregate_id = ? AND event_type = 'catalog.shop.media_upload_reserved'
+                AND published_at IS NULL AND attempts = 0 AND locked_at IS NULL AND last_error IS NULL
+                AND created_at >= statement_timestamp() - INTERVAL '5 MINUTE' RETURNING id`, [storeId, publicId], tx);
+            if (!claim) throw new RequestProblem(409, "PHOTO_EXPIRED");
+            await this.insert("INSERT INTO store_assets (store_id, provider_key, url, created_at) VALUES (?, ?, ?, statement_timestamp())",
+                [storeId, publicId, url], tx);
+            const id = await this.lastId(tx);
+            await this.insert(`INSERT INTO store_commands (store_id, actor_account_id, action, command_key, request_hash, result_ref, created_at)
+                VALUES (?, ?, 'photo', ?, ?, ?, statement_timestamp())`, [storeId, actor, key, hash, id], tx);
+            return { id, url };
+        });
+    }
+
     /** What still has to happen before customers can visit. Empty means the shop can open. */
     private async todo({ storeId, industryCode: solution, config }: Pick<Draft, "storeId" | "industryCode" | "config">, tx?: Transaction): Promise<ProblemDetail[]> {
         const [found] = await this.select<{ pickup: boolean; stocked: boolean }>(`SELECT
@@ -114,11 +209,11 @@ export class StudioRepository {
         ];
     }
 
-    /** The references of a page that lead nowhere in this shop. There is no store of pictures yet, so none of those exist. */
-    private async missing(storeId: string, references: PageReference[], tx?: Transaction): Promise<PageReference[]> {
+    /** The references of a page that lead nowhere in this shop. */
+    async missing(storeId: string, references: PageReference[], tx?: Transaction): Promise<PageReference[]> {
         const ids = (of: PageReference["of"]) => references.filter((reference) => reference.of === of).map(({ id }) => id);
         const known = new Set<string>();
-        for (const [of, table] of [["category", "categories"], ["product", "products"]] as const) {
+        for (const [of, table] of [["category", "categories"], ["product", "products"], ["asset", "store_assets"]] as const) {
             if (ids(of).length === 0) continue;
             for (const { id } of await this.select<{ id: string }>(`SELECT id FROM ${table} WHERE store_id = ? AND id IN (?)`, [storeId, ids(of)], tx)) known.add(`${of}:${id}`);
         }
@@ -130,8 +225,15 @@ export class StudioRepository {
         const { industryCode: solution, name } = shop;
         const page = readPage(solution, config) ?? plainPage(solution, name);
         const hero = page.home.find((block) => block.type === "hero");
-        const arrange = (layout: "hero" | "categories" | "list") =>
-            ({ ...presetConfig(solution, { layout, palette: page.palette, headline: hero?.title ?? name }), fontPair: page.fontPair });
+        const arrange = (layout: "hero" | "categories" | "list") => {
+            const preset = presetConfig(solution, { layout, palette: page.palette, headline: hero?.title ?? name });
+            const opening = preset.home.find(block => block.type === "hero");
+            if (opening?.style === "photo" && hero?.imageAssetId) {
+                opening.imageAssetId = hero.imageAssetId;
+                if (hero.imageAlt) opening.imageAlt = hero.imageAlt;
+            }
+            return { ...preset, fontPair: page.fontPair };
+        };
         const [todo, history] = await Promise.all([this.todo({ ...shop, config }), this.select<{ revisionId: string; source: string; createdAt: Date }>(
             `SELECT id AS "revisionId", source, created_at AS "createdAt" FROM storefront_revisions WHERE store_id = ? ORDER BY id DESC LIMIT 20`, [storeId])]);
         return { ...shop, config: page, arrangements: { hero: arrange("hero"), categories: arrange("categories"), list: arrange("list") },
@@ -149,10 +251,10 @@ export class StudioRepository {
     async preview(actor: string, storeId: string, revisionId: string) {
         const { industryCode: solution, name, slug } = await this.owned(actor, storeId);
         const { config } = await this.revision(storeId, revisionId);
-        return { revisionId, name, slug, industryCode: solution, page: readPage(solution, config) ?? plainPage(solution, name) };
+        return { revisionId, name, slug, industryCode: solution, page: await withPageImages(this.persistence, storeId, readPage(solution, config) ?? plainPage(solution, name)) };
     }
 
-    private transaction<T extends object>(actor: string, work: (transaction: Transaction) => Promise<T>) {
+    private transaction<T>(actor: string, work: (transaction: Transaction) => Promise<T>) {
         return retryV2Transaction(() => this.persistence.inTransaction(async (transaction) => {
             // Serialize concurrent retries and re-check the principal at write time.
             const [account] = await this.select<{ id: string }>(`SELECT id FROM accounts WHERE id = ?

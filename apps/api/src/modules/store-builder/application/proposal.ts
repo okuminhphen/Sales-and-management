@@ -20,9 +20,21 @@ export class UnusableProposal extends Error {
 const texts = (value: unknown): string[] => typeof value === "string" ? [value]
     : value && typeof value === "object" ? Object.values(value).flatMap(texts) : [];
 
+type Block = StorefrontConfig["home"][number];
+const rejectPhoto = (block: Block) => {
+    if ("imageAssetId" in block || "imageAlt" in block) throw new UnusableProposal("not_in_shop");
+};
+const keepPhoto = (before: Block | undefined, next: Block) => {
+    if ((before?.type === "hero" || before?.type === "story") && before.type === next.type && before.imageAssetId) {
+        next.imageAssetId = before.imageAssetId;
+        if (before.imageAlt !== undefined) next.imageAlt = before.imageAlt;
+    }
+};
+
 const applyChange = (page: StorefrontConfig, change: PageChange): void => {
     const { home } = page;
     const within = (index: number, end: number) => { if (index >= end) throw new UnusableProposal("invalid_page"); return index; };
+    if ("block" in change) rejectPhoto(change.block);
     switch (change.do) {
         case "palette": page.palette = change.palette; break;
         case "fontPair": page.fontPair = change.fontPair; break;
@@ -30,7 +42,10 @@ const applyChange = (page: StorefrontConfig, change: PageChange): void => {
         case "facets": page.listing.facets = change.facets; break;
         case "detail": page.detail.layout = change.layout; break;
         case "add": home.splice(within(change.at, home.length + 1), 0, change.block); break;
-        case "replace": home[within(change.at, home.length)] = change.block; break;
+        case "replace":
+            keepPhoto(home[within(change.at, home.length)], change.block);
+            home[change.at] = change.block;
+            break;
         case "remove": home.splice(within(change.at, home.length), 1); break;
         case "move": home.splice(within(change.to, home.length), 0, ...home.splice(within(change.from, home.length), 1)); break;
     }
@@ -90,13 +105,20 @@ export function readProposal(request: ProposeRequest, answer: unknown): Proposal
     }
     if (proposal.outcome === "options") {
         if (request.kind !== "options") throw new UnusableProposal("wrong_answer");
+        const stories = base.home.filter(block => block.type === "story");
         const pages = proposal.options.map(({ page, ...option }) => {
+            let story = 0;
+            for (const block of page.home) {
+                rejectPhoto(block);
+                if (block.type === "story") keepPhoto(stories[story++], block);
+                if (block.type === "hero" && block.style === "photo") keepPhoto(base.home.find(b => b.type === "hero"), block);
+            }
             checkCopy(option.title, option.reason, option.tradeoff);
             return { ...option, changed: [], page };
         });
         if (pages.filter(({ recommended }) => recommended).length !== 1) throw new UnusableProposal("one_recommendation");
         for (const item of pages) item.page = check(item.page);
-        const problem = preferenceProblem(request.description, pages);
+        const problem = preferenceProblem(request.description, pages, request.hasPhotos);
         if (problem) throw new UnusableProposal(problem);
         if (new Set(pages.map(({ page }) => layoutKey(page))).size !== pages.length) throw new UnusableProposal("same_layout");
         return { pages };

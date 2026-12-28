@@ -18,6 +18,8 @@ type Props = {
 /** Everything about a page that its owner decides, block by block. */
 export function BlockEditor({ draft, page, problems, onChange, open, onOpen }: Props) {
   const { data: groups = [], failed, retry } = useLoaded(draft.storeId, (signal) => getProductCategories(signal, `/stores/${encodeURIComponent(draft.storeId)}`));
+  // Keep the field (and any upload) with its block, without putting editor keys in saved pages.
+  const [keys, setKeys] = useState(() => Array.from({ length: maxBlocks }, (_, index) => index));
   const [said, setSaid] = useState("");
   const list = useRef<HTMLOListElement>(null);
   const jump = useRef<number | null>(null);
@@ -30,6 +32,7 @@ export function BlockEditor({ draft, page, problems, onChange, open, onOpen }: P
 
   const change = (blocks: StorefrontPage["home"]) => onChange({ ...page, home: blocks });
   const shift = (from: number, to: number) => {
+    setKeys(move(keys, from, to));
     change(move(home, from, to));
     setSaid(`${blockNames[home[from].type]} ở vị trí ${to + 1} trên ${home.length}.`);
     jump.current = to;
@@ -37,10 +40,11 @@ export function BlockEditor({ draft, page, problems, onChange, open, onOpen }: P
     else if (open === to) onOpen(from);
   };
   const remove = (index: number) => {
+    setKeys(move(keys, index, keys.length - 1));
     change(home.filter((_block, place) => place !== index));
     setSaid(`Đã bỏ ${blockNames[home[index].type].toLowerCase()}.`);
     jump.current = Math.max(0, index - 1);
-    onOpen(null);
+    onOpen(open === null || open === index ? null : open > index ? open - 1 : open);
   };
   const add = (type: BlockType) => {
     change([...home, newBlock(type, draft)]);
@@ -56,7 +60,7 @@ export function BlockEditor({ draft, page, problems, onChange, open, onOpen }: P
       {home.map((block, index) => {
         const name = blockNames[block.type];
         const wrong = problems.some(({ path }) => path[0] === "home" && path[1] === index);
-        return <li data-wrong={wrong || undefined} key={`${block.type}-${index}`}>
+        return <li data-wrong={wrong || undefined} key={keys[index]}>
           <div className="studio-blocks__head">
             <button aria-expanded={open === index} data-block onClick={() => onOpen(open === index ? null : index)} type="button">
               <strong>{name}</strong>{" "}<small>{wrong ? "Cần sửa" : block.title}</small>

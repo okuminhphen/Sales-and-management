@@ -27,6 +27,9 @@ export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule =>
             creation_key: text(120), creation_hash: digest(),
             created_at: timestamp(), updated_at: timestamp(),
         }, v2ModelOptions("stores")),
+        sequelize.define("StoreAsset", {
+            id: id(), store_id: shopId(), provider_key: text(255), url: text(2000), created_at: timestamp(),
+        }, v2ModelOptions("store_assets")),
         sequelize.define("StorefrontRevision", {
             id: id(), store_id: shopId(), industry_profile_id: big(), template_version_id: big(),
             parent_revision_id: big(true), source: text(16), config: json(), created_by_account_id: big(),
@@ -66,6 +69,7 @@ export const createStudioModels = (sequelize: Sequelize): V2PersistenceModule =>
             link("Store", "IndustryProfile", "industry_profile_id", "profile");
             link("Store", "Account", "owner_account_id", "owner");
             link("StorefrontRevision", "Account", "created_by_account_id", "author");
+            link("StoreAsset", "Store", "store_id", "store");
             link("Storefront", "Store", "store_id", "store");
             link("StoreCommand", "Store", "store_id", "store");
             link("StoreCommand", "Account", "actor_account_id", "actor");

@@ -35,6 +35,15 @@ describe("visible words", () => {
 });
 
 describe("what the assistant and the API say to each other", () => {
+    it("never builds an outbound request containing a shop photo", () => {
+        const { shopName: name, solution, page, products, categories } = requestOf("options request");
+        const story = { type: "story", title: "Góc xưởng", text: "Sáng nay", imageAssetId: "99112233", imageAlt: "Sân phơi" };
+        const config = { ...page, home: [story] };
+        const request = designRequest({ name, solution, config, products, categories }, { kind: "refine", words: "Đổi màu", locked: ["home"] });
+        expect(JSON.stringify(request)).not.toMatch(/imageAssetId|imageAlt|99112233|Sân phơi/);
+        expect(story.imageAssetId).toBe("99112233");
+    });
+
     it("builds both requests with the shop's own catalogue and saved page", () => {
         const { shopName: name, solution, page: config, products, categories } = requestOf("options request");
         const shop = { name, solution, config, products, categories };
@@ -78,6 +87,35 @@ describe("an answer of the assistant", () => {
         return payload;
     };
     const refusal = (work: () => unknown) => { try { work(); } catch (error) { if (error instanceof UnusableProposal) return error.reason; throw error; } };
+
+    it.each([1, 2])("carries %i story photos into each new layout in order and rejects supplied images", count => {
+        const request = requestOf("options request");
+        request.page.home = ["5", "8"].slice(0, count).map(id => ({ type: "story", title: "Xưởng", text: "Sáng", imageAssetId: id, imageAlt: "Gỗ " + id }));
+        const answer = answerOf({ use: "three options" });
+        for (const option of answer.options.slice(0, 2)) {
+            for (let n = 0; n < count; n++) option.page.home.push({ type: "story", title: "Nhà", text: "Chiều" });
+        }
+        const result = readProposal(request, answer);
+        if (!("pages" in result)) throw new Error();
+        for (const item of result.pages.slice(0, 2)) expect(item.page.home.slice(-count)).toEqual(
+            request.page.home.map(block => ({ ...block, title: "Nhà", text: "Chiều" })));
+        expect(result.pages[2].page.home).toEqual(answer.options[2].page.home);
+        Object.assign(answer.options[0].page.home.at(-1)!, { imageAssetId: "5" });
+        expect(() => readProposal(request, answer)).toThrow();
+    });
+
+    it("keeps two story photos with the blocks that move and change words, including locked parts", () => {
+        const request = requestOf("refine request");
+        if (request.kind !== "refine") throw new Error();
+        request.locked = ["listing"];
+        request.page.home = ["5", "8"].map(id => ({ type: "story", title: "Góc xưởng", text: "Sáng nay", imageAssetId: id, imageAlt: "Gỗ " + id }));
+        const result = readProposal(request, { outcome: "changes", reason: "Đổi thứ tự.", changes: [
+            { do: "move", from: 1, to: 0 }, { do: "replace", at: 0, block: { type: "story", title: "Nhà gỗ", text: "Chiều nay" } },
+        ] });
+        if (!("pages" in result)) throw new Error();
+        expect(result.pages[0].page.home).toEqual([{ ...request.page.home[1], title: "Nhà gỗ", text: "Chiều nay" }, request.page.home[0]]);
+        expect(JSON.stringify(result.pages[0].page.listing)).toBe(JSON.stringify(request.page.listing));
+    });
 
     it.each(shared.questions)("checks echoes in both question types: %s / %s", (instruction, question, allowed) => {
         const request = { ...requestOf("refine request"), instruction, locked: [] };

@@ -58,7 +58,22 @@ const ofShop = (id: string, { data }: { data: Result<Changed> }): void => {
   if (data.data.storeId !== id) throw new Error("Store scope mismatch");
 };
 const readStores = async (signal: AbortSignal) => (await customerApi.get<Result<MyStore[]>>("/me/stores", { signal })).data.data;
+export type ShopPhoto = { id: string; url: string };
 export const storeStudio = {
+  async photos(id: string, signal: AbortSignal) {
+    return (await customerApi.get<Result<ShopPhoto[]>>(resource(id) + "/assets", { signal })).data.data;
+  },
+  async deletePhoto(id: string, assetId: string) {
+    await customerApi.delete(resource(id) + "/assets/" + encodeURIComponent(assetId));
+  },
+  async uploadPhoto(id: string, file: File, key: string, signal: AbortSignal) {
+    const body = new FormData();
+    body.append("image", file);
+    const result = await customerApi.post<Result<ShopPhoto>>(resource(id) + "/assets", body, {
+      ...command(key, signal), timeout: 45_000,
+    });
+    return result.data.data;
+  },
   stores: readStores,
   async home(signal: AbortSignal) {
     const [stores, industries] = await Promise.all([readStores(signal), customerApi.get<Result<Industry[]>>("/industries", { signal })]);
@@ -151,6 +166,14 @@ export const designs = {
 };
 
 const messages: Record<string, string> = {
+  PHOTO_LIMIT: "Cửa hàng đã đủ 100 ảnh. Hãy xóa ảnh không dùng rồi tải lại.",
+  PHOTO_IN_USE: "Ảnh nằm trong một bản đã lưu hoặc phương án còn dùng được. Cần giữ ảnh để khôi phục trang hoặc áp dụng phương án.",
+  PHOTO_DELETED: "Ảnh của lần tải này đã bị xóa. Hãy chọn lại tệp để tải lên.",
+  PHOTO_IN_PROGRESS: "Ảnh vẫn đang được tải lên. Hãy đợi một lát rồi thử lại.",
+  PHOTO_EXPIRED: "Lần tải đã hết thời gian. Hãy thử lại.",
+  PHOTO_TOO_LARGE: "Ảnh quá lớn. Hãy chọn ảnh tối đa 5 MB.",
+  INVALID_PHOTO: "Không đọc được ảnh. Hãy chọn tệp JPG, PNG hoặc WebP.",
+  MEDIA_UNAVAILABLE: "Chưa tải được ảnh lên. Hãy thử lại.",
   SLUG_TAKEN: "Địa chỉ này đã được sử dụng. Hãy chọn địa chỉ khác.",
   SOLUTION_UNAVAILABLE: "Giải pháp này tạm ngừng nhận cửa hàng mới. Hãy chọn giải pháp khác.",
   UNSUPPORTED_INDUSTRY: "HappyShop chưa hỗ trợ mặt hàng này. Hãy sửa mô tả hoặc chọn một trong bốn giải pháp.",

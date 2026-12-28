@@ -220,6 +220,17 @@
   strong { font-family: inherit; font-size: inherit; }
 }
 
+.hs-block--story img {
+  border-radius: var(--hs-radius-md);
+  display: block;
+  height: auto;
+  margin-block-end: var(--hs-space-4);
+  max-width: 100%;
+  object-fit: cover;
+  width: min(100%, 60rem);
+  aspect-ratio: 3 / 2;
+}
+
 .hs-block--story p {
   line-height: var(--hs-line-height-body);
   margin: 0 0 var(--hs-space-4);

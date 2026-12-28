@@ -47,7 +47,8 @@ describe("Database V2 runtime persistence", () => {
     it("creates one closed registry containing all V2 models", () => {
         const persistence = createPersistence();
 
-        expect(persistence.models.names()).toHaveLength(61);
+        expect(persistence.models.names()).toHaveLength(62);
+        expect(persistence.models.names()).toContain("StoreAsset");
         expect(persistence.models.names()).toContain("StorefrontRevision");
         expect(persistence.models.names()).toContain("Account");
         expect(persistence.models.names()).toContain("OutboxEvent");
