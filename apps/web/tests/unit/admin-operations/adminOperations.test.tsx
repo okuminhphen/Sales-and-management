@@ -83,6 +83,19 @@ describe("admin operation composites", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("starts a form at its first usable field, not at the buttons below it", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <AdminDialog footer={<button data-autofocus type="button">Hủy</button>} onClose={vi.fn()} open title="Sửa mã">
+          <form><input aria-label="Mã" disabled /><textarea aria-label="Mô tả" /></form>
+        </AdminDialog>,
+      );
+      vi.runOnlyPendingTimers();
+      expect(screen.getByLabelText("Mô tả")).toHaveFocus();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("closes an open dialog with Escape", () => {
     const onClose = vi.fn();
     render(<AdminDialog onClose={onClose} open title="Sửa chi nhánh"><p>Nội dung</p></AdminDialog>);

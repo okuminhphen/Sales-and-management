@@ -146,14 +146,34 @@
     border-block-start: 1px solid var(--hs-color-border);
     color: var(--hs-color-ink);
     font-size: var(--hs-font-size-sm);
+    /* Unlike `anywhere`, this keeps a column as wide as its longest word. */
+    overflow-wrap: break-word;
     padding: 0.85rem var(--hs-space-4);
     vertical-align: middle;
+
+    .hs-button {
+      white-space: nowrap;
+    }
   }
 
   tbody tr {
     transition: background-color var(--hs-motion-duration-fast) var(--hs-motion-easing-standard);
 
     &:hover {
+      background: var(--hs-color-surface-muted);
+    }
+  }
+
+  /* The row's buttons stay in reach while a wide table scrolls. Phones show rows as cards instead. */
+  @media (min-width: 641px) {
+    td:last-child:has(button, a) {
+      background: var(--hs-color-surface);
+      box-shadow: -1px 0 var(--hs-color-border);
+      inset-inline-end: 0;
+      position: sticky;
+    }
+
+    tbody tr:hover td:last-child:has(button, a) {
       background: var(--hs-color-surface-muted);
     }
   }

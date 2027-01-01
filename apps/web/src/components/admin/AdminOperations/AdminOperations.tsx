@@ -77,7 +77,9 @@ export type DataTableShellProps = {
   caption: string;
   children: ReactNode;
   empty?: boolean;
+  emptyAction?: ReactNode;
   emptyMessage?: string;
+  emptyTitle?: string;
   error?: string | null;
   loading?: boolean;
   onRetry?: () => void;
@@ -87,7 +89,9 @@ export function DataTableShell({
   caption,
   children,
   empty = false,
+  emptyAction,
   emptyMessage = "Chưa có dữ liệu phù hợp.",
+  emptyTitle = "Không có kết quả",
   error,
   loading = false,
   onRetry,
@@ -106,7 +110,7 @@ export function DataTableShell({
     );
   }
   if (empty) {
-    return <FeedbackState message={emptyMessage} state="empty" title="Không có kết quả" />;
+    return <FeedbackState action={emptyAction} message={emptyMessage} state="empty" title={emptyTitle} />;
   }
   return (
     <Surface className="hs-admin-table-shell">
@@ -135,7 +139,7 @@ export type AdminFormFieldProps = {
   placeholder?: string;
   required?: boolean;
   rows?: number;
-  type?: "date" | "email" | "password" | "select" | "tel" | "text" | "textarea" | "number";
+  type?: "date" | "datetime-local" | "email" | "password" | "select" | "tel" | "text" | "textarea" | "number";
   value: string | null | undefined;
 };
 
@@ -237,7 +241,10 @@ export function AdminDialog({ children, description, footer, onClose, open, port
     };
     document.addEventListener("keydown", handleKeyboard);
     const timer = window.setTimeout(() => {
-      const initial = dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")
+      if (dialogRef.current?.contains(document.activeElement)) return;
+      // A form starts at its first field. Starting at the buttons below would scroll a long form past its title.
+      const initial = dialogRef.current?.querySelector<HTMLElement>('form :is(input, select, textarea):not([disabled], [type="hidden"])')
+        ?? dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")
         ?? dialogRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
       initial?.focus();
     }, 0);

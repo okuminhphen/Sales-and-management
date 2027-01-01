@@ -48,8 +48,7 @@ liệu thật vẫn cần backup, inspection, rehearsal và rollback runbook ri�
 - Login reCAPTCHA được xác minh trong chính command `/login`, không còn endpoint captcha giả.
 - Product admin ghi metadata JSON, variant và media qua contract V2; order admin chỉ dùng
   transition confirm/cancel, không hard-delete hoặc gửi status tùy ý.
-- Public voucher directory chỉ trả mã online đang hiệu lực; checkout vẫn kiểm tra scope/quota
-  dưới lock. Voucher admin là read-only cho đến khi có promotion lifecycle spec.
+- [Quản lý mã giảm giá](../../specs/040-shop-vouchers/spec.md) và checkout cùng khóa dòng voucher. Chỉ người có quyền quản lý mới xem được danh sách.
 - Own-account password change đã có DTO strict, kiểm tra current password và compare-and-swap.
 - Writer behavior view/like lấy customer từ V2 access context, ghi event + projection atomically;
   AI personalization tiếp tục đọc projection đã chuẩn hóa.

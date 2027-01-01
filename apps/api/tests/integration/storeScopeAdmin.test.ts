@@ -100,7 +100,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
         const lan = await openTestBuyer(persistence, passwordHash);
         await joinTestShop(persistence, lan, a.owner.storeId);
         const reads = ["", "/catalog/products", `/catalog/products/${a.shop.product}`, "/catalog/schema", "/category/read",
-            `/product/${a.shop.product}/availability`, "/branch/read", "/branch/pickup/read", "/voucher/read", "/banner/read/active",
+            `/product/${a.shop.product}/availability`, "/branch/read", "/branch/pickup/read", "/vouchers", "/banner/read/active",
             `/review/product/${a.shop.product}`, "/payment-return", "/vnpay/ipn", "/profile", "/not-a-route"];
         const writes = ["/login", "/register", "/logout", "/bot/chat", "/category/create"];
         for (const storeId of [a.owner.storeId, unknownStore]) {
@@ -164,9 +164,10 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("The back offices 
             expect((await get("/catalog/products").expect(200)).body.data.items.map(({ id }: { id: string }) => id)).toEqual([mine.shop.product]);
             expect(ids((await get("/branch/read").expect(200)).body)).toEqual([mine.shop.outlet]);
             expect((await get(`/inventory/${mine.shop.outlet}`).expect(200)).body.DT).toHaveLength(1);
-            for (const path of ["/banner/read", "/voucher/read", "/transfer-receipts", "/admin/stock-requests/pending"]) {
+            for (const path of ["/banner/read", "/transfer-receipts", "/admin/stock-requests/pending"]) {
                 expect((await get(path).expect(200)).body.DT).toEqual([]);
             }
+            expect((await get("/vouchers").expect(200)).body.data.vouchers).toEqual([]);
             expect((await get("/orders").expect(200)).body.data).toMatchObject({ orders: [], totalItems: 0 });
 
             await get(`/catalog/products/${other.shop.product}`).expect(404);

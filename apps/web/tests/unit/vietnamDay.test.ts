@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { formatDate } from "../../src/components/ManageOrders/OrderDetail";
 import { photoUrl } from "../../src/services/photoUrl";
-import { vietnamDate, vietnamDateTime } from "../../src/utils/vietnamDay";
+import {
+  utcIsoToVietnamDateTimeInput,
+  vietnamDate,
+  vietnamDateTime,
+  vietnamDateTimeToUtcIso,
+} from "../../src/utils/vietnamDay";
 
 describe("Vietnam timezone admin formatting and Cloudinary URL safety (HYP-08, HYP-09)", () => {
   it("formats admin dates and timestamps in Asia/Ho_Chi_Minh across UTC midnight rollover", () => {
@@ -18,6 +23,18 @@ describe("Vietnam timezone admin formatting and Cloudinary URL safety (HYP-08, H
     expect(vietnamDate(null)).toBe("—");
     expect(vietnamDate("not-a-date")).toBe("—");
     expect(vietnamDateTime(undefined)).toBe("—");
+  });
+
+  it("converts Vietnam wall-clock datetime inputs to UTC ISO and back regardless of host timezone", () => {
+    expect(vietnamDateTimeToUtcIso("2026-06-01T00:00")).toBe("2026-05-31T17:00:00.000Z");
+    expect(vietnamDateTimeToUtcIso("2026-12-31T23:59")).toBe("2026-12-31T16:59:00.000Z");
+    expect(vietnamDateTimeToUtcIso("2026-02-30T10:00")).toBeNull();
+    expect(vietnamDateTimeToUtcIso("invalid")).toBeNull();
+
+    expect(utcIsoToVietnamDateTimeInput("2026-05-31T17:00:00.000Z")).toBe("2026-06-01T00:00");
+    expect(utcIsoToVietnamDateTimeInput("2026-12-31T17:30:00.000Z")).toBe("2027-01-01T00:30");
+    expect(utcIsoToVietnamDateTimeInput(null)).toBe("");
+    expect(utcIsoToVietnamDateTimeInput("not-a-date")).toBe("");
   });
 
   it("transforms unsigned Cloudinary URLs and leaves signed Cloudinary URLs untouched", () => {

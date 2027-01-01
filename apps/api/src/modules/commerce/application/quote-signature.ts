@@ -27,7 +27,8 @@ export class QuoteSigner {
         const seen = prices.lines.map(({ variantId, quantity, unitPrice, lineTotal }) => [variantId, quantity, unitPrice, lineTotal])
             .sort(([a], [b]) => a! < b! ? -1 : 1);
         const seconds = Math.floor(expiresAt.getTime() / 1000);
-        const words = JSON.stringify([seconds, storeId, customerId, branchId, voucherCode, prices.discountAmount, prices.totalAmount, seen]);
+        const words = JSON.stringify([seconds, storeId, customerId, branchId, voucherCode, prices.discountAmount, prices.totalAmount, seen,
+            ...(voucherCode ? [prices.voucherUpdatedAt] : [])]);
         return `${seconds}.${createHmac("sha256", this.key).update(words).digest("base64url")}`;
     }
 

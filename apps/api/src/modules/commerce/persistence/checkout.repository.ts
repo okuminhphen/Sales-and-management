@@ -135,15 +135,18 @@ export class SequelizeCheckoutRepository implements CheckoutRepository {
             throw error;
         }
         let discount = "0.0000";
+        let voucherUpdatedAt: string | undefined;
         if (voucherCode !== null) {
             const terms = new VoucherTerms(this.persistence, transaction);
-            const applied = await terms.apply(scope, await terms.find(scope, voucherCode),
+            const voucher = await terms.find(scope, voucherCode);
+            voucherUpdatedAt = voucher?.updatedAt.toISOString();
+            const applied = await terms.apply(scope, voucher,
                 { subtotalAmount, channel: "online", branchId, customerId: buyer.customerId });
             if ("refusal" in applied) throw voucherRefused(applied.refusal);
             discount = applied.discountAmount;
         }
         const { lines, ...amounts } = allocateOrderDiscountV2(priced, discount);
-        return { ...amounts, lines: items.map(({ variantId, quantity }, index) => {
+        return { ...amounts, voucherUpdatedAt, lines: items.map(({ variantId, quantity }, index) => {
             const product = sold.get(variantId)!;
             return { variantId, quantity, unitPrice: roundCatalogUnitPriceV2(product.price), ...lines[index]!, product };
         }) };
@@ -202,6 +205,7 @@ export class SequelizeCheckoutRepository implements CheckoutRepository {
             const claim = await new SequelizeVoucherClaimV2Repository(this.persistence, transaction)
                 .claim(scope, { orderId, code: input.voucherCode });
             // The terms were read under the same lock, so nothing can refuse the code here.
+            if (claim.kind === "voucher_not_eligible") throw voucherRefused("not_usable");
             if (claim.kind !== "claimed") throw new Error(`Voucher claim failed: ${claim.kind}`);
         }
 
