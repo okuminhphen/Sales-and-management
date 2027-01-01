@@ -39,8 +39,9 @@ Theo [PRD §4](../../docs/platform/prd.md), chủ shop và quản lý xem lượ
 ```
 
 - Hiện “Bắt đầu ghi từ…” theo `firstRecordedOn` của cả shop, kể cả khi ngoài khoảng lọc. Nếu `null`, hiện “Chưa có dữ liệu lượt khách”. Trước mốc đó, lượt là `null`, hiển thị “—”. Sau mốc, ngày không có lượt trả 0. Tháng đầu có thể thiếu đầu tháng.
-- `onlineOrders` đếm đơn online tạo trong kỳ theo `orders.created_at`, mọi trạng thái kể cả đã hủy. `trackedOrders` chỉ tính từ ngày đầu có lượt. `abandonmentPercent` là `100 × max(0, checkouts − trackedOrders) / checkouts`, làm tròn một chữ số thập phân. Hiện “—” nếu thiếu lượt mở hoặc bằng 0. Dùng tỷ lệ tổng API trả về.
-- Lượt luôn của cả shop. Với `orderScope: "branches"`, ghi rõ số đơn chỉ thuộc các chi nhánh quản lý có quyền đọc. Tỷ lệ khi đó so các đơn này với lượt mở toàn shop, có thể cao hơn tỷ lệ toàn shop. `"shop"` tính tất cả đơn của shop.
+- `onlineOrders` đếm đơn online tạo trong kỳ theo `orders.created_at`, mọi trạng thái kể cả đã hủy. `trackedOrders` chỉ tính từ ngày đầu có lượt. Ngày đầu ghi vẫn tính cả đơn tạo trước lúc bật đếm trong cùng ngày, nên tỷ lệ bỏ đặt hàng hôm đó có thể thấp hơn thực tế.
+- Với `orderScope: "shop"`, `abandonmentPercent` là `100 × max(0, checkouts − trackedOrders) / checkouts`, làm tròn một chữ số thập phân. Dùng tỷ lệ tổng API trả về. Hiện “—” nếu thiếu lượt mở hoặc bằng 0.
+- Với `orderScope: "branches"`, lượt vẫn của cả shop, còn `onlineOrders` và `trackedOrders` chỉ tính các chi nhánh quản lý có quyền đọc. Hai phạm vi khác nhau nên `abandonmentPercent` luôn là `null` ở tổng và mọi kỳ. Ghi rõ phạm vi số đơn, hiện “—” cho tỷ lệ và không tự tính lại.
 
 ## Đợt thử
 

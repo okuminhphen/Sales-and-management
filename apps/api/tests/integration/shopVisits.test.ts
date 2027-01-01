@@ -178,10 +178,19 @@ describe.skipIf(!runDb)("Daily shop visits on PostgreSQL", () => {
         await report(buyer.accountId).expect(401);
         await report(await staff("SALES_STAFF", outlet)).expect(403);
         const manager = await staff("BRANCH_MANAGER", outlet);
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T03:00:00Z") });
         await post("visit").set("Authorization", bearer(a.accountId)).expect(204);
-        expect(await counts(a.storeId)).toEqual([expect.objectContaining({ step: "visit", hits: 1 })]);
-        expect((await report(manager).expect(200)).body.data).toMatchObject({ onlineOrders: 1, orderScope: "branches" });
-        expect((await report().expect(200)).body.data).toMatchObject({ onlineOrders: 2, orderScope: "shop" });
+        for (const step of ["product", "checkout", "checkout", "checkout"]) await post(step).expect(204);
+        vi.useRealTimers();
+        const branch = (await report(manager).expect(200)).body.data;
+        const countsForBranch = { visits: 1, productViews: 1, checkouts: 3, onlineOrders: 1, trackedOrders: 1 };
+        expect(branch).toMatchObject({ ...countsForBranch, orderScope: "branches", abandonmentPercent: null });
+        expect(branch.periods[2]).toMatchObject({ ...countsForBranch, start: "2027-01-01" });
+        expect(branch.periods.map((p: { abandonmentPercent: number | null }) => p.abandonmentPercent))
+            .toEqual([null, null, null, null]);
+        const shop = (await report().expect(200)).body.data;
+        expect(shop).toMatchObject({ orderScope: "shop", checkouts: 3, onlineOrders: 2, trackedOrders: 2, abandonmentPercent: 33.3 });
+        expect(shop.periods[2].abandonmentPercent).toBe(33.3);
         for (const bad of [{ from: "0000-01-01" }, { from: "2026-02-29" }, { to: range.from }, { to: "2029-01-01" },
             { by: "month" }, { storeId: b.storeId }, { branchId: outlet }])
             await report(a.accountId, { ...range, ...bad }).expect(400);

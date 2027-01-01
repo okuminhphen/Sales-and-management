@@ -75,6 +75,7 @@ describe("pilot:report", () => {
         expect(Object.keys(report.solutions)).toEqual(["fashion", "electronics", "furniture", "general"]);
         expect(report.total.sessions).toMatchObject({ numerator: 0, denominator: 0, percent: null });
         for (const output of [JSON.stringify(report), pilotTable(report)]) {
+            expect(output).toContain("đơn tạo trước lúc bật đếm");
             for (const part of ["chưa đủ dữ liệu", "chưa ghi nhận", "7 ngày", "gần đúng", "16/20", "60%", "50%", "5 phút"])
                 expect(output).toContain(part);
             expect(output).not.toMatch(/NaN|Infinity|undefined/);

@@ -21,6 +21,7 @@ const notes = [
     "Đơn hoàn tất tính lúc bàn giao hàng. Phiên và lượt trợ lý chỉ gồm dữ liệu còn lưu (7 ngày). Lưu --json sau mỗi buổi.",
     "Thời gian lượt tính từ gửi tới khi xong hoặc lỗi. Mục tiêu p95 tạo phương án ≤ 30 giây. Token chỉ cộng số đã ghi.",
     "Lượt tính theo tab, shop và ngày Việt Nam, có thể gồm bot và người quản trị. Tỷ lệ bỏ đặt hàng ước tính từ lượt mở và đơn online từ ngày đầu ghi của từng shop.",
+    "Ngày đầu ghi vẫn tính cả đơn tạo trước lúc bật đếm trong cùng ngày, nên tỷ lệ bỏ đặt hàng hôm đó có thể thấp hơn thực tế.",
     "Hệ thống chưa ghi nhận nút chọn hộ và việc cần trợ giúp.",
 ];
 

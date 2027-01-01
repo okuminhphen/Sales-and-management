@@ -51,16 +51,18 @@ export class ShopVisitsRepository {
              CROSS JOIN coverage c LEFT JOIN traffic t ON t.start = p.start LEFT JOIN placed o ON o.start = p.start
              ORDER BY p.start`,
             { type: QueryTypes.SELECT, replacements: { storeId, from, to, branchIds: [...branchIds ?? []] } });
+        // Only shop-wide orders can be compared with shop-wide checkouts.
+        const rate = branchIds === null ? abandonmentPercent : () => null;
         const periods = rows.map(row => {
             const visits = row.tracked ? Number(row.visits) : null;
             const productViews = row.tracked ? Number(row.products) : null;
             const checkouts = row.tracked ? Number(row.checkouts) : null;
             const onlineOrders = Number(row.orders), trackedOrders = Number(row.comparable);
             return { start: row.start, visits, productViews, checkouts, onlineOrders, trackedOrders,
-                abandonmentPercent: abandonmentPercent(checkouts, trackedOrders) };
+                abandonmentPercent: rate(checkouts, trackedOrders) };
         });
         const totals = sumVisits(periods);
         return { from, to, by, firstRecordedOn: rows[0]!.first, orderScope: branchIds ? "branches" : "shop",
-            ...totals, abandonmentPercent: abandonmentPercent(totals.checkouts, totals.trackedOrders), periods };
+            ...totals, abandonmentPercent: rate(totals.checkouts, totals.trackedOrders), periods };
     }
 }
