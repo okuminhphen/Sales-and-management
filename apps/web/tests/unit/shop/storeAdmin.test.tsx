@@ -46,6 +46,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (url === `${base}/orders`) return reply({ data: { orders: [], page: 1, limit: 20, totalItems: 0, needs: { refund: 0, exception: 0, payment: 0, overdue: 0, confirm: 0, prepare: 0 } } });
   if (url === `${base}/reports/sales`) return reply({ data: { from: "2026-12-01", to: "2026-12-02", by: "day", sales: "0.0000", orders: 0, refunds: "0.0000", periods: [] } });
   if (url === `${base}/notifications/count`) return reply({ EC: 0, EM: "ok", DT: 0 });
+  if (url === `${base}/vouchers`) return reply({ data: { vouchers: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } } });
   if (url === base) { const { status, data } = profile(); return reply(data, status); }
   return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
 };
@@ -97,7 +98,7 @@ describe("the back office of another shop", () => {
     // The Studio is off here, so there is no list of shops to go to.
     expect(screen.queryByRole("link", { name: "Đổi cửa hàng", hidden: true })).toBeNull();
     expect(mine()).toEqual(["store:7:adminInfo", "store:7:adminToken"]);
-    for (const name of ["Sản phẩm", "Tồn kho", "Duyệt yêu cầu kho", "Phiếu chuyển kho", "Đơn hàng", "Banner", "Voucher", "Chi nhánh", "Danh mục"]) {
+    for (const name of ["Sản phẩm", "Tồn kho", "Duyệt yêu cầu kho", "Phiếu chuyển kho", "Đơn hàng", "Banner", "Mã giảm giá", "Chi nhánh", "Danh mục"]) {
       fireEvent.click(within(screen.getByRole("complementary")).getByRole("button", { name }));
       expect((await screen.findAllByRole("heading", { level: 1, name }))[0]).toBeVisible();
       await waitFor(() => expect(document.querySelector("[aria-busy='true']")).toBeNull());
