@@ -49,7 +49,7 @@ hành, P1 quan trọng, P2 có thì tốt.
 | C-18 | Thông báo trong app | P1 | Có | [engagement](../specs/engagement.md) |
 | C-19 | Chatbot AI tư vấn sản phẩm | P1 | Có | [ai-chatbot](../specs/ai-chatbot.md) |
 | C-20 | Gợi ý sản phẩm tương tự / cá nhân hóa | P2 | Có | [ai-chatbot](../specs/ai-chatbot.md) |
-| C-21 | Chat với nhân viên (handoff từ bot) | P2 | Tắt (chờ policy) | [conversation](../specs/conversation.md) |
+| C-21 | Chat với nhân viên | P2 | Có [API hộp thư](../../specs/041-shop-inbox/spec.md), chưa bật chuyển người từ bot | [conversation](../specs/conversation.md) |
 | C-22 | Trả hàng/hoàn tiền | P2 | **Chưa có** (schema `returns`, quyền `refund.approve.global` đã có) | [orders-fulfillment](../specs/orders-fulfillment.md) |
 
 ### 3.2 Quản trị và vận hành

@@ -66,6 +66,7 @@ const migrationNames = [
     "0021-cancelled-orders",
     "0022-shop-photos",
     "0023-shop-visits",
+    "0024-shop-inbox",
 ];
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
@@ -143,7 +144,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", ()
         const designed = [...designSource.matchAll(/^Table (\w+) \{([\s\S]*?)^\}/gm)].flatMap(([, tableName, body]) =>
             [...body.matchAll(/^ {4}(\([^)]*\)|\w+) \[[^\]]*name: '(\w+)'/gm)].map(([, columns, name]) =>
                 ({ tableName, name, columns: columnList(columns) })));
-        expect(designed).toHaveLength(101);
+        expect(designed).toHaveLength(102);
         const actual = await sequelize.query<(typeof designed)[number]>(
             `SELECT x.indrelid::regclass::text AS "tableName", x.indexrelid::regclass::text AS name,
                     (SELECT string_agg(pg_get_indexdef(x.indexrelid, k, true), ',' ORDER BY k) FROM generate_series(1, x.indnkeyatts) k) AS columns
@@ -165,8 +166,8 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full schema on PostgreSQL", ()
             { type: QueryTypes.SELECT },
         );
         const namedRules = [...designSource.matchAll(/\[name: '(chk_[a-z0-9_]+)'\]/g)].map((match) => match[1]);
-        expect(namedRules).toHaveLength(54);
-        expect(checks).toHaveLength(138);
+        expect(namedRules).toHaveLength(55);
+        expect(checks).toHaveLength(139);
         expect(checks.every((check) => check.enforced === "YES")).toBe(true);
         for (const name of namedRules) expect(checks).toContainEqual({ name, enforced: "YES" });
     });

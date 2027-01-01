@@ -1329,6 +1329,7 @@ Table conversations {
   reply_mode conversation_reply_mode [not null, default: 'paused']
   version bigint [not null, default: 0, check: `version >= 0`]
   last_message_seq bigint [not null, default: 0, check: `last_message_seq >= 0`]
+  staff_handled_seq bigint [not null, default: 0]
   mode_changed_by_account_id bigint
   mode_changed_at timestamp [not null]
   handoff_requested_at timestamp
@@ -1340,6 +1341,7 @@ Table conversations {
   indexes {
     (store_id, id) [pk]
     (store_id, customer_id, created_at) [name: 'idx_conversations_customer_created']
+    (store_id, last_message_at, id) [name: 'idx_conversations_shop_inbox', note: 'Only conversations with messages']
     (store_id, branch_id, status, last_message_at, id) [name: 'idx_conversations_branch_queue']
     (store_id, assigned_account_id, status, last_message_at, id) [name: 'idx_conversations_assignee_queue']
   }
@@ -1349,6 +1351,7 @@ Table conversations {
     `status <> 'waiting_staff' OR (reply_mode = 'paused' AND assigned_account_id IS NULL AND handoff_requested_at IS NOT NULL)` [name: 'chk_conversation_waiting_staff']
     `(status = 'closed' AND reply_mode = 'paused' AND assigned_account_id IS NULL AND closed_at IS NOT NULL) OR (status <> 'closed' AND closed_at IS NULL)` [name: 'chk_conversation_closed_state']
     `(last_message_seq = 0 AND last_message_at IS NULL) OR (last_message_seq > 0 AND last_message_at IS NOT NULL)` [name: 'chk_conversation_message_cursor']
+    `staff_handled_seq BETWEEN 0 AND last_message_seq` [name: 'chk_conversation_staff_handled']
   }
   Note: 'One non-closed conversation per customer is a service invariant under customer-row lock. Mode/assignment/routing/lifecycle changes increment version and append an audit event atomically. New conversations opt into bot explicitly only when configured; safe DB default is paused.'
 }

@@ -378,11 +378,33 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
     return message.senderType === "customer";
   };
 
+  const senderText = (senderType: ChatMessageDto["senderType"]): string | null =>
+    senderType === "staff" ? "Cửa hàng" : senderType === "assistant" ? "Trợ lý" : senderType === "system" ? "Hệ thống" : null;
+
   useEffect(() => {
-    if (isOpen) inputRef.current?.focus();
-    else if (wasOpen.current) toggleRef.current?.focus();
+    if (isOpen) {
+      inputRef.current?.focus();
+      if (!wasOpen.current && conversationRef.current && !initialBusy.current) {
+        void reconcileHistory(conversationRef.current);
+      }
+    } else if (wasOpen.current) {
+      toggleRef.current?.focus();
+    }
     wasOpen.current = Boolean(isOpen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    const handleOnline = () => {
+      if (conversationRef.current && !initialBusy.current) {
+        void reconcileHistory(conversationRef.current);
+      }
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -463,6 +485,9 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
                           isMyMsg ? "sent" : "received"
                         }`}
                       >
+                        {senderText(message.senderType) && (
+                          <div className="message-sender">{senderText(message.senderType)}</div>
+                        )}
                         <div className="message-content">{message.message}</div>
                         <div className="message-time">
                           {formatTime(message.createdAt)}

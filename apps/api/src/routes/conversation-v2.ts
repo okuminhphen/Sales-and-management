@@ -1,6 +1,9 @@
 import { Router } from "express";
 import type { V2Persistence } from "../database/v2/persistence.js";
 import { ConversationMessageV2Service } from "../modules/communication-ai/application/conversation-message-v2.service.js";
+import { StaffReplies } from "../modules/communication-ai/application/shop-inbox.js";
+import { createShopInboxRouter } from "../modules/communication-ai/interfaces/http/shop-inbox.routes.js";
+import { ShopInboxRepository } from "../modules/communication-ai/persistence/shop-inbox.repository.js";
 import { ConversationV2Service } from "../modules/communication-ai/application/conversation-v2.service.js";
 import { createConversationV2Router as createModuleRouter } from "../modules/communication-ai/interfaces/http/conversation-v2.routes.js";
 import { SequelizeConversationMessageV2Repository } from "../modules/communication-ai/persistence/conversation-message-v2.repository.js";
@@ -19,15 +22,19 @@ export const createConversationV2Router = (dependencies: {
     const auth = createV2AuthMiddleware({
         accessContexts: new SequelizeV2AccessContextRepository(persistence),
     });
-    return createModuleRouter({
+    const writer = new SequelizeConversationMessageV2Repository(persistence);
+    const router = createModuleRouter({
         auth,
         conversation: new ConversationV2Service({
             repository: new SequelizeConversationOpenV2Repository(persistence),
         }),
         messages: new ConversationMessageV2Service({
-            repository: new SequelizeConversationMessageV2Repository(persistence),
+            repository: writer,
             publishCommittedMessage: publishCommittedConversationMessage,
         }),
         audit: dependencies.audit,
     });
+    router.use(createShopInboxRouter({ auth, audit: dependencies.audit, inbox: new ShopInboxRepository(persistence),
+        replies: new StaffReplies(writer, publishCommittedConversationMessage) }));
+    return router;
 };

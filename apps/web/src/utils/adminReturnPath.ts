@@ -29,6 +29,10 @@ export const adminReturnPath = (state: unknown): string => {
       const order = params.get("order");
       if (order && parseV2EntityId(order) === order) return `/admin?tab=orders&order=${order}`;
     }
+    if (tab === "messages") {
+      const conversation = params.get("conversation");
+      if (conversation && parseV2EntityId(conversation) === conversation) return `/admin?tab=messages&conversation=${conversation}`;
+    }
   }
   return "/admin";
 };

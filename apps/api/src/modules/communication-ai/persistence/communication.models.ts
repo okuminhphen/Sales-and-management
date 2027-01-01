@@ -22,7 +22,7 @@ type AssistantRunStatus = "queued" | "generating" | "completed" | "failed" | "ca
 export type ConversationAttributes = Timestamps & { storeId: BigIntId;
     id: BigIntId; customerId: BigIntId; branchId: BigIntId | null; assignedAccountId: BigIntId | null;
     subject: string | null; status: ConversationStatus; replyMode: ReplyMode; version: BigIntId;
-    lastMessageSeq: BigIntId; modeChangedByAccountId: BigIntId | null; modeChangedAt: Date;
+    lastMessageSeq: BigIntId; staffHandledSeq: BigIntId; modeChangedByAccountId: BigIntId | null; modeChangedAt: Date;
     handoffRequestedAt: Date | null; lastMessageAt: Date | null; closedAt: Date | null;
 };
 export type MessageAttributes = { storeId: BigIntId;
@@ -87,6 +87,7 @@ export const createCommunicationAiPersistenceModule = (sequelize: Sequelize): V2
         replyMode: { type: replyMode(), allowNull: false, field: "reply_mode" },
         version: { type: DataTypes.BIGINT, allowNull: false },
         lastMessageSeq: { type: DataTypes.BIGINT, allowNull: false, field: "last_message_seq" },
+        staffHandledSeq: { type: DataTypes.BIGINT, allowNull: false, defaultValue: "0", field: "staff_handled_seq" },
         modeChangedByAccountId: { type: DataTypes.BIGINT, allowNull: true, field: "mode_changed_by_account_id" },
         modeChangedAt: { type: DataTypes.DATE, allowNull: false, field: "mode_changed_at" },
         handoffRequestedAt: { type: DataTypes.DATE, allowNull: true, field: "handoff_requested_at" },

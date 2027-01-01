@@ -7,11 +7,13 @@ import {
   type AdminRole,
   type AdminTab,
 } from "../AdminShell/adminNavigation";
+import { formatCountBadge } from "../../hooks/usePolledCount";
 import { useShop } from "../../providers/ShopProvider";
 import "./AdminLeftNavbar.scss";
 
 type AdminLeftNavbarProps = {
   activeTab: AdminTab;
+  badges?: Partial<Record<AdminTab, number>>;
   isMobileOpen: boolean;
   isSidebarCollapsed: boolean;
   onCloseMobile: () => void;
@@ -22,6 +24,7 @@ type AdminLeftNavbarProps = {
 
 const AdminLeftNavbar = ({
   activeTab,
+  badges,
   isMobileOpen,
   isSidebarCollapsed: desktopCollapsed,
   onCloseMobile,
@@ -62,20 +65,25 @@ const AdminLeftNavbar = ({
         <nav>
           <p>{!isSidebarCollapsed ? "Không gian làm việc" : "Menu"}</p>
           <ul>
-            {items.map(({ icon: Icon, id, label }) => (
-              <li key={id}>
-                <button
-                  aria-current={activeTab === id ? "page" : undefined}
-                  aria-label={isSidebarCollapsed ? label : undefined}
-                  onClick={() => selectTab(id)}
-                  title={isSidebarCollapsed ? label : undefined}
-                  type="button"
-                >
-                  <Icon aria-hidden="true" />
-                  {!isSidebarCollapsed && <span>{label}</span>}
-                </button>
-              </li>
-            ))}
+            {items.map(({ icon: Icon, id, label }) => {
+              const count = badges?.[id] ?? 0;
+              const accessibleLabel = count > 0 ? `${label}, ${count} cần trả lời` : label;
+              return (
+                <li key={id}>
+                  <button
+                    aria-current={activeTab === id ? "page" : undefined}
+                    aria-label={isSidebarCollapsed || count > 0 ? accessibleLabel : undefined}
+                    onClick={() => selectTab(id)}
+                    title={isSidebarCollapsed ? accessibleLabel : undefined}
+                    type="button"
+                  >
+                    <Icon aria-hidden="true" />
+                    {!isSidebarCollapsed && <span>{label}</span>}
+                    {count > 0 && <span aria-hidden="true" className="hs-admin-sidebar__badge">{formatCountBadge(count)}</span>}
+                  </button>
+                </li>
+              );
+            })}
             {activeTab === "stock-request-create" && (
               <li><button aria-current="page" onClick={() => selectTab("stock-request-create")} type="button" aria-label="Tạo yêu cầu mới" title="Tạo yêu cầu mới"><FaPlus aria-hidden="true" />{!isSidebarCollapsed && <span>Tạo yêu cầu mới</span>}</button></li>
             )}

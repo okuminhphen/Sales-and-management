@@ -126,6 +126,7 @@
   inline-size: 100%;
   min-block-size: 2.35rem;
   padding: var(--hs-space-2) var(--hs-space-3);
+  position: relative;
   text-align: start;
   transition:
     background-color 140ms ease,
@@ -176,6 +177,27 @@
     justify-content: center;
     padding-inline: 0;
   }
+
+  .hs-admin-sidebar__badge {
+    inset-block-start: 0.15rem;
+    inset-inline-end: 0.3rem;
+    margin-inline-start: 0;
+    position: absolute;
+  }
+}
+
+.hs-admin-sidebar__badge {
+  background: var(--hs-color-coral);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-color-on-brand);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+  margin-inline-start: auto;
+  min-inline-size: 1.35rem;
+  padding: 0.2rem 0.4rem;
+  text-align: center;
 }
 
 .hs-admin-sidebar__scrim {

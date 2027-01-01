@@ -118,6 +118,13 @@
       word-break: break-word;
       word-wrap: break-word;
 
+      .message-sender {
+        color: var(--hs-color-brand);
+        font-size: var(--hs-font-size-xs);
+        font-weight: var(--hs-font-weight-semibold);
+        margin-block-end: 0.2rem;
+      }
+
       .message-content {
         font-size: var(--hs-font-size-sm);
         line-height: 1.45;

@@ -1,4 +1,4 @@
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { z } from "zod";
 import { reportDependencyFailure } from "../../observability/dependency-failure.js";
 
@@ -21,16 +21,16 @@ export const problemDetails = (error: z.ZodError): ProblemDetail[] => error.issu
 export const invalidInput = (details: readonly ProblemDetail[]) => new RequestProblem(400, "INVALID_INPUT", details);
 
 /** Runs one action and answers `{ data }`, or `{ error: { code, message, details?, requestId } }`. */
-export const dataEndpoint = (dependency: string, action: (request: Request) => Promise<unknown>, status = 200): RequestHandler =>
+export const dataEndpoint = (dependency: string, action: (request: Request, response: Response) => Promise<unknown>, status?: number): RequestHandler =>
     async (request, response) => {
         const fail = ({ status: http, code, details }: Pick<RequestProblem, "code" | "details"> & { status: number }) =>
             response.status(http).json({ error: { code, message: code, ...(details ? { details } : {}),
                 requestId: (request as Request & { requestId?: string }).requestId } });
         try {
-            const data = await action(request);
+            const data = await action(request, response);
             const id = (data as { id?: unknown } | null)?.id;
             if (typeof id === "string") response.locals.auditResourceId = id;
-            response.status(status).json({ data });
+            response.status(status ?? response.statusCode).json({ data });
         } catch (error) {
             if (error instanceof z.ZodError) fail(invalidInput(problemDetails(error)));
             else if (error instanceof RequestProblem) {

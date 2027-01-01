@@ -89,6 +89,7 @@ gợi ý sản phẩm có giới hạn riêng.
 Redis adapter phát sự kiện giữa nhiều replica API.
 
 - Mỗi kết nối thuộc một shop, chọn bằng `auth.storeId` lúc bắt tay. Trang `/s/{slug}` gửi `storeId` nhận từ `GET /shops/{slug}`. Bỏ trống là `happyshop`. Không có quyền trong shop thì bị từ chối.
+- Tin mới của khách và [phản hồi từ shop](../../specs/041-shop-inbox/spec.md) phát `newMessage` sau commit. Phản hồi có `senderType: "staff"` và nội dung chữ thuần ở `message`. Gửi lại HTTP không phát lần hai.
 - Phòng nội bộ là `store:{storeId}:conversation:{id}` và `store:{storeId}:order:{id}`. Hội thoại và đơn của shop khác trả như không tồn tại.
 - Mỗi lệnh đọc lại quyền. Kết nối đang mở được kiểm lại mỗi 30 giây và bị ngắt khi token hết hạn hoặc quyền thay đổi.
 - `socket.io-client` không tự nối lại sau khi máy chủ ngắt. Lỗi bắt tay và việc client nên làm nằm ở [hợp đồng Socket.IO](../../specs/006-store-scope-realtime/contracts/socket.md).
