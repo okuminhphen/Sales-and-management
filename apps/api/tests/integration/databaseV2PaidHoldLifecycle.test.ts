@@ -209,6 +209,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("V2 prepaid pickup
             await db.transaction(async (transaction) => {
                 const replacements = [`paid-hold:${suffix}:%`];
                 for (const sql of [
+                    "DELETE FROM notifications n USING orders o WHERE n.store_id = o.store_id AND n.data->>'orderId' = o.id::text AND o.checkout_key LIKE ?",
                     "DELETE FROM voucher_redemptions v USING orders o WHERE o.id = v.order_id AND o.checkout_key LIKE ?",
                     "DELETE FROM payment_events e USING payments p, orders o WHERE p.id = e.payment_id AND o.id = p.order_id AND o.checkout_key LIKE ?",
                     "DELETE FROM payments p USING orders o WHERE o.id = p.order_id AND o.checkout_key LIKE ?",
