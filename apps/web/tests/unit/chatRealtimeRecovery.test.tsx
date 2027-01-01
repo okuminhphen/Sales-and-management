@@ -57,4 +57,22 @@ describe("same-session realtime recovery", () => {
     fireEvent.click(retry);
     await waitFor(() => expect(screen.getByRole("button", { name: "Gửi tin nhắn" })).not.toBeDisabled());
   });
+
+  it("labels staff replies as Cửa hàng and reloads messages when reopened or back online", async () => {
+    api.read
+      .mockResolvedValueOnce({ data: { EC: 0, DT: [row("21", "1", "Xin chào anh chị")] } })
+      .mockResolvedValueOnce({ data: { EC: 0, DT: [row("21", "1", "Xin chào anh chị"), row("22", "2", "Đơn đã sẵn sàng")] } })
+      .mockResolvedValueOnce({ data: { EC: 0, DT: [row("21", "1", "Xin chào anh chị"), row("22", "2", "Đơn đã sẵn sàng"), row("23", "3", "Cảm ơn quý khách")] } });
+
+    const { rerender } = render(<ChatRealTime isOpen />);
+    expect(await screen.findByText("Xin chào anh chị")).toBeInTheDocument();
+    expect(screen.getByText("Cửa hàng")).toBeInTheDocument();
+
+    rerender(<ChatRealTime isOpen={false} />);
+    rerender(<ChatRealTime isOpen />);
+    expect(await screen.findByText("Đơn đã sẵn sàng")).toBeInTheDocument();
+
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(await screen.findByText("Cảm ơn quý khách")).toBeInTheDocument();
+  });
 });

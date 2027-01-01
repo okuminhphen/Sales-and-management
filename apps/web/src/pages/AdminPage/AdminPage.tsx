@@ -2,18 +2,22 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useSt
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useShop } from "../../providers/ShopProvider";
+import { shopBase } from "../../config/shop";
 import { AdminCommandPalette } from "../../components/admin/AdminCommandPalette";
 import AdminLeftNavbar from "../../components/AdminLeftNavbar/AdminLeftNavbar";
 import {
   getAdminNavigation,
   isAdminTabAllowed,
   isAdminRole,
+  isShopWideRole,
   type AdminRole,
   type AdminTab,
 } from "../../components/AdminShell/adminNavigation";
 import AdminTopNavbar from "../../components/AdminTopNavbar/AdminTopNavbar";
 import { Button, FeedbackState } from "../../components/ui";
+import { usePolledCount } from "../../hooks/usePolledCount";
 import { salesReport, type SalesReport as SalesReportData } from "../../services/salesReportService";
+import { getShopInboxCount } from "../../services/shopInboxService";
 import { shopOrders, type ShopOrderPage } from "../../services/shopOrdersService";
 import { shopProducts } from "../../services/shopProductService";
 import { useAppSelector } from "../../store/hooks";
@@ -24,6 +28,7 @@ import "./AdminPage.scss";
 const DashboardView = lazy(() => import("./DashboardView"));
 const Products = lazy(() => import("../../components/ManageProducts/Products"));
 const ManageOrders = lazy(() => import("../../components/ManageOrders/ManageOrders"));
+const ShopInboxPage = lazy(() => import("../ShopInboxPage/ShopInboxPage"));
 const SalesReport = lazy(() => import("../SalesReportPage/SalesReport"));
 const ManageBanners = lazy(() => import("../../components/ManageBanners/ManageBanners"));
 const PaymentSettings = lazy(() => import("../../components/PaymentSettings/PaymentSettings"));
@@ -40,7 +45,7 @@ const RolePage = lazy(() => import("../RolePage/Role"));
 
 const isAdminTab = (value: string | null): value is AdminTab => [
   "dashboard", "products", "inventory", "stock-request", "stock-request-create",
-  "stock-request-admin", "transfer-receipt", "orders", "reports", "banners", "vouchers",
+  "stock-request-admin", "transfer-receipt", "orders", "messages", "reports", "banners", "vouchers",
   "branch-manager", "branch-detail", "categorys", "roles", "payments",
 ].includes(value ?? "");
 
@@ -58,6 +63,13 @@ const AdminPage = () => {
   );
 
   const role: AdminRole | null = adminInfo && isAdminRole(adminInfo.role) ? adminInfo.role : null;
+  const canUseInbox = Boolean(adminInfo && role && isShopWideRole(role));
+  const { count: inboxNeedsReply, refresh: refreshInboxCount } = usePolledCount({
+    scope: "admin",
+    enabled: canUseInbox,
+    sessionKey: adminInfo ? `${shopBase}:admin:${adminInfo.accountId}:messages` : "admin:guest:messages",
+    fetcher: getShopInboxCount,
+  });
   /** The first screen of the role. Only who may see what was sold has a dashboard. */
   const home: AdminTab = role ? getAdminNavigation(role)[0].id : "dashboard";
   const requestedTab = searchParams.get("tab");
@@ -130,6 +142,7 @@ const AdminPage = () => {
       case "products": return <Products />;
       case "inventory": return <InventoryPage />;
       case "orders": return <ManageOrders />;
+      case "messages": return <ShopInboxPage onCountSync={refreshInboxCount} />;
       case "reports": return <SalesReport />;
       case "banners": return <ManageBanners />;
       case "payments": return <PaymentSettings />;
@@ -148,7 +161,7 @@ const AdminPage = () => {
   return (
     <div className={`hs-admin-page ${isSidebarCollapsed ? "is-collapsed" : ""}`}>
       <a className="visually-hidden-focusable" href="#admin-content" onClick={() => document.getElementById("admin-content")?.focus()}>Bỏ qua đến nội dung chính</a>
-      <AdminLeftNavbar activeTab={activeTab} isMobileOpen={isMobileOpen} isSidebarCollapsed={isSidebarCollapsed} onCloseMobile={() => setIsMobileOpen(false)} onSelect={setActiveTab} role={role} selectedBranchId={selectedBranchId} />
+      <AdminLeftNavbar activeTab={activeTab} badges={canUseInbox ? { messages: inboxNeedsReply } : undefined} isMobileOpen={isMobileOpen} isSidebarCollapsed={isSidebarCollapsed} onCloseMobile={() => setIsMobileOpen(false)} onSelect={setActiveTab} role={role} selectedBranchId={selectedBranchId} />
       <div className="hs-admin-page__workspace">
         <AdminTopNavbar
           adminInfo={adminInfo}

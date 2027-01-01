@@ -54,4 +54,16 @@ describe("admin navigation", () => {
       expect(isAdminTabAllowed("vouchers", role)).toBe(false);
     }
   });
+
+  it("exposes Tin nhắn only to shop-wide roles", () => {
+    for (const role of ["SUPER_ADMIN", "STORE_OWNER"] as const) {
+      const item = getAdminNavigation(role).find((entry) => entry.id === "messages");
+      expect(item?.label).toBe("Tin nhắn");
+      expect(isAdminTabAllowed("messages", role)).toBe(true);
+    }
+    for (const role of ["BRANCH_MANAGER", "SALES_STAFF", "INVENTORY_STAFF"] as const) {
+      expect(getAdminNavigation(role).some((entry) => entry.id === "messages")).toBe(false);
+      expect(isAdminTabAllowed("messages", role)).toBe(false);
+    }
+  });
 });

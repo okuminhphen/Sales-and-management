@@ -4,6 +4,7 @@ import {
   FaBuilding,
   FaChartBar,
   FaClipboardCheck,
+  FaComments,
   FaCreditCard,
   FaExchangeAlt,
   FaHome,
@@ -27,6 +28,7 @@ export type AdminTab =
   | "stock-request-admin"
   | "transfer-receipt"
   | "orders"
+  | "messages"
   | "reports"
   | "banners"
   | "vouchers"
@@ -54,6 +56,7 @@ const STOCK: readonly AdminRole[] = ["BRANCH_MANAGER", "INVENTORY_STAFF"];
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   { id: "dashboard", label: "Tổng quan", icon: FaHome, roles: SEES_SALES },
   { id: "orders", label: "Đơn hàng", icon: FaShoppingCart, roles: [...SHOP, ...SALES] },
+  { id: "messages", label: "Tin nhắn", icon: FaComments, roles: SHOP },
   { id: "reports", label: "Báo cáo", icon: FaChartBar, roles: SEES_SALES },
   { id: "products", label: "Sản phẩm", icon: FaBoxes, roles: SHOP },
   { id: "inventory", label: "Tồn kho", icon: FaWarehouse, roles: ADMIN_ROLES },
