@@ -16,7 +16,7 @@ Gọi `GET /api/v1/stores/{storeId}/notifications/my` cho quản trị hoặc `G
 {"id":"91","type":"order_new","title":"Đơn hàng mới","content":"Đơn AB23CD45 · Quầy · 150.000 ₫","readAt":null,"createdAt":"2027-01-01T03:00:00.000Z","order":{"id":"41","code":"AB23CD45"}}
 ```
 
-Hiện `order.code`, dùng `order.id` dạng chuỗi để mở đơn trong shop hiện tại. Với `order_new` mở chi tiết quản trị, với `order_updated` mở đơn của khách. Khi `order` là `null` thì không hiện liên kết. API không trả `data`. Đếm chưa đọc và đánh dấu đã đọc giữ nguyên.
+Hiện `order.code`, dùng `order.id` dạng chuỗi để mở đơn trong shop hiện tại. Với `order_new` mở chi tiết quản trị, với `order_updated` mở đơn của khách. Khi `order` là `null` thì không hiện liên kết. API không trả `data`. Một người có thể vừa bán vừa mua ở cùng shop bằng một tài khoản, nên `GET /notifications/my` và `GET /notifications/count` nhận thêm `audience`. Khu quản trị gửi `audience=shop` để bỏ thông báo về đơn mình đã mua, trang bán hàng gửi `audience=buyer` để chỉ nhận thông báo về đơn mình đã mua và thông báo hệ thống. Không gửi thì nhận cả hai. Đánh dấu đã đọc giữ nguyên.
 
 ## Trên web
 

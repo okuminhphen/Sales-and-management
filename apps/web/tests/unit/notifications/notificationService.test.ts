@@ -58,8 +58,8 @@ describe("notificationService contract validation", () => {
 
     expect(await getUnreadNotificationCount("admin")).toBe(7);
     expect(await getUnreadNotificationCount("customer")).toBe(0);
-    expect(adminApi.get).toHaveBeenCalledWith("/notifications/count", { signal: undefined });
-    expect(customerApi.get).toHaveBeenCalledWith("/notifications/count", { signal: undefined });
+    expect(adminApi.get).toHaveBeenCalledWith("/notifications/count", { params: { audience: "shop" }, signal: undefined });
+    expect(customerApi.get).toHaveBeenCalledWith("/notifications/count", { params: { audience: "buyer" }, signal: undefined });
 
     for (const invalid of [{ EC: 0, DT: -1 }, { EC: 0, DT: 1.5 }, { EC: 0, DT: "3" }, { EC: 1, DT: 2 }]) {
       vi.mocked(adminApi.get).mockResolvedValueOnce({ data: invalid } as never);

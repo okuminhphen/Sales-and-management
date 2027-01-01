@@ -48,7 +48,7 @@ export const createNotificationV2Controller = (notifications: Pick<
             reject(response, 401, "Authentication required", 0);
             return;
         }
-        const result = await notifications.countUnreadOwn(context);
+        const result = await notifications.countUnreadOwn(context, request.query);
         switch (result.kind) {
             case "unread_count":
                 response.status(200).json({ EM: "Get unread notification count successfully", EC: 0, DT: result.count });

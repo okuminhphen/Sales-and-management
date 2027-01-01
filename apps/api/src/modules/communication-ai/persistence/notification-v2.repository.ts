@@ -4,6 +4,7 @@ import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
+    NotificationAudienceV2,
     NotificationCursorV2,
     NotificationListOutcome,
     NotificationMarkReadOutcome,
@@ -33,6 +34,12 @@ type CountRow = { count: unknown };
 const NOTIFICATION_TYPES: ReadonlySet<NotificationTypeV2> = new Set([
     "order_new", "order_updated", "low_stock", "stock_request", "transfer_receipt", "system",
 ]);
+
+const audienceRules: Record<NotificationAudienceV2, string> = {
+    shop: "AND notifications.type <> 'order_updated'",
+    buyer: "AND notifications.type IN ('order_updated', 'system')",
+};
+const audienceRule = (audience?: NotificationAudienceV2): string => audience ? audienceRules[audience] : "";
 
 const toTimestamp = (value: unknown, field: string): string => {
     const date = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
@@ -87,6 +94,7 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
         beforeCreatedAt: string | null;
         beforeId: EntityId | null;
         limit: number;
+        audience?: NotificationAudienceV2;
     }): Promise<NotificationListOutcome> {
         const rows = await this.persistence.sequelize.query<NotificationRow>(
             `SELECT notifications.id AS id, notifications.type AS type, notifications.title AS title,
@@ -100,6 +108,7 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
                                  AND pg_input_is_valid(notifications.data->>'orderId', 'bigint')
                                 THEN (notifications.data->>'orderId')::bigint END
              WHERE notifications.recipient_account_id = ? AND notifications.store_id = ? AND accounts.status = 'active'
+               ${audienceRule(input.audience)}
                AND (? IS NULL OR notifications.created_at < ?
                     OR (notifications.created_at = ? AND notifications.id < ?))
              ORDER BY notifications.created_at DESC, notifications.id DESC
@@ -122,13 +131,14 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
         return { kind: "notifications", page };
     }
 
-    async countUnreadOwn(scope: StoreScope, input: { accountId: EntityId }): Promise<NotificationUnreadCountOutcome> {
+    async countUnreadOwn(scope: StoreScope, input: { accountId: EntityId; audience?: NotificationAudienceV2 }): Promise<NotificationUnreadCountOutcome> {
         const rows = await this.persistence.sequelize.query<CountRow>(
             `SELECT COUNT(*) AS count
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
              WHERE notifications.recipient_account_id = ? AND notifications.store_id = ?
-               AND notifications.read_at IS NULL AND accounts.status = 'active'`,
+               AND notifications.read_at IS NULL AND accounts.status = 'active'
+               ${audienceRule(input.audience)}`,
             { replacements: [input.accountId, scope.storeId], type: QueryTypes.SELECT },
         );
         return { kind: "unread_count", count: toUnreadCount(rows[0]?.count) };

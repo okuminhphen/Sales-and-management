@@ -26,11 +26,13 @@ const validOrderRef = (value: unknown): value is NotificationOrderRef | null | u
   value === undefined || value === null || (
     record(value) && Boolean(parseV2EntityId(value.id)) && typeof value.code === "string" && value.code.trim().length > 0
   );
+/** One account can run a shop and buy from it, so each side asks only for its own notices. */
+const audienceOf = (scope: NotificationScope) => scope === "admin" ? "shop" : "buyer";
 const client = (scope: NotificationScope) => scope === "admin" ? adminApi : customerApi;
 
 export async function getMyNotifications(scope: NotificationScope, cursor?: NotificationCursor) {
   if (cursor && !validCursor(cursor)) throw new TypeError("Invalid notification cursor");
-  const response = await client(scope).get<Page>("/notifications/my", { params: { limit: 30, ...cursor } });
+  const response = await client(scope).get<Page>("/notifications/my", { params: { limit: 30, audience: audienceOf(scope), ...cursor } });
   const data = response.data;
   if (!record(data) || data.EC !== 0 || !Array.isArray(data.DT) || data.DT.length > 30
     || !data.DT.every(row => record(row) && parseV2EntityId(row.id) && types.has(row.type as string)
@@ -44,7 +46,7 @@ export async function getMyNotifications(scope: NotificationScope, cursor?: Noti
 }
 
 export async function getUnreadNotificationCount(scope: NotificationScope, signal?: AbortSignal): Promise<number> {
-  const response = await client(scope).get<ApiEnvelope<unknown>>("/notifications/count", { signal });
+  const response = await client(scope).get<ApiEnvelope<unknown>>("/notifications/count", { params: { audience: audienceOf(scope) }, signal });
   const data = response.data;
   if (!record(data) || data.EC !== 0 || typeof data.DT !== "number" || !Number.isSafeInteger(data.DT) || data.DT < 0) {
     throw new TypeError("Invalid notification count response");

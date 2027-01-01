@@ -237,6 +237,24 @@ describe.skipIf(!enabled)("Order notifications on PostgreSQL", () => {
         expect(inbox).toHaveLength(6);
         expect(inbox.filter((n: { order: unknown }) => n.order !== null)).toMatchObject([{ order: { id: a, code: "SAMECODE" } }]);
     });
+
+    it("splits one account's notices between the shop it runs and the orders it bought", async () => {
+        for (const type of ["order_new", "low_stock", "order_updated", "system"]) await run(`INSERT INTO notifications
+            (store_id, recipient_account_id, type, title, content, created_at) VALUES (?, ?, ?, 'Test', 'Test', now())`,
+        storeId, owner.accountId, type);
+        const app = web(fx.persistence);
+        const read = (path: string, audience: string, status = 200) => request(app).get(`/api/v1/stores/${storeId}/notifications/${path}${audience}`)
+            .set("Authorization", bearer(owner.accountId)).expect(status);
+        const types = async (audience: string) => (await read("my", audience)).body.DT.map((n: { type: string }) => n.type).sort();
+        expect(await types("?audience=shop")).toEqual(["low_stock", "order_new", "system"]);
+        expect(await types("?audience=buyer")).toEqual(["order_updated", "system"]);
+        expect(await types("")).toHaveLength(4);
+        expect((await read("count", "?audience=shop")).body.DT).toBe(3);
+        expect((await read("count", "?audience=buyer")).body.DT).toBe(2);
+        expect((await read("count", "")).body.DT).toBe(4);
+        await read("my", "?audience=all", 400);
+        await read("count", "?audience=all", 400);
+    });
 });
 
 describe.skipIf(!enabled)("VNPay concurrency on independent PostgreSQL connections", () => {

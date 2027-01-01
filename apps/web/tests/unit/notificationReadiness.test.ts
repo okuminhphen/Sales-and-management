@@ -25,14 +25,14 @@ describe("account-scoped notification contracts", () => {
 
   it.each(["admin", "customer"] as const)("reads %s notifications using only the matching identity client", async (scope) => {
     const response = await getMyNotifications(scope);
-    expect(clients[scope].get).toHaveBeenCalledWith("/notifications/my", { params: { limit: 30 } });
+    expect(clients[scope].get).toHaveBeenCalledWith("/notifications/my", { params: { limit: 30, audience: scope === "admin" ? "shop" : "buyer" } });
     expect(clients[scope === "admin" ? "customer" : "admin"].get).not.toHaveBeenCalled();
     expect(response.data).toEqual({ ...envelope, DT: [{ ...notification, order: null }] });
   });
 
   it("passes the paired timestamp/ID cursor without coercing a bigint ID", async () => {
     await getMyNotifications("customer", cursor);
-    expect(clients.customer.get).toHaveBeenCalledWith("/notifications/my", { params: { limit: 30, ...cursor } });
+    expect(clients.customer.get).toHaveBeenCalledWith("/notifications/my", { params: { limit: 30, audience: "buyer", ...cursor } });
   });
 
   it.each(["admin", "customer"] as const)("marks an owned notification through the %s identity without sending account IDs", async (scope) => {
