@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Navigation from "../../../src/components/Navigation/Nav";
 import MainLayout from "../../../src/layouts/MainLayout";
-import { getMyNotifications } from "../../../src/services/notificationService";
+import { getMyNotifications, getUnreadNotificationCount, markNotificationRead } from "../../../src/services/notificationService";
 import { logoutUser } from "../../../src/services/userService";
 
 const mocks = vi.hoisted(() => ({
@@ -38,6 +38,7 @@ vi.mock("../../../src/services/userService", () => ({
 
 vi.mock("../../../src/services/notificationService", () => ({
   getMyNotifications: vi.fn(),
+  getUnreadNotificationCount: vi.fn(),
   markNotificationRead: vi.fn(),
 }));
 
@@ -53,6 +54,9 @@ describe("Storefront navigation", () => {
     mocks.state.user.currentUser = null;
     vi.mocked(logoutUser).mockReset();
     vi.mocked(getMyNotifications).mockReset();
+    vi.mocked(getUnreadNotificationCount).mockReset();
+    vi.mocked(getUnreadNotificationCount).mockResolvedValue(0);
+    vi.mocked(markNotificationRead).mockReset();
   });
 
   it("exposes primary destinations and named customer actions", () => {
@@ -197,5 +201,51 @@ describe("Storefront navigation", () => {
     const menuButton = screen.getByRole("button", { name: "Mở menu" });
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
     expect(menuButton).toHaveFocus();
+  });
+
+  it("shows unread notification indicator and accessible label on both bell and mobile menu button", async () => {
+    mocks.state.user.currentUser = {
+      userId: "12",
+      userRole: { name: "CUSTOMER" },
+    };
+    vi.mocked(getUnreadNotificationCount).mockResolvedValue(3);
+    vi.mocked(getMyNotifications).mockResolvedValueOnce({
+      data: {
+        EC: 0,
+        EM: "OK",
+        DT: [{
+          id: "1",
+          type: "order_updated",
+          title: "Đơn đã xác nhận",
+          content: "Đơn #ORD-1 đã được xác nhận",
+          readAt: null,
+          createdAt: "2026-12-25T08:00:00.000Z",
+          order: { id: "88", code: "ORD-1" },
+        }],
+        pagination: { nextCursor: null },
+      },
+    } as never);
+    vi.mocked(markNotificationRead).mockResolvedValueOnce({
+      data: { EC: 0, EM: "OK", DT: { notificationId: "1", alreadyRead: false } },
+    } as never);
+
+    render(
+      <MemoryRouter>
+        <Navigation />
+      </MemoryRouter>,
+    );
+
+    const bell = await screen.findByRole("button", { name: "Thông báo, 3 chưa đọc" });
+    expect(bell).toHaveTextContent("3");
+    const menuBtn = await screen.findByRole("button", { name: "Mở menu, 3 thông báo chưa đọc" });
+    expect(menuBtn.querySelector(".hs-store-nav__menu-unread")).toBeInTheDocument();
+
+    fireEvent.click(menuBtn);
+    expect(screen.getByRole("button", { name: "Đóng menu, 3 thông báo chưa đọc" })).toBeInTheDocument();
+
+    fireEvent.click(bell);
+    fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu đã đọc" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Thông báo, 2 chưa đọc" })).toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "Đóng menu, 2 thông báo chưa đọc" })).toBeInTheDocument();
   });
 });

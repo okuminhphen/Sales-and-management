@@ -26,6 +26,8 @@ export const adminReturnPath = (state: unknown): string => {
     if (tab === "orders") {
       const need = params.get("need");
       if (need && KNOWN_NEEDS.has(need)) return `/admin?tab=orders&need=${need}`;
+      const order = params.get("order");
+      if (order && parseV2EntityId(order) === order) return `/admin?tab=orders&order=${order}`;
     }
   }
   return "/admin";

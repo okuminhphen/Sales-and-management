@@ -1,18 +1,85 @@
+.hs-notification-trigger {
+  position: relative;
+  overflow: visible;
+}
+
+.hs-notification-trigger__badge {
+  background: var(--hs-color-coral);
+  border: 2px solid var(--hs-color-canvas);
+  border-radius: var(--hs-radius-pill);
+  color: var(--hs-color-on-brand);
+  display: grid;
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--hs-font-weight-bold);
+  inset-block-start: -0.25rem;
+  inset-inline-end: -0.25rem;
+  line-height: 1;
+  min-block-size: 1.25rem;
+  min-inline-size: 1.25rem;
+  padding-inline: 0.25rem;
+  place-items: center;
+  position: absolute;
+}
+
+.hs-notification-trigger--customer .hs-notification-trigger__badge {
+  inset-block-start: 0.05rem;
+  inset-inline-end: -0.05rem;
+}
+
 .hs-notification-inbox {
   display: grid;
-  gap: var(--hs-space-4);
+  gap: var(--hs-space-3);
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.hs-notification-inbox li {
-  border-block-end: 1px solid var(--hs-color-border);
+
+.hs-notification-inbox__item {
+  border: 1px solid var(--hs-color-border);
+  border-radius: var(--hs-radius-sm);
   display: grid;
   gap: var(--hs-space-2);
-  padding-block: var(--hs-space-3);
   overflow-wrap: anywhere;
+  padding: var(--hs-space-3);
+
+  &.is-unread {
+    background: var(--hs-color-brand-subtle);
+    border-inline-start: 3px solid var(--hs-color-brand);
+  }
 }
-.hs-notification-inbox h3 { font-size: var(--hs-font-size-md); font-weight: var(--hs-font-weight-semibold); margin: 0; }
-.hs-notification-inbox p { margin: 0; }
-.hs-notification-inbox time { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); }
-.hs-notification-inbox .hs-button { justify-self: start; }
+
+.hs-notification-inbox__head {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+  justify-content: space-between;
+}
+
+.hs-notification-inbox h3 {
+  font-size: var(--hs-font-size-md);
+  font-weight: var(--hs-font-weight-semibold);
+  margin: 0;
+}
+
+.hs-notification-inbox__status {
+  color: var(--hs-color-ink-muted);
+  font-size: var(--hs-font-size-xs);
+  font-weight: var(--hs-font-weight-medium);
+}
+
+.hs-notification-inbox p {
+  margin: 0;
+}
+
+.hs-notification-inbox time {
+  color: var(--hs-color-ink-muted);
+  font-size: var(--hs-font-size-sm);
+}
+
+.hs-notification-inbox__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hs-space-2);
+}

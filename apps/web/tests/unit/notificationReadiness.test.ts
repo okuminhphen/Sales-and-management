@@ -27,7 +27,7 @@ describe("account-scoped notification contracts", () => {
     const response = await getMyNotifications(scope);
     expect(clients[scope].get).toHaveBeenCalledWith("/notifications/my", { params: { limit: 30 } });
     expect(clients[scope === "admin" ? "customer" : "admin"].get).not.toHaveBeenCalled();
-    expect(response.data).toEqual(envelope);
+    expect(response.data).toEqual({ ...envelope, DT: [{ ...notification, order: null }] });
   });
 
   it("passes the paired timestamp/ID cursor without coercing a bigint ID", async () => {

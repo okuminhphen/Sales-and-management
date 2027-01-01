@@ -204,4 +204,25 @@ describe("ManageOrders", () => {
     act(() => { fireEvent.click(confirm); fireEvent.click(confirm); });
     expect(takeOrderStep).toHaveBeenCalledTimes(1);
   });
+
+  it("opens a specific order directly from the order query parameter and clears it on close", async () => {
+    vi.mocked(shopOrders.list).mockResolvedValue(answer([]));
+    vi.mocked(readShopOrder).mockResolvedValueOnce(order({ id: "42" as ShopOrder["id"], code: "ORD-42" }));
+    show("/admin?tab=orders&order=42");
+
+    await waitFor(() => expect(readShopOrder).toHaveBeenCalledWith("42"));
+    expect(await screen.findByRole("dialog", { name: "Chi tiết ORD-42" })).toBeVisible();
+    fireEvent.click(dialog().getByRole("button", { name: "Đóng hộp thoại" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("address")).toHaveTextContent("?tab=orders");
+  });
+
+  it("clears the order query parameter when loading the linked order fails so clicking again retries", async () => {
+    vi.mocked(shopOrders.list).mockResolvedValue(answer([]));
+    vi.mocked(readShopOrder).mockRejectedValueOnce(new Error("not found"));
+    show("/admin?tab=orders&order=42");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Không mở được đơn hàng/);
+    await waitFor(() => expect(screen.getByLabelText("address")).toHaveTextContent("?tab=orders"));
+  });
 });

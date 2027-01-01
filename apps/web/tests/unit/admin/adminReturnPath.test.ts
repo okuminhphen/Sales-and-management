@@ -17,6 +17,7 @@ describe("the screen after a back-office sign-in", () => {
     ["/admin", "?tab=orders&need=confirm"],
     ["/admin", "?tab=orders&need=prepare"],
     ["/admin", "?tab=orders&need=all"],
+    ["/admin", "?tab=orders&order=42"],
   ])("keeps %s%s", (pathname, search) => { expect(from(pathname, search)).toBe(pathname + search); });
 
   it.each([
@@ -24,6 +25,7 @@ describe("the screen after a back-office sign-in", () => {
     ["/admin", "?next=//other.example"], ["/admin", "?tab=orders&next=x"], ["/admin", "?tab=<b>"], ["/admin", 7], [undefined, ""],
     ["/admin", "?tab=products&product=0"], ["/admin", "?tab=products&product=abc"], ["/admin", "?tab=products&product=42&extra=1"],
     ["/admin", "?tab=orders&product=42"], ["/admin", "?tab=products&need=refund"], ["/admin", "?tab=orders&need=unknown"],
+    ["/admin", "?tab=orders&order=0"], ["/admin", "?tab=orders&order=abc"],
     ["/admin", "?tab=orders&tab=products"],
   ])("does not follow %s%s", (pathname, search) => { expect(from(pathname, search)).toBe("/admin"); });
 

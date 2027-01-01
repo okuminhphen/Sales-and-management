@@ -45,6 +45,7 @@ const adapter: AxiosAdapter = async (config) => {
   if (url === `${base}/catalog/products`) return reply({ data: config.method === "post" ? { id: "80" } : { page: 1, limit: 20, totalItems: 0, items: [] } });
   if (url === `${base}/orders`) return reply({ data: { orders: [], page: 1, limit: 20, totalItems: 0, needs: { refund: 0, exception: 0, payment: 0, overdue: 0, confirm: 0, prepare: 0 } } });
   if (url === `${base}/reports/sales`) return reply({ data: { from: "2026-12-01", to: "2026-12-02", by: "day", sales: "0.0000", orders: 0, refunds: "0.0000", periods: [] } });
+  if (url === `${base}/notifications/count`) return reply({ EC: 0, EM: "ok", DT: 0 });
   if (url === base) { const { status, data } = profile(); return reply(data, status); }
   return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
 };

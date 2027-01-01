@@ -19,7 +19,7 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
-import { shopKey } from "../../config/shop";
+import { shopBase, shopKey } from "../../config/shop";
 import { useShop } from "../../providers/ShopProvider";
 import { logoutUser } from "../../services/userService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
@@ -49,11 +49,16 @@ const Navigation = () => {
   const navRef = useRef<HTMLElement>(null);
   const logoutBusy = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
 
   const userId = currentUser?.userId;
   const roleName = currentUser?.userRole.name.toUpperCase() ?? "";
   // Only HappyShop shares its storefront address with the back office.
   const isAdmin = isHappyshop && roleName.includes("ADMIN");
+  const unreadCount = currentUser ? inboxUnreadCount : 0;
+  const menuLabel = unreadCount > 0
+    ? `${isMenuOpen ? "Đóng menu" : "Mở menu"}, ${unreadCount} thông báo chưa đọc`
+    : isMenuOpen ? "Đóng menu" : "Mở menu";
   const cartLabel = `Giỏ hàng, ${totalQuantity} sản phẩm`;
 
   useEffect(() => {
@@ -151,11 +156,12 @@ const Navigation = () => {
           aria-controls="store-navigation-menu"
           aria-expanded={isMenuOpen}
           className="hs-store-nav__menu-button"
-          label={isMenuOpen ? "Đóng menu" : "Mở menu"}
+          label={menuLabel}
           onClick={() => setIsMenuOpen((open) => !open)}
           ref={menuButtonRef}
         >
           {isMenuOpen ? <X size={19} strokeWidth={2} /> : <Menu size={19} strokeWidth={2} />}
+          {unreadCount > 0 && <span aria-hidden="true" className="hs-store-nav__menu-unread" />}
         </IconButton>
 
         <div
@@ -165,7 +171,6 @@ const Navigation = () => {
           id="store-navigation-menu"
         >
           <div className="hs-store-nav__links">
-            {currentUser && <NotificationInbox key={currentUser.userId} scope="customer" />}
             <NavLink className={navClassName} onClick={closeNavigation} to="/">
               Trang chủ
             </NavLink>
@@ -189,6 +194,16 @@ const Navigation = () => {
                 <Store aria-hidden="true" size={14} strokeWidth={2} />
                 Quản lý
               </NavLink>
+            )}
+
+            {currentUser && (
+              <NotificationInbox
+                key={currentUser.userId}
+                onNavigate={closeNavigation}
+                onUnreadCountChange={setInboxUnreadCount}
+                scope="customer"
+                sessionKey={`${shopBase}:customer:${currentUser.userId}`}
+              />
             )}
 
             <div className="hs-store-nav__disclosure">

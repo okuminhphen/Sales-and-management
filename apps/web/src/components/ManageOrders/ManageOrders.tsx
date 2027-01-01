@@ -3,6 +3,7 @@ import { FaEye, FaTimes } from "react-icons/fa";
 import { useSearchParams } from "react-router-dom";
 
 import { getAllBranches } from "../../services/branchService";
+import { parseV2EntityId } from "../../services/database-v2.contract";
 import { readShopOrder } from "../../services/orderService";
 import { orderNeeds, shopOrders, type OrderNeed, type ShopOrder, type ShopOrderPage, type ShopOrderQuery } from "../../services/shopOrdersService";
 import { useAppSelector } from "../../store/hooks";
@@ -42,6 +43,7 @@ const ManageOrders = () => {
   const [params, setParams] = useSearchParams();
   const view: View = ["all", ...orderNeeds].includes(params.get("need") ?? "") ? params.get("need") as View : "any";
   const status = view === "all" ? statuses.find(({ value }) => value === params.get("status"))?.value : undefined;
+  const requestedOrderId = parseV2EntityId(params.get("order"));
   // What was typed can be the name or number of a customer, so it stays out of the address.
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
@@ -83,15 +85,42 @@ const ManageOrders = () => {
   }, [view, status, search, page]);
   useEffect(() => { void load(); return () => { latest.current += 1; }; }, [load]);
   useEffect(() => { const wait = window.setTimeout(() => setSearch(typed.trim()), 300); return () => window.clearTimeout(wait); }, [typed]);
+  useEffect(() => {
+    if (!requestedOrderId) return;
+    let active = true;
+    readShopOrder(requestedOrderId).then(
+      (order) => { if (active) setDetail(order); },
+      () => {
+        if (!active) return;
+        setStale("Không mở được đơn hàng đã chọn. Hãy tìm lại trong danh sách đơn.");
+        setParams((current) => {
+          const changed = new URLSearchParams(current);
+          changed.delete("order");
+          return changed;
+        }, { replace: true });
+      },
+    );
+    return () => { active = false; };
+  }, [requestedOrderId, setParams]);
 
   const show = (next: { need?: View; status?: string }) => setParams((current) => {
     const changed = new URLSearchParams(current);
+    changed.delete("order");
     for (const name of ["need", "status"] as const) {
       const value = next[name];
       if (value && value !== "any") changed.set(name, value); else changed.delete(name);
     }
     return changed;
   });
+  const closeDetail = () => {
+    setDetail(null);
+    if (!params.has("order")) return;
+    setParams((current) => {
+      const changed = new URLSearchParams(current);
+      changed.delete("order");
+      return changed;
+    }, { replace: true });
+  };
   const openStep = (order: OrderDto, action: StepAction) => { setDone(null); setStale(null); setStep({ order, action }); };
   const finishStep = () => {
     if (step) setDone(`${doneText[step.action]} đơn ${step.order.code}`);
@@ -154,9 +183,9 @@ const ManageOrders = () => {
         <Button disabled={page >= pages} onClick={() => setTurned({ filter, page: page + 1 })} variant="secondary">Trang sau</Button>
       </nav>}
 
-      <AdminDialog onClose={() => setDetail(null)} open={Boolean(detail)} title={detail ? `Chi tiết ${detail.code}` : "Chi tiết đơn hàng"}>
+      <AdminDialog onClose={closeDetail} open={Boolean(detail)} title={detail ? `Chi tiết ${detail.code}` : "Chi tiết đơn hàng"}>
         {detail && <OrderDetail branchName={branchNames.get(detail.branchId)} canRefund={Boolean(adminInfo && isShopWideRole(adminInfo.role))} onChanged={() => refreshDetail(detail.id)}
-          onReport={() => { setDetail(null); openStep(detail, "exception"); }} order={detail} />}
+          onReport={() => { closeDetail(); openStep(detail, "exception"); }} order={detail} />}
       </AdminDialog>
 
       {step && <OrderStepDialog action={step.action} key={`${step.order.id}:${step.action}`} onClose={() => setStep(null)} onDone={finishStep} onStale={showStale} order={step.order} />}
