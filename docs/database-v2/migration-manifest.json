@@ -1,5 +1,5 @@
 {
-  "schemaRevision": 20,
+  "schemaRevision": 21,
   "hashAlgorithm": "sha256-lf",
   "migrations": {
     "0001-identity-access": "40772abbf4156b1656f7ac6182f44ebc850c6d98ea96d6cd28a3b904a779dc61",
@@ -24,6 +24,7 @@
     "0020-order-reports": "2d2a19fd1daa59fea29adba96a700f100bc663383cb393917f0892b93cf46fcb",
     "0021-cancelled-orders": "397fecb2dd36e0e06aacfc4e5a15d99cba0358a809d9878354ad749128f60719",
     "0022-shop-photos": "ccc7fce8edaab806e5e13f6624c03515698177065163684949cbf210aef69f78",
-    "0023-shop-visits": "f62efbac2c3b8504fcd5663e7988de65d26a31c52dbda5057a8aa3441329fa7c"
+    "0023-shop-visits": "f62efbac2c3b8504fcd5663e7988de65d26a31c52dbda5057a8aa3441329fa7c",
+    "0024-shop-inbox": "ea6fe2ebda5f23bde3c91c59ce59e0b266dfbc6568678ee432b7e3512d70db83"
   }
 }

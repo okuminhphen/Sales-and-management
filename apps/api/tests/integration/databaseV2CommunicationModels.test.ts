@@ -12,7 +12,7 @@ import {
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 
 const expectedColumns = {
-    Conversation: ["store_id", "id", "customer_id", "branch_id", "assigned_account_id", "subject", "status", "reply_mode", "version", "last_message_seq", "mode_changed_by_account_id", "mode_changed_at", "handoff_requested_at", "last_message_at", "closed_at", "created_at", "updated_at"],
+    Conversation: ["store_id", "id", "customer_id", "branch_id", "assigned_account_id", "subject", "status", "reply_mode", "version", "last_message_seq", "staff_handled_seq", "mode_changed_by_account_id", "mode_changed_at", "handoff_requested_at", "last_message_at", "closed_at", "created_at", "updated_at"],
     Message: ["store_id", "id", "conversation_id", "seq", "sender_account_id", "sender_type", "message_type", "dedup_key", "request_hash", "reply_to_message_id", "content", "metadata", "created_at"],
     ConversationEvent: ["store_id", "id", "conversation_id", "event_type", "actor_account_id", "from_mode", "to_mode", "from_assignee_id", "to_assignee_id", "from_branch_id", "to_branch_id", "from_status", "to_status", "version_after", "command_key", "request_hash", "reason_code", "created_at"],
     ConversationReadState: ["store_id", "conversation_id", "account_id", "last_read_seq", "read_at"],

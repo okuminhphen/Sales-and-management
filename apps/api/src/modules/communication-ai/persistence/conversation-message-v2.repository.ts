@@ -6,6 +6,8 @@ import {
     serializeDatabaseEntityId,
     type EntityId,
 } from "../../../shared/contracts/database-scalars.js";
+import { invalidInput } from "../../../shared/http/data-endpoint.js";
+import type { MessageInput } from "../application/shop-inbox.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
 import type {
     ConversationMessageV2Repository,
@@ -74,14 +76,14 @@ const toMessage = (row: MessageRow): MessageViewV2 => {
     };
 };
 
-const requestHash = (input: CustomerConversationInput & { content: string }): string => createHash("sha256")
+const requestHash = (input: MessageInput, senderType: "customer" | "staff"): string => createHash("sha256")
     .update(JSON.stringify({
-        senderType: "customer", accountId: input.accountId,
+        senderType, accountId: input.accountId,
         conversationId: input.conversationId, content: input.content,
     }), "utf8")
     .digest("hex");
 
-/** PostgreSQL source-of-truth writer for V2 customer messages; it never broadcasts or starts AI work. */
+/** PostgreSQL source-of-truth writer for customer and staff messages; it never broadcasts or starts AI work. */
 export class SequelizeConversationMessageV2Repository implements ConversationMessageV2Repository {
     constructor(private readonly persistence: V2Persistence) {}
 
@@ -128,7 +130,34 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
         if (!conversation) return { kind: "conversation_not_found" };
         if (conversation.status !== "open") return { kind: "conversation_not_sendable" };
 
-        const hash = requestHash(input);
+        return this.append(scope, input, transaction, conversation, "customer", true);
+    }
+
+    async sendStaffMessage(scope: StoreScope, input: MessageInput) {
+        return retryV2Transaction(() => this.persistence.inTransaction(async transaction => {
+            const db = this.persistence.sequelize;
+            const [row] = await db.query<ConversationRow & { accountId: string | null; active: boolean; handled: string }>(
+                `SELECT c.id, c.status, c.last_message_seq AS "lastMessageSeq", c.staff_handled_seq AS handled,
+                        p.account_id AS "accountId", p.status = 'active' AS active
+                 FROM conversations c JOIN customers p ON p.store_id = c.store_id AND p.id = c.customer_id
+                 WHERE c.store_id = ? AND c.id = ? FOR UPDATE OF c, p`,
+                { replacements: [scope.storeId, input.conversationId], transaction, type: QueryTypes.SELECT });
+            if (!row) return { kind: "conversation_not_found" } as const;
+            const [account] = await db.query<{ status: string }>("SELECT status FROM accounts WHERE id = ? FOR SHARE",
+                { replacements: [row.accountId], transaction, type: QueryTypes.SELECT });
+            const [staff] = await db.query<{ name: string }>(
+                "SELECT full_name AS name FROM employees WHERE store_id = ? AND account_id = ?",
+                { replacements: [scope.storeId, input.accountId], transaction, type: QueryTypes.SELECT });
+            const sendable = row.status !== "closed" && row.active && account?.status === "active";
+            const result = await this.append(scope, input, transaction, row, "staff", sendable, row.handled);
+            return { ...result, senderName: staff?.name ?? null };
+        }));
+    }
+
+    /** Both senders hold the conversation lock until the sequence and the message commit together. */
+    private async append(scope: StoreScope, input: MessageInput, transaction: Transaction, conversation: ConversationRow,
+        senderType: "staff" | "customer", sendable: boolean, handled = "0"): Promise<CustomerMessageWriteOutcome> {
+        const hash = requestHash(input, senderType);
         const existing = await this.persistence.sequelize.query<MessageRow>(
             `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
                     sender_type AS "senderType", request_hash AS "requestHash", content, created_at AS "createdAt"
@@ -136,27 +165,40 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
             { replacements: [scope.storeId, input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
         );
         if (existing[0]) {
-            if (existing[0].senderType !== "customer" || String(existing[0].senderAccountId) !== input.accountId
+            if (existing[0].senderType !== senderType || String(existing[0].senderAccountId) !== input.accountId
                 || existing[0].requestHash !== hash) return { kind: "deduplication_conflict" };
             return { kind: "message", message: toMessage(existing[0]), replayed: true };
         }
 
+        if (!sendable) return { kind: "conversation_not_sendable" };
         const previousSeq = toCounter(conversation.lastMessageSeq, "conversation last message sequence");
+        let through: string | null = null;
+        if (senderType === "staff") {
+            const seen = BigInt(input.seenSeq ?? "0");
+            if (seen > previousSeq) throw invalidInput([{ path: ["seenSeq"], code: "after_last_message" }]);
+            // A staff reply can pass intervening staff messages, but never an unseen customer message.
+            const known = seen > BigInt(handled) ? seen : BigInt(handled);
+            const pending = known < previousSeq && (await this.persistence.sequelize.query(
+                `SELECT 1 FROM messages WHERE store_id = ? AND conversation_id = ? AND seq > ? AND sender_type = 'customer' LIMIT 1`,
+                { replacements: [scope.storeId, input.conversationId, known.toString()], transaction, type: QueryTypes.SELECT })).length > 0;
+            through = (pending ? known : previousSeq + 1n).toString();
+        }
         const nextSeq = previousSeq + 1n;
         if (nextSeq > MAX_SIGNED_BIGINT) throw new RangeError("Conversation sequence is exhausted.");
         await this.persistence.sequelize.query(
             `INSERT INTO messages (
                 store_id, conversation_id, seq, sender_account_id, sender_type, message_type, dedup_key,
                 request_hash, reply_to_message_id, content, metadata, created_at
-             ) VALUES (?, ?, ?, ?, 'customer', 'text', ?, ?, NULL, ?, NULL, statement_timestamp())`,
-            { replacements: [scope.storeId, input.conversationId, nextSeq.toString(10), input.accountId, input.dedupKey, hash, input.content],
+             ) VALUES ($1, $2, $3, $4, $5, 'text', $6, $7, NULL, $8, NULL, statement_timestamp())`,
+            { bind: [scope.storeId, input.conversationId, nextSeq.toString(10), input.accountId, senderType, input.dedupKey, hash, input.content],
                 transaction, type: QueryTypes.INSERT },
         );
         await this.persistence.sequelize.query(
             `UPDATE conversations
-             SET last_message_seq = ?, last_message_at = statement_timestamp(), updated_at = statement_timestamp()
+             SET last_message_seq = ?, staff_handled_seq = coalesce(?, staff_handled_seq),
+                 last_message_at = statement_timestamp(), updated_at = statement_timestamp()
              WHERE store_id = ? AND id = ?`,
-            { replacements: [nextSeq.toString(10), scope.storeId, input.conversationId], transaction, type: QueryTypes.UPDATE },
+            { replacements: [nextSeq.toString(10), through, scope.storeId, input.conversationId], transaction, type: QueryTypes.UPDATE },
         );
         const stored = await this.persistence.sequelize.query<MessageRow>(
             `SELECT id, conversation_id AS "conversationId", seq, sender_account_id AS "senderAccountId",
@@ -164,7 +206,7 @@ export class SequelizeConversationMessageV2Repository implements ConversationMes
              FROM messages WHERE store_id = ? AND conversation_id = ? AND dedup_key = ? FOR UPDATE`,
             { replacements: [scope.storeId, input.conversationId, input.dedupKey], transaction, type: QueryTypes.SELECT },
         );
-        if (!stored[0]) throw new Error("Database V2 did not persist the customer message.");
+        if (!stored[0]) throw new Error("Database V2 did not persist the message.");
         return { kind: "message", message: toMessage(stored[0]), replayed: false };
     }
 

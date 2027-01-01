@@ -58,6 +58,8 @@ Chủ shop cấp vai trò trong hồ sơ nhân viên ở khu quản trị. Mỗi
 Quyền mất ngay khi thu hồi, gỡ hoặc đổi tài khoản, chuyển chi nhánh hoặc ngừng hoạt động hồ sơ.
 [Spec](../../specs/010-staff-grants/spec.md), [lý do chọn](../../specs/010-staff-grants/research.md).
 
+[Hộp thư của shop](../../specs/041-shop-inbox/spec.md) yêu cầu `conversation.manage.branch` trên toàn shop hoặc nền tảng trong ngữ cảnh hiện tại. Chủ shop có quyền này. Hội thoại chưa gắn chi nhánh nên vai trò chi nhánh nhận 403.
+
 ## Ma trận đề xuất (cần chốt)
 
 Các dòng dưới đây chưa được cấp. Mỗi dòng cần PO duyệt, và phần lớn cần thêm API hoặc màn hình trước.

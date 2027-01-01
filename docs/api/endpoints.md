@@ -93,6 +93,8 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 
 ### communication-ai
 
+[Hộp thư của shop](../../specs/041-shop-inbox/spec.md) dùng `/conversations` với quyền `conversation.manage.branch` ở phạm vi shop hoặc nền tảng. Quyền tại chi nhánh không đủ.
+
 | Method | Path | Truy cập |
 | --- | --- | --- |
 | GET | `/behavior/favorites` | Đăng nhập |
@@ -101,6 +103,11 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | PUT | `/behavior/like/:productId` | Đăng nhập |
 | POST | `/behavior/view/:productId` | Đăng nhập |
 | POST | `/conversation/create` | Đăng nhập |
+| GET | `/conversations` | Đăng nhập |
+| GET | `/conversations/count` | Đăng nhập |
+| GET | `/conversations/:id/messages` | Đăng nhập |
+| POST | `/conversations/:id/messages` | Đăng nhập |
+| PUT | `/conversations/:id/handled` | Đăng nhập |
 | GET | `/message/get/:conversationId` | Đăng nhập |
 | POST | `/message/send/:conversationId` | Đăng nhập |
 | PATCH | `/notifications/:notificationId/read` | Đăng nhập |

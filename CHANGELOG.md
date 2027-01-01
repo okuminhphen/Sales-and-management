@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- [API hộp thư của shop](specs/041-shop-inbox/spec.md) cho chủ shop và người có quyền toàn shop xem, trả lời và đánh dấu hội thoại đã xử lý. Tin khách chưa thấy vẫn cần trả lời. Chạy migration 0024 lên revision 21 trước khi triển khai. Hội thoại cũ có tin bắt đầu ở trạng thái cần trả lời.
+
 - [Thông báo đơn hàng](specs/039-order-notifications/spec.md) cho chủ shop và nhân viên có quyền đọc đơn. Đơn trả tại quầy và đơn 0 đồng báo ngay, VNPay báo khi đã trả đủ. Khách nhận thông báo khi shop xác nhận, báo sẵn sàng nhận, hủy, bàn giao xong hoặc khi đơn tự hủy vì hết hạn. Thông báo sẵn sàng ghi hạn nhận theo giờ Việt Nam nếu có. API `GET /notifications/my` thêm `order` để web mở đúng đơn trong shop.
 
 - [Báo cáo lượt khách](specs/038-shop-visits/spec.md) cho từng shop và HappyShop, kèm lượt xem sản phẩm, mở đặt hàng, đơn online và tỷ lệ bỏ đặt hàng ước tính. `pilot:report` có số tổng và bốn giải pháp. Chạy migration 0023 lên revision 20 trước khi triển khai API. Lượt bắt đầu có khi web gửi bước đầu tiên.
