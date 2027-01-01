@@ -136,7 +136,7 @@ describe("ShopInboxPage replies, IME, retries, concurrent customer messages, han
     fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
 
     expect(await screen.findByText("Cho mình màu đen nhé")).toBeVisible();
-    const listPane = screen.getByRole("complementary", { name: "Danh sách hội thoại" });
+    const listPane = screen.getByRole("region", { name: "Danh sách hội thoại" });
     expect(within(listPane).getByText("Nguyễn Lan")).toBeVisible();
     expect(screen.getByRole("button", { name: "Đã xử lý" })).toBeVisible();
   });
@@ -157,9 +157,33 @@ describe("ShopInboxPage replies, IME, retries, concurrent customer messages, han
 
     await waitFor(() => expect(listShopConversations).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(input).toHaveValue(""));
-    const listPane = screen.getByRole("complementary", { name: "Danh sách hội thoại" });
+    const listPane = screen.getByRole("region", { name: "Danh sách hội thoại" });
     expect(within(listPane).getByText("Có màu đen không?")).toBeVisible();
     expect(screen.getByRole("button", { name: "Đã xử lý" })).toBeVisible();
+  });
+
+  it("moves focus with the conversation when it opens, is handled and closes", async () => {
+    const conv = makeConv();
+    vi.mocked(listShopConversations).mockResolvedValue({ conversations: [conv], nextCursor: null });
+    vi.mocked(getShopConversationMessages).mockResolvedValue({ conversation: conv, messages: [makeMsg()], nextBeforeSeq: null });
+    vi.mocked(markShopConversationHandled).mockResolvedValueOnce({ ...conv, needsReply: false });
+    renderInbox();
+    fireEvent.click(await screen.findByRole("button", { name: /Nguyễn Lan/ }));
+    const title = await screen.findByRole("heading", { name: "Nguyễn Lan" });
+    expect(title).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại danh sách hội thoại" }));
+    expect(screen.getByRole("button", { name: /Nguyễn Lan/ })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: /Nguyễn Lan/ }));
+    const handled = screen.getByRole("button", { name: "Đã xử lý" });
+    await waitFor(() => expect(handled).toBeEnabled());
+    handled.focus();
+    fireEvent.click(handled);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Đã xử lý" })).toBeNull());
+    expect(screen.getByRole("heading", { name: "Nguyễn Lan" })).toHaveFocus();
+    // Its row is gone from the list of conversations that need a reply.
+    fireEvent.click(screen.getByRole("button", { name: "Quay lại danh sách hội thoại" }));
+    expect(screen.getByRole("button", { name: "Cần trả lời" })).toHaveFocus();
   });
 
   it("keeps what is on screen when older messages or more conversations cannot be read", async () => {

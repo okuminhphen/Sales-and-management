@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { AdminPageHeader } from "../../components/admin/AdminOperations";
 import { FeedbackState, Surface } from "../../components/ui";
 import { ConversationList } from "./ConversationList";
@@ -11,9 +13,22 @@ export type ShopInboxPageProps = {
 
 const ShopInboxPage = ({ onCountSync }: ShopInboxPageProps) => {
   const inbox = useShopInbox(onCountSync);
+  const page = useRef<HTMLElement>(null);
+  const { selectedId } = inbox;
+  const shownId = useRef(selectedId);
+
+  // The list and the conversation replace each other on a phone, so focus goes along.
+  useEffect(() => {
+    const left = shownId.current;
+    if (left === selectedId) return;
+    shownId.current = selectedId;
+    const find = (selector: string) => page.current?.querySelector<HTMLElement>(selector);
+    if (selectedId) find(".hs-shop-inbox__thread-title h3")?.focus();
+    else (find(`[data-conversation="${left}"]`) ?? find(".hs-shop-inbox__filters [aria-pressed=true]"))?.focus();
+  }, [selectedId]);
 
   return (
-    <section className="hs-shop-inbox">
+    <section className={`hs-shop-inbox${selectedId ? " is-thread-open" : ""}`} ref={page}>
       <AdminPageHeader
         description="Trả lời tin nhắn khách hàng và đánh dấu các hội thoại đã xử lý."
         eyebrow="Hỗ trợ khách hàng"

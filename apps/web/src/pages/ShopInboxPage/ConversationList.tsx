@@ -42,7 +42,7 @@ export function ConversationList({
   const searchId = useId();
 
   return (
-    <aside aria-label="Danh sách hội thoại" className="hs-shop-inbox__list-pane">
+    <section aria-label="Danh sách hội thoại" className="hs-shop-inbox__list-pane">
       <div className="hs-shop-inbox__list-controls">
         <div className="hs-shop-inbox__filters" role="group" aria-label="Lọc hội thoại">
           <Button
@@ -103,6 +103,7 @@ export function ConversationList({
                   <button
                     aria-current={active ? "true" : undefined}
                     className={`hs-shop-inbox__row${active ? " is-active" : ""}${conversation.needsReply ? " is-unread" : ""}`}
+                    data-conversation={conversation.id}
                     onClick={() => onSelect(conversation.id)}
                     type="button"
                   >
@@ -137,6 +138,6 @@ export function ConversationList({
           </div>
         )}
       </div>
-    </aside>
+    </section>
   );
 }

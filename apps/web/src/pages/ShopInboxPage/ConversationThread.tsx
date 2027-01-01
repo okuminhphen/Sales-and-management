@@ -55,6 +55,7 @@ export function ConversationThread({
   const prevConvRef = useRef<string | null>(null);
   const prevHighestSeqRef = useRef<bigint>(0n);
   const [hasNewMessages, setHasNewMessages] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const scrollToBottom = () => {
     const el = scrollRef.current;
@@ -108,11 +109,11 @@ export function ConversationThread({
           size="sm"
           variant="secondary"
         >
-          <FaArrowLeft aria-hidden="true" /> Quay lại
+          <FaArrowLeft aria-hidden="true" />
         </Button>
 
         <div className="hs-shop-inbox__thread-title">
-          <h3>{conversation?.customer.name ?? `Hội thoại #${conversationId}`}</h3>
+          <h3 ref={titleRef} tabIndex={-1}>{conversation?.customer.name ?? `Hội thoại #${conversationId}`}</h3>
           {conversation && (
             <StatusBadge status={conversation.needsReply ? "warning" : "success"}>
               {conversation.needsReply ? "Cần trả lời" : "Đã xử lý"}
@@ -124,7 +125,8 @@ export function ConversationThread({
           <Button
             disabled={loading || sending}
             loading={handledBusy}
-            onClick={onMarkHandled}
+            // The button goes away once this works. Keep the keyboard in the conversation.
+            onClick={() => { titleRef.current?.focus(); onMarkHandled(); }}
             size="sm"
             variant="secondary"
           >

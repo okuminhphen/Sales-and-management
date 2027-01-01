@@ -1,4 +1,4 @@
-import { type FormEvent, type KeyboardEvent } from "react";
+import { useId, type FormEvent, type KeyboardEvent } from "react";
 import { FaPaperPlane } from "react-icons/fa";
 
 import { Button } from "../../components/ui";
@@ -13,6 +13,7 @@ export type ReplyComposerProps = {
 };
 
 export function ReplyComposer({ draft, sending, disabled, onChange, onSend }: ReplyComposerProps) {
+  const hintId = useId();
   const trimmed = draft.text.trim();
   const canSend = !disabled && !sending && trimmed.length > 0 && trimmed.length <= MAX_REPLY_LENGTH;
 
@@ -46,7 +47,8 @@ export function ReplyComposer({ draft, sending, disabled, onChange, onSend }: Re
           maxLength={MAX_REPLY_LENGTH}
           onChange={(event) => { if (!sending) onChange(event.target.value); }}
           onKeyDown={handleKeyDown}
-          placeholder="Nhập phản hồi cho khách... (Enter để gửi, Shift+Enter xuống dòng)"
+          aria-describedby={hintId}
+          placeholder="Nhập tin nhắn"
           readOnly={sending}
           rows={2}
           value={draft.text}
@@ -55,6 +57,7 @@ export function ReplyComposer({ draft, sending, disabled, onChange, onSend }: Re
           <FaPaperPlane aria-hidden="true" /> {draft.error ? "Gửi lại" : "Gửi"}
         </Button>
       </div>
+      <small className="hs-shop-inbox__hint" id={hintId}>Enter để gửi, Shift + Enter để xuống dòng.</small>
     </form>
   );
 }

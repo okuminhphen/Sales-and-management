@@ -110,7 +110,7 @@
   gap: var(--hs-space-2);
   min-inline-size: 0;
 
-  h3 { font-size: var(--hs-font-size-md); font-weight: var(--hs-font-weight-semibold); margin: 0; overflow-wrap: anywhere; }
+  h3 { outline: 0; font-size: var(--hs-font-size-md); font-weight: var(--hs-font-weight-semibold); margin: 0; overflow-wrap: anywhere; }
 }
 
 .hs-shop-inbox__messages-wrap { display: flex; flex: 1 1 auto; min-block-size: 0; position: relative; }
@@ -200,11 +200,18 @@
   }
 }
 
+.hs-shop-inbox__hint { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-xs); }
+
 @media (max-width: 767.98px) {
+  // The top bar already names the page. The conversation needs the height.
+  .hs-shop-inbox.is-thread-open .hs-admin-operation-header { display: none; }
+  .hs-shop-inbox__shell.is-thread-open { block-size: calc(100dvh - 9.5rem); min-block-size: 20rem; }
+  .hs-shop-inbox__hint { display: none; }
+  .hs-shop-inbox__thread-header { flex-wrap: nowrap; gap: var(--hs-space-2); padding-inline: var(--hs-space-3); }
+  .hs-shop-inbox__thread-header > .hs-button { flex: 0 0 auto; }
   .hs-shop-inbox__shell { block-size: calc(100dvh - 11rem); grid-template-columns: 1fr; }
   .hs-shop-inbox__list-pane { border-inline-end: 0; }
   .hs-shop-inbox__empty-thread { display: none; }
   .hs-shop-inbox__shell.is-thread-open .hs-shop-inbox__list-pane { display: none; }
   .hs-shop-inbox__back { display: inline-flex; }
-  .hs-shop-inbox__composer-row { align-items: stretch; flex-direction: column; }
 }
