@@ -12,7 +12,7 @@ Một tài khoản người bán có thể sở hữu nhiều shop. Mỗi shop c
 | --- | --- | --- |
 | C-01…03, A-01 | Đăng ký xác minh email, đăng nhập, đăng xuất, mật khẩu, tài khoản quản trị và hồ sơ mua hàng | Một account, hai hồ sơ khách độc lập. Người mua không được vào Studio của người bán. |
 | C-05…07, A-03…04 | Trang chủ, banner, danh mục, tìm/lọc/sắp xếp, phân trang, ảnh, biến thể, tồn theo điểm nhận | Cùng SKU ở A và B cho đúng ảnh, giá, lựa chọn và tồn. Shop tổng hợp có lọc theo nhóm. |
-| C-08…10, A-05 | Giỏ khách, gộp khi đăng nhập, voucher, checkout nhận tại shop, danh sách voucher quản trị | Hai tab không trộn giỏ, hạn mức voucher hoặc chi nhánh. Quyền quản lý voucher mới cần spec riêng nếu mở rộng phần ghi. |
+| C-08…10, A-05 | Giỏ khách, gộp khi đăng nhập, voucher, checkout nhận tại shop, [quản lý mã giảm giá](../../../specs/040-shop-vouchers/spec.md) | Hai tab không trộn giỏ, hạn mức voucher hoặc chi nhánh. Chỉ người có quyền quản lý mã ở shop hoặc nền tảng được xem danh sách và ghi thay đổi. |
 | C-12…14, A-06…07 | VNPay, trạng thái realtime, lịch sử, chi tiết đơn, xác nhận và hủy trong phạm vi quyền | Callback A không đổi đơn B. Nhân viên B không xem được phòng socket của A. |
 | C-16…18 | Đánh giá, sửa/xóa của mình, yêu thích, lượt xem và thông báo | Không dùng thông tin khách A để hiển thị lượt thích, đánh giá hoặc thông báo của B. |
 | C-19…20 | Chat tư vấn và gợi ý tương tự/cá nhân hóa trong shop | Cả tìm kiếm vector và phương án dự phòng chỉ trả sản phẩm shop hiện hành. Agent thiết kế dùng phiên riêng. |

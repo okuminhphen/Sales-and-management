@@ -31,9 +31,10 @@ toán, tồn kho, quyền quản trị, secret (JWT, VNPay, Resend, GHN, Gemini,
 | API → AI không xác thực | Trung bình | Header token nội bộ |
 | AI dùng chung user PostgreSQL với API | Trung bình | User chỉ-đọc riêng |
 | Thiếu `Content-Security-Policy`, `Strict-Transport-Security` | Thấp | Đặt ở reverse proxy/Nginx |
-| `/voucher/read` công khai | Thấp | Xác nhận không trả voucher nội bộ/riêng tư |
 
 ## Checklist release
+
+- [ ] Khách không thể liệt kê mã giảm giá. Danh sách yêu cầu quyền `voucher.manage.global` tại shop hoặc nền tảng.
 
 - [ ] Không có secret trong Git (`.env*` bị ignore, trừ `*.example`).
 - [ ] `npm audit --omit=dev` không còn high/critical chưa xử lý.

@@ -35,7 +35,7 @@ export class CheckoutService {
         const buyer = this.buyerOf(context);
         await this.requireOpen(context);
         const { checkout, takesVnPay } = this.dependencies;
-        const [{ lines, ...amounts }, branches, vnPay] = await Promise.all([
+        const [{ lines, voucherUpdatedAt, ...amounts }, branches, vnPay] = await Promise.all([
             checkout.price(context, buyer, input), checkout.pickupChoices(context, input.items), takesVnPay(context)]);
         const expiresAt = this.dependencies.quotes.expiry();
         const { branchId } = input;
@@ -46,7 +46,7 @@ export class CheckoutService {
         }
         return {
             quoteToken: branchId === null ? null : this.dependencies.quotes.sign(
-                { ...buyer, storeId: context.storeId, branchId, voucherCode: input.voucherCode, prices: { lines, ...amounts } }, expiresAt),
+                { ...buyer, storeId: context.storeId, branchId, voucherCode: input.voucherCode, prices: { lines, voucherUpdatedAt, ...amounts } }, expiresAt),
             expiresAt: expiresAt.toISOString(),
             items: lines.map(({ variantId, unitPrice, quantity, lineTotal }) => ({ variantId, unitPrice, quantity, lineTotal })),
             ...amounts, paymentModes: modesFor(amounts.totalAmount, vnPay), branches,

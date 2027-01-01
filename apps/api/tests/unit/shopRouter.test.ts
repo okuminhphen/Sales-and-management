@@ -63,7 +63,7 @@ describe("Shop addresses", () => {
         for (const path of ["/login", "/logout", "/orders"]) expect((await request(app).post(at(path)).expect(200)).body.shopClosed).toBe(true);
         reached.mockClear();
         for (const [method, path] of [["get", "/catalog/products"], ["get", "/cart/read/3"], ["put", "/cart/items/9"], ["post", "/checkout/quotes"], ["post", "/orders/12/cancel"],
-            ["post", "/create-payment-url"], ["post", "/register"], ["post", "/admin/login"], ["get", "/orders"], ["get", "/reports/sales"], ["get", "/voucher/read"], ["get", "/order/12/other"], ["get", "/LOGIN"]] as const) {
+            ["post", "/create-payment-url"], ["post", "/register"], ["post", "/admin/login"], ["get", "/orders"], ["get", "/reports/sales"], ["get", "/vouchers"], ["get", "/order/12/other"], ["get", "/LOGIN"]] as const) {
             expect((await request(app)[method](at(path)).expect(404)).body.error.code).toBe("STORE_CLOSED");
         }
         expect(reached).not.toHaveBeenCalled();

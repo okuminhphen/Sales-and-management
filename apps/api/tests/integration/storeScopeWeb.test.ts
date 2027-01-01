@@ -78,11 +78,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
         const open = async (price: string): Promise<Side> => {
             const owner = await openTestShop(persistence);
             const shop = await stockTestShop(persistence, owner, { price, suffix });
-            await run(`INSERT INTO vouchers (store_id, code, discount_type, discount_value, min_order_amount, applies_to_channel,
-                    branch_scope, usage_limit, starts_at, ends_at, status, created_at, updated_at)
-                VALUES (?, ?, 'percent', 10, '0.0000', 'online', 'all', 10, statement_timestamp() - INTERVAL '1 DAY',
-                    statement_timestamp() + INTERVAL '1 DAY', 'active', statement_timestamp(), statement_timestamp())`,
-            [owner.storeId, `SALE-${owner.storeId}`]);
             return { owner, shop, slug: await publishTestShop(persistence, owner.storeId) };
         };
         a = await open("100.0000");
@@ -95,7 +90,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
     afterAll(async () => db?.close());
 
     it("opens an address only while its shop is published and active", async () => {
-        const paths = ["", "/products", `/products/${a.shop.product}`, "/voucher/read", "/profile", "/payment-return", "/not-a-route"];
+        const paths = ["", "/products", `/products/${a.shop.product}`, "/profile", "/payment-return", "/not-a-route"];
         const unknown = async (slug: string) => {
             for (const path of paths) expect((await as(lan, request(app).get(at({ slug }, path))).expect(404)).body).toEqual(missing);
             expect((await signIn({ slug }, lanEmail).expect(404)).body).toEqual(missing);
@@ -116,7 +111,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             expect(customerId).toBe(lanInA.customerId);
             await own("/profile").expect(200);
             await own(`/order/read/${customerId}`).expect(200);
-            for (const path of ["/products", `/products/${a.shop.product}`, "/voucher/read", `/cart/read/${customerId}`, "/not-a-route"]) {
+            for (const path of ["/products", `/products/${a.shop.product}`, `/cart/read/${customerId}`, "/not-a-route"]) {
                 expect((await own(path).expect(404)).body.error.code).toBe("STORE_CLOSED");
             }
             await signIn(a, strangerEmail).expect(401);
@@ -171,7 +166,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Two shops behind 
             expect((await get(`/products/${mine.shop.product}`)).data.variants).toMatchObject([{ id: mine.shop.variant }]);
             expect((await get(`/product/${mine.shop.product}/availability`)).DT).toEqual([{ variantId: mine.shop.variant, available: 100 }]);
             expect(ids(await get("/branch/pickup/read"))).toEqual([mine.shop.outlet]);
-            expect((await get("/voucher/read")).DT).toMatchObject([{ code: `SALE-${mine.owner.storeId}` }]);
             expect((await get("/banner/read/active")).DT).toEqual([]);
             expect((await get(`/review/product/${mine.shop.product}`)).EC).toBe(0);
             await get(`/products/${other.shop.product}`, 404);

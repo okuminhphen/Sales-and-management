@@ -6,7 +6,7 @@ import { calculateVoucherDiscountV2 } from "../application/voucher-pricing-v2.js
 
 export type Voucher = {
     id: EntityId; code: string; discountType: "fixed" | "percent"; discountValue: string; minOrderAmount: string; maxDiscountAmount: string | null;
-    usageLimit: number | null; perCustomerLimit: number | null; appliesToChannel: string; branchScope: string; usable: boolean;
+    usageLimit: number | null; perCustomerLimit: number | null; appliesToChannel: string; branchScope: string; usable: boolean; updatedAt: Date;
 };
 /** Why a code does not work. A code that does not exist, is switched off or is out of its dates looks the same from outside. */
 export type VoucherRefusal = "not_usable" | "below_minimum" | "branch_excluded" | "used_up" | "already_used";
@@ -32,7 +32,7 @@ export class VoucherTerms {
         const [voucher] = await this.rows<Voucher>(
             `SELECT id, code, discount_type AS "discountType", discount_value AS "discountValue", min_order_amount AS "minOrderAmount",
                 max_discount_amount AS "maxDiscountAmount", usage_limit AS "usageLimit", per_customer_limit AS "perCustomerLimit",
-                applies_to_channel AS "appliesToChannel", branch_scope AS "branchScope",
+                updated_at AS "updatedAt", applies_to_channel AS "appliesToChannel", branch_scope AS "branchScope",
                 (status = 'active' AND starts_at <= statement_timestamp() AND ends_at > statement_timestamp()) AS usable
              FROM vouchers WHERE code = ? AND store_id = ? ${this.lock}`, [code, scope.storeId]);
         return voucher ? { ...voucher, id: serializeDatabaseEntityId(voucher.id) } : null;

@@ -73,6 +73,8 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 
 ### commerce
 
+Bốn route [quản lý mã giảm giá](../../specs/040-shop-vouchers/spec.md) cần quyền `voucher.manage.global` ở shop hoặc nền tảng. Khách nhập mã lúc báo giá.
+
 | Method | Path | Truy cập |
 | --- | --- | --- |
 | DELETE | `/cart/delete/:cartItemId` | Đăng nhập |
@@ -80,7 +82,10 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | PUT | `/cart/items/:variantId` | Đăng nhập |
 | GET | `/order/:orderId` | Đăng nhập |
 | GET | `/order/read/:userId` | Đăng nhập |
-| GET | `/voucher/read` | Công khai |
+| GET | `/vouchers` | Đăng nhập |
+| POST | `/vouchers` | Đăng nhập |
+| PUT | `/vouchers/:id` | Đăng nhập |
+| PUT | `/vouchers/:id/status` | Đăng nhập |
 | POST | `/checkout/quotes` | Đăng nhập |
 | GET | `/orders` | Đăng nhập |
 | POST | `/orders` | Đăng nhập |
