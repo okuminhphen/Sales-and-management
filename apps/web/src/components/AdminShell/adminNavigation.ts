@@ -61,7 +61,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   { id: "stock-request-admin", label: "Duyệt yêu cầu kho", icon: FaClipboardCheck, roles: SHOP },
   { id: "transfer-receipt", label: "Phiếu chuyển kho", icon: FaExchangeAlt, roles: [...SHOP, ...STOCK] },
   { id: "banners", label: "Banner", icon: FaImages, roles: SHOP },
-  { id: "vouchers", label: "Voucher", icon: FaTicketAlt, roles: SHOP },
+  { id: "vouchers", label: "Mã giảm giá", icon: FaTicketAlt, roles: SHOP },
   { id: "payments", label: "Nhận tiền", icon: FaCreditCard, roles: SHOP },
   { id: "branch-manager", label: "Chi nhánh", icon: FaBuilding, roles: SHOP },
   { id: "categorys", label: "Danh mục", icon: FaTags, roles: SHOP },

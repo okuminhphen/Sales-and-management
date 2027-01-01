@@ -29,3 +29,34 @@ export const vietnamDateTime = (value?: string | null, style?: "short"): string 
     ? { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }
     : { timeZone: "Asia/Ho_Chi_Minh" });
 };
+
+/** Vietnam uses UTC+07:00 year-round without DST, so wall-clock conversions do not depend on the host timezone. */
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+const LOCAL_DATETIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+/** Converts a Vietnam wall-clock `YYYY-MM-DDTHH:mm` input string into an ISO-8601 UTC timestamp. */
+export const vietnamDateTimeToUtcIso = (value: string): string | null => {
+  const match = LOCAL_DATETIME_PATTERN.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] ? Number(match[6]) : 0;
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  const wallUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const check = new Date(wallUtc);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
+  return new Date(wallUtc - VIETNAM_OFFSET_MS).toISOString();
+};
+
+/** Formats an ISO-8601 UTC timestamp into a Vietnam wall-clock `YYYY-MM-DDTHH:mm` value for `datetime-local` inputs. */
+export const utcIsoToVietnamDateTimeInput = (value?: string | null): string => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const vn = new Date(date.getTime() + VIETNAM_OFFSET_MS);
+  return `${vn.getUTCFullYear()}-${pad2(vn.getUTCMonth() + 1)}-${pad2(vn.getUTCDate())}T${pad2(vn.getUTCHours())}:${pad2(vn.getUTCMinutes())}`;
+};

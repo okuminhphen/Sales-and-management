@@ -26,7 +26,8 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
   Mỗi khách có tối đa ba đơn chờ xác nhận chưa thanh toán ở một shop. Quá hạn thì worker `inventory-reservation:expire` hủy đơn, trả hàng và voucher.
   Một lượt lỗi không chặn các lượt sau.
 - **BR-8** Voucher: trạng thái `draft/active/inactive/expired`; redemption `reserved → redeemed | released`.
-  Admin hiện chỉ xem voucher.
+  [Quản lý mã giảm giá](../../specs/040-shop-vouchers/spec.md) cho phép tạo, sửa, tạm dừng và bật lại theo shop. Khách nhập mã không phân biệt hoa thường.
+  Báo giá gắn với phiên bản mã. Khi đặt bằng báo giá cũ, 409 `PRICE_CHANGED` yêu cầu báo giá lại, còn `VOUCHER_NOT_ELIGIBLE` yêu cầu kiểm tra lại mã. Đơn đã đặt giữ mức giảm ban đầu.
 - **BR-9** Giỏ, voucher, đơn và giữ hàng thuộc một shop. `checkoutKey` và mã voucher chỉ duy nhất trong shop.
   Biến thể, chi nhánh hoặc voucher của shop khác bị xử lý như không tồn tại.
 
@@ -40,7 +41,7 @@ Khách gom hàng, áp voucher và đặt đơn mà không bao giờ bán vượt
 ## 3. API
 
 `GET /cart/read/:userId`, `PUT /cart/items/:variantId`, `DELETE /cart/delete/:cartItemId`,
-`GET /voucher/read`, `POST /checkout/quotes`, `POST /orders`.
+`POST /checkout/quotes`, `POST /orders`.
 
 ## 4. Tiêu chí chấp nhận
 

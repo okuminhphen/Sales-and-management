@@ -13,6 +13,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 - [Thông báo đơn hàng](specs/039-order-notifications/spec.md) cho chủ shop và nhân viên có quyền đọc đơn. Đơn trả tại quầy và đơn 0 đồng báo ngay, VNPay báo khi đã trả đủ. Khách nhận thông báo khi shop xác nhận, báo sẵn sàng nhận, hủy, bàn giao xong hoặc khi đơn tự hủy vì hết hạn. Thông báo sẵn sàng ghi hạn nhận theo giờ Việt Nam nếu có. API `GET /notifications/my` thêm `order` để web mở đúng đơn trong shop.
 
+- [API mã giảm giá cho shop](specs/040-shop-vouchers/spec.md) cho phép tìm, tạo, sửa, tạm dừng và bật lại mã. Lượt dùng gồm cả đơn đang giữ chỗ. Khách cần báo giá lại sau khi mã thay đổi. Đơn đã đặt giữ nguyên ưu đãi. Trang Mã giảm giá trong khu quản trị dùng các API này, có tìm kiếm, lọc trạng thái và phân trang.
+
 - [Báo cáo lượt khách](specs/038-shop-visits/spec.md) cho từng shop và HappyShop, kèm lượt xem sản phẩm, mở đặt hàng, đơn online và tỷ lệ bỏ đặt hàng ước tính. `pilot:report` có số tổng và bốn giải pháp. Chạy migration 0023 lên revision 20 trước khi triển khai API. Lượt bắt đầu có khi web gửi bước đầu tiên.
 
 - `npm run pilot:report` đọc [số đo đợt thử với chủ shop](docs/platform/pilot-guide.md#đọc-số-sau-buổi-thử) theo bốn giải pháp. Có bảng tiếng Việt và JSON gộp, lọc theo ngày tạo và loại shop nội bộ. Lưu sau mỗi buổi vì phiên trợ lý chỉ giữ 7 ngày.
@@ -96,8 +98,13 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - Sự kiện gửi qua RabbitMQ có thêm `storeId` và `schemaVersion`.
 - PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
 
+### Removed
+
+- Gỡ `GET /voucher/read` công khai để bảo vệ mã riêng của shop. Trang quản trị chuyển sang `GET /vouchers` có phân quyền và phân trang.
+
 ### Fixed
 
+- Bảng trong khu quản trị giữ cột nút thao tác ở mép phải khi màn hình hẹp và không bẻ đôi mã đơn. Hộp thoại có biểu mẫu mở ra ở ô nhập đầu tiên thay vì cuộn xuống nút Hủy.
 - Sửa [37 lỗi giao diện](docs/platform/evidence/frontend-fixes-2027-01-01.md): giỏ khách không cộng đôi khi mở hai tab, trang quản trị tải đủ danh mục và banner khi có hơn 20 mục, ngày giờ quản trị theo giờ Việt Nam, menu, chat và đặt hàng dùng được ở 360px và bằng bàn phím.
 - Shop đã gỡ trang hoặc bị tạm ngưng chỉ cho khách đã đăng nhập của shop xem danh sách điểm nhận để tra đơn cũ.
 - Kiểm tra giá bán làm tròn theo đồng, báo lỗi tổng đơn vượt giới hạn và từ chối báo cáo năm 0000.

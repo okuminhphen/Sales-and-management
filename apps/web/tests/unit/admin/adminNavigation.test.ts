@@ -42,4 +42,16 @@ describe("admin navigation", () => {
     expect(isAdminRole(role)).toBe(true);
     expect(isShopWideRole(role)).toBe(false);
   });
+
+  it("shows Mã giảm giá only to shop-wide roles", () => {
+    for (const role of ["SUPER_ADMIN", "STORE_OWNER"] as const) {
+      const item = getAdminNavigation(role).find((entry) => entry.id === "vouchers");
+      expect(item?.label).toBe("Mã giảm giá");
+      expect(isAdminTabAllowed("vouchers", role)).toBe(true);
+    }
+    for (const role of ["BRANCH_MANAGER", "SALES_STAFF", "INVENTORY_STAFF"] as const) {
+      expect(getAdminNavigation(role).some((entry) => entry.id === "vouchers")).toBe(false);
+      expect(isAdminTabAllowed("vouchers", role)).toBe(false);
+    }
+  });
 });

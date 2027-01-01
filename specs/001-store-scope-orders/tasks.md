@@ -27,7 +27,7 @@ Mã T001… chỉ dùng trong thư mục này. Mã T07c thuộc [kế hoạch nh
 
 - [x] T003 [US1] Viết test đỏ cho giỏ, danh sách voucher, đặt hàng, gửi lại và mã của shop khác trong `tests/integration/storeScopeOrders.test.ts`
 - [x] T004 [P] [US1] Lọc giỏ và biến thể trong `src/modules/commerce/application/cart-*-v2.*.ts`, `src/modules/commerce/persistence/cart-*-v2.*.ts` và `src/modules/commerce/interfaces/http/cart-v2.controller.ts`
-- [x] T005 [P] [US1] Lọc danh sách voucher trong `src/modules/commerce/{application/voucher-directory-v2.service.ts,persistence/voucher-directory-v2.repository.ts,interfaces/http/voucher-directory-v2.routes.ts}`
+- [x] T005 [P] [US1] Lọc danh sách voucher theo shop. Đường công khai đã gỡ ở [spec 040](../040-shop-vouchers/spec.md).
 - [x] T006 [P] [US1] Lọc giữ lượt và chuyển trạng thái voucher trong `src/modules/commerce/persistence/voucher-{claim,transition}-v2.repository.ts`, theo `data-model.md` bảng `vouchers.code`
 - [x] T007 [US1] Lọc tạo giữ hàng trong `src/modules/inventory-transfer/{application/inventory-reservation-v2.service.ts,persistence/inventory-reservation-v2.repository.ts}`, theo `data-model.md` bảng `inventory_reservations.idempotency_key`
 - [x] T008 [US1] Lọc đặt hàng và gửi lại trong `src/modules/commerce/{application/order-checkout-v2.service.ts,persistence/order-checkout-v2.repository.ts}`, theo `data-model.md` bảng `orders.checkout_key`

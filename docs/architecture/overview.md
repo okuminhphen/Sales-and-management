@@ -110,7 +110,7 @@ không nới quyền bằng room membership hoặc payload do client tự khai.
 - Frontend không còn `@ts-nocheck`/`any`; còn một số component lớn (ví dụ `Register.tsx`) và
   cấu trúc thư mục chưa theo feature. Xem [kiến trúc frontend](frontend.md).
 - Các UI chưa có policy V2 an toàn (quản trị account/customer, staff chat, xóa branch) đã
-  được ẩn; không còn trình bày nút gọi endpoint 404. Voucher admin hiện là read-only.
+  được ẩn; không còn trình bày nút gọi endpoint 404. API [quản lý mã giảm giá](../../specs/040-shop-vouchers/spec.md) yêu cầu quyền theo shop hoặc nền tảng.
 - Widget chatbot đã là TSX typed, có trạng thái loading/error và giữ kết quả sản phẩm theo
   từng lượt trả lời; phần màn hình lớn còn lại cần tách dần theo feature.
 - Database V2 đã chuẩn hóa BIGINT/DECIMAL/FK/index; migration dữ liệu production vẫn cần

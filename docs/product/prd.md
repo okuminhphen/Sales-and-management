@@ -60,7 +60,7 @@ hành, P1 quan trọng, P2 có thì tốt.
 | A-02 | Dashboard doanh thu, trạng thái đơn | P1 | Có | [organization-admin](../specs/organization-admin.md) |
 | A-03 | Quản lý sản phẩm, biến thể, ảnh | P0 | Có | [catalog](../specs/catalog.md) |
 | A-04 | Quản lý danh mục, size, banner | P0 | Có | [catalog](../specs/catalog.md) |
-| A-05 | Voucher | P1 | **Một phần**: chỉ xem; quyền `voucher.manage.global` chưa có UI/API ghi | [cart-checkout](../specs/cart-checkout.md) |
+| A-05 | Voucher | P1 | [API quản lý theo shop](../../specs/040-shop-vouchers/spec.md) đã có, chờ giao diện quản trị | [cart-checkout](../specs/cart-checkout.md) |
 | A-06 | Xem đơn toàn hệ thống / theo chi nhánh | P0 | Có | [orders-fulfillment](../specs/orders-fulfillment.md) |
 | A-07 | Xác nhận đơn, hủy đơn (nhân viên) | P0 | Có | [orders-fulfillment](../specs/orders-fulfillment.md) |
 | A-08 | Tồn kho theo chi nhánh, điều chỉnh | P0 | Có | [inventory-transfer](../specs/inventory-transfer.md) |

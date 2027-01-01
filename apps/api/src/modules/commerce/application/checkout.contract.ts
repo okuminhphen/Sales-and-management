@@ -30,10 +30,10 @@ export type OrderInput = z.output<typeof orderBody>;
 export type Buyer = { accountId: EntityId; customerId: EntityId };
 
 export type PricedLine = { variantId: EntityId; quantity: number; unitPrice: Money; lineTotal: Money; discountAmount: Money };
-export type Prices = { lines: readonly PricedLine[]; subtotalAmount: Money; discountAmount: Money; totalAmount: Money };
+export type Prices = { voucherUpdatedAt?: string; lines: readonly PricedLine[]; subtotalAmount: Money; discountAmount: Money; totalAmount: Money };
 /** `missing` names the SKUs this branch cannot hand over in the asked quantity. It never says how many there are. */
 export type PickupChoice = { id: EntityId; name: string; address: string; missing: readonly EntityId[] };
-export type Quote = Omit<Prices, "lines"> & {
+export type Quote = Omit<Prices, "lines" | "voucherUpdatedAt"> & {
     quoteToken: string | null; expiresAt: string; items: readonly Omit<PricedLine, "discountAmount">[];
     paymentModes: readonly PaymentMode[]; branches: readonly PickupChoice[];
 };

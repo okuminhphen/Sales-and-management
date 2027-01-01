@@ -203,7 +203,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop HTTP contrac
         expect(saved.body.data).toMatchObject({ description, version: String(Number(version) + 1), images: fresh.images });
     });
 
-    it("reports the second admin page for categories and banners, and returns all eligible vouchers", async () => {
+    it("reports the second admin page for categories, banners and vouchers", async () => {
         await run(`INSERT INTO categories (store_id, catalog_profile_id, code, name, slug, created_at, updated_at)
             SELECT s.id, s.industry_profile_id, 'CAT-' || n, 'Nhóm ' || n, 'nhom-' || n, now(), now()
             FROM stores s CROSS JOIN generate_series(1, 21) n WHERE s.id = ?`, a.storeId);
@@ -224,9 +224,9 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Shop HTTP contrac
             expect(new Set([...first.DT, ...last.DT].map(row => row.id)).size).toBe(totalItems);
             expect((await list(path, b)).DT).toHaveLength(totalItems - 21);
         }
-        const vouchers = await list("/voucher/read");
-        expect(vouchers.DT).toHaveLength(101);
-        expect(vouchers).not.toHaveProperty("pagination");
-        expect((await list("/voucher/read", b)).DT).toEqual([]);
+        const { vouchers, pagination } = (await list("/vouchers?page=2")).data;
+        expect(pagination).toEqual({ page: 2, limit: 20, total: 101, totalPages: 6 });
+        expect(vouchers).toHaveLength(20);
+        expect((await list("/vouchers", b)).data.vouchers).toEqual([]);
     });
 });

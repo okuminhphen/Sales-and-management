@@ -13,8 +13,6 @@ import type { CatalogMediaProvider } from "../../src/modules/catalog/application
 import { CartMutationV2Service } from "../../src/modules/commerce/application/cart-mutation-v2.service.js";
 import { CartQueryV2Service } from "../../src/modules/commerce/application/cart-query-v2.service.js";
 import { OrderQueryV2Service, shopOrdersQuery } from "../../src/modules/commerce/application/order-query-v2.service.js";
-import { VoucherDirectoryV2Service } from "../../src/modules/commerce/application/voucher-directory-v2.service.js";
-import { createVoucherDirectoryV2Router } from "../../src/modules/commerce/interfaces/http/voucher-directory-v2.routes.js";
 import { SequelizeCartMutationV2Repository } from "../../src/modules/commerce/persistence/cart-mutation-v2.repository.js";
 import { SequelizeCartQueryV2Repository } from "../../src/modules/commerce/persistence/cart-query-v2.repository.js";
 import { SequelizeOrderLifecycleRepository } from "../../src/modules/commerce/persistence/order-lifecycle.repository.js";
@@ -22,7 +20,6 @@ import { createTestLifecycle, type TestLifecycle } from "./support/lifecycle.js"
 import { createTestCheckout, type TestCheckout, type TestOrder } from "./support/checkout.js";
 import { SequelizeOrderQueryV2Repository } from "../../src/modules/commerce/persistence/order-query-v2.repository.js";
 import { SequelizeVoucherClaimV2Repository } from "../../src/modules/commerce/persistence/voucher-claim-v2.repository.js";
-import { SequelizeVoucherDirectoryV2Repository } from "../../src/modules/commerce/persistence/voucher-directory-v2.repository.js";
 import { SequelizeVoucherTransitionV2Repository } from "../../src/modules/commerce/persistence/voucher-transition-v2.repository.js";
 import type { V2AccessContext } from "../../src/modules/identity-access/application/access-context.js";
 import type { AccountPasswordV2Service } from "../../src/modules/identity-access/application/account-password-v2.service.js";
@@ -73,7 +70,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
     let contexts: SequelizeV2AccessContextRepository;
     let balances: InventoryBalanceV2Service;
     let cart: CartMutationV2Service, carts: CartQueryV2Service;
-    let vouchers: VoucherDirectoryV2Service, checkout: TestCheckout, orders: OrderQueryV2Service;
+    let checkout: TestCheckout, orders: OrderQueryV2Service;
     let lifecycle: TestLifecycle;
     let holds: SequelizeInventoryReservationV2Repository, expiry: SequelizeOrderExpiryRepository;
     let reserve: InventoryReservationV2Service, consume: InventoryReservationConsumeV2Service;
@@ -138,7 +135,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         balances = new InventoryBalanceV2Service({ repository: new SequelizeInventoryBalanceV2Repository(persistence) });
         cart = new CartMutationV2Service({ repository: new SequelizeCartMutationV2Repository(persistence) });
         carts = new CartQueryV2Service({ repository: new SequelizeCartQueryV2Repository(persistence) });
-        vouchers = new VoucherDirectoryV2Service(new SequelizeVoucherDirectoryV2Repository(persistence));
         checkout = createTestCheckout(persistence);
         orders = new OrderQueryV2Service({ repository: new SequelizeOrderQueryV2Repository(persistence) });
         lifecycle = createTestLifecycle(persistence);
@@ -216,14 +212,6 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         await expect(repository.set(a, customer, eid(inA.variant), 1, 0)).rejects.toThrow("Cart was not created.");
         expect(await repository.remove(a, customer, eid(line!.id))).toEqual(kind("item_not_found"));
         expect([await snapshot(a.storeId), await snapshot(b.storeId)]).toEqual(before);
-    });
-
-    it("lists the vouchers of one shop with the uses left in it", async () => {
-        await placed(lanInB, inB);
-        expect(await vouchers.listActiveOnline(a)).toMatchObject({ kind: "vouchers",
-            vouchers: [{ code, discountValue: "10.0000", remainingUses: 10 }] });
-        expect(await vouchers.listActiveOnline(b)).toMatchObject({ kind: "vouchers",
-            vouchers: [{ code, discountValue: "20.0000", remainingUses: 9 }] });
     });
 
     it("refuses a checkout that mixes two shops and changes nothing", async () => {
@@ -370,12 +358,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
 
     it("serves only happyshop on the routes that name no shop", async () => {
         const order = await placed(lanInB, inB);
-        const own = `OWN-${randomUUID().slice(0, 8).toUpperCase()}`;
-        await addVoucher(happyshop.storeId, own, 5);
         const before = await snapshot(b.storeId);
-        const codes = (await request(app).get("/voucher/read").expect(200)).body.DT.map((voucher: { code: string }) => voucher.code);
-        expect(codes).toContain(own);
-        expect(codes).not.toContain(code);
 
         const buyer = { email: `${randomUUID()}@example.test`, phone: phone(), username: `hoa-${randomUUID().slice(0, 8)}`, password: "hoa-password-123" };
         const joined = (await request(app).post("/register").send(buyer).expect(200)).body.DT;
@@ -397,10 +380,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Customers and ord
         const store = async (): Promise<never> => { throw new Error("database details"); };
         const broken = express();
         broken.use(express.json());
-        broken.use(createVoucherDirectoryV2Router(vouchers, store));
         broken.use(createIdentityV2Routes({ customerAuth: auth, profiles, contexts, store, auth: pass, loginRateLimit: pass,
             emailVerificationRequired: false, backofficeAuth: {} as BackofficeAuthV2Service, passwords: {} as AccountPasswordV2Service }));
-        expect((await request(broken).get("/voucher/read").expect(503)).body).toEqual({ EM: "Voucher directory unavailable", EC: -1, DT: null });
         const email = `${randomUUID()}@example.test`;
         expect((await request(broken).post("/register").send({ email, phone: phone(), username: "mai", password: "mai-password-123" })
             .expect(503)).body).toEqual({ EM: "Registration unavailable", EC: -1, DT: null });
