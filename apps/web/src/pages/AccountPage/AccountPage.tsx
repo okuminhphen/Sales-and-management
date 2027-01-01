@@ -179,7 +179,7 @@ const AccountFormPage = ({ userId }: { userId: string | undefined }) => {
   }
 
   return (
-    <main className="hs-account-page">
+    <div className="hs-account-page">
       <header className="hs-account-page__header">
         <p className="hs-account-page__eyebrow">Tài khoản</p>
         <h1>Thông tin của bạn</h1>
@@ -221,7 +221,7 @@ const AccountFormPage = ({ userId }: { userId: string | undefined }) => {
           </form>
         </Surface>
       </div>
-    </main>
+    </div>
   );
 };
 

@@ -39,7 +39,7 @@
   &:focus {
     border-color: var(--hs-color-brand);
     box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
-    outline: none;
+    outline: 2px solid transparent;
   }
 
   &:disabled {

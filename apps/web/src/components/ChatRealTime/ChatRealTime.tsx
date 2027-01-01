@@ -71,6 +71,9 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
   const sendingRef = useRef(false);
   const [loadError, setLoadError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpen = useRef(false);
   const currentUserId = currentUser?.userId;
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; ++generation.current; }; }, []);
@@ -376,6 +379,12 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
   };
 
   useEffect(() => {
+    if (isOpen) inputRef.current?.focus();
+    else if (wasOpen.current) toggleRef.current?.focus();
+    wasOpen.current = Boolean(isOpen);
+  }, [isOpen]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !document.querySelector('[aria-modal="true"]')) onToggle?.(false);
@@ -391,6 +400,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
       {/* Nút toggle */}
       {!isOpen && (
         <Button
+          ref={toggleRef}
           aria-label="Mở hỗ trợ trực tuyến"
           className="chat-toggle-btn"
           variant="primary"
@@ -474,6 +484,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
               <Form onSubmit={handleSendMessage}>
                 <InputGroup>
                   <Form.Control
+                    ref={inputRef}
                     maxLength={5000}
                     aria-label="Tin nhắn hỗ trợ"
                     type="text"

@@ -156,7 +156,7 @@ const PaymentPage = () => {
   const orderId = recovery?.orderId;
 
   return (
-    <main className="hs-checkout">
+    <div className="hs-checkout">
       <header className="hs-checkout__header">
         <p>Đặt hàng</p>
         <h1>Hoàn tất đơn hàng</h1>
@@ -220,7 +220,7 @@ const PaymentPage = () => {
           </form>
         </Surface>
       </div>
-    </main>
+    </div>
   );
 };
 

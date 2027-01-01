@@ -3,7 +3,7 @@ import { AxiosError } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ManageBanners from "../../../src/components/ManageBanners/ManageBanners";
-import { getAllBannersService, updateBannerService } from "../../../src/services/bannerService";
+import { createBannerService, getAllBannersService, updateBannerService } from "../../../src/services/bannerService";
 
 vi.mock("../../../src/services/bannerService", () => ({
   getAllBannersService: vi.fn(), updateBannerService: vi.fn(), createBannerService: vi.fn(), deleteBanner: vi.fn(),
@@ -50,5 +50,28 @@ describe("banner editor recovery (BNR01/BNR03)", () => {
     expect(screen.queryByRole("img", { name: "Xem trước banner" })).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /Tên banner/ })).toHaveValue("Giữ bản nháp");
     expect(document.querySelector('img[src=""]')).toBeNull();
+  });
+
+  it("never renders javascript: URLs as anchors and rejects invalid files or external URLs (FE-30)", async () => {
+    vi.mocked(getAllBannersService).mockResolvedValueOnce({ data: { EC: 0, DT: [{
+      id: "74", name: "Banner nguy hiểm", status: "active", url: "javascript:alert(1)", image: { url: "/uploads/hero.jpg" },
+    }] } } as never);
+    render(<ManageBanners />);
+
+    expect(await screen.findByText("Banner nguy hiểm")).toBeVisible();
+    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+    expect(screen.getByText("Không có liên kết")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: /Thêm banner/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Tên banner/ }), { target: { value: "Banner mới" } });
+    fireEvent.change(screen.getByLabelText(/Ảnh banner/), {
+      target: { files: [new File(["gif"], "a.gif", { type: "image/gif" })] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/JPG, PNG hoặc WebP/);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "URL đích" }), { target: { value: "https://evil.test/x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo banner" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/đường dẫn nội bộ/);
+    expect(createBannerService).not.toHaveBeenCalled();
   });
 });

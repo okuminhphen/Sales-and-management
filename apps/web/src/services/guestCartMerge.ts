@@ -8,8 +8,11 @@ export function mergeGuestCart(customerId: string): Promise<void> {
   const keyOf = (item: { id: string }) => shopKey(`guest-merge:${customerId}:${item.id}`);
   const merge = () => {
     assertOwner();
-    return mergeLocalStorageCartWithServer(getLocalStorageCart(),
-      item => addToServerCart(customerId, item, keyOf(item), assertOwner), item => sessionStorage.removeItem(keyOf(item)));
+    return mergeLocalStorageCartWithServer(
+      getLocalStorageCart(),
+      item => addToServerCart(customerId, item, keyOf(item), assertOwner, localStorage),
+      item => localStorage.removeItem(keyOf(item)),
+    );
   };
   // Read guest storage only after acquiring the lock so another tab's acknowledgements are visible.
   return runCartOperation(async () => {

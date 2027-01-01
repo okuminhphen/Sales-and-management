@@ -65,7 +65,7 @@ const Navigation = () => {
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
-      if (navRef.current?.contains(event.target as Node)) return;
+      if (navRef.current?.contains(event.target as Node) || document.querySelector('[aria-modal="true"]')) return;
       setIsAccountOpen(false);
       setIsSearchOpen(false);
       setIsMenuOpen(false);

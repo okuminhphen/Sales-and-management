@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useEffect, useRef, useState } from "react";
 import { designs, studioError, type DesignRequest, type DesignSession } from "../../services/storeStudio";
 
@@ -46,7 +47,8 @@ export function useDesignSession(storeId: string, first?: DesignSession) {
       } catch (cause) {
         if (controller.signal.aborted) return;
         const { code, message, details } = studioError(cause);
-        if (code && ["SESSION_NOT_FOUND", "SESSION_CLOSED", "STORE_NOT_FOUND", "STORE_SUSPENDED", "UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"].includes(code)) {
+        const status = isAxiosError(cause) ? cause.response?.status : undefined;
+        if (status === 401 || status === 403 || (code && ["SESSION_NOT_FOUND", "SESSION_CLOSED", "STORE_NOT_FOUND", "STORE_SUSPENDED", "UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"].includes(code))) {
           setProblem({ code, message, details });
           setSession(null);
           return;

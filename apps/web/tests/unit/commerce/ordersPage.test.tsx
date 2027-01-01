@@ -51,4 +51,18 @@ describe("OrdersPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem đơn ORD-000009" }));
     expect(mockNavigate).toHaveBeenCalledWith("/orders/details/9");
   });
+
+  it.each(["cash_pickup", "none"] as const)("hides the payment check button for %s orders", async (paymentMode) => {
+    Object.assign(order, { paymentMode, channel: "online" });
+    render(<OrdersPage />);
+    await screen.findByRole("article");
+    expect(screen.queryByRole("button", { name: /Kiểm tra thanh toán/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the payment check button for online vnpay orders", async () => {
+    Object.assign(order, { paymentMode: "vnpay", channel: "online" });
+    render(<OrdersPage />);
+    await screen.findByRole("article");
+    expect(screen.getByRole("button", { name: "Kiểm tra thanh toán đơn ORD-000009" })).toBeVisible();
+  });
 });

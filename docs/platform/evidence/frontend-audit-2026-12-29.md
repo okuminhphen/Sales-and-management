@@ -1,3 +1,5 @@
+> Biên bản khắc phục và kiểm chứng: [frontend-fixes-2027-01-01.md](frontend-fixes-2027-01-01.md).
+
 # Audit và Kế hoạch Frontend HappyShop · 2026-12-29
 
 - **Nhánh đối chiếu:** `develop` · **Commit:** `3b04ac3`
@@ -764,4 +766,3 @@ Kết hợp rà soát thủ công bằng bàn phím (`Tab` / `Shift+Tab` / `Ente
 2. **Xác minh liên thông với `apps/api` (`HYP-01`…`HYP-07`, `HYP-09`):** Đối chiếu hợp đồng thực tế phía backend (chưa đọc `apps/api` trong đợt này) cho trạng thái shop bị tạm ngưng, `/branch/pickup/read` trên shop đóng, `vnp_ReturnUrl` có `/s/{slug}`, `PUT /draft` với `page.images`, `Idempotency-Key` sau 4xx/`PHOTO_EXPIRED`, và `version` sau `PUT /product/:id/images`.
 3. **Kiểm chứng trực quan trên trình duyệt thực (`HYP-08`, `HYP-10`, `HYP-12`):** Thử trực tiếp 360px / 768px / 768,5px / 1440px, Windows High Contrast (`forced-colors: active`) và múi giờ ngoài UTC+7 trước khi đóng Wave 3.
 4. **Thực thi sửa mã & chạy bộ test xác minh:** Triển khai lần lượt Wave 1 → Wave 3 và chạy lại `typecheck`, `test --workspace @sales/web`, `test:landing` và `build`.
-

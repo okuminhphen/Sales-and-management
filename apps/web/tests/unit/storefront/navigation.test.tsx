@@ -3,6 +3,8 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Navigation from "../../../src/components/Navigation/Nav";
+import MainLayout from "../../../src/layouts/MainLayout";
+import { getMyNotifications } from "../../../src/services/notificationService";
 import { logoutUser } from "../../../src/services/userService";
 
 const mocks = vi.hoisted(() => ({
@@ -34,6 +36,11 @@ vi.mock("../../../src/services/userService", () => ({
   logoutUser: vi.fn(),
 }));
 
+vi.mock("../../../src/services/notificationService", () => ({
+  getMyNotifications: vi.fn(),
+  markNotificationRead: vi.fn(),
+}));
+
 function LocationProbe() {
   const location = useLocation();
   return <output aria-label="Đường dẫn hiện tại">{location.pathname}{location.search}</output>;
@@ -45,6 +52,7 @@ describe("Storefront navigation", () => {
     mocks.dispatch.mockClear();
     mocks.state.user.currentUser = null;
     vi.mocked(logoutUser).mockReset();
+    vi.mocked(getMyNotifications).mockReset();
   });
 
   it("exposes primary destinations and named customer actions", () => {
@@ -136,5 +144,58 @@ describe("Storefront navigation", () => {
     await waitFor(() => expect(logoutUser).toHaveBeenCalledOnce());
     expect(mocks.dispatch).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Đường dẫn hiện tại")).toHaveTextContent("/");
+  });
+
+  it("portals NotificationInbox outside the sticky header and keeps the mobile menu open until the dialog closes", async () => {
+    mocks.state.user.currentUser = {
+      userId: "12",
+      userRole: { name: "CUSTOMER" },
+    };
+    vi.mocked(getMyNotifications).mockResolvedValueOnce({
+      data: {
+        EC: 0,
+        EM: "OK",
+        DT: [{
+          id: "1",
+          type: "order_updated",
+          title: "Đơn mới",
+          content: "Đơn hàng đã xác nhận",
+          readAt: null,
+          createdAt: "2026-12-25T08:00:00.000Z",
+        }],
+        pagination: { nextCursor: null },
+      },
+    } as never);
+
+    render(
+      <MemoryRouter>
+        <MainLayout>
+          <p>Nội dung chính</p>
+        </MainLayout>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
+    expect(screen.getByRole("button", { name: "Đóng menu" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Thông báo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Thông báo của bạn" });
+    expect(await screen.findByText("Đơn mới")).toBeVisible();
+
+    const header = document.querySelector(".hs-store-shell__header")!;
+    expect(header.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole("button", { name: "Đóng menu" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Đóng menu" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    const menuButton = screen.getByRole("button", { name: "Mở menu" });
+    expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    expect(menuButton).toHaveFocus();
   });
 });

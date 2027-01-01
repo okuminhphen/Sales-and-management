@@ -139,7 +139,7 @@ const Category = () => {
   return (
     <section className="hs-category-page">
       <AdminPageHeader action={<Button onClick={openCreate}><FaPlus /> Thêm danh mục</Button>} description="Tổ chức sản phẩm thành các nhóm dễ tìm và dễ quản lý." eyebrow="Danh mục sản phẩm" title="Quản lý danh mục" />
-      {mutationError && <div className="hs-category-page__error" role="alert">{mutationError}</div>}
+      {mutationError && !formOpen && <div className="hs-category-page__error" role="alert">{mutationError}</div>}
       <AdminToolbar onClear={() => setSearch("")} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Tên hoặc mô tả danh mục" searchValue={search} />
       <DataTableShell caption="Danh sách danh mục" empty={filtered.length === 0} error={error} loading={loading} onRetry={() => void load()}>
         <thead><tr><th scope="col">Danh mục</th><th scope="col">Mô tả</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>

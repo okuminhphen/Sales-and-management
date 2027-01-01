@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Login from "../../../src/components/Login/Login";
 import PrivateRoutes from "../../../src/routes/PrivateRoutes";
-import userReducer, { logout } from "../../../src/store/slices/userSlice";
+import userReducer, { logout, setUser } from "../../../src/store/slices/userSlice";
 import type { UserSession } from "../../../src/types/auth";
 import App from "../../../src/App";
 
@@ -44,7 +44,12 @@ function LoginRoutes() {
   return <Routes>
     <Route path="/login" element={<Login />} />
     <Route path="/register" element={<h1>Đăng ký đã chọn</h1>} />
-    <Route element={<PrivateRoutes />}><Route path="/orders/details/:orderId" element={<h1>Đơn hàng đã yêu cầu</h1>} /><Route path="/payment" element={<h1>Thanh toán đã yêu cầu</h1>} /></Route>
+    <Route element={<PrivateRoutes />}>
+      <Route path="/orders/details/:orderId" element={<h1>Đơn hàng đã yêu cầu</h1>} />
+      <Route path="/orders/user/:userId" element={<h1>Danh sách đơn đã yêu cầu</h1>} />
+      <Route path="/user-account/:userId" element={<h1>Hồ sơ đã yêu cầu</h1>} />
+      <Route path="/payment" element={<h1>Thanh toán đã yêu cầu</h1>} />
+    </Route>
     <Route path="/" element={<h1>Trang chủ sau đăng nhập</h1>} />
   </Routes>;
 }
@@ -188,6 +193,46 @@ describe("customer login journey recovery", () => {
     expect(screen.getByRole("heading", { name: "Đăng ký đã chọn" })).toBeVisible();
   });
 
+  it("still dispatches fetchCart after guest merge finishes when the customer left login early", async () => {
+    const merge = deferred<void>(); boundary.merge.mockReturnValue(merge.promise);
+    const store = configureStore({
+      reducer: {
+        user: userReducer,
+        cartReads: (count: number = 0, action: { type: string }) => action.type === "cart/testRead" ? count + 1 : count,
+      },
+    });
+    store.dispatch(logout());
+    render(<Provider store={store}><MemoryRouter initialEntries={["/login"]}><LocationProbe /><LoginRoutes /></MemoryRouter></Provider>);
+    fillPassword(); submitPassword();
+    await waitFor(() => expect(boundary.merge).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("link", { name: "Tạo tài khoản" }));
+    await screen.findByRole("heading", { name: "Đăng ký đã chọn" });
+    expect(store.getState().cartReads).toBe(0);
+    await act(async () => merge.resolve());
+    expect(store.getState().cartReads).toBe(1);
+    expect(screen.getByLabelText("Current destination")).toHaveTextContent("/register");
+  });
+
+  it("skips fetching the customer cart on admin routes even when a customer session exists", async () => {
+    const store = configureStore({
+      reducer: {
+        user: userReducer,
+        admin: () => ({ adminInfo: null }),
+        cartReads: (count: number = 0, action: { type: string }) => action.type === "cart/testRead" ? count + 1 : count,
+      },
+    });
+    store.dispatch(setUser(session));
+    window.history.replaceState(null, "", "/admin");
+    const adminView = render(<Provider store={store}><App /></Provider>);
+    await act(async () => { await Promise.resolve(); });
+    expect(store.getState().cartReads).toBe(0);
+    adminView.unmount();
+
+    window.history.replaceState(null, "", "/");
+    render(<Provider store={store}><App /></Provider>);
+    await waitFor(() => expect(store.getState().cartReads).toBe(1));
+  });
+
   it("releases the submit guard after rejected credentials without clearing the customer's inputs", async () => {
     boundary.password.mockResolvedValueOnce({ data: { EC: 1, DT: null, EM: "Thông tin đăng nhập không đúng" } }).mockResolvedValue(receipt());
     open(); fillPassword(); submitPassword();
@@ -212,5 +257,26 @@ describe("customer login journey recovery", () => {
     open("/login", { from }); fillPassword(); submitPassword();
     expect(await screen.findByRole("heading", { name: "Trang chủ sau đăng nhập" })).toBeVisible();
     expect(screen.getByLabelText("Current destination")).toHaveTextContent(/^\/$/);
+  });
+
+  it.each([
+    ["/user-account/111", "/user-account/7", "Hồ sơ đã yêu cầu"],
+    ["/orders/user/111?tab=1", "/orders/user/7?tab=1", "Danh sách đơn đã yêu cầu"],
+  ])("rewrites account-scoped return path %s to the newly signed-in user %s", async (stalePath, expectedPath, heading) => {
+    const [pathname, query = ""] = stalePath.split("?");
+    open("/login", { from: { pathname, search: query ? `?${query}` : "", hash: "" } });
+    fillPassword(); submitPassword();
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+    expect(screen.getByLabelText("Current destination")).toHaveTextContent(expectedPath);
+  });
+
+  it("clears a stale user slice error when opening the login screen", () => {
+    const store = configureStore({ reducer: { user: userReducer } });
+    store.dispatch({ type: "user/login/pending", meta: { requestId: "old" } });
+    store.dispatch({ type: "user/login/rejected", meta: { requestId: "old", aborted: false }, payload: "Lỗi phiên trước" });
+    expect(store.getState().user.error).toBe("Lỗi phiên trước");
+    render(<Provider store={store}><MemoryRouter initialEntries={["/login"]}><LoginRoutes /></MemoryRouter></Provider>);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(store.getState().user.error).toBeNull();
   });
 });

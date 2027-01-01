@@ -14,3 +14,18 @@ export const addMonths = (month: string, count: number): string => { const [year
 
 export const dayLabel = (day: string): string => day.split("-").reverse().join("/");
 export const monthLabel = (day: string): string => { const [year, month] = parts(day); return `Tháng ${month}/${year}`; };
+
+export const vietnamDate = (value?: string | null): string => {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+};
+
+export const vietnamDateTime = (value?: string | null, style?: "short"): string => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("vi-VN", style === "short"
+    ? { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }
+    : { timeZone: "Asia/Ho_Chi_Minh" });
+};

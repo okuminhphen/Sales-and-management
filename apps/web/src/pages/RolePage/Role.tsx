@@ -1,5 +1,5 @@
 import { apiErrorMessage } from "../../utils/apiMessage";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Card, Col, Container, Form, Modal, Row, Table } from "react-bootstrap";
 import { FaEdit, FaPlus, FaTrash, FaUsers, FaUserShield } from "react-icons/fa";
 import { toast } from "react-toastify";
@@ -41,6 +41,7 @@ const Role = () => {
   const [selectedRole, setSelectedRole] = useState<RoleDto | null>(null);
   const [formData, setFormData] = useState<RoleFormState>(emptyForm);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const fetchDirectory = async () => {
     try {
@@ -101,6 +102,7 @@ const Role = () => {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (savingRef.current) return;
     const name = formData.name.trim();
     const code = formData.code.trim().toUpperCase();
     if (!name || !/^[A-Z][A-Z0-9_]{2,99}$/.test(code)) {
@@ -117,6 +119,7 @@ const Role = () => {
       description: formData.description.trim() || null,
       permissionCodes: formData.permissionCodes,
     };
+    savingRef.current = true;
     try {
       setSaving(true);
       if (selectedRole) await updateRole(selectedRole.id, command);
@@ -128,12 +131,14 @@ const Role = () => {
     } catch (error) {
       toast.error(apiErrorMessage(error, "Không thể lưu vai trò."));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!selectedRole) return;
+    if (!selectedRole || savingRef.current) return;
+    savingRef.current = true;
     try {
       setSaving(true);
       await deleteRole(selectedRole.id);
@@ -144,6 +149,7 @@ const Role = () => {
     } catch (error) {
       toast.error(apiErrorMessage(error, "Không thể xóa vai trò."));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -43,6 +44,42 @@ describe("admin operation composites", () => {
       expect(latest).toHaveBeenCalledOnce();
       rerender(dialog(false, latest));
       expect(trigger).toHaveFocus();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("does not steal focus to a data-autofocus cancel button while typing in a controlled form", () => {
+    vi.useFakeTimers();
+    try {
+      function ControlledDialog() {
+        const [open, setOpen] = useState(false);
+        const [text, setText] = useState("");
+        return <>
+          <button onClick={() => setOpen(true)} type="button">Mở hộp thoại</button>
+          <AdminDialog
+            footer={<button data-autofocus onClick={() => setOpen(false)} type="button">Hủy</button>}
+            onClose={() => setOpen(false)}
+            open={open}
+            title="Biểu mẫu"
+          >
+            <input aria-label="Tên mục" onChange={(event) => setText(event.target.value)} value={text} />
+          </AdminDialog>
+        </>;
+      }
+      render(<ControlledDialog />);
+      const openButton = screen.getByRole("button", { name: "Mở hộp thoại" });
+      openButton.focus();
+      fireEvent.click(openButton);
+      vi.runOnlyPendingTimers();
+      expect(screen.getByRole("button", { name: "Hủy" })).toHaveFocus();
+      const input = screen.getByLabelText("Tên mục");
+      input.focus();
+      for (const next of ["A", "AB", "ABC"]) {
+        fireEvent.change(input, { target: { value: next } });
+        vi.runOnlyPendingTimers();
+        expect(input).toHaveFocus();
+      }
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(openButton).toHaveFocus();
     } finally { vi.useRealTimers(); }
   });
 

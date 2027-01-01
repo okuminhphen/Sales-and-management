@@ -102,14 +102,11 @@ export function StoreAssistant({ draft, page, dirty, busy, stale, feedback, open
     setSubmitted("options");
     void ask({ kind: "options", description: words.trim() }, draft.version, within);
   };
-  const autoAsked = useRef(false);
-  const hadSession = useRef(Boolean(opened));
+  const autoAsked = useRef(Boolean(opened));
   useEffect(() => {
-    if (session) { hadSession.current = true; return; }
-    if (session === null && !autoAsked.current && !hadSession.current && !problem && enough(description)) {
-      autoAsked.current = true;
-      propose(description);
-    }
+    if (session === undefined || autoAsked.current) return;
+    autoAsked.current = true;
+    if (session === null && !problem && enough(description)) propose(description);
   }, [session, problem]);
   useEffect(() => {
     // An expired session removes the edit form itself.

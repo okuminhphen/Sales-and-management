@@ -1,7 +1,9 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mergeGuestCart } from "../../src/services/guestCartMerge";
 import cartReducer, { addToCartAsync, fetchCart, updateCartItemQuantityAsync } from "../../src/store/slices/cartSlice";
 import { cartLineTotal, cartTotal } from "../../src/utils/cartMoney";
+import { saveLocalStorageCart } from "../../src/utils/localStorageCart";
 
 const api = vi.hoisted(() => ({ readCompleteCart: vi.fn(), setCartLine: vi.fn(), deleteItemInCart: vi.fn() }));
 vi.mock("../../src/services/cartRead", () => ({ readCompleteCart: api.readCompleteCart }));
@@ -86,5 +88,31 @@ describe("cart consistency and retry", () => {
     const second = store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 5 }));
     sessionStorage.setItem("token", "second"); resolveRead([]); await first; await second;
     expect(api.setCartLine).not.toHaveBeenCalled();
+  });
+  it("does not swallow a session change when refreshing the cart after an add fails", async () => {
+    const store = makeStore();
+    sessionStorage.setItem("token", "first");
+    api.readCompleteCart.mockResolvedValueOnce([]).mockImplementationOnce(async () => {
+      sessionStorage.setItem("token", "second");
+      throw new Error("refresh offline");
+    });
+    await store.dispatch(addToCartAsync(input));
+    expect(store.getState().cart.error).toMatch(/Phiên đăng nhập đã thay đổi/);
+  });
+  it("queues guest cart merge ahead of concurrent cart reads", async () => {
+    const store = makeStore();
+    let finishMerge!: () => void;
+    saveLocalStorageCart([{ id: "guest-1", productId: "1", productVariantId: "11", quantity: 2 }]);
+    api.readCompleteCart.mockResolvedValueOnce([]).mockResolvedValue([line(2)]);
+    api.setCartLine.mockImplementationOnce(() => new Promise<void>((resolve) => { finishMerge = resolve; }));
+    const merging = mergeGuestCart("21");
+    await vi.waitFor(() => expect(finishMerge).toBeTypeOf("function"));
+    const reading = store.dispatch(fetchCart());
+    expect(api.readCompleteCart).toHaveBeenCalledTimes(1);
+    finishMerge();
+    await merging;
+    await reading;
+    expect(api.readCompleteCart).toHaveBeenCalledTimes(2);
+    expect(store.getState().cart.totalQuantity).toBe(2);
   });
 });

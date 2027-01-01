@@ -82,12 +82,12 @@ const OrderDetailsPage = () => {
   const stopped = order.fulfillmentStatus === "exception";
 
   return (
-    <main className="hs-order-detail">
+    <div className="hs-order-detail">
       {status === "failed" && <FeedbackState state="error" title="Chưa cập nhật được đơn hàng"
         message="Đang hiển thị chi tiết từ lần tải trước. Vui lòng tải lại để xem trạng thái mới nhất."
         action={<Button onClick={() => void dispatch(fetchOrderDetailThunk(validOrderId!))}>Thử tải lại đơn hàng</Button>} />}
       <header className="hs-order-detail__header">
-        <Button onClick={() => navigate(-1)} size="sm" variant="ghost"><FiArrowLeft aria-hidden="true" /> Quay lại</Button>
+        <Button onClick={() => navigate(order.customerId ? `/orders/user/${order.customerId}` : "/")} size="sm" variant="ghost"><FiArrowLeft aria-hidden="true" /> Quay lại</Button>
         <div>
           <p className="hs-order-detail__eyebrow">Chi tiết đơn hàng</p>
           <h1>Đơn hàng {order.code}</h1>
@@ -154,7 +154,7 @@ const OrderDetailsPage = () => {
           {order.status === "PENDING" && <p>Muốn hủy đơn, vui lòng liên hệ hỗ trợ để kiểm tra thanh toán và hàng đã giữ.</p>}
         </Surface>
       </div>
-    </main>
+    </div>
   );
 };
 

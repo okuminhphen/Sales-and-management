@@ -186,7 +186,7 @@ const ManageBanners = () => {
       </DataTableShell>
 
       <AdminDialog description="Ảnh mới chỉ được tải lên khi bạn chọn tệp; lúc sửa có thể giữ nguyên ảnh hiện tại." footer={<><Button data-autofocus disabled={saving} onClick={() => setFormOpen(false)} variant="secondary">Hủy</Button><Button form="banner-form" loading={saving} type="submit">{selected ? "Lưu thay đổi" : "Tạo banner"}</Button></>} onClose={() => !saving && setFormOpen(false)} open={formOpen} title={selected ? "Sửa banner" : "Thêm banner"}>
-        <form className="hs-banner-page__form" id="banner-form" onSubmit={save}>
+        <form className="hs-banner-page__form" id="banner-form" noValidate onSubmit={save}>
           {mutationError && <div className="hs-banner-page__error" role="alert">{mutationError}</div>}
           <AdminFormField error={fieldError ?? undefined} label="Tên banner" name="name" onChange={handleInput} required value={form.name} />
           <div className="hs-banner-page__file"><label htmlFor="banner-image">Ảnh banner{!selected && <span aria-hidden="true"> *</span>}</label><input accept="image/jpeg,image/png,image/webp" id="banner-image" name="banner" onChange={handleFile} required={!selected} type="file" />{previewUrl && <img width="320" height="180" loading="lazy" alt="Xem trước banner" onError={() => { setPreviewUrl(""); setFile(null); setMutationError("Không đọc được ảnh đã chọn. Hãy chọn tệp khác."); }} src={previewUrl} />}</div>

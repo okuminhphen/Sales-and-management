@@ -60,7 +60,7 @@ const AppRoutes = () => {
           {(isHappyshop || managedStoreId !== null) && <>
             <Route path="/admin" element={<AdminLayout allowedRoles={ADMIN_ROLES}><AdminPage /></AdminLayout>} />
             <Route path="/admin/login" element={<AuthLayout><AdminLoginPage /></AuthLayout>} />
-            <Route path="/admin/products" element={<AdminLayout><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
+            <Route path="/admin/products" element={<AdminLayout allowedRoles={ADMIN_ROLES}><Navigate replace to="/admin?tab=products" /></AdminLayout>} />
             <Route path="/admin/stock-request" element={<AdminLayout allowedRoles={ADMIN_ROLES}><Navigate replace to="/admin?tab=stock-request" /></AdminLayout>} />
           </>}
           {isHappyshop && <>

@@ -66,7 +66,7 @@ const OrdersPage = () => {
   );
 
   return (
-    <main className="hs-orders-page">
+    <div className="hs-orders-page">
       <header className="hs-orders-page__header">
         <p className="hs-orders-page__eyebrow">Lịch sử mua sắm</p>
         <h1>Đơn hàng của tôi</h1>
@@ -109,7 +109,7 @@ const OrdersPage = () => {
           ))}
         </section>
       )}
-    </main>
+    </div>
   );
 };
 

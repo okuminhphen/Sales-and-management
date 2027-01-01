@@ -87,7 +87,7 @@ const LoadedShop = ({ load, suffix = "", children }: { load: Loader; suffix?: st
   }
   if (shop === "failed") {
     return <><PageTitle title="Cửa hàng" /><FeedbackState state="error" title="Chưa mở được cửa hàng" message="Vui lòng kiểm tra kết nối và thử lại."
-      action={<><Button onClick={() => setShop("loading")}>Thử lại</Button>{storeStudioEnabled && managedStoreId !== null && <> <a href="/studio">Về danh sách cửa hàng</a></>}</>} /></>;
+      action={<><Button onClick={() => setShop("loading")}>Thử lại</Button>{storeStudioEnabled && (managedStoreId !== null || previewStoreId !== null) && <> <a href="/studio">Về danh sách cửa hàng</a></>}</>} /></>;
   }
   return <ShopContext.Provider value={shop}><PageTitle title={shop.name + suffix} description={shop.name} />{shop.page && <PageStyle page={shop.page} />}{children}</ShopContext.Provider>;
 };
@@ -95,14 +95,17 @@ const LoadedShop = ({ load, suffix = "", children }: { load: Loader; suffix?: st
 const MissingShop = () => <>
   <PageTitle title="Không tìm thấy cửa hàng" />
   <FeedbackState state="error" title="Không tìm thấy cửa hàng" message="Địa chỉ này chưa có cửa hàng nào đang mở. Hãy kiểm tra lại đường dẫn."
-    action={storeStudioEnabled && managedStoreId !== null && <a href="/studio">Về danh sách cửa hàng</a>} />
+    action={storeStudioEnabled && (managedStoreId !== null || previewStoreId !== null) && <a href="/studio">Về danh sách cửa hàng</a>} />
 </>;
 
 const previewed: Loader = async (signal) => {
   replaceGoods(null);
   const [preview, goods] = await Promise.all([
-    getPreviewShop(new URLSearchParams(window.location.search).get("revision"), signal), shopProducts.list({ limit: 1 }, signal)]);
+    getPreviewShop(new URLSearchParams(window.location.search).get("revision"), signal),
+    shopProducts.list({ limit: 1 }, signal).catch((error: unknown) => ({ error })),
+  ]);
   if (!preview) return null;
+  if ("error" in goods) throw goods.error;
   const { name, page, industryCode } = preview;
   const shop: Shop = { name, page, isHappyshop: false, preview: true };
   if (goods.totalItems > 0) return shop;

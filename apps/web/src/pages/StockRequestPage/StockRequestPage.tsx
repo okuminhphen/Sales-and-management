@@ -27,6 +27,7 @@ import type {
 import { mapInventoryVariants } from "../StockRequestCreatePage/StockRequestCreatePage";
 import { hasUncertainStockRequest, resolveStockRequestAttempt } from "../../services/stockRequestRecovery";
 import { readSkuName } from "../../utils/choices";
+import { vietnamDateTime } from "../../utils/vietnamDay";
 import "../StockOperations.scss";
 
 type StockRequestPageProps = { setActiveTab: (tab: AdminTab) => void };
@@ -84,11 +85,7 @@ export const buildStockRequestUpdatePayload = (
     })),
 });
 
-const formatDate = (value?: string | null): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
-};
+const formatDate = (value?: string | null): string => vietnamDateTime(value);
 
 export const StockRequestRecoveryPanel = ({ branchId }: { branchId: string }) => {
   const dispatch = useAppDispatch();

@@ -1,11 +1,14 @@
 import axios from "../middlewares/axiosConfig";
-import type { EntityId, RequestPayload } from "../types/http";
+import type { ApiEnvelope, EntityId, RequestPayload } from "../types/http";
+import { loadAllPages } from "./pagination";
 
 const getActiveBannerService = () => {
   return axios.get("/banner/read/active");
 };
 const getAllBannersService = () => {
-  return axios.get("/banner/read");
+  return loadAllPages<unknown>((page, limit) => axios.get<ApiEnvelope<unknown[]>>("/banner/read", {
+    params: { page, limit },
+  }));
 };
 
 const createBannerService = (bannerData: RequestPayload) => {

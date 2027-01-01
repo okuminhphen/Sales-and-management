@@ -17,6 +17,7 @@ const chair = { id: "5", name: "Ghế mây", slug: "ghe-may", productKind: null,
 const chairPage = { ...chair, description: null, category: { id: "1", name: "Ghế", slug: "ghe" }, kind: null, images: [], sizeGuide: null, options: [], variants: [{ id: "6", choices: {}, price, inStock: true }] };
 const calls: { url: string; token: unknown }[] = [];
 let refused = false;
+let missingStatus: number | null = null;
 let empty = false;
 const groups = [{ id: "31", name: "Sofa", parentId: null }, { id: "32", name: "Bàn ghế", parentId: null }];
 const adapter: AxiosAdapter = async (config) => {
@@ -24,6 +25,9 @@ const adapter: AxiosAdapter = async (config) => {
   calls.push({ url, token: config.headers.get("Authorization") });
   const reply = (data: unknown, status = 200) => ({ config, data, status, statusText: "", headers: {} });
   if (refused) throw new AxiosError("Refused", "ERR_BAD_REQUEST", config, undefined, reply({ error: { code: "UNAUTHENTICATED" } }, 401));
+  if (missingStatus !== null && (url.includes("/storefront") || url.endsWith("/products"))) {
+    throw new AxiosError("Missing", "ERR_BAD_REQUEST", config, undefined, reply({ error: { code: missingStatus === 404 ? "STORE_NOT_FOUND" : "FORBIDDEN" } }, missingStatus));
+  }
   if (url === "/api/v1/stores/42/storefront") return reply({ data: draftOf() });
   if (url === "/api/v1/stores/42/storefront/revisions/7/preview") return reply({ data: { revisionId: "7", name: "Nếp", slug: "nep", industryCode: "furniture", page: pageWith([{ type: "hero", style: "plain", title: "Bản cũ" }]) } });
   if (url.endsWith("/products/5")) return reply({ data: chairPage });
@@ -42,7 +46,7 @@ const heading = (name: string) => screen.findByRole("heading", { level: 1, name 
 describe("the preview of a shop", () => {
   beforeEach(() => {
     vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-    calls.length = 0; refused = false; empty = false; sessionStorage.setItem("token", "mine");
+    calls.length = 0; refused = false; missingStatus = null; empty = false; sessionStorage.setItem("token", "mine");
     for (const client of [sharedApi, customerApi, adminApi]) client.defaults.adapter = adapter;
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
@@ -124,5 +128,19 @@ describe("the preview of a shop", () => {
     await heading("Đang gõ");
     await waitFor(() => expect(document.documentElement.dataset.palette).toBe("rose"));
     studio.remove();
+  });
+
+  it.each([404, 403])("shows a missing-shop screen when preview returns %i even if products also fails", async (status) => {
+    missingStatus = status;
+    visit();
+    expect(await screen.findByRole("alert", { name: "Không tìm thấy cửa hàng" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  });
+
+  it("shows a missing-shop screen when a preview revision returns 404", async () => {
+    missingStatus = 404;
+    visit("?revision=999");
+    expect(await screen.findByRole("alert", { name: "Không tìm thấy cửa hàng" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
   });
 });

@@ -69,10 +69,16 @@
     border: 1px solid #e5e7eb;
     border-radius: 0.5rem;
 
+    &:focus-within {
+      border-color: var(--hs-color-brand);
+      box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
+      outline: 2px solid transparent;
+    }
+
     input {
       flex: 1;
       border: none;
-      outline: none;
+      outline: 2px solid transparent;
     }
   }
 

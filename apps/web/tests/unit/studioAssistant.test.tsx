@@ -106,6 +106,22 @@ describe("the store assistant in the studio", () => {
     expect(commands().map(({ path }) => path)).toEqual([root, `${root}/9/runs`]);
   });
 
+  it("does not auto-propose after latest session load fails and only sends the edited brief manually", async () => {
+    answer = ({ path, method }) => path === root && method === "get" ? { status: 503, data: { error: { code: "ASSISTANT_UNAVAILABLE" } } } : undefined;
+    await open({ description: "Bán bàn ghế cho căn hộ nhỏ" });
+    expect(await screen.findByText(/chưa trả lời được/)).toBeVisible();
+    expect(commands()).toEqual([]);
+
+    answer = () => undefined;
+    fill("Bạn muốn cửa hàng trông thế nào?", "Bán tủ gỗ tự nhiên");
+    click("Xin 3 phương án");
+    expect(await screen.findByText(/đang soạn ba trang/)).toBeVisible();
+    expect(commands()).toEqual([expect.objectContaining({
+      path: root,
+      body: { expectedVersion: "1", description: "Bán tủ gỗ tự nhiên" },
+    })]);
+  });
+
   it("finds the session again after the tab was closed", async () => {
     session = sessionOf();
     await open();
@@ -224,7 +240,11 @@ describe("the store assistant in the studio", () => {
     expect(looks()).toBe(left);
   });
 
-  it.each([{ status: 0 }, { status: 503, data: { error: { code: "ASSISTANT_UNAVAILABLE" } } }])(
+  it.each([
+    { status: 0 },
+    { status: 503, data: { error: { code: "ASSISTANT_UNAVAILABLE" } } },
+    { status: 429, data: { error: { code: "RATE_LIMITED" } } },
+  ])(
     "keeps asking after a transient failure ($status)", async error => {
     session = working();
     answer = ({ path }) => path === `${root}/9` ? error : undefined;
@@ -232,6 +252,33 @@ describe("the store assistant in the studio", () => {
     expect(await screen.findByText(/Mất kết nối/, {}, { timeout: 3_000 })).toBeVisible();
     session = sessionOf(); answer = () => undefined;
     expect(await screen.findByRole("group", { name: "Các phương án" }, { timeout: 4_000 })).toBeVisible();
+  });
+
+  it("preserves existing candidates during a transient 503 while polling a refine run", async () => {
+    session = sessionOf();
+    await open(); await options();
+    fill(/^Sửa “/, "Đổi màu");
+    const run = { runId: "32", kind: "refine", status: "running", errorCode: null, question: null } as const;
+    let reads = 0;
+    answer = ({ path, method }) => {
+      if (path.endsWith("/runs") && method === "post") {
+        session = sessionOf({ run });
+        return undefined;
+      }
+      if (path === `${root}/9` && method === "get") {
+        reads += 1;
+        // First read finishes `ask()` so polling starts; subsequent polling reads hit a transient 503.
+        if (reads > 1) return { status: 503, data: { error: { code: "SERVICE_UNAVAILABLE" } } };
+      }
+      return undefined;
+    };
+    click("Sửa phương án");
+    expect(await screen.findByText(/Mất kết nối/, {}, { timeout: 3_000 })).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Các phương án" })).getAllByRole("button")).toHaveLength(3);
+    session = sessionOf({ run: { ...run, status: "succeeded" } });
+    answer = () => undefined;
+    await waitFor(() => expect(screen.queryByText(/Mất kết nối/)).toBeNull(), { timeout: 4_000 });
+    expect(within(screen.getByRole("group", { name: "Các phương án" })).getAllByRole("button")).toHaveLength(3);
   });
 
   it("cancels a run", async () => {

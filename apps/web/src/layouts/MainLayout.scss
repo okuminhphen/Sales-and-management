@@ -31,6 +31,10 @@
   position: sticky;
   inset-block-start: 0;
   z-index: var(--hs-z-sticky);
+
+  &:has([role="dialog"]) {
+    z-index: calc(var(--hs-z-overlay) + 90);
+  }
 }
 
 .hs-store-shell__announcement {

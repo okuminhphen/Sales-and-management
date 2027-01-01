@@ -5,6 +5,7 @@ import { AdminPageHeader, AdminToolbar, DataTableShell } from "../../components/
 import { StatusBadge } from "../../components/ui";
 import { formatV2Money } from "../../services/database-v2.contract";
 import { getAllVouchers } from "../../services/voucherService";
+import { vietnamDateTime } from "../../utils/vietnamDay";
 import "./VoucherOperations.scss";
 
 export type VoucherDto = {
@@ -37,10 +38,7 @@ export const formatVoucherValue = (voucher: Pick<VoucherDto, "discount_type" | "
   return voucher.discount_type === "percent" ? `${formatted}%` : `${formatted} ₫`;
 };
 
-const formatDateTime = (value: string): string => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
-};
+const formatDateTime = (value: string): string => vietnamDateTime(value);
 
 const VoucherPage = () => {
   const [vouchers, setVouchers] = useState<VoucherDto[]>([]);

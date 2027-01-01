@@ -7,7 +7,7 @@ import ChatRealTime from "./components/ChatRealTime/ChatRealTime";
 import AppRoutes from "./routes/AppRoutes";
 import { loadLocalStorageCart, fetchCart } from "./store/slices/cartSlice";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
-import { shopBase } from "./config/shop";
+import { managedStoreId, shopBase } from "./config/shop";
 import { ShopProvider, useShop } from "./providers/ShopProvider";
 import { RouteScopedRecaptchaProvider } from "./providers/RouteScopedRecaptchaProvider";
 import "./index.css";
@@ -58,7 +58,7 @@ const AppContent = () => {
 
   // Load cart on app initialization
   useEffect(() => {
-    if (isStoreStudio || isAdminRoute || preview || closed) return;
+    if (isStoreStudio || isAdminRoute || managedStoreId !== null || preview || closed) return;
     if (userId) {
       // If user is logged in, fetch from API
       dispatch(fetchCart());

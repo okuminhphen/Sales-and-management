@@ -382,3 +382,128 @@ test("Studio describes the keyword-based trial without promising AI", (t) => {
   assert.ok(doc.querySelector(".ideas .tag"));
   assert.doesNotMatch(doc.body.textContent, /\bAI gợi ý|tạo cửa hàng với AI/i);
 });
+
+test("Manual button enters manual mode, dark mini preview keeps contrast, and editor updates in place (FE-19)", (t) => {
+  const { win, doc, el, act, send, inp, change, hash } = harness();
+  t.after(() => win.close());
+
+  // 1. Clicking "Tự chọn mẫu" enters manual=true (no assistant bubble/tag/auto button).
+  hash("create");
+  act("manual");
+  assert.equal(doc.querySelector(".answer"), null);
+  change("#sector", "0");
+  inp("#brand", "Thủ Công");
+  inp("#slug", "thu-cong");
+  send("#identity");
+  assert.equal(doc.querySelector(".ideas .tag"), null);
+  assert.equal(doc.querySelector('[data-do="auto"]'), null);
+
+  // 2. Dark tone ("den") sets white --text on step 3 mini preview and studio.css uses it.
+  hash("create");
+  inp("#brief", "Tôi bán đồng hồ thông minh, tên shop là Mộc Watch. Tôi muốn trang màu đen.");
+  send("#description");
+  send("#identity");
+  const mini = doc.querySelector(".mini");
+  assert.equal(mini.style.getPropertyValue("--text"), "#fff");
+  assert.match(read("studio.css"), /\.mini-cover\s*\{[^}]*color:\s*var\(--text,\s*var\(--ink\)\)/);
+
+  // 3. Step 4 edits preserve the .chat live-region node, open <details>, and active focus.
+  act("auto");
+  const chatNode = doc.querySelector(".chat");
+  const details = doc.querySelector(".assistant details");
+  details.open = true;
+  const swatch = doc.querySelector('.swatches button[data-id="la"]');
+  swatch.focus();
+  swatch.click();
+  assert.equal(doc.querySelector(".chat"), chatNode);
+  assert.equal(details.open, true);
+  assert.equal(doc.activeElement, swatch);
+  assert.equal(swatch.getAttribute("aria-pressed"), "true");
+  change("#layout", "1");
+  assert.equal(doc.querySelector(".chat"), chatNode);
+  assert.equal(details.open, true);
+  act("undo");
+  assert.equal(doc.querySelector(".chat"), chatNode);
+});
+
+test("Studio modal manages focus, duplicate slug offers back button, and a11y/metrics rules hold (FE-32, FE-36)", (t) => {
+  const { win, doc, el, act, send, inp, change, hash } = harness();
+  t.after(() => win.close());
+
+  // studio.html skip link and noscript fallback
+  assert.ok(doc.querySelector('a.skip[href="#root"]'));
+  assert.ok(doc.querySelector("noscript"));
+
+  // studio.css metrics grid uses minmax(0, ...) and overflow-wrap: anywhere to prevent 360px clipping
+  const studioCss = read("studio.css");
+  assert.match(studioCss, /\.metrics\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)[^}]*overflow-wrap:\s*anywhere/s);
+  assert.match(studioCss, /@media\s*\(max-width:\s*640px\)[\s\S]*\.metrics\s*\{[^}]*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1\.6fr\)\s+minmax\(0,\s*1fr\)/);
+
+  // Modal focus stays on #modal-title across add/remove/checkout and restores on close
+  hash("stores");
+  act("buyer", 0);
+  act("item", 0);
+  act("add");
+  assert.equal(doc.activeElement.id, "modal-title");
+  act("remove", 0);
+  assert.equal(doc.activeElement.id, "modal-title");
+  el("#modal").close();
+  el("#modal").dispatchEvent(new win.Event("close"));
+  assert.equal(doc.activeElement, el("#root"));
+
+  // Modal opened from a live button restores focus to that opener on close
+  act("manage");
+  const publishButton = doc.querySelector('[data-do="publish"]');
+  publishButton.focus();
+  act("publish");
+  assert.equal(el("#modal").open, true);
+  assert.equal(doc.activeElement.id, "modal-title");
+  el("#modal").close();
+  el("#modal").dispatchEvent(new win.Event("close"));
+  assert.equal(doc.activeElement, publishButton);
+
+  // Step 3 offers [data-do="basics"] returning to confirmBasics, and duplicate slug from another owner's localStorage is blocked
+  const domDup = new JSDOM(read("studio.html"), {
+    runScripts: "outside-only",
+    url: "http://localhost/studio.html#manual",
+  });
+  const winDup = domDup.window,
+    docDup = winDup.document;
+  t.after(() => winDup.close());
+  winDup.scrollTo = () => {};
+  winDup.HTMLElement.prototype.scrollIntoView = () => {};
+  winDup.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  winDup.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  winDup.localStorage.setItem(
+    "happyshop.preview.2026.2.nam",
+    JSON.stringify([{ name: "Khác", slug: "slug-trung", index: 0, draft: { layout: 0, tone: "kem", lead: 0, headline: "Khác", facts: false }, live: null, orders: [], cart: [], stock: [[1]] }]),
+  );
+  winDup.eval(["illustrations.js", "catalog.js", "studio.js"].map(read).join("\n"));
+  docDup.querySelector("#sector").value = "0";
+  docDup.querySelector("#sector").dispatchEvent(new winDup.Event("change", { bubbles: true }));
+  docDup.querySelector("#brand").value = "Mới";
+  docDup.querySelector("#slug").value = "slug-trung";
+  docDup.querySelector("#identity").requestSubmit();
+  assert.match(docDup.querySelector("#error").textContent, /đã được dùng/);
+  docDup.querySelector("#slug").value = "slug-moi";
+  docDup.querySelector("#identity").requestSubmit();
+  assert.ok(docDup.querySelector('[data-do="basics"]'));
+  docDup.querySelector('[data-do="basics"]').click();
+  assert.ok(docDup.querySelector("#identity"));
+  assert.equal(docDup.querySelector("#slug").value, "slug-moi");
+  assert.match(read("landing.css"), /\.featured\s*\{[^}]*flex-wrap:\s*wrap/);
+});
+
+test("Studio initializes active owner from restored #owner select value (HYP-12)", (t) => {
+  const html = read("studio.html").replace('<option value="nam">', '<option value="nam" selected>');
+  const dom = new JSDOM(html, { url: "http://127.0.0.1/studio.html#stores", runScripts: "outside-only" });
+  const win = dom.window;
+  t.after(() => win.close());
+  win.scrollTo = () => {};
+  win.HTMLElement.prototype.scrollIntoView = () => {};
+  win.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  win.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  win.eval(["illustrations.js", "catalog.js", "studio.js"].map(read).join("\n"));
+  assert.equal(win.document.getElementById("owner").value, "nam");
+  assert.match(win.document.getElementById("root").textContent, /Sóng/);
+});

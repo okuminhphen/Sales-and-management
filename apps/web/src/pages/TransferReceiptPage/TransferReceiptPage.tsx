@@ -23,6 +23,7 @@ import {
 import type { TransferReceiptDto, TransferReceiptStatus } from "../../types/inventory";
 import "../StockOperations.scss";
 import { readSkuName } from "../../utils/choices";
+import { vietnamDate } from "../../utils/vietnamDay";
 import TransferLifecycleActions from "../../components/admin/TransferLifecycleActions";
 import { clearSelectedReceipt } from "../../store/slices/transferReceiptSlice";
 
@@ -129,7 +130,7 @@ const TransferReceiptPage = () => {
         <thead><tr><th scope="col">Phiếu</th><th scope="col">Chi nhánh gửi</th><th scope="col">Chi nhánh nhận</th><th scope="col">Trạng thái</th><th scope="col">Ngày tạo</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
         <tbody>{filtered.map((receipt) => {
           const statusView = TRANSFER_STATUS_VIEW[receipt.status];
-          return <tr key={receipt.id}><td><strong>{receipt.code ?? `#${receipt.id}`}</strong><small>{readTransferItems(receipt.items).length} dòng sản phẩm</small></td><td>{branchName(receipt.fromBranchId)}</td><td>{branchName(receipt.toBranchId)}</td><td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge></td><td>{receipt.createdAt ? new Date(receipt.createdAt).toLocaleDateString("vi-VN") : "—"}</td><td><div className="hs-stock-operation__actions"><Button aria-label={`Xem ${receipt.code ?? receipt.id}`} onClick={() => void viewDetail(receipt)} size="sm" variant="secondary"><FaEye /></Button>{receipt.status === "pending" && adminInfo && isShopWideRole(adminInfo.role) && <><Button aria-label={`Duyệt ${receipt.code ?? receipt.id}`} onClick={() => setToApprove(receipt)} size="sm"><FaCheck /></Button><Button aria-label={`Từ chối ${receipt.code ?? receipt.id}`} onClick={() => { setToReject(receipt); setRejectReason(""); setMutationError(null); }} size="sm" variant="danger"><FaTimes /></Button></>}{canCancel(receipt) && <Button aria-label={`Hủy ${receipt.code ?? receipt.id}`} onClick={() => setToCancel(receipt)} size="sm" variant="danger"><FaBan /></Button>}</div></td></tr>;
+          return <tr key={receipt.id}><td><strong>{receipt.code ?? `#${receipt.id}`}</strong><small>{readTransferItems(receipt.items).length} dòng sản phẩm</small></td><td>{branchName(receipt.fromBranchId)}</td><td>{branchName(receipt.toBranchId)}</td><td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge></td><td>{vietnamDate(receipt.createdAt)}</td><td><div className="hs-stock-operation__actions"><Button aria-label={`Xem ${receipt.code ?? receipt.id}`} onClick={() => void viewDetail(receipt)} size="sm" variant="secondary"><FaEye /></Button>{receipt.status === "pending" && adminInfo && isShopWideRole(adminInfo.role) && <><Button aria-label={`Duyệt ${receipt.code ?? receipt.id}`} onClick={() => setToApprove(receipt)} size="sm"><FaCheck /></Button><Button aria-label={`Từ chối ${receipt.code ?? receipt.id}`} onClick={() => { setToReject(receipt); setRejectReason(""); setMutationError(null); }} size="sm" variant="danger"><FaTimes /></Button></>}{canCancel(receipt) && <Button aria-label={`Hủy ${receipt.code ?? receipt.id}`} onClick={() => setToCancel(receipt)} size="sm" variant="danger"><FaBan /></Button>}</div></td></tr>;
         })}</tbody>
       </DataTableShell>
 

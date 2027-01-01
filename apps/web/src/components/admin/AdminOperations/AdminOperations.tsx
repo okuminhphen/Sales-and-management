@@ -5,6 +5,7 @@ import {
   type ChangeEventHandler,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { FaSearch, FaTimes } from "react-icons/fa";
 
 import { Button, FeedbackState, IconButton, Surface } from "../../ui";
@@ -194,10 +195,11 @@ export type AdminDialogProps = {
   footer?: ReactNode;
   onClose: () => void;
   open: boolean;
+  portal?: boolean;
   title: string;
 };
 
-export function AdminDialog({ children, description, footer, onClose, open, title }: AdminDialogProps) {
+export function AdminDialog({ children, description, footer, onClose, open, portal = false, title }: AdminDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -247,7 +249,7 @@ export function AdminDialog({ children, description, footer, onClose, open, titl
   }, [open]);
 
   if (!open) return null;
-  return (
+  const content = (
     <div className="hs-admin-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section
         aria-describedby={description ? descriptionId : undefined}
@@ -270,6 +272,7 @@ export function AdminDialog({ children, description, footer, onClose, open, titl
       </section>
     </div>
   );
+  return portal && typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }
 
 export type ConfirmDialogProps = {

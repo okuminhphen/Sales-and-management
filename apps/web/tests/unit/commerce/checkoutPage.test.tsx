@@ -243,4 +243,43 @@ describe("checkout page", () => {
     api.state.cart.status = "loading"; render(<PaymentPage />);
     expect(api.quote).not.toHaveBeenCalled(); expect(send()).toBeDisabled();
   });
+
+  it("drops the previous quote synchronously when changing branch and hides stale totals on failure", async () => {
+    modes = ["cash_pickup", "vnpay"];
+    render(<PaymentPage />); await fill("2");
+    expect(total()).toHaveTextContent("300.000 ₫");
+    expect(screen.getByRole("radio", { name: /Tiền mặt/ })).toBeVisible();
+    let rejectNext!: (error: Error) => void;
+    api.quote.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectNext = reject; }));
+    type(/Điểm nhận hàng/, "3");
+    expect(send()).toBeDisabled();
+    expect(screen.queryByText("Tổng cộng")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await act(async () => rejectNext(new AxiosError("Network Error")));
+    expect(await screen.findByRole("button", { name: "Thử lại" })).toBeVisible();
+    expect(screen.queryByText("Tổng cộng")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+
+  it("treats CUSTOMER_PROFILE_REQUIRED as a refusal instead of trapping the checkout in recovery", async () => {
+    api.place.mockRejectedValueOnce(refusal("CUSTOMER_PROFILE_REQUIRED", [], 400));
+    render(<PaymentPage />); await fill(); submit();
+    expect(await screen.findByRole("alert")).not.toHaveTextContent(/Chưa rõ/);
+    expect(sessionStorage.length).toBe(0);
+    expect(send()).toHaveTextContent(/^Đặt hàng/);
+  });
+
+  it("disables ordering and warns instead of ignoring submit when paymentModes is empty", async () => {
+    modes = [];
+    render(<PaymentPage />);
+    contact();
+    await screen.findByRole("option", { name: /Quận 1/ });
+    type(/Điểm nhận hàng/, "2");
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(2));
+    expect(send()).toBeDisabled();
+    submit();
+    expect(api.place).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/cách trả tiền/);
+  });
 });

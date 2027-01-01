@@ -24,7 +24,10 @@ const profiles = {
   nam: [example("Sóng", "song-tech", 1)],
 };
 const storageKey = (user) => "happyshop.preview.2026.2." + user;
-let owner = "anh",
+let owner =
+    $("owner")?.value && Object.prototype.hasOwnProperty.call(profiles, $("owner").value)
+      ? $("owner").value
+      : "anh",
   active = null,
   scene = "",
   form = {},
@@ -737,7 +740,10 @@ document.addEventListener("click", (e) => {
   if (act === "item") $("screen").scrollIntoView({ block: "nearest" });
 });
 $("modal").addEventListener("close", () => {
-  const target = opener && opener.isConnected ? opener : root;
+  const target =
+    opener && opener !== document.body && opener !== document.documentElement && opener.isConnected
+      ? opener
+      : root;
   opener = null;
   target.focus({ preventScroll: true });
 });

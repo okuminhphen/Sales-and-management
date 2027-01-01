@@ -167,12 +167,16 @@ describe("typed service routes", () => {
     expect(() => getUserById(8 as never)).toThrow("Invalid customer ID");
   });
 
-  it("keeps the public banner directory separate from the protected admin directory", () => {
-    getActiveBannerService();
-    getAllBannersService();
+  it("keeps the public banner directory separate from the protected admin directory", async () => {
+    vi.mocked(axios.get).mockResolvedValue({
+      data: { EC: 0, EM: "ok", DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } },
+    } as never);
+
+    await getActiveBannerService();
+    await getAllBannersService();
 
     expect(axios.get).toHaveBeenNthCalledWith(1, "/banner/read/active");
-    expect(axios.get).toHaveBeenNthCalledWith(2, "/banner/read");
+    expect(axios.get).toHaveBeenNthCalledWith(2, "/banner/read", { params: { page: 1, limit: 100 } });
   });
 
   it("validates an admin login response and derives its scoped branch", async () => {

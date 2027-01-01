@@ -126,9 +126,8 @@ const branchSlice = createSlice({
         state.loading = false;
         state.branches.push(action.payload);
       })
-      .addCase(createBranchThunk.rejected, (state, action) => {
+      .addCase(createBranchThunk.rejected, (state) => {
         state.loading = false;
-        state.error = action.payload ?? "Không thể tạo chi nhánh";
       })
 
       // Update
@@ -144,9 +143,8 @@ const branchSlice = createSlice({
           state.branches[index] = action.payload;
         }
       })
-      .addCase(updateBranchThunk.rejected, (state, action) => {
+      .addCase(updateBranchThunk.rejected, (state) => {
         state.loading = false;
-        state.error = action.payload ?? "Không thể cập nhật chi nhánh";
       });
   },
 });

@@ -187,6 +187,18 @@ describe("Opening a shop from the list", () => {
     await comeBack();
     expect(screen.getAllByRole("article")).toHaveLength(1);
   });
+
+  it("aborts an in-flight store enter when visibilitychange brings the list back (FE-24)", async () => {
+    let finish!: (value: Answer) => void;
+    answers["/stores/7/profile"] = () => new Promise<Answer>((resolve) => { finish = resolve; });
+    await open();
+    fireEvent.click(manage("Mây"));
+    await waitFor(() => expect(manage("Mây")).toHaveAttribute("aria-busy", "true"));
+    await comeBack();
+    await act(async () => finish(profile(owns("7"))));
+    expect(visit).not.toHaveBeenCalled();
+    expect(manage("Mây")).not.toHaveAttribute("aria-busy", "true");
+  });
 });
 
 describe("The list itself", () => {
