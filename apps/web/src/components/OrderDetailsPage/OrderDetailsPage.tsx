@@ -55,15 +55,19 @@ const OrderDetailsPage = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [failedImages, setFailedImages] = useState<string[]>([]);
+  const [settledId, setSettledId] = useState<string | null>(null);
   const { orders, status, error } = useAppSelector((state) => state.orders);
   const validOrderId = parseV2EntityId(orderId);
   const order = validOrderId ? orders.find((item) => item.id === validOrderId) ?? null : null;
 
   useEffect(() => {
-    if (validOrderId) void dispatch(fetchOrderDetailThunk(validOrderId));
+    if (!validOrderId) return;
+    let live = true;
+    void Promise.resolve(dispatch(fetchOrderDetailThunk(validOrderId))).finally(() => { if (live) setSettledId(validOrderId); });
+    return () => { live = false; };
   }, [dispatch, validOrderId]);
 
-  if (status === "loading" && !order) {
+  if (!order && (status === "loading" || (validOrderId && settledId !== validOrderId))) {
     return <FeedbackState state="loading" title="Đang tải chi tiết đơn" message="Thông tin đơn hàng đang được chuẩn bị." />;
   }
   if (validOrderId && !order && status === "failed") {
@@ -78,12 +82,12 @@ const OrderDetailsPage = () => {
   const stopped = order.fulfillmentStatus === "exception";
 
   return (
-    <main className="hs-order-detail">
+    <div className="hs-order-detail">
       {status === "failed" && <FeedbackState state="error" title="Chưa cập nhật được đơn hàng"
         message="Đang hiển thị chi tiết từ lần tải trước. Vui lòng tải lại để xem trạng thái mới nhất."
         action={<Button onClick={() => void dispatch(fetchOrderDetailThunk(validOrderId!))}>Thử tải lại đơn hàng</Button>} />}
       <header className="hs-order-detail__header">
-        <Button onClick={() => navigate(-1)} size="sm" variant="ghost"><FiArrowLeft aria-hidden="true" /> Quay lại</Button>
+        <Button onClick={() => navigate(order.customerId ? `/orders/user/${order.customerId}` : "/")} size="sm" variant="ghost"><FiArrowLeft aria-hidden="true" /> Quay lại</Button>
         <div>
           <p className="hs-order-detail__eyebrow">Chi tiết đơn hàng</p>
           <h1>Đơn hàng {order.code}</h1>
@@ -150,7 +154,7 @@ const OrderDetailsPage = () => {
           {order.status === "PENDING" && <p>Muốn hủy đơn, vui lòng liên hệ hỗ trợ để kiểm tra thanh toán và hàng đã giữ.</p>}
         </Surface>
       </div>
-    </main>
+    </div>
   );
 };
 

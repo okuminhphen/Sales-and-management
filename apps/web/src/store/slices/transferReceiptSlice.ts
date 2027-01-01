@@ -15,6 +15,7 @@ interface TransferReceiptState {
   selectedReceipt: TransferReceiptDto | null;
   loading: boolean;
   error: string | null;
+  detailError: string | null;
   listRequestId: string | null;
   detailRequestId: string | null;
 }
@@ -140,6 +141,7 @@ const initialState: TransferReceiptState = {
   selectedReceipt: null,
   loading: false,
   error: null,
+  detailError: null,
   listRequestId: null,
   detailRequestId: null,
 };
@@ -154,6 +156,7 @@ const transferReceiptSlice = createSlice({
     },
     clearSelectedReceipt: (state) => {
       state.selectedReceipt = null;
+      state.detailError = null;
       state.detailRequestId = null;
       state.loading = Boolean(state.listRequestId);
     },
@@ -182,7 +185,7 @@ const transferReceiptSlice = createSlice({
       .addCase(fetchTransferReceiptDetail.pending, (state, action) => {
         state.detailRequestId = action.meta.requestId;
         state.selectedReceipt = null;
-        state.error = null;
+        state.detailError = null;
         state.loading = true;
       })
       .addCase(fetchTransferReceiptDetail.fulfilled, (state, action) => {
@@ -195,7 +198,7 @@ const transferReceiptSlice = createSlice({
         if (state.detailRequestId !== action.meta.requestId) return;
         state.detailRequestId = null;
         state.loading = false;
-        state.error = action.payload ?? "Không thể tải chi tiết phiếu chuyển kho";
+        state.detailError = action.payload ?? "Không thể tải chi tiết phiếu chuyển kho";
       })
       // Approve
       .addCase(approveTransferReceiptThunk.fulfilled, (state, action) => {

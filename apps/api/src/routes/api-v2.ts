@@ -20,6 +20,8 @@ import { createInventoryV2Router } from "./inventory-v2.js";
 import { createInventoryTransferV2Router } from "./inventory-transfer-v2.js";
 import { createNotificationV2Router } from "./notification-v2.js";
 import { createOrderV2Router } from "./order-v2.js";
+import { visitCollector, visitReport } from "../modules/commerce/interfaces/http/shop-visits.routes.js";
+import { ShopVisitsRepository } from "../modules/commerce/persistence/shop-visits.repository.js";
 import { createPaymentV2Router, createShopGateways } from "./payment-v2.js";
 import { createBehaviorV2Router } from "./behavior-v2.js";
 import { rateLimit } from "../middlewares/rateLimit.js";
@@ -81,11 +83,16 @@ export const createApiV2Router = (dependencies: {
     api.use(createNotificationV2Router({ persistence }));
     api.use(createConversationV2Router({ persistence }));
     const store = createStoreScopeResolver(persistence);
+    const visits = new ShopVisitsRepository(persistence);
+    api.use(visitReport(visits, auth));
     api.use(createChatbotRouter({ store }));
     api.use(createRecommendationProxyRouter({ store, auth }));
     api.use(createAddressRouter());
-    router.use(createShopRouter(createOpenShopFinder(persistence), createShopPageReader(persistence), api));
+    // Preview requests share the admin router and must never reach the public counter.
+    const storefront = visitCollector(visits, store);
+    storefront.use(api);
+    router.use(createShopRouter(createOpenShopFinder(persistence), createShopPageReader(persistence), storefront));
     router.use(createStoreAdminRouter({ auth, logoutAuth, find: createManagedShopFinder(persistence), api }));
-    router.use(api);
+    router.use(storefront);
     return router;
 };

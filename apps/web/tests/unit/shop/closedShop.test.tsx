@@ -28,6 +28,53 @@ const adapter: AxiosAdapter = async (config) => {
   if (path === "/logout") return reply({ EC: 0, DT: null });
   if (path === "/user/21") return reply({ EC: 0, DT: { userId: "21", accountId: "9", email: "lan@example.test", username: "lan", fullname: "Lan", phone: null } });
   if (path === "/order/read/21") return reply({ EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } });
+  if (path === "/order/12") return reply({
+    EC: 0,
+    DT: {
+      id: "12",
+      code: "ORD-000012",
+      customerId: "21",
+      branchId: "2",
+      channel: "online",
+      fulfillmentType: "store_pickup",
+      fulfillmentStatus: "ready_for_pickup",
+      orderDate: "2026-10-22T08:30:00.000Z",
+      totalPrice: "100000.0000",
+      subtotalAmount: "100000.0000",
+      discountAmount: "0.0000",
+      shippingFee: "0.0000",
+      status: "CONFIRMED",
+      customerName: "Lan",
+      customerEmail: "lan@example.test",
+      customerPhone: "0901234567",
+      paymentMode: "cash_pickup",
+      pickupDueAt: null,
+      shipment: null,
+      ordersDetails: [{
+        id: "1",
+        orderId: "12",
+        productId: "5",
+        skuSnapshot: "SKU-5",
+        productName: "Ghế mây",
+        choices: [],
+        productImage: null,
+        quantity: 1,
+        priceAtOrder: "100000.0000",
+        discountAmount: "0.0000",
+        totalPrice: "100000.0000",
+      }],
+    },
+  });
+  if (path === "/branch/pickup/read") {
+    if (config.headers.get("Authorization") === "Bearer may-token") {
+      return reply({
+        EC: 0,
+        DT: [{ id: "2", name: "Chi nhánh Quận 1", address: "12 Lê Lợi, Quận 1", type: "branch" }],
+        pagination: { page: 1, limit: 100, totalItems: 1, totalPages: 1 },
+      });
+    }
+    throw new AxiosError("Unauthorized", "ERR_BAD_REQUEST", config, undefined, reply({ error: { code: "UNAUTHENTICATED" } }, 401));
+  }
   if (path === "/order/12/payment-status") return reply({ EC: 0, DT: { orderId: "12", paymentStatus: "unpaid", totalAmount: "100000.0000", amountPaid: "0.0000", recovery: { action: "pay" } } });
   throw new AxiosError("Closed", "ERR_BAD_REQUEST", config, undefined, reply({ error: { code: "STORE_CLOSED" } }, 404));
 };
@@ -96,5 +143,15 @@ describe("a shop that closed", () => {
     expect(await screen.findByText(/đang tạm đóng nên không nhận thanh toán/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Tiếp tục thanh toán" })).toBeNull();
     expect(calls.filter((call) => call.startsWith("post") || call.includes("capabilities"))).toEqual([]);
+  });
+
+  it("shows the pickup address on an existing order when signed in, and returns 401 to guests for pickup branches", async () => {
+    await expect(customerApi.get("/branch/pickup/read")).rejects.toMatchObject({ response: { status: 401 } });
+
+    act(() => { store.dispatch(setUser(session)); });
+    visit("/orders/details/12");
+    expect(await heading("Đơn hàng ORD-000012")).toBeVisible();
+    expect(await screen.findByText("Chi nhánh Quận 1")).toBeVisible();
+    expect(screen.getByText("12 Lê Lợi, Quận 1")).toBeVisible();
   });
 });

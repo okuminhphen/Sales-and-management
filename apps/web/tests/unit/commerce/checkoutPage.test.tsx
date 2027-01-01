@@ -51,6 +51,9 @@ beforeEach(() => {
   api.pay.mockRejectedValue(new Error("Lost response"));
 });
 
+const nonVisitStorageKeys = () =>
+  Object.keys(sessionStorage).filter((key) => !/^(?:shop:[^:]+:)?visit:/.test(key));
+
 describe("checkout page", () => {
   it("shows the prices of the server, not those of the cart, and places the order the customer saw", async () => {
     price = "160000";
@@ -64,7 +67,7 @@ describe("checkout page", () => {
     expect(sent()).toEqual({ checkoutKey: expect.any(String), quoteToken: "token:2:320000", branchId: "2", recipientName: "Nguyễn An", recipientPhone: "0901234567",
       paymentMode: "cash_pickup", voucherCode: null, items: [{ variantId: "22", quantity: 2 }] });
     expect(api.pay).not.toHaveBeenCalled();
-    expect(sessionStorage.length).toBe(0);
+    expect(nonVisitStorageKeys()).toEqual([]);
   });
 
   it("asks again when the price moved, and waits for another press", async () => {
@@ -157,13 +160,35 @@ describe("checkout page", () => {
     expect(sent(1)).toEqual(sent(0));
   });
 
+  it("retains the original key when correcting contact details after a lost answer", async () => {
+    api.place.mockRejectedValueOnce(new AxiosError("Network Error")).mockRejectedValueOnce(refusal("INVALID_INPUT", [], 400));
+    render(<PaymentPage />); await fill(); submit();
+    await screen.findByText(/Chưa rõ/);
+    const original = sent().checkoutKey;
+    submit();
+    await waitFor(() => expect(api.place).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(send()).toBeEnabled());
+    expect(JSON.stringify({ ...sessionStorage })).toContain(original);
+    type(/Số điện thoại/, "0907654321");
+    submit();
+    await waitFor(() => expect(api.place).toHaveBeenCalledTimes(3));
+    expect(sent(2).checkoutKey).toBe(original);
+  });
+
+  it("does not submit malformed phone numbers", async () => {
+    render(<PaymentPage />); await fill();
+    type(/Số điện thoại/, "12-x"); submit();
+    expect(api.place).not.toHaveBeenCalled();
+    expect(await screen.findByText(/ít nhất 8 chữ số/)).toBeVisible();
+  });
+
   it("starts over when the server says the lost order was never made", async () => {
     api.place.mockRejectedValueOnce(new AxiosError("Network Error")).mockRejectedValueOnce(refusal("QUOTE_EXPIRED"));
     render(<PaymentPage />); await fill(); submit();
     await screen.findByText(/Chưa rõ/); submit();
     expect(await screen.findByText(/quá 15 phút/)).toBeVisible();
     await waitFor(() => expect(send()).toHaveTextContent(/^Đặt hàng/));
-    expect(sessionStorage.length).toBe(0);
+    expect(nonVisitStorageKeys()).toEqual([]);
   });
 
   it("keeps an uncertain order while the server is busy", async () => {
@@ -220,5 +245,44 @@ describe("checkout page", () => {
   it("does not ask for a price while the cart is loading", () => {
     api.state.cart.status = "loading"; render(<PaymentPage />);
     expect(api.quote).not.toHaveBeenCalled(); expect(send()).toBeDisabled();
+  });
+
+  it("drops the previous quote synchronously when changing branch and hides stale totals on failure", async () => {
+    modes = ["cash_pickup", "vnpay"];
+    render(<PaymentPage />); await fill("2");
+    expect(total()).toHaveTextContent("300.000 ₫");
+    expect(screen.getByRole("radio", { name: /Tiền mặt/ })).toBeVisible();
+    let rejectNext!: (error: Error) => void;
+    api.quote.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectNext = reject; }));
+    type(/Điểm nhận hàng/, "3");
+    expect(send()).toBeDisabled();
+    expect(screen.queryByText("Tổng cộng")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await act(async () => rejectNext(new AxiosError("Network Error")));
+    expect(await screen.findByRole("button", { name: "Thử lại" })).toBeVisible();
+    expect(screen.queryByText("Tổng cộng")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+
+  it("treats CUSTOMER_PROFILE_REQUIRED as a refusal instead of trapping the checkout in recovery", async () => {
+    api.place.mockRejectedValueOnce(refusal("CUSTOMER_PROFILE_REQUIRED", [], 400));
+    render(<PaymentPage />); await fill(); submit();
+    expect(await screen.findByRole("alert")).not.toHaveTextContent(/Chưa rõ/);
+    expect(nonVisitStorageKeys()).toEqual([]);
+    expect(send()).toHaveTextContent(/^Đặt hàng/);
+  });
+
+  it("disables ordering and warns instead of ignoring submit when paymentModes is empty", async () => {
+    modes = [];
+    render(<PaymentPage />);
+    contact();
+    await screen.findByRole("option", { name: /Quận 1/ });
+    type(/Điểm nhận hàng/, "2");
+    await waitFor(() => expect(api.quote).toHaveBeenCalledTimes(2));
+    expect(send()).toBeDisabled();
+    submit();
+    expect(api.place).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/cách trả tiền/);
   });
 });

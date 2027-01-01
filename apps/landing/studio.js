@@ -24,7 +24,10 @@ const profiles = {
   nam: [example("Sóng", "song-tech", 1)],
 };
 const storageKey = (user) => "happyshop.preview.2026.2." + user;
-let owner = "anh",
+let owner =
+    $("owner")?.value && Object.prototype.hasOwnProperty.call(profiles, $("owner").value)
+      ? $("owner").value
+      : "anh",
   active = null,
   scene = "",
   form = {},
@@ -77,10 +80,15 @@ function show(html, scroll = true) {
     root.focus({ preventScroll: true });
   }
 }
+let opener = null;
 function modal(title, body) {
   $("inside").innerHTML =
-    `<div class="row"><h2 id="modal-title">${title}</h2>${btn("close", "Đóng ×", "plain")}</div>${body}`;
-  if (!$("modal").open) $("modal").showModal();
+    `<div class="row"><h2 id="modal-title" tabindex="-1">${title}</h2>${btn("close", "Đóng ×", "plain")}</div>${body}`;
+  if (!$("modal").open) {
+    opener = document.activeElement;
+    $("modal").showModal();
+  }
+  $("modal-title").focus({ preventScroll: true });
 }
 function closeDialog() {
   if ($("modal").open) $("modal").close();
@@ -194,7 +202,7 @@ function options() {
             [title, reason],
             j,
           ) => `<article class="panel ${j === d.layout && !form.manual ? "best" : ""}">
- <div class="mini" style="--wash:${themes[d.tone][1]}"><div class="mini-title">${safe(form.name)}<span>☰</span></div>${mini(s, j, d.lead)}</div>
+ <div class="mini" style="--wash:${themes[d.tone][1]};--text:${d.tone === "den" ? "#fff" : "#231f1b"}"><div class="mini-title">${safe(form.name)}<span>☰</span></div>${mini(s, j, d.lead)}</div>
  <div class="pad stack"><h2>${title} ${j === d.layout && !form.manual ? '<small class="tag">Trợ lý gợi ý</small>' : ""}</h2><p>${reason}</p>
  ${btn("choose", "Xem phương án " + (j + 1) + "&ensp;→", j === d.layout && !form.manual ? "primary" : "outline", j)}</div></article>`,
         )
@@ -260,6 +268,18 @@ function editor(scroll = true) {
       "Đưa thông số lên trước giá",
     ][active.index],
   ];
+  if (!scroll && $("screen") && document.querySelector(".chat")) {
+    const chatBox = document.querySelector(".chat");
+    chatBox.innerHTML = log.map(([ai, t]) => `<p class="${ai ? "answer" : "human"}">${safe(t)}</p>`).join("");
+    chatBox.scrollTop = chatBox.scrollHeight;
+    document.querySelectorAll(".swatches button").forEach((sw) => {
+      sw.setAttribute("aria-pressed", String(temp.tone === sw.dataset.id));
+    });
+    $("layout").value = String(temp.layout);
+    document.querySelector('[data-do="undo"]').disabled = !previous.length;
+    screen();
+    return;
+  }
   show(
     `<div class="row editorHead"><div><div class="overline">Bước 4 · Xem thử</div><h1>${safe(active.name)}</h1><small>${s.name} · /s/${safe(active.slug)}</small></div>
  <div class="actions">${btn("undo", "↶&ensp;Hoàn tác", "outline")}${btn("save", "Lưu bản nháp&ensp;→", "primary")}</div></div>
@@ -347,7 +367,7 @@ function screen() {
     s = sectors[active.index];
   const d = demo ? active.live : temp;
   const [, wash, accent] = themes[d.tone];
-  const select = `<div class="tools"><div>${["Trang chủ", "Danh sách", "Chi tiết"].map((t, n) => chip("page", t, n, view.page === n)).join("")}</div><div>${["Máy tính", "Điện thoại"].map((t, n) => chip("device", t, n, Number(view.phone) === n)).join("")}</div></div>`;
+  const select = `<div class="tools" role="group" aria-label="Công cụ xem thử"><div>${["Trang chủ", "Danh sách", "Chi tiết"].map((t, n) => chip("page", t, n, view.page === n)).join("")}</div><div>${["Máy tính", "Điện thoại"].map((t, n) => chip("device", t, n, Number(view.phone) === n)).join("")}</div></div>`;
   const brand = `<div class="storeNav"><button data-do="page" data-id="0" class="storeName">${safe(active.name)}</button><div>${btn("page", "Sản phẩm", "tiny", 1)}${demo ? btn("cart", "Giỏ (" + active.cart.length + ")", "tiny") : ""}</div></div>`;
   let html = "";
   const list = [d.lead, ...s.products.map((p, n) => n).filter((n) => n !== d.lead)];
@@ -364,7 +384,7 @@ function screen() {
     const facts = `<p class="fact">${p[6]}</p>`;
     html = `<div class="product"><div class="productArt">${illustration(p[1], p[1] === "bag" && k === 1 ? "#403e3b" : p[2], k)}</div>
   <div class="stack"><h2>${p[0]}</h2>${d.facts ? facts : ""}<strong class="price">${money(p[3] + p[7] * k)}</strong>
-  ${d.facts ? "" : facts}<label>${p[4]}</label><div class="group">${p[5].map((v, j) => chip("variant", v + (active.stock[view.item][j] ? "" : " · Hết"), j, k === j)).join("")}</div>
+  ${d.facts ? "" : facts}<b>${p[4]}</b><div class="group">${p[5].map((v, j) => chip("variant", v + (active.stock[view.item][j] ? "" : " · Hết"), j, k === j)).join("")}</div>
   <b>${stock ? "Còn " + stock + " tại cửa hàng" : "Đã hết hàng"}</b>
   ${demo && stock ? btn("add", "Thêm vào giỏ", "buy") : !demo ? "<small>Lưu nháp và mở bán thử để trải nghiệm giỏ hàng.</small>" : ""}</div></div>`;
   } else {
@@ -407,7 +427,10 @@ function saveDraft() {
         .flat()
         .some((s) => s.slug === active.slug)
     ) {
-      return modal("Trùng địa chỉ", "<p>Hãy quay lại bước xác nhận để chọn địa chỉ khác.</p>");
+      return modal(
+        "Trùng địa chỉ",
+        `<p>Hãy quay lại bước xác nhận để chọn địa chỉ khác.</p>${btn("basics", "Quay lại bước xác nhận", "primary")}`,
+      );
     }
     profiles[owner].push(active);
   }
@@ -593,7 +616,7 @@ document.addEventListener("click", (e) => {
     navigate("create");
     return;
   }
-  if (act === "manual") return intake($("brief").value, false);
+  if (act === "manual") return intake($("brief").value, true);
   if (act === "sample") {
     begin(n);
     $("brief").focus({ preventScroll: true });
@@ -601,7 +624,10 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (act === "back") return begin(-1, form.brief);
-  if (act === "basics") return confirmBasics();
+  if (act === "basics") {
+    closeDialog();
+    return confirmBasics();
+  }
   if (act === "choose" || act === "auto")
     return startEditor(act === "auto" ? defaultLayout(form.index, form.brief).layout : n);
   if (scene === "stores" && ["buyer", "resume", "manage"].includes(act)) active = profiles[owner][n];
@@ -712,5 +738,13 @@ document.addEventListener("click", (e) => {
       : '#screen [data-do="' + act + '"][data-id="' + id + '"]';
   document.querySelector(target)?.focus({ preventScroll: true });
   if (act === "item") $("screen").scrollIntoView({ block: "nearest" });
+});
+$("modal").addEventListener("close", () => {
+  const target =
+    opener && opener !== document.body && opener !== document.documentElement && opener.isConnected
+      ? opener
+      : root;
+  opener = null;
+  target.focus({ preventScroll: true });
 });
 route();

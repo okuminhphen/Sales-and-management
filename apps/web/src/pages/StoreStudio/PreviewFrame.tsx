@@ -20,10 +20,10 @@ export function PreviewFrame({ storeId, page, revisionId }: Props) {
     const photo = photos?.find(item => item.id === block.imageAssetId);
     return photo ? [[photo.id, photo.url]] : [];
   }));
-  latest.current = Object.keys(images).length ? { ...page, images } : page;
+  latest.current = Object.keys(images).length ? { ...page, images: { ...page.images, ...images } } : page;
   const send = () => frame.current?.contentWindow?.postMessage({ type: "preview:page", page: previewOf(latest.current) }, window.location.origin);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (revisionId) return;
     const answer = ({ origin, source, data }: MessageEvent<{ type?: unknown } | null>) => {
       if (origin === window.location.origin && source === frame.current?.contentWindow && data?.type === "preview:ready") send();
@@ -40,12 +40,12 @@ export function PreviewFrame({ storeId, page, revisionId }: Props) {
   // A desktop page keeps its real width and is made smaller, so its own rules for wide screens apply.
   useLayoutEffect(() => {
     if (!box.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([{ contentRect }]) => setScale(Math.min(1, contentRect.width / wide)));
+    const observer = new ResizeObserver(([{ contentRect }]) => { if (contentRect.width > 0) setScale(Math.min(1, contentRect.width / wide)); });
     observer.observe(box.current);
     return () => observer.disconnect();
   }, []);
 
-  return <section aria-label="Xem trước cửa hàng" className="studio-preview" id="studio-sample">
+  return <section aria-label="Xem trước cửa hàng" className="studio-preview" id="studio-sample" tabIndex={-1}>
     <div className="studio-preview__bar">
       <strong>Xem trước</strong>
       <div aria-label="Khổ màn hình" role="group">

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Home, LogOut, Menu, Moon, Search, Store, Sun, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -13,6 +14,7 @@ import { ADMIN_ROLE_LABELS, isAdminRole } from "../../config/adminRoles";
 type AdminTopNavbarProps = {
   adminInfo: AdminSession;
   onOpenCommand?: () => void;
+  isSidebarCollapsed?: boolean;
   onToggleSidebar: () => void;
   onToggleTheme: () => void;
   pageTitle: string;
@@ -21,6 +23,7 @@ type AdminTopNavbarProps = {
 
 const AdminTopNavbar = ({
   adminInfo,
+  isSidebarCollapsed = false,
   onOpenCommand,
   onToggleSidebar,
   onToggleTheme,
@@ -30,6 +33,18 @@ const AdminTopNavbar = ({
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { name, slug, isHappyshop, storefront } = useShop();
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const dismiss = (event: Event) => {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) menu.current.open = false;
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
   const displayName = adminInfo.username || adminInfo.email || "Quản trị";
   const roleLabel = isAdminRole(adminInfo.role) ? ADMIN_ROLE_LABELS[adminInfo.role] : adminInfo.role;
 
@@ -41,7 +56,7 @@ const AdminTopNavbar = ({
   return (
     <header className="hs-admin-topbar">
       <div className="hs-admin-topbar__context">
-        <button aria-controls="admin-sidebar" aria-label="Mở hoặc thu gọn menu quản trị" onClick={onToggleSidebar} type="button"><Menu size={16} /></button>
+        <button aria-controls="admin-sidebar" aria-expanded={!isSidebarCollapsed} aria-label="Mở hoặc thu gọn menu quản trị" onClick={onToggleSidebar} type="button"><Menu size={16} /></button>
         <div>
           <p className="hs-admin-topbar__shop"><strong title={name}>{name}</strong>{slug && <span>/s/{slug}</span>}</p>
           <h1>{pageTitle}</h1>
@@ -65,7 +80,13 @@ const AdminTopNavbar = ({
         <button aria-label={theme === "light" ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng"} onClick={onToggleTheme} type="button">
           {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
         </button>
-        <details className="hs-admin-user-menu">
+        <details ref={menu} className="hs-admin-user-menu" onKeyDown={(event) => {
+          if (event.key === "Escape" && event.currentTarget.open) {
+            event.stopPropagation();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }
+        }}>
           <summary aria-label={`Tài khoản ${displayName}`}>
             <span><User aria-hidden="true" size={15} /></span>
             <div><strong>{displayName}</strong><small>{roleLabel}</small></div>

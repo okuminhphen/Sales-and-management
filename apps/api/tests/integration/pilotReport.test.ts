@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { env } from "../../src/config/env.js";
 import { createV2Sequelize } from "../../src/database/v2/connection.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { purgeExpiredSessions } from "../../src/modules/store-builder/persistence/session-retention.js";
+import { readOpenExceptions } from "../../src/database/v2/reconcile.js";
 import { readPilot } from "../../src/database/v2/read-pilot.js";
 import { pilotReport, pilotTable } from "../../src/database/v2/pilot-report.js";
 
@@ -91,11 +93,13 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
                 CASE WHEN s.creation_key='-two' AND ?=1 THEN '{"step":1}' ELSE '{"caption":"Private Page"}' END::jsonb,e.finished_at
             FROM edits e JOIN stores s ON s.id=e.store_id`, [step, "edit" + step, parent, step, step, owner, shops, step]);
         }
+        // The fixed dates isolate the shop cohort. Keep its sessions live until each expiry test.
+        await sql("UPDATE design_sessions SET expires_at=now() + interval '7 days' WHERE owner_account_id=?", [owner]);
     }, 60000);
 
     afterAll(async () => {
         if (owner) {
-            for (const table of ["outbox_events", "design_sessions", "orders", "branches", "store_commands", "storefront_revisions"])
+            for (const table of ["outbox_events", "design_sessions", "orders", "customers", "shop_visits", "branches", "store_commands", "storefront_revisions"])
                 await sql(`DELETE FROM ${table} WHERE store_id IN (SELECT id FROM stores WHERE owner_account_id = ?)`, [owner]);
             await sql("DELETE FROM stores WHERE owner_account_id = ?", [owner]);
             await sql("DELETE FROM accounts WHERE id = ?", [owner]);
@@ -116,6 +120,33 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
         expect(at("2001-06-01T17:00:00Z").opening).toMatchObject({ numerator: 1, denominator: 1, waiting: 2 });
         expect(at("2001-06-15T16:59:59.999Z").orders).toMatchObject({ denominator: 0, waiting: 2 });
         expect(at("2001-06-15T17:00:00Z").orders).toMatchObject({ numerator: 1, denominator: 2 });
+    });
+
+    it("counts visits and online orders from each shop's first tracked day within the cohort", async () => {
+        const ids = "SELECT id FROM stores WHERE owner_account_id = ?";
+        try {
+            await sql(`INSERT INTO shop_visits (store_id, day, step, hits)
+                SELECT id, '2001-06-04', step, CASE WHEN creation_key = '-a' THEN n ELSE 2*n END
+                FROM stores CROSS JOIN (VALUES ('visit',5), ('checkout',2)) v(step,n)
+                WHERE owner_account_id = ? AND creation_key IN ('-a','-b','-internal')`, [owner]);
+            await sql(`INSERT INTO customers (store_id, account_id, created_at, updated_at)
+                SELECT id, ?, now(), now() FROM stores WHERE owner_account_id = ? AND creation_key = '-a'`, [owner, owner]);
+            await sql(`INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id, channel, fulfillment_type,
+                subtotal_amount, total_amount, placed_at, created_at, updated_at)
+                SELECT b.store_id, k, k, c.id, b.id, 'online', 'store_pickup', 1, 1, now(), t::timestamptz, now()
+                FROM branches b JOIN customers c ON c.store_id = b.store_id
+                CROSS JOIN (VALUES ('early','2001-06-03 16:59:59Z'), ('tracked','2001-06-03 17:00Z')) v(k,t)
+                WHERE b.store_id IN (${ids})`, [owner]);
+            const { total, solutions } = pilotReport(await readPilot(db, day));
+            expect(total.traffic).toEqual({ visits: 15, checkouts: 6, onlineOrders: 1, abandonmentPercent: 83.3 });
+            expect(solutions.fashion.traffic.abandonmentPercent).toBe(50);
+            expect(solutions.electronics.traffic.abandonmentPercent).toBe(100);
+            expect(solutions.general.traffic.visits).toBeNull();
+            expect(solutions.furniture.traffic.visits).toBeNull();
+        } finally {
+            await sql(`DELETE FROM orders WHERE store_id IN (${ids}) AND channel = 'online'`, [owner]);
+            for (const table of ["customers", "shop_visits"]) await sql(`DELETE FROM ${table} WHERE store_id IN (${ids})`, [owner]);
+        }
     });
 
     it("counts two vs three edits before use, open and discarded sessions, and questions without options", async () => {
@@ -151,6 +182,43 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
             expect(pilotReport(await readPilot(db, day)).total.sessions.unknown).toBe(1);
         } finally {
             await sql("DELETE FROM design_candidates WHERE id=99 AND store_id IN (SELECT id FROM stores WHERE owner_account_id=?)", [owner]);
+        }
+    });
+
+    it("ignores expired sessions, their candidate ancestry and their tokens even before cleanup", async () => {
+        await sql("UPDATE design_sessions SET expires_at=statement_timestamp() WHERE owner_account_id=?", [owner]);
+        try {
+            const result = await readPilot(db, day);
+            expect(result.shops).toHaveLength(3);
+            expect(result.sessions).toEqual([]);
+            expect(result.runs).toEqual([]);
+        } finally {
+            await sql("UPDATE design_sessions SET expires_at=now()+ interval '7 days' WHERE owner_account_id=?", [owner]);
+        }
+    });
+
+    it("alerts on retained content and deletes it without an AI worker, keeping applied revisions", async () => {
+        const transaction = await db.transaction();
+        try {
+            const execute = (query: string, replacements: unknown[]) =>
+                db.query(query, { transaction, replacements, type: QueryTypes.SELECT });
+            const expired = async () => (await readOpenExceptions(db, transaction)).find(row => row.code === "design_sessions_past_retention");
+            const before = await expired();
+            expect(before?.alert).toBe(true);
+            const ids = await execute(`UPDATE design_sessions SET expires_at=now() - interval '10 minutes'
+                WHERE owner_account_id=? AND status='applied' RETURNING id`, [owner]);
+            expect(ids.length).toBeGreaterThan(0);
+            expect(Number((await expired())!.count)).toBe(Number(before!.count) + ids.length);
+            await purgeExpiredSessions(db, transaction);
+            expect(Number((await expired())!.count)).toBe(0);
+            const kept = await execute(`SELECT r.id FROM storefront_revisions r JOIN stores s ON s.id=r.store_id
+                WHERE s.owner_account_id=? AND r.id=3 AND s.creation_key IN ('-a','-b','-internal','-one','-two','-other')`, [owner]);
+            expect(kept).toHaveLength(ids.length);
+            expect(await execute(`SELECT r.id FROM design_runs r JOIN stores s ON s.id=r.store_id
+                WHERE s.owner_account_id=? AND r.session_id=1`, [owner])).toHaveLength(0);
+            expect(await execute("SELECT id FROM design_sessions WHERE owner_account_id=? AND status='open'", [owner])).not.toHaveLength(0);
+        } finally {
+            await transaction.rollback();
         }
     });
 

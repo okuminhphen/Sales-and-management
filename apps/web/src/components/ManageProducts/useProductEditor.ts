@@ -29,6 +29,8 @@ export function useProductEditor({ id, accountId, onCreated }: { id: string; acc
   const [busy, setBusy] = useState(false);
   const loadedId = useRef<string>(undefined);
   const alive = useRef(true);
+  const saving = useRef(false);
+  const sending = useRef(false);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => {
@@ -87,7 +89,8 @@ export function useProductEditor({ id, accountId, onCreated }: { id: string; acc
   };
   /** Pictures belong to a product that exists, so they always follow the save. */
   const sendPictures = async (productId: string) => {
-    if (files.length === 0) return;
+    if (files.length === 0 || sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       await storeProducts.replaceImages(productId, files);
@@ -96,11 +99,11 @@ export function useProductEditor({ id, accountId, onCreated }: { id: string; acc
       const fresh = await storeProducts.read(productId).catch(() => undefined);
       if (alive.current && fresh) setProduct(fresh);
     } catch { if (alive.current) setPictureFailure(true); }
-    finally { if (alive.current) setBusy(false); }
+    finally { sending.current = false; if (alive.current) setBusy(false); }
   };
 
   const save = async (status: ProductStatus) => {
-    if (!form || busy || (form.categoryId && !ready)) return;
+    if (!form || busy || saving.current || (form.categoryId && !ready)) return;
     setDone(false);
     if (!kind) {
       return stopAt({ ...(form.categoryId ? {} : { categoryId: "Chọn danh mục của sản phẩm." }),
@@ -108,6 +111,7 @@ export function useProductEditor({ id, accountId, onCreated }: { id: string; acc
     }
     const { body, problems: unreadable, skuKeys } = writeOf(form, kind, status, version);
     if (Object.keys(unreadable).length > 0) return stopAt(unreadable);
+    saving.current = true;
     setBusy(true); setFailure(undefined); setProblems({});
     try {
       const saved = await storeProducts.save(body, product?.id);
@@ -124,7 +128,7 @@ export function useProductEditor({ id, accountId, onCreated }: { id: string; acc
       setFailure({ code, message: sure ? message : product
         ? "Mất kết nối khi đang lưu. Nội dung vẫn còn ở đây, hãy bấm lưu lại."
         : "Chưa rõ sản phẩm đã được lưu chưa. Kiểm tra danh sách sản phẩm trước khi bấm lưu lại." });
-    } finally { if (alive.current) setBusy(false); }
+    } finally { saving.current = false; if (alive.current) setBusy(false); }
   };
 
   return {

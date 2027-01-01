@@ -84,4 +84,12 @@ describe("OrderDetailsPage", () => {
     expect(screen.getByText(/bạn chưa thể đến lấy hàng/)).toBeVisible();
     expect(screen.queryByText("Đến lấy trước")).not.toBeInTheDocument();
   });
+
+  it("does not nest a <main> landmark and returns directly to the customer orders list (FE-33, HYP-11)", () => {
+    const { container } = render(<OrderDetailsPage />);
+
+    expect(container.querySelector("main")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Quay lại/ }));
+    expect(mockNavigate).toHaveBeenCalledWith("/orders/user/3");
+  });
 });

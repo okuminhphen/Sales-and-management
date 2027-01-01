@@ -66,8 +66,10 @@ Lấy số bằng `npm run pilot:report` theo [hướng dẫn sau buổi thử](
 | Chủ shop có tự dựng được trang? | Thử với 20 người mới, 5 mỗi giải pháp, từ lúc chọn cách tạo đến khi có bản xem trước ưng ý, chưa tính nhập hàng. Ghi riêng đường AI và thủ công. | Ít nhất 16/20 hoàn thành không nhờ trợ giúp, trung vị ≤ 5 phút |
 | Agent có giúp giảm thao tác? | Số phiên có phương án được lưu trong tối đa hai lượt chỉnh / số phiên đã nhận phương án, tính cả phiên bỏ dở | ≥ 60%, tách theo ngành và nút chọn hộ |
 | Người bán có mở được shop thật? | Shop mới xuất bản với ít nhất một SKU thật trong 24 giờ / shop mới hợp lệ, loại dữ liệu test | ≥ 50% trong đợt thử nghiệm |
-| Có bán được hàng? | Shop có đơn hoàn tất đầu tiên trong 14 ngày / shop đã mở đủ 14 ngày. Báo kèm số lượt khách và tỷ lệ bỏ checkout. | Theo dõi để đặt ngưỡng sau pilot |
+| Có bán được hàng? | Shop có đơn hoàn tất đầu tiên trong 14 ngày / shop đã mở đủ 14 ngày. Báo kèm [lượt khách và tỷ lệ bỏ checkout](../../specs/038-shop-visits/spec.md) theo shop và giải pháp. | Theo dõi để đặt ngưỡng sau pilot |
 | Có thể phát hành? | Bộ test hai shop, callback trùng, giành SKU cuối, AI trả sai cấu trúc, bản nháp bị đổi và dữ liệu mẫu | 0 lần lộ dữ liệu, xuất bản trái phép, bán vượt tồn hoặc ghi nhận tiền hai lần |
+
+Mỗi tab báo tối đa một lượt vào, một lượt xem sản phẩm và một lượt mở đặt hàng mỗi shop mỗi ngày Việt Nam. Chỉ lưu số gộp, không có định danh người xem. Tỷ lệ bỏ đặt hàng ước tính bằng phần lượt mở vượt số đơn online tạo từ khi bắt đầu ghi, chia cho lượt mở. Tối thiểu 0%, không có lượt mở thì chưa tính được. Ghi rõ ngày bắt đầu đo. Chủ shop tự xem, bot và một người dùng nhiều tab có thể làm tăng số lượt.
 
 Ghi các mốc `store.created`, `builder.options_ready`, `builder.previewed`, `builder.applied`, `storefront.published`, `order.completed` kèm ID giả danh, ngành, cách tạo, độ trễ và mã lỗi. Không đưa nội dung hội thoại, ảnh riêng hay thông tin người mua vào sự kiện đo lường. Ghi số lượt lỗi, chi phí mỗi phiên thành công và phân phối thời gian để tránh bỏ sót người dùng rời đi sớm.
 

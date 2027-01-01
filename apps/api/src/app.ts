@@ -53,7 +53,7 @@ export const createApp = (options: CreateAppOptions = {}): Express => {
                     : null;
             if (clientError) {
                 // Parser messages can contain body fragments. Never log/return the raw error.
-                logger.warn("http.request.invalid_body", {
+                if (!response.locals.anonymousVisit) logger.warn("http.request.invalid_body", {
                     requestId: request.requestId, method: request.method,
                     path: request.path, code: clientError.code,
                 });
@@ -62,7 +62,7 @@ export const createApp = (options: CreateAppOptions = {}): Express => {
                 } });
                 return;
             }
-            logger.error("http.request.failed", {
+            if (!response.locals.anonymousVisit) logger.error("http.request.failed", {
                 requestId: request.requestId,
                 method: request.method,
                 path: request.originalUrl,

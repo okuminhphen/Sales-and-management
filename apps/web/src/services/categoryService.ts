@@ -1,7 +1,11 @@
 import axios from "../middlewares/axiosConfig";
-import type { EntityId, RequestPayload } from "../types/http";
+import type { ApiEnvelope, EntityId, RequestPayload } from "../types/http";
+import { loadAllPages } from "./pagination";
+
 const getAllCategorys = () => {
-  return axios.get(`/category/read`);
+  return loadAllPages<unknown>((page, limit) => axios.get<ApiEnvelope<unknown[]>>("/category/read", {
+    params: { page, limit },
+  }));
 };
 
 const createCategory = (categoryData: RequestPayload) => {

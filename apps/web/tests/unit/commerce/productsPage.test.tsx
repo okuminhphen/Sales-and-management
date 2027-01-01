@@ -288,4 +288,22 @@ describe("product list", () => {
     await card("Áo 01");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("hides stale filters from the previous category while switching to a category whose filters fail", async () => {
+    mount("/products?category=1");
+    expect(await screen.findByRole("checkbox", { name: "M" })).toBeVisible();
+    down = ["/catalog/filters"];
+    fireEvent.click(screen.getByRole("button", { name: /^Quần/ }));
+    expect(await screen.findByText(/Chưa tải đủ danh mục và bộ lọc/)).toBeVisible();
+    expect(screen.queryByRole("checkbox", { name: "M" })).not.toBeInTheDocument();
+  });
+
+  it("formats ?sort=newest cleanly, ignores ?inStock=false chips and matches uppercase filter values", async () => {
+    mount("/products?sort=newest&inStock=false&size=M");
+    await card("Áo 01");
+    expect(result()).toHaveTextContent(/Trang 1 \/ 3\. Mới nhất\.$/);
+    const chosen = await screen.findByRole("list", { name: "Bộ lọc đang dùng" });
+    expect(within(chosen).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cỡ: M"]);
+    expect(screen.queryByRole("button", { name: "Bỏ lọc Còn hàng" })).not.toBeInTheDocument();
+  });
 });

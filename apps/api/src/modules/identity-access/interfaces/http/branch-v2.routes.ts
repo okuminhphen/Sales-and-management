@@ -4,7 +4,7 @@ import { createV2HttpAudit, type V2HttpAuditWriter } from "../../../../observabi
 import { reportDependencyFailure } from "../../../../observability/dependency-failure.js";
 import type { StoreScope, StoreScopeResolver } from "../../../stores/application/store-scope.js";
 import type { BranchResult, PickupBranchResult, BranchV2Service } from "../../application/branch-v2.service.js";
-import type { V2AuthenticatedRequest } from "./v2-auth.middleware.js";
+import { unauthenticated, type V2AuthenticatedRequest } from "./v2-auth.middleware.js";
 import { assignBranchManagerV2Body, branchV2Params, branchV2Query,
     createBranchV2Body, updateBranchV2Body } from "./branch-v2.dto.js";
 
@@ -46,12 +46,22 @@ const sendPickupDirectory = (response: Response, result: PickupBranchResult): vo
 export const createBranchV2Router = (dependencies: {
     auth: RequestHandler;
     service: BranchV2Service;
-    /** The shop of the public pickup directory, which carries no session. */
+    /** The shop named by the pickup directory URL. */
     store: StoreScopeResolver;
     audit?: V2HttpAuditWriter;
 }): Router => {
     const router = Router();
-    router.get("/branch/pickup/read", validateRequest({ query: branchV2Query }),
+    const pickupAccess: RequestHandler = (request, response, next) => {
+        if (!request.shopClosed) return next();
+        response.setHeader("Cache-Control", "private, no-store");
+        return dependencies.auth(request, response, (error?: unknown) => {
+            if (error) return next(error);
+            // The shop is offline. Only an existing customer here can look up their pickup point.
+            if (!(request as V2AuthenticatedRequest).v2AccessContext?.customerId) return unauthenticated(response);
+            next();
+        });
+    };
+    router.get("/branch/pickup/read", pickupAccess, validateRequest({ query: branchV2Query }),
         async (request, response) => {
             let scope: StoreScope;
             try { scope = await dependencies.store(request); }

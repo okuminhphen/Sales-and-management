@@ -111,7 +111,7 @@ const InventoryPage = () => {
   const dispatch = useAppDispatch();
   const { adminInfo } = useAppSelector((state) => state.admin);
   const { branches } = useAppSelector((state) => state.branch);
-  const { items, status, error } = useAppSelector((state) => state.inventory);
+  const { items, status, error, selectedBranchId: loadedBranchId } = useAppSelector((state) => state.inventory);
   const scopedBranchId = adminInfo?.branchId ?? null;
   const [selectedBranchId, setSelectedBranchId] = useState(scopedBranchId ?? "");
   const [search, setSearch] = useState("");
@@ -127,7 +127,8 @@ const InventoryPage = () => {
     if (selectedBranchId) void dispatch(fetchInventoryByBranch(selectedBranchId));
   }, [dispatch, selectedBranchId]);
 
-  const allRows = useMemo(() => mapInventoryRows(items), [items]);
+  const matched = loadedBranchId === selectedBranchId;
+  const allRows = useMemo(() => mapInventoryRows(matched ? items : []), [items, matched]);
   const rows = useMemo(() => filterInventoryRows(allRows, search), [allRows, search]);
   const totalStock = useMemo(() => allRows.reduce((sum, row) => sum + row.availableStock, 0), [allRows]);
   const branchOptions = useMemo(() => [
@@ -166,7 +167,7 @@ const InventoryPage = () => {
         )}
       </AdminToolbar>
 
-      {selectedBranchId && (
+      {selectedBranchId && matched && !error && (
         <div className="hs-inventory-page__metrics">
           <Surface><FaLayerGroup aria-hidden="true" /><div><span>Số SKU</span><strong>{allRows.length}</strong></div></Surface>
           <Surface><FaBoxOpen aria-hidden="true" /><div><span>Tổng tồn khả dụng</span><strong>{totalStock}</strong></div></Surface>
@@ -184,7 +185,7 @@ const InventoryPage = () => {
           empty={rows.length === 0}
           emptyMessage={search ? "Không có sản phẩm khớp từ khóa." : "Chi nhánh chưa có dữ liệu tồn kho."}
           error={error}
-          loading={status === "loading"}
+          loading={status === "loading" || (!matched && !error)}
           onRetry={() => void dispatch(fetchInventoryByBranch(selectedBranchId))}
         >
           <thead><tr><th scope="col">Sản phẩm</th><th scope="col">Mô tả</th><th scope="col">Giá</th><th scope="col">Phân loại</th><th scope="col">Tồn thực tế</th><th scope="col">Đang giữ</th><th scope="col">Có thể bán</th>{mayChange && <th scope="col"><span className="visually-hidden">Thao tác</span></th>}</tr></thead>

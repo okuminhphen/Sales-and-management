@@ -135,7 +135,7 @@ const AdminPage = () => {
       case "payments": return <PaymentSettings />;
       case "vouchers": return <Voucher />;
       case "branch-manager": return <BranchManager setSelectedBranchId={(id: string) => setSelectedBranchId(id)} setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
-      case "branch-detail": return selectedBranchId ? <BranchDetail branchId={selectedBranchId} /> : <FeedbackState state="empty" title="Chưa chọn chi nhánh" message="Quay lại danh sách và chọn một chi nhánh để xem chi tiết." />;
+      case "branch-detail": return selectedBranchId ? <BranchDetail branchId={selectedBranchId} /> : <FeedbackState action={<Button onClick={() => setActiveTab("branch-manager")}>Về danh sách chi nhánh</Button>} state="empty" title="Chưa chọn chi nhánh" message="Quay lại danh sách và chọn một chi nhánh để xem chi tiết." />;
       case "categorys": return <Category />;
       case "stock-request": return <StockRequestPage setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
       case "stock-request-create": return <StockRequestCreatePage setActiveTab={(tab: AdminTab) => setActiveTab(tab)} />;
@@ -147,17 +147,19 @@ const AdminPage = () => {
 
   return (
     <div className={`hs-admin-page ${isSidebarCollapsed ? "is-collapsed" : ""}`}>
+      <a className="visually-hidden-focusable" href="#admin-content" onClick={() => document.getElementById("admin-content")?.focus()}>Bỏ qua đến nội dung chính</a>
       <AdminLeftNavbar activeTab={activeTab} isMobileOpen={isMobileOpen} isSidebarCollapsed={isSidebarCollapsed} onCloseMobile={() => setIsMobileOpen(false)} onSelect={setActiveTab} role={role} selectedBranchId={selectedBranchId} />
       <div className="hs-admin-page__workspace">
         <AdminTopNavbar
           adminInfo={adminInfo}
+          isSidebarCollapsed={isSidebarCollapsed}
           onOpenCommand={() => setIsCommandOpen(true)}
           onToggleSidebar={toggleSidebar}
           onToggleTheme={() => setTheme((value) => value === "light" ? "dark" : "light")}
           pageTitle={pageTitle}
           theme={theme}
         />
-        <main className="hs-admin-page__content" id="admin-content">
+        <main className="hs-admin-page__content" id="admin-content" tabIndex={-1}>
           <Suspense fallback={<FeedbackState state="loading" title={`Đang tải ${pageTitle.toLowerCase()}`} message="Giao diện vận hành đang được chuẩn bị." />}>
             {renderTab()}
           </Suspense>

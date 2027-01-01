@@ -8,6 +8,7 @@ import { addViewAPI, getLikeStatusAPI, setLikeAPI } from "../../services/behavio
 import { formatV2Money } from "../../services/database-v2.contract";
 import { getProductAvailability, getRecommendProducts, type VariantAvailability } from "../../services/productService";
 import { shopProblem, shopProducts, standInAvailability, type ShopProduct } from "../../services/shopProductService";
+import { recordVisit } from "../../services/visitService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { addToCartAsync } from "../../store/slices/cartSlice";
 import { choiceText } from "../../utils/choices";
@@ -106,11 +107,16 @@ const ProductDetails = () => {
   useEffect(() => { void loadProduct(); void loadAvailability(); }, [loadProduct, loadAvailability]);
   useEffect(() => { if (currentUser) void addViewAPI(id).catch(() => undefined); void loadLike(); }, [loadLike]);
   useEffect(() => {
-    if (shop.samples) return;
+    if (shop.samples || shop.preview) return;
     void getRecommendProducts(id).then(({ data }) => {
       if (active.current && Array.isArray(data?.DT)) setRecommendations(data.DT.slice(0, 4).map((item) => ({ id: item.product_id, name: item.name, price: item.price, images: item.images })));
     }).catch(() => undefined);
-  }, [id]);
+  }, [id, shop.preview, shop.samples]);
+
+  useEffect(() => {
+    if (status !== "succeeded" || !product || shop.preview || shop.samples || shop.closed) return;
+    recordVisit("product");
+  }, [status, product, shop.preview, shop.samples, shop.closed]);
 
   // The number at one pickup point is newer than the page, so it decides what is sold out.
   const available = useMemo(() => new Map(availability?.map((row) => [row.variantId, row.available])), [availability]);
@@ -205,7 +211,7 @@ const ProductDetails = () => {
           {stockStatus === "error" && <FeedbackState state="error" title="Chưa kiểm tra được tồn kho" message="Vui lòng thử lại trước khi thêm vào giỏ." action={<Button onClick={() => void loadAvailability()}>Thử lại tồn kho</Button>} />}
           {product.kind?.selfTransport && <CollectNote />}
           <div className="hs-product-detail__purchase">
-            <div><span>Số lượng</span><QuantityControl disabled={limit === 0 || stockStatus !== "ready"} max={limit} onChange={setQuantity} value={quantity} /></div>
+            <div><span>Số lượng</span><QuantityControl disabled={shop.preview || limit === 0 || stockStatus !== "ready"} max={limit} onChange={setQuantity} value={quantity} /></div>
             {shop.preview ? <p>Đây là trang xem thử nên chưa thể đặt hàng.</p> : <div className="hs-product-detail__actions">
               <Button disabled={stockStatus !== "ready" || !possible.some(({ inStock }) => inStock)} loading={adding} onClick={() => void handleAddToCart()} size="lg"><FaShoppingBag aria-hidden="true" /> Thêm vào giỏ hàng</Button>
               <IconButton disabled={liking || likeLoading || Boolean(currentUser && liked === null)} label={likeLoading ? "Đang tải yêu thích" : liked === null && currentUser ? "Chưa xác định yêu thích" : liked ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"} onClick={() => void handleLike()} size="lg">{liked ? <FaHeart /> : <FaRegHeart />}</IconButton>

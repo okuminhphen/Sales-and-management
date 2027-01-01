@@ -1,8 +1,10 @@
 import type { Solution } from "../../modules/catalog/application/product-profiles.js";
+import { abandonmentPercent } from "../../modules/commerce/application/shop-visits.js";
 
 export type Shop = {
     solution: Solution; created: Date; draft: Date | null; source: "agent" | "manual" | null;
     published: Date | null; completed: Date | null;
+    visits: number | null; checkouts: number | null; onlineOrders: number;
 };
 export type Session = { solution: Solution; applied: boolean; edits: number; recommended: boolean | null };
 export type Run = {
@@ -16,9 +18,11 @@ const notes = [
     "0/0 hoặc — = chưa đủ dữ liệu. Ngày lọc là ngày tạo shop theo giờ Việt Nam.",
     "Nháp đầu là số gần đúng từ lúc tạo shop tới khi lưu tay hoặc dùng phương án. Hệ thống không biết lúc chọn cách tạo hay lúc ưng ý. Số chính thức do người quan sát ghi theo pilot-guide.md.",
     "PRD đặt mục tiêu ≥ 16/20 người tự làm được không cần giúp, trung vị ≤ 5 phút. Phiên dùng trong tối đa 2 lượt sửa ≥ 60%. Mở bán trong 24 giờ ≥ 50%. Đơn trong 14 ngày chưa đặt ngưỡng.",
-    "Đơn hoàn tất tính lúc bàn giao hàng. Phiên và lượt chỉ gồm dữ liệu còn lưu (7 ngày). Lưu --json sau mỗi buổi.",
+    "Đơn hoàn tất tính lúc bàn giao hàng. Phiên và lượt trợ lý chỉ gồm dữ liệu còn lưu (7 ngày). Lưu --json sau mỗi buổi.",
     "Thời gian lượt tính từ gửi tới khi xong hoặc lỗi. Mục tiêu p95 tạo phương án ≤ 30 giây. Token chỉ cộng số đã ghi.",
-    "Hệ thống chưa ghi nhận lượt khách, tỷ lệ bỏ đặt hàng, nút chọn hộ và việc cần trợ giúp.",
+    "Lượt tính theo tab, shop và ngày Việt Nam, có thể gồm bot và người quản trị. Tỷ lệ bỏ đặt hàng ước tính từ lượt mở và đơn online từ ngày đầu ghi của từng shop.",
+    "Ngày đầu ghi vẫn tính cả đơn tạo trước lúc bật đếm trong cùng ngày, nên tỷ lệ bỏ đặt hàng hôm đó có thể thấp hơn thực tế.",
+    "Hệ thống chưa ghi nhận nút chọn hộ và việc cần trợ giúp.",
 ];
 
 function rate(numerator: number, denominator: number) {
@@ -35,6 +39,10 @@ function times(values: number[]) {
 function summarize(snapshot: Snapshot, solution?: Solution) {
     const matches = (row: { solution: Solution }) => !solution || row.solution === solution;
     const shops = snapshot.shops.filter(matches);
+    const recorded = shops.filter(s => s.visits !== null);
+    const visits = recorded.length ? recorded.reduce((sum, s) => sum + (s.visits ?? 0), 0) : null;
+    const checkouts = recorded.length ? recorded.reduce((sum, s) => sum + (s.checkouts ?? 0), 0) : null;
+    const onlineOrders = recorded.reduce((sum, s) => sum + s.onlineOrders, 0);
     const drafts = (source?: Shop["source"]) => {
         const { count, medianMs } = times(shops.flatMap(s => s.draft && (!source || s.source === source) ? [+s.draft - +s.created] : []));
         return { count, medianMs };
@@ -64,6 +72,7 @@ function summarize(snapshot: Snapshot, solution?: Solution) {
         r.duration !== null && (r.status === "succeeded" || r.status === "failed") ? [r.duration] : []));
     return {
         shops: shops.length,
+        traffic: { visits, checkouts, onlineOrders, abandonmentPercent: abandonmentPercent(checkouts, onlineOrders) },
         drafts: { ...drafts(), agent: drafts("agent"), manual: drafts("manual") },
         sessions: {
             ...rate(used.filter(s => s.edits <= 2).length, sessions.length),
@@ -121,6 +130,10 @@ export function pilotTable({ asOf, from, to, total, solutions }: ReturnType<type
     row("  Tạo chưa đủ 24 giờ", g => g.opening.waiting);
     row("Hoàn tất đơn trong 14 ngày", g => ratio(g.orders));
     row("  Mở chưa đủ 14 ngày", g => g.orders.waiting);
+    row("Lượt vào shop", g => g.traffic.visits ?? "—");
+    row("Lượt mở đặt hàng", g => g.traffic.checkouts ?? "—");
+    row("Đơn online từ khi ghi lượt", g => g.traffic.visits === null ? "—" : g.traffic.onlineOrders);
+    row("Tỷ lệ bỏ đặt hàng", g => g.traffic.abandonmentPercent === null ? "—" : g.traffic.abandonmentPercent.toLocaleString("vi-VN") + "%");
     row("Lượt xong", g => g.runs.succeeded);
     row("  Trong đó hỏi lại", g => g.runs.asked);
     row("Lượt lỗi", g => g.runs.failed);

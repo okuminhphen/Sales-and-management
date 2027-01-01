@@ -120,6 +120,7 @@ export function CreateStore({ accountId, industries, onSuggest }: CreateStorePro
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (inflight.current) return;
+    asked.current?.abort();
     const input = { name: name.trim(), slug, industryCode };
     const found = check(input);
     if (Object.keys(found).length) return report(found);

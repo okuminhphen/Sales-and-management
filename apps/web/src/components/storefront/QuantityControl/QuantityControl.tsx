@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { FaMinus, FaPlus } from "react-icons/fa";
 
 import { IconButton } from "../../ui";
@@ -23,6 +24,15 @@ const QuantityControl = ({
 }: QuantityControlProps) => {
   const normalizedMax = Math.max(min, max);
   const commit = (next: number) => onChange(clamp(next, min, normalizedMax));
+  const [draft, setDraft] = useState<string | null>(null);
+  useEffect(() => { setDraft(null); }, [value]);
+  const commitDraft = () => {
+    if (draft === null) return;
+    const parsed = Number(draft);
+    setDraft(null);
+    const next = Number.isSafeInteger(parsed) && draft.trim() ? clamp(parsed, min, normalizedMax) : value;
+    if (next !== value) onChange(next);
+  };
 
   return (
     <div className="hs-quantity-control">
@@ -42,9 +52,17 @@ const QuantityControl = ({
           inputMode="numeric"
           max={normalizedMax}
           min={min}
-          onChange={(event) => commit(Number.parseInt(event.target.value, 10) || min)}
+          onBlur={commitDraft}
+          onChange={(event) => {
+            const text = event.target.value;
+            if (Number(text) > normalizedMax) {
+              setDraft(null);
+              commit(normalizedMax);
+            } else setDraft(text);
+          }}
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitDraft(); } }}
           type="number"
-          value={value}
+          value={draft ?? value}
         />
       </label>
       <IconButton

@@ -1,15 +1,13 @@
 import { choiceText } from "../../utils/choices";
 import { fulfillmentStatusText } from "../../utils/fulfillmentText";
+import { vietnamDateTime } from "../../utils/vietnamDay";
 import type { OrderDto } from "../../types/order";
 import { formatMoney, paymentModeText } from "../PaymentPage/checkoutText";
 import { StatusBadge, Surface } from "../ui";
 import { OrderMoney } from "./OrderMoney";
 import { orderStatusView } from "./orderStatusView";
 
-export const formatDate = (value: string): string => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
-};
+export const formatDate = (value: string): string => vietnamDateTime(value, "short");
 
 export const fulfillmentLabel = (order: OrderDto, branchName?: string): string => {
   if (order.fulfillmentType === "delivery") return order.shipment?.trackingNumber ? `Giao hàng · ${order.shipment.trackingNumber}` : "Giao hàng";

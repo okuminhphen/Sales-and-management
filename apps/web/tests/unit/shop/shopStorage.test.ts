@@ -12,10 +12,11 @@ import sharedApi, { adminApi, customerApi } from "../../../src/middlewares/axios
 import { rememberProductAnchor } from "../../../src/components/ProductsPage/productDiscoveryNavigation";
 import { mergeGuestCart } from "../../../src/services/guestCartMerge";
 import store from "../../../src/store/store";
-import { loadLocalStorageCart } from "../../../src/store/slices/cartSlice";
+import { addToCartAsync, loadLocalStorageCart } from "../../../src/store/slices/cartSlice";
 import { logout, setUser } from "../../../src/store/slices/userSlice";
 import type { UserSession } from "../../../src/types/auth";
-import { addToLocalStorageCart } from "../../../src/utils/localStorageCart";
+import { clearCheckoutRecovery, saveCheckoutRecovery } from "../../../src/utils/checkoutRecovery";
+import { addToLocalStorageCart, clearLocalStorageCart } from "../../../src/utils/localStorageCart";
 
 const session = { userId: "21", customerId: "21", accountId: "9", email: "lan@example.test", token: "may-token",
   userRole: { name: "CUSTOMER" } } as UserSession;
@@ -76,4 +77,32 @@ it("remembers the scroll position per shop", () => {
   rememberProductAnchor("entry", "", "5", document.createElement("a"));
   expect(sessionStorage.getItem("product-directory-anchors")).toBeNull();
   expect(sessionStorage.getItem("shop:may-wear:product-directory-anchors")).toContain('"5"');
+});
+
+it("scopes checkout recovery, cart-add and guest-merge progress keys to this shop and customer", async () => {
+  saveCheckoutRecovery("21", { checkoutKey: "ck-may", paymentKey: "pk-may", createdAt: Date.now(), orderId: "9" });
+  expect(sessionStorage.getItem("checkout-recovery:21")).toBeNull();
+  expect(sessionStorage.getItem("shop:may-wear:checkout-recovery:21")).toContain("ck-may");
+  clearCheckoutRecovery("21");
+
+  store.dispatch(setUser(session));
+  customerApi.defaults.adapter = async (config) => {
+    const url = `${config.baseURL}${config.url}`;
+    if (url.endsWith("/cart/items/6")) throw new AxiosError("Network Error", "ERR_NETWORK", config);
+    return { config, data: { EC: 0, DT: [], pagination: { page: 1, limit: 100, totalItems: 0, totalPages: 0 } }, status: 200, statusText: "", headers: {} };
+  };
+  await store.dispatch(addToCartAsync({ productId: "5", productVariantId: "6", quantity: 1 }));
+  expect(sessionStorage.getItem("cart-add:21:6")).toBeNull();
+  expect(sessionStorage.getItem("shop:may-wear:cart-add:21:6")).toBe("1");
+  sessionStorage.removeItem("shop:may-wear:cart-add:21:6");
+
+  addToLocalStorageCart({ id: "g-6", productId: "5", productVariantId: "6", quantity: 2 });
+  await expect(mergeGuestCart("21")).rejects.toThrow();
+  expect(sessionStorage.getItem("guest-merge:21:g-6")).toBeNull();
+  expect(localStorage.getItem("guest-merge:21:g-6")).toBeNull();
+  expect(sessionStorage.getItem("shop:may-wear:guest-merge:21:g-6")).toBeNull();
+  expect(localStorage.getItem("shop:may-wear:guest-merge:21:g-6")).toBe("2");
+  localStorage.removeItem("shop:may-wear:guest-merge:21:g-6");
+  clearLocalStorageCart();
+  store.dispatch(logout());
 });

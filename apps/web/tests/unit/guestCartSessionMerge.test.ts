@@ -70,7 +70,7 @@ describe("guest cart session merge avoids duplicate increments", () => {
     server = [row("511", "11", "111", 3), row("512", "12", "112", 7)];
     let durable = false;
     cartApi.setCartLine.mockImplementationOnce(async (input) => {
-      durable = sessionStorage.length > 0;
+      durable = localStorage.getItem("guest-merge:21:guest-11") !== null && sessionStorage.length === 0;
       if (arrived) await set(input);
       throw new Error("The answer was lost");
     });
@@ -82,6 +82,7 @@ describe("guest cart session merge avoids duplicate increments", () => {
     await merge("21");
     expect(quantities()).toEqual([["111", 5], ["112", 7]]);
     expect(getLocalStorageCart()).toEqual([]);
+    expect(localStorage.getItem("guest-merge:21:guest-11")).toBeNull();
     expect(sessionStorage).toHaveLength(0);
   });
 
@@ -108,6 +109,7 @@ describe("guest cart session merge avoids duplicate increments", () => {
     await expect(merge("21")).rejects.toBeDefined();
     expect(cartApi.setCartLine).toHaveBeenCalledTimes(3);
     expect(getLocalStorageCart()).toEqual([guest]);
+    expect(localStorage.getItem("guest-merge:21:guest-11")).toBeNull();
     expect(sessionStorage).toHaveLength(0);
   });
 
@@ -135,5 +137,30 @@ describe("guest cart session merge avoids duplicate increments", () => {
     await merge("21").catch(() => undefined);
     expect(quantities()).toEqual([["111", 4]]);
     expect(getLocalStorageCart()).toEqual([other]);
+  });
+
+  it("does not double-add when another tab finishes first, and does not skip a later merge in tab 1", async () => {
+    cartApi.setCartLine.mockImplementationOnce(async (input) => {
+      await set(input);
+      throw new Error("The answer was lost");
+    });
+    await expect(merge("21")).rejects.toThrow();
+    expect(quantities()).toEqual([["111", 2]]);
+    expect(getLocalStorageCart()).toEqual([guest]);
+    expect(sessionStorage.getItem("guest-merge:21:guest-11")).toBeNull();
+    expect(localStorage.getItem("guest-merge:21:guest-11")).toBe("2");
+
+    // Tab 2 finishes the merge and clears the shared localStorage key.
+    await merge("21");
+    expect(quantities()).toEqual([["111", 2]]);
+    expect(getLocalStorageCart()).toEqual([]);
+    expect(localStorage.getItem("guest-merge:21:guest-11")).toBeNull();
+
+    // Later, Tab 1 adds the item again and merges: with no stale sessionStorage key, it must merge cleanly.
+    saveLocalStorageCart([guest]);
+    await merge("21");
+    expect(quantities()).toEqual([["111", 4]]);
+    expect(getLocalStorageCart()).toEqual([]);
+    expect(localStorage.getItem("guest-merge:21:guest-11")).toBeNull();
   });
 });

@@ -233,7 +233,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Orders to work on
         expect((await call("get", "/reports/sales?from=2026-12-01&to=2026-12-02", other.accountId, {}, other.storeId)).body.data).toMatchObject({ sales: "0.0000", orders: 0 });
         for (const query of [{}, { from: "2026-12-02", to: "2026-12-01" }, { from: "2026-12-01", to: "2026-12-01" }, { from: "2026-02-30", to: "2026-03-02" },
             { from: "2025-01-01", to: "2026-01-03" }, { from: "2026-12-02", to: "2027-01-01", by: "month" }, { from: "2023-01-01", to: "2026-02-01", by: "month" },
-            { ...day, by: "week" }]) {
+            { from: "0000-01-01", to: "0000-01-02" }, { ...day, by: "week" }]) {
             expect(await report(query as unknown as Record<string, string>), JSON.stringify(query)).toBe("400 INVALID_INPUT");
         }
     }, 30_000);

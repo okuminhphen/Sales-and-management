@@ -87,6 +87,22 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Quotes and orders
     });
     afterAll(async () => db?.close());
 
+    it("rejects overflowing quotes and orders before holding stock, including a changed price", async () => {
+        const { order } = await quoted({ items: [line(2)] });
+        await setPrice("500000000000000");
+        expect(await refusal(ask({ items: [line(2)] }), 400)).toBe("INVALID_INPUT amount_out_of_range");
+        expect(await refusal(post("/orders", order), 400)).toBe("INVALID_INPUT amount_out_of_range");
+        expect(await orders()).toBe(0);
+        expect(await rows("SELECT 1 FROM inventory_reservations WHERE store_id = ?", [shop.id])).toEqual([]);
+    });
+
+    it("does not offer an old fractional price as a free purchase", async () => {
+        await setPrice("0.49");
+        expect(await refusal(ask(), 409)).toBe("PRODUCT_UNAVAILABLE unavailable");
+        await setPrice("0.50");
+        expect((await ask().expect(200)).body.data.totalAmount).toBe("1.0000");
+    });
+
     it("tells the price of every line and which branches can hand everything over, without stock counts", async () => {
         const [group] = await rows<{ id: string }>("SELECT category_id AS id FROM products WHERE store_id = ? AND id = ?", [shop.id, shop.product]);
         const lamp = await makeTestProduct(persistence, shop.owner, { categoryId: group!.id, price: "33000.5", sku: "DEN-1" });

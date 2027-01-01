@@ -6,6 +6,15 @@ Trợ lý **mặc định tắt**. Trên [máy Windows đã chuẩn bị](../pro
 
 Mở `/studio` bằng tài khoản thử khác, chọn **Gợi ý từ mô tả** rồi **Tạo bản nháp và xem 3 phương án**. Nếu chỉ thấy mẫu có sẵn, nhờ kiểm tra trước khi đo. Chuẩn bị hai cửa sổ riêng cho chủ shop đã xác minh và khách thử. Dùng dữ liệu giả, không chuyển tiền.
 
+## Ghi nhận nhóm thử R07
+
+Đọc PRD riêng với hai chủ shop theo câu hỏi ở cuối trang. Ghi lại cách họ hiểu các bước và điều cần sửa, tách khỏi nhóm 20 người mới. Sao chép [bảng quan sát 20 buổi](pilot-observations.csv) ra ngoài Git. Mỗi ngành có 5 mã. Không ghi tên, số điện thoại, lời nhắc, liên kết ảnh hay token. Để trống khi chưa đo, chỉ ghi 0 khi đã xác nhận.
+
+- Ghi cách dựng `AI` hoặc `thu_cong`. Đếm giây từ lúc chọn cách tạo đến khi người thử ưng bản xem trước, trước nhập hàng. Ghi cả thời gian đến lúc dừng nếu bỏ dở và đánh dấu chưa có bản ưng ý.
+- Ghi có/không bằng 1/0. Đếm người có bản ưng ý và không cần giúp trong cả 20 người, mục tiêu ít nhất 16. Báo trung vị thời gian hoàn thành, mục tiêu ≤ 300 giây, kèm số người đã xong và bỏ dở. Tách theo ngành và cách dựng.
+- Với AI, ghi số phiên đã nhận phương án và số phiên giữ bản trong tối đa hai lượt sửa ngay sau buổi. Chia tổng số phiên giữ bản cho tổng phiên có phương án, mục tiêu ≥ 60%. Tách theo việc dùng nút chọn hộ. Đừng lấy trung bình các tỷ lệ từng người.
+- Sau 24 giờ chỉ tính shop hợp lệ đã đủ thời gian quan sát. Tử số là shop mở bán có SKU thật trong 24 giờ, mục tiêu ≥ 50%. Loại shop thử nội bộ. Nếu mẫu số bằng 0, ghi chưa đo được. Theo dõi đơn hoàn tất riêng sau 14 ngày từ khi mở bán.
+
 ## Trong buổi thử
 
 Xin phép ghi thời gian và chỗ vướng. Chỉ đọc từng việc ở cột đầu, không chỉ nút hoặc gợi ý câu chữ. Cho người thử tự quyết định khi nào ưng ý. Khi họ cần giúp, ghi thời điểm, nội dung giúp và cho thử tiếp. Ghi cả lúc bỏ dở.
@@ -47,7 +56,9 @@ npm run --silent pilot:report -- --from 2026-12-21 --to 2026-12-25 --exclude thu
 - Ba dòng “Đã dùng” tính theo **phương án ban đầu**, kể cả sau hơn hai lượt sửa. Nếu chủ shop sửa bản gợi ý rồi dùng thì vẫn tính là “đúng gợi ý”. Nếu không có bản nào khớp bản lưu, có nhiều bản khớp hoặc không tìm được bản ban đầu thì ghi “chưa xác định”. Vẫn ghi tay việc bấm chọn hộ.
 - **Giữ nháp đầu** đo gần đúng từ tạo shop đến lần đầu lưu tay hoặc dùng phương án. Hệ thống không biết lúc chọn cách tạo, lúc thấy ưng hay có ai giúp. Dùng giờ ghi trên phiếu để đối chiếu mục tiêu 5 phút và 16/20 người tự làm được.
 - Mở bán tính từ lần đăng đầu có hàng thật, dù sau đó gỡ rồi đăng lại. Đơn hoàn tất tính lúc giao hàng cho khách. Shop chưa đủ 24 giờ từ khi tạo hoặc 14 ngày từ lần mở đầu được đếm riêng, dù đã làm xong sớm. **0/0** là chưa đủ dữ liệu.
-- Trung vị là mức ở giữa khi xếp thời gian từ ngắn đến dài. p95 là mốc mà ít nhất 95% lượt đã xong hoặc báo lỗi. Thời gian gồm cả chờ xử lý. Hỏi lại nằm trong số lượt xong. Token là lượng văn bản trợ lý xử lý đã ghi được, không phải số tiền. Lượt khách và việc bỏ dở đặt hàng chưa ghi nhận.
+- Trung vị là mức ở giữa khi xếp thời gian từ ngắn đến dài. p95 là mốc mà ít nhất 95% lượt đã xong hoặc báo lỗi. Thời gian gồm cả chờ xử lý. Hỏi lại nằm trong số lượt xong. Token là lượng văn bản trợ lý xử lý đã ghi được, không phải số tiền.
+- **Lượt vào shop và lượt mở đặt hàng** tính tối đa một lần mỗi bước, mỗi tab, mỗi shop và mỗi ngày Việt Nam. Bảng và JSON (`traffic`) cộng theo bốn giải pháp từ ngày có lượt đầu tiên của từng shop tới khi chạy. “—” nghĩa là chưa có số. API quản trị cho biết [ngày bắt đầu ghi và lượt xem sản phẩm](../../specs/038-shop-visits/spec.md#hợp-đồng-cho-web).
+- **Tỷ lệ bỏ đặt hàng** ước tính trên tổng lượt mở và tổng đơn online tạo trong thời gian đã ghi, kể cả đơn hủy. Ví dụ 10 lượt mở, 3 đơn thì tỷ lệ là 70%. Nhiều đơn hơn lượt mở cho 0%, không có lượt mở thì hiện “—”. Một người mở nhiều tab, bot, quản trị viên tự xem hoặc mất lượt do mạng đều làm sai lệch số. Không suy ra số người riêng biệt.
 
 ## Phỏng vấn sau thử
 

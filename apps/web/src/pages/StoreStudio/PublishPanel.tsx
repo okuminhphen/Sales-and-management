@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminDialog } from "../../components/admin/AdminOperations/AdminOperations";
 import { Button } from "../../components/ui";
 import { storeStudio, type StoreDraft } from "../../services/storeStudio";
@@ -26,12 +26,18 @@ export function PublishPanel({ draft, dirty, busy, stale, onCommand, onFix, onVi
   const open = liveRevisionId !== null;
   const current = liveRevisionId === draftRevisionId;
 
+  const entering = useRef<AbortController | null>(null);
+  useEffect(() => () => entering.current?.abort(), []);
   async function visit(tab: string) {
+    if (entering.current) return;
+    const controller = new AbortController();
+    entering.current = controller;
     setNotice("");
     try {
-      const path = await storeStudio.enter(draft, new AbortController().signal);
-      storeStudio.visit(`${path}?tab=${tab}`);
-    } catch { setNotice("Chưa mở được phần quản lý bán hàng. Hãy thử lại."); }
+      const path = await storeStudio.enter(draft, controller.signal);
+      if (!controller.signal.aborted) storeStudio.visit(`${path}?tab=${tab}`);
+    } catch { if (!controller.signal.aborted) setNotice("Chưa mở được phần quản lý bán hàng. Hãy thử lại."); }
+    finally { if (entering.current === controller) entering.current = null; }
   }
   if (slug === "happyshop") return <section className="studio-publish"><h2>Mở bán</h2>
     <p>HappyShop dùng trang riêng đã thiết kế sẵn, nên bản nháp ở đây chỉ để thử. <a href="/">Xem trang đang mở</a></p></section>;

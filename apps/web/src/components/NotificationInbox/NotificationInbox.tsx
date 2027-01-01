@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AdminDialog } from "../admin/AdminOperations";
 import { Button, FeedbackState } from "../ui";
 import { getMyNotifications, markNotificationRead, type NotificationCursor, type NotificationDto, type NotificationScope } from "../../services/notificationService";
+import { vietnamDateTime } from "../../utils/vietnamDay";
 import "./NotificationInbox.scss";
 
 export default function NotificationInbox({ scope }: { scope: NotificationScope }) {
@@ -66,11 +67,11 @@ export default function NotificationInbox({ scope }: { scope: NotificationScope 
   };
   return <>
     <Button onClick={() => { ++generation.current; markBusy.current = false; setMarking(null); setCursor(undefined); setOpen(true); }} size="sm" variant="ghost">Thông báo</Button>
-    <AdminDialog open={open} onClose={() => { ++generation.current; markBusy.current = false; setOpen(false); }} title="Thông báo của bạn">
+    <AdminDialog open={open} portal onClose={() => { ++generation.current; markBusy.current = false; setOpen(false); }} title="Thông báo của bạn">
       {error && <p role="alert">{error} <Button disabled={loading || Boolean(marking)} onClick={() => failedMark ? void markRead(failedMark) : setRetry(value => value + 1)} variant="secondary">Thử lại</Button></p>}
       {loading && <p role="status">Đang tải thông báo...</p>}
       {!loading && !error && items.length === 0 && <FeedbackState state="empty" title="Chưa có thông báo" message="Thông báo mới sẽ xuất hiện tại đây." />}
-      <ul className="hs-notification-inbox">{items.map(row => <li key={row.id}><h3>{row.title}</h3><p>{row.content}</p><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString("vi-VN")}</time>{row.readAt ? <p>Đã đọc</p> : <Button disabled={Boolean(marking)} loading={marking === row.id} onClick={() => void markRead(row.id)} size="sm">Đánh dấu đã đọc</Button>}</li>)}</ul>
+      <ul className="hs-notification-inbox">{items.map(row => <li key={row.id}><h3>{row.title}</h3><p>{row.content}</p><time dateTime={row.createdAt}>{scope === "admin" ? vietnamDateTime(row.createdAt) : new Date(row.createdAt).toLocaleString("vi-VN")}</time>{row.readAt ? <p>Đã đọc</p> : <Button disabled={Boolean(marking)} loading={marking === row.id} onClick={() => void markRead(row.id)} size="sm">Đánh dấu đã đọc</Button>}</li>)}</ul>
       {next && <Button disabled={loading} onClick={() => setCursor(next)} variant="secondary">Tải thông báo cũ hơn</Button>}
     </AdminDialog>
   </>;

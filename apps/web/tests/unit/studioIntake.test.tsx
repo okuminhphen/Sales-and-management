@@ -87,4 +87,25 @@ describe("asking the assistant about a new shop", () => {
     expect(chosen()).toBe("furniture");
     expect(post).not.toHaveBeenCalled();
   });
+
+  it("aborts an in-flight intake request when the owner submits the create form (FE-24)", async () => {
+    let finishIntake!: (value: object) => void;
+    post.mockImplementationOnce(() => new Promise((resolve) => { finishIntake = resolve; }));
+    post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409, data: { error: { code: "SLUG_TAKEN" } } } });
+    open();
+    describeShop("Bán bàn ghế");
+    ask();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    const intakeSignal = (post.mock.calls[0][2] as { signal: AbortSignal }).signal;
+
+    fireEvent.click(screen.getByRole("radio", { name: /Thời trang/ }));
+    fireEvent.change(screen.getByLabelText("Tên cửa hàng"), { target: { value: "Tiệm Mây" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Tạo bản nháp/ }));
+
+    expect(intakeSignal.aborted).toBe(true);
+    expect(await screen.findByText(/Địa chỉ này đã được sử dụng/)).toBeVisible();
+    await act(async () => finishIntake({ data: { data: { outcome: "suggestion", industryCode: "furniture", name: "Nếp", reason: "Đồ gỗ." } } }));
+    expect(chosen()).toBe("fashion");
+    expect(screen.getByText(/Địa chỉ này đã được sử dụng/)).toBeVisible();
+  });
 });

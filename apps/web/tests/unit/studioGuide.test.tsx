@@ -108,6 +108,16 @@ describe("Local shop design guide", () => {
     save.mockRejectedValueOnce({ isAxiosError: true, response: { data: { error: { code: "STALE_DRAFT" } } } });
     click("Gợi ý 3 phương án");
     click("Dùng bản này và lưu nháp");
+    const confirmDialog = screen.getByRole("dialog", { name: "Thay phần đang sửa?" });
+    expect(confirmDialog).toBeVisible();
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Quay lại" }));
+    expect(screen.queryByRole("dialog", { name: "Thay phần đang sửa?" })).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    click("Bỏ đề xuất");
+    expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Tiêu đề đang sửa");
+    click("Gợi ý 3 phương án");
+    click("Dùng bản này và lưu nháp");
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Thay phần đang sửa?" })).getByRole("button", { name: "Dùng phương án" }));
     await screen.findByRole("alert");
     expect(screen.getByRole("button", { name: "Dùng bản này và lưu nháp" })).toBeDisabled();
     click("Tải bản mới nhất");

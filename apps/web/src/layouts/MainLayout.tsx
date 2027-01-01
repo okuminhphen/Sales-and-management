@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useShop } from "../providers/ShopProvider";
+import { recordVisit } from "../services/visitService";
 import Nav from "../components/Navigation/Nav";
 import Footer from "../components/Footer/Footer";
 import { Eye, Truck } from "lucide-react";
@@ -7,11 +8,16 @@ import "./MainLayout.scss";
 
 interface MainLayoutProps {
   children: ReactNode;
+  trackVisit?: boolean;
 }
 
-const MainLayout = ({ children }: MainLayoutProps) => {
-  const { preview, samples } = useShop();
+const MainLayout = ({ children, trackVisit = true }: MainLayoutProps) => {
+  const { preview, samples, closed } = useShop();
   const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!trackVisit || preview || samples || closed) return;
+    recordVisit("visit");
+  }, [trackVisit, preview, samples, closed]);
   useLayoutEffect(() => {
     const element = header.current;
     if (!element) return;

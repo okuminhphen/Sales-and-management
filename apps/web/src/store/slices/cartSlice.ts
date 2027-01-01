@@ -14,7 +14,7 @@ import {
 import type { UserSession } from "../../types/auth";
 import { readCompleteCart } from "../../services/cartRead";
 import { parseV2EntityId } from "../../services/database-v2.contract";
-import { addToCustomerCart, cartSessionGuard, responseStatus, runCartOperation } from "../../services/cartOperations";
+import { addToCustomerCart, reconcileCartAdds, cartSessionGuard, responseStatus, runCartOperation } from "../../services/cartOperations";
 import { cartTotal } from "../../utils/cartMoney";
 
 interface CartState {
@@ -84,7 +84,13 @@ export const fetchCart = createAsyncThunk<CartItem[], void, CartThunkConfig>(
   async (_, { getState, rejectWithValue }) => {
     try {
       const userId = v2UserId(getState().user.currentUser); const assertOwner = cartSessionGuard();
-      return await runCartOperation(async () => { assertOwner(); const rows = await loadCart(userId); assertOwner(); return rows; });
+      return await runCartOperation(async () => {
+        assertOwner();
+        const rows = await loadCart(userId);
+        assertOwner();
+        if (userId) reconcileCartAdds(userId, rows);
+        return rows;
+      });
     } catch {
       return rejectWithValue("Lỗi khi lấy giỏ hàng!");
     }

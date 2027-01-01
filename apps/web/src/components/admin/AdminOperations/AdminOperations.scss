@@ -6,7 +6,7 @@
   justify-content: space-between;
   padding-block-end: var(--hs-space-5);
 
-  h1 {
+  h2 {
     color: var(--hs-color-ink);
     font-family: var(--hs-font-display);
     font-size: clamp(1.35rem, 2.2vw, 1.7rem);
@@ -85,7 +85,7 @@
       background: var(--hs-color-surface);
       border-color: var(--hs-color-brand);
       box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
-      outline: none;
+      outline: 2px solid transparent;
     }
   }
 }
@@ -191,7 +191,7 @@
       background: var(--hs-color-surface);
       border-color: var(--hs-color-brand);
       box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
-      outline: none;
+      outline: 2px solid transparent;
     }
   }
 
@@ -224,7 +224,7 @@
   overflow-y: auto;
   padding: min(8vh, 4rem) var(--hs-space-4);
   position: fixed;
-  z-index: var(--hs-z-overlay);
+  z-index: calc(var(--hs-z-overlay) + 90);
 }
 
 .hs-admin-dialog {

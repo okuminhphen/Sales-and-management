@@ -5,7 +5,7 @@ import { pilotReport, pilotTable, type Shop } from "../../src/database/v2/pilot-
 const asOf = new Date("2026-12-28T00:00:00+07:00");
 const ago = (days: number, plus = 0) => new Date(+asOf - days * 86_400_000 + plus);
 const shop = (created: Date, published: Date | null): Shop =>
-    ({ solution: "general", created, published, completed: null, draft: null, source: null });
+    ({ solution: "general", created, published, visits: null, checkouts: null, onlineOrders: 0, completed: null, draft: null, source: null });
 
 describe("pilot:report", () => {
     it("accepts both ends of a single Vietnamese day and normalizes exclusions", () => {
@@ -56,11 +56,26 @@ describe("pilot:report", () => {
         });
     });
 
+    it("pools counts instead of averaging percentages and leaves missing groups unknown", () => {
+        const base = shop(ago(2), ago(1));
+        const report = pilotReport({ asOf, sessions: [], runs: [], shops: [
+            { ...base, visits: 9, checkouts: 8, onlineOrders: 2 },
+            { ...base, visits: 4, checkouts: 2, onlineOrders: 3 },
+            { ...base, solution: "fashion", visits: 2, checkouts: 0, onlineOrders: 1 },
+        ] });
+        expect(report.solutions.general.traffic).toEqual({ visits: 13, checkouts: 10, onlineOrders: 5, abandonmentPercent: 50 });
+        expect(report.solutions.fashion.traffic.abandonmentPercent).toBeNull();
+        expect(report.solutions.furniture.traffic.visits).toBeNull();
+        expect(report.total.traffic.abandonmentPercent).toBe(40);
+        expect(pilotTable(report)).toContain("40%");
+    });
+
     it("shows all solutions, targets and missing measurements even without shops", () => {
         const report = pilotReport({ asOf, shops: [], sessions: [], runs: [] });
         expect(Object.keys(report.solutions)).toEqual(["fashion", "electronics", "furniture", "general"]);
         expect(report.total.sessions).toMatchObject({ numerator: 0, denominator: 0, percent: null });
         for (const output of [JSON.stringify(report), pilotTable(report)]) {
+            expect(output).toContain("đơn tạo trước lúc bật đếm");
             for (const part of ["chưa đủ dữ liệu", "chưa ghi nhận", "7 ngày", "gần đúng", "16/20", "60%", "50%", "5 phút"])
                 expect(output).toContain(part);
             expect(output).not.toMatch(/NaN|Infinity|undefined/);

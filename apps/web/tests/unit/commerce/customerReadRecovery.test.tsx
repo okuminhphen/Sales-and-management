@@ -13,11 +13,11 @@ import type { OrderDto } from "../../../src/types/order";
 
 const boundary = vi.hoisted(() => ({
   readCart: vi.fn(), getOrder: vi.fn(), createOrder: vi.fn(), payment: vi.fn(),
-  branches: vi.fn(),
+  paymentStatus: vi.fn(), branches: vi.fn(),
 }));
 vi.mock("../../../src/services/cartRead", () => ({ readCompleteCart: boundary.readCart }));
 vi.mock("../../../src/services/branchService", () => ({ getPickupBranches: boundary.branches }));
-vi.mock("../../../src/services/paymentService", () => ({ creatPayment: boundary.payment, getOrderPaymentStatus: vi.fn() }));
+vi.mock("../../../src/services/paymentService", () => ({ creatPayment: boundary.payment, getOrderPaymentStatus: boundary.paymentStatus }));
 vi.mock("../../../src/services/checkoutService", async importOriginal => ({
   ...await importOriginal<object>(), placeOrder: boundary.createOrder, readQuote: () => new Promise(() => undefined),
 }));
@@ -87,7 +87,9 @@ describe("customer checkout read recovery", () => {
 
   it("calls a successfully read empty cart empty", async () => {
     const store = createStore(); store.dispatch(fetchCart.pending("cart-read", undefined));
-    store.dispatch(fetchCart.fulfilled([], "cart-read", undefined)); open(store);
+    store.dispatch(fetchCart.fulfilled([], "cart-read", undefined));
+    boundary.readCart.mockResolvedValueOnce([]);
+    open(store);
     expect(await screen.findByText("Chưa có sản phẩm để đặt")).toBeVisible();
     expect(boundary.createOrder).not.toHaveBeenCalled();
   });
@@ -98,6 +100,7 @@ describe("customer checkout read recovery", () => {
     fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: "Nguyễn An" } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/), { target: { value: "0900000000" } });
     fireEvent.change(screen.getByLabelText("Mã giảm giá"), { target: { value: "WELCOME" } });
+    await waitFor(() => expect(store.getState().cart.status).toBe("ready"));
     await act(async () => { failCart(store); });
     fireEvent.click(screen.getByRole("button", { name: /Thử.*giỏ/i }));
     await waitFor(() => expect(store.getState().cart.status).toBe("ready"));
@@ -115,6 +118,31 @@ describe("customer checkout read recovery", () => {
     expect(sessionStorage.getItem("checkout-recovery:7")).toBe(JSON.stringify(recovery));
     expect(screen.queryByText("Chưa có sản phẩm để đặt")).not.toBeInTheDocument();
     expect(boundary.createOrder).not.toHaveBeenCalled();
+  });
+
+  it("refreshes a cached cart from the server when opening checkout", async () => {
+    const store = createStore();
+    store.dispatch(fetchCart.pending("cached", undefined));
+    store.dispatch(fetchCart.fulfilled([cartItem], "cached", undefined));
+    boundary.readCart.mockResolvedValueOnce([{ ...cartItem, name: "Quần tây mới" }]);
+    open(store);
+    expect(await screen.findByText("Quần tây mới")).toBeVisible();
+    expect(boundary.readCart).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the cart after confirming a previous order was already settled", async () => {
+    const recovery = { checkoutKey: "checkout:old", paymentKey: "payment:old", orderId: "9", createdAt: Date.now() };
+    saveCheckoutRecovery("7", recovery);
+    boundary.paymentStatus.mockResolvedValueOnce({
+      data: { EC: 0, DT: { orderId: "9", paymentStatus: "paid", totalAmount: "150000.0000", amountPaid: "150000.0000", recovery: { action: "none" } } },
+    });
+    boundary.readCart.mockResolvedValueOnce([{ ...cartItem, name: "Áo sau thanh toán" }]);
+    const store = createStore();
+    open(store);
+    fireEvent.click(await screen.findByRole("button", { name: /Kiểm tra để đặt mới/ }));
+    expect(await screen.findByText("Áo sau thanh toán")).toBeVisible();
+    expect(sessionStorage.getItem("checkout-recovery:7")).toBeNull();
+    expect(boundary.readCart).toHaveBeenCalledTimes(1);
   });
 });
 

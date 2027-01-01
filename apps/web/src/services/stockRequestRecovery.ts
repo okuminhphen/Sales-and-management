@@ -1,4 +1,13 @@
-const keyFor = (branchId: string) => `stock-request-create-recovery:${branchId}`;
+import { shopKey } from "../config/shop";
+
+export const stockRequestAccount = (): string => {
+  try {
+    const account = JSON.parse(sessionStorage.getItem(shopKey("adminInfo")) ?? "null")?.accountId;
+    return account ? String(account) : "guest";
+  } catch { return "guest"; }
+};
+const keyFor = (branchId: string, account = stockRequestAccount()) =>
+  shopKey(`stock-request-create-recovery:${account}:${branchId}`);
 
 export class StockRequestRecoveryError extends Error {
   constructor() {
@@ -18,6 +27,7 @@ export const retainStockRequestAttempt = (branchId: string): string => {
 };
 
 // Acknowledged responses or an explicit operator reconciliation may resolve it.
-export const resolveStockRequestAttempt = (branchId: string, attempt?: string): void => {
-  if (attempt === undefined || sessionStorage.getItem(keyFor(branchId)) === attempt) sessionStorage.removeItem(keyFor(branchId));
+export const resolveStockRequestAttempt = (branchId: string, attempt?: string, account = stockRequestAccount()): void => {
+  const key = keyFor(branchId, account);
+  if (attempt === undefined || sessionStorage.getItem(key) === attempt) sessionStorage.removeItem(key);
 };

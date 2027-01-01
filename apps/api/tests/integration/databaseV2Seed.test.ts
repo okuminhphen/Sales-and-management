@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { QueryTypes, Sequelize } from "sequelize";
 import bcrypt from "bcryptjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,9 +14,13 @@ import { STAFF_ROLE_PERMISSIONS } from "../../src/modules/identity-access/applic
 
 const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const superAdmin = {
-    email: "database-v2-seed-admin@example.test",
+    email: randomUUID() + "@example.test",
     password: "test-only-seed-password-not-a-secret",
 };
+const credentials = Array.from({ length: 4 }, (_, index) => ({
+    email: randomUUID() + "@example.test",
+    password: `test-only-concurrent-seed-password-${index}`,
+}));
 
 type SeedAuditRow = {
     code: string;
@@ -56,7 +61,12 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
     });
 
     afterAll(async () => {
-        await sequelize?.close();
+        if (!sequelize) return;
+        const replacements = [[superAdmin.email, ...credentials.map(c => c.email)]];
+        try {
+            await sequelize.query("DELETE FROM account_roles WHERE scope_key = 'GLOBAL' AND account_id IN (SELECT id FROM accounts WHERE email IN (?))", { replacements });
+            await sequelize.query("DELETE FROM accounts WHERE email IN (?)", { replacements });
+        } finally { await sequelize.close(); }
     });
 
     it("is idempotent and gives SUPER_ADMIN every permission and each staff role exactly its own", async () => {
@@ -122,11 +132,6 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 seed on PostgreSQL", () => {
     });
 
     it("tolerates concurrent idempotent seed attempts without leaking a PostgreSQL deadlock", async () => {
-        const credentials = Array.from({ length: 4 }, (_, index) => ({
-            email: `database-v2-concurrent-seed-${index}@example.test`,
-            password: `test-only-concurrent-seed-password-${index}`,
-        }));
-
         await expect(Promise.all(credentials.map((credential) => seedV2Database(sequelize, credential))))
             .resolves.toHaveLength(credentials.length);
 

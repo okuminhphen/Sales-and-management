@@ -1,10 +1,10 @@
 {
-  "schemaRevision": 19,
+  "schemaRevision": 20,
   "schemaFile": "docs/database-v2/target-schema.dbml",
-  "sha256": "d15ea8ab66e74f5cb9f056be9a038a6671c70e0fadd4955316896cd2424d2ac5",
+  "sha256": "49effb6afb4d8c9bc9f0a36d2bc8c2054b7db899718cd56034fc1c5c04263678",
   "databaseType": "PostgreSQL",
-  "tableCount": 62,
-  "referenceCount": 181,
+  "tableCount": 63,
+  "referenceCount": 182,
   "parser": {
     "package": "@dbml/core",
     "version": "10.1.1",
@@ -66,6 +66,7 @@
     "industry_profiles",
     "template_versions",
     "stores",
+    "shop_visits",
     "store_assets",
     "storefront_revisions",
     "storefronts",

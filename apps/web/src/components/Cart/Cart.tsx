@@ -44,7 +44,7 @@ const CartContent = () => {
     } };
     void Promise.all(Array.from({ length: Math.min(4, ids.length) }, worker));
     return () => { active = false; };
-  }, [stockProducts, stockAttempt, cartItems]);
+  }, [stockProducts, stockAttempt]);
   const isLoading = status === "idle" || status === "loading";
   const checkoutBlocked = isLoading || Boolean(error) || pendingItems.length > 0 || Boolean(pendingRequests?.length) || cartItems.some(item => item.catalogActive === false);
 
@@ -96,7 +96,7 @@ const CartContent = () => {
                     {!inactive && available !== null && item.quantity > available && <p role="status">Số lượng vượt tồn khả dụng: hiện tối đa {available} tại một điểm nhận. Vui lòng giảm số lượng hoặc kiểm tra lại khi đặt hàng.</p>}
                     {!inactive && stock[`product:${item.productId}`] === null && <p>Chưa kiểm tra được tồn kho. <Button onClick={() => setStockAttempt(value => value + 1)} variant="ghost">Thử lại tồn kho giỏ</Button></p>}
                   </div>
-                  <div className="hs-cart-item__quantity"><span>Số lượng</span><QuantityControl disabled={isPending || inactive} max={99} onChange={(quantity) => void updateQuantity(item.id, quantity)} value={item.quantity} /></div>
+                  <div className="hs-cart-item__quantity"><span>Số lượng</span><QuantityControl disabled={isPending || inactive} max={available === null ? Math.max(99, item.quantity) : Math.max(1, available)} onChange={(quantity) => void updateQuantity(item.id, quantity)} value={item.quantity} /></div>
                   <div className="hs-cart-item__total"><span>Thành tiền</span><strong>{formatMoney(cartLineTotal(item.price, item.quantity))}</strong></div>
                   <IconButton className="hs-cart-item__remove" disabled={isPending} label={`Xóa ${itemName} khỏi giỏ hàng`} onClick={() => void removeItem(item.id)}><FaTrash /></IconButton>
                 </article>

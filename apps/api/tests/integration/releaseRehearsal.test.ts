@@ -34,8 +34,8 @@ describe.skipIf(!ready)("Rehearsing a release", () => {
             `INSERT INTO orders (store_id, id, code, checkout_key, customer_id, fulfillment_branch_id, channel, fulfillment_type, subtotal_amount, total_amount,
                 placed_at, created_at, updated_at) SELECT id, 73, 'DON-1', 'k1', 72, 71, 'online', 'store_pickup', 150000, 150000, statement_timestamp(), ${now} FROM stores`,
             "SELECT setval(pg_get_serial_sequence('orders', 'id'), 73)",
-            // One revision back: remove the empty photo table.
-            "DROP TABLE store_assets", "DELETE FROM database_v2_migrations WHERE name = '0022-shop-photos'",
+            // One revision back: remove the empty visit counters.
+            "DROP TABLE shop_visits", "DELETE FROM database_v2_migrations WHERE name = '0023-shop-visits'",
         ]) await db.query(sql);
     }, 60_000);
     afterAll(async () => {
@@ -47,7 +47,7 @@ describe.skipIf(!ready)("Rehearsing a release", () => {
     it("restores every value, upgrades the copy and leaves a record without customer data", async () => {
         const record = await rehearseRelease({ source, folder, where });
         expect(record).toMatchObject({ passed: true, restore: { differences: [] },
-            upgrade: { migrations: ["0022-shop-photos"], rewritten: ["database_v2_migrations: 21 rows became 22"], differences: [] } });
+            upgrade: { migrations: ["0023-shop-visits"], rewritten: ["database_v2_migrations: 22 rows became 23"], differences: [] } });
         expect(record.totals).toContainEqual({ topic: "orders", key: "pending unfulfilled", rows: "1", amount: "150000" });
         expect(record.decisions).toContainEqual({ code: "shops_without_owner", count: "1", alert: false });
         expect(record.decisions).toContainEqual({ code: "open_orders", count: "1", alert: false });
@@ -59,7 +59,7 @@ describe.skipIf(!ready)("Rehearsing a release", () => {
         expect(await databases()).toEqual([source]);
         // The original stays where it was.
         const [{ count }] = await db.query<{ count: string }>("SELECT COUNT(*) AS count FROM database_v2_migrations", { type: QueryTypes.SELECT });
-        expect(count).toBe("21");
+        expect(count).toBe("22");
     }, 90_000);
 
     it("stops at a copy that is already there, and leaves it alone", async () => {

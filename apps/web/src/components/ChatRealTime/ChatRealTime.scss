@@ -18,13 +18,17 @@
 }
 
 .chat-toggle-btn {
+  align-items: center;
   background: var(--hs-color-surface) !important;
   border: 1px solid var(--hs-color-border-strong) !important;
   border-radius: var(--hs-radius-pill);
   box-shadow: var(--hs-shadow-raised);
   color: var(--hs-color-ink) !important;
+  display: inline-flex;
   font-size: var(--hs-font-size-xs);
   font-weight: var(--hs-font-weight-semibold);
+  gap: 0.5rem;
+  justify-content: center;
   padding: 0.6rem 1.05rem;
 
   &:hover {
@@ -64,6 +68,8 @@
 
 .btn-close-chat {
   border: none;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
 }
 
 .messages-container {
@@ -140,7 +146,8 @@
 
       &:focus {
         border-color: var(--hs-color-brand);
-        box-shadow: none;
+        box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
+        outline: 2px solid transparent;
       }
     }
 
@@ -159,7 +166,27 @@
   }
 }
 
+@media (max-width: 560px) {
+  .chat-toggle-btn {
+    block-size: 3rem;
+    gap: 0;
+    inline-size: 3rem;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding: 0;
+
+    &__label {
+      display: none;
+    }
+  }
+}
+
 @media (max-width: 576px) {
+  .chat-widget.open {
+    inset-block-end: var(--hs-space-3);
+    inset-inline: var(--hs-space-3);
+  }
+
   .chat-box {
     block-size: 26rem;
     inline-size: 100%;

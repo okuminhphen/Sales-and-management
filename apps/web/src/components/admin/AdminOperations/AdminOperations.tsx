@@ -5,6 +5,7 @@ import {
   type ChangeEventHandler,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { FaSearch, FaTimes } from "react-icons/fa";
 
 import { Button, FeedbackState, IconButton, Surface } from "../../ui";
@@ -22,7 +23,7 @@ export function AdminPageHeader({ action, description, eyebrow, title }: AdminPa
     <header className="hs-admin-operation-header">
       <div>
         {eyebrow && <p className="hs-admin-operation-header__eyebrow">{eyebrow}</p>}
-        <h1>{title}</h1>
+        <h2>{title}</h2>
         <p>{description}</p>
       </div>
       {action && <div className="hs-admin-operation-header__action">{action}</div>}
@@ -194,19 +195,22 @@ export type AdminDialogProps = {
   footer?: ReactNode;
   onClose: () => void;
   open: boolean;
+  portal?: boolean;
   title: string;
 };
 
-export function AdminDialog({ children, description, footer, onClose, open, title }: AdminDialogProps) {
+export function AdminDialog({ children, description, footer, onClose, open, portal = false, title }: AdminDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
 
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const handleKeyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
       if (event.key !== "Tab" || !dialogRef.current) return;
       const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
@@ -218,6 +222,11 @@ export function AdminDialog({ children, description, footer, onClose, open, titl
       }
       const first = focusable[0];
       const last = focusable.at(-1);
+      if (!dialogRef.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last?.focus();
@@ -227,19 +236,20 @@ export function AdminDialog({ children, description, footer, onClose, open, titl
       }
     };
     document.addEventListener("keydown", handleKeyboard);
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       const initial = dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")
         ?? dialogRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
       initial?.focus();
     }, 0);
     return () => {
+      window.clearTimeout(timer);
       document.removeEventListener("keydown", handleKeyboard);
       previouslyFocused?.focus();
     };
-  }, [onClose, open]);
+  }, [open]);
 
   if (!open) return null;
-  return (
+  const content = (
     <div className="hs-admin-dialog-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section
         aria-describedby={description ? descriptionId : undefined}
@@ -262,6 +272,7 @@ export function AdminDialog({ children, description, footer, onClose, open, titl
       </section>
     </div>
   );
+  return portal && typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }
 
 export type ConfirmDialogProps = {

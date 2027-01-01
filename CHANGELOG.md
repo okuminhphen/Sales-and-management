@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- [Báo cáo lượt khách](specs/038-shop-visits/spec.md) cho từng shop và HappyShop, kèm lượt xem sản phẩm, mở đặt hàng, đơn online và tỷ lệ bỏ đặt hàng ước tính. `pilot:report` có số tổng và bốn giải pháp. Chạy migration 0023 lên revision 20 trước khi triển khai API. Lượt bắt đầu có khi web gửi bước đầu tiên.
+
 - `npm run pilot:report` đọc [số đo đợt thử với chủ shop](docs/platform/pilot-guide.md#đọc-số-sau-buổi-thử) theo bốn giải pháp. Có bảng tiếng Việt và JSON gộp, lọc theo ngày tạo và loại shop nội bộ. Lưu sau mỗi buổi vì phiên trợ lý chỉ giữ 7 ngày.
 
 - Chủ shop có thể [tải và dùng lại ảnh trong Studio](specs/036-shop-photos/spec.md) cho phần mở đầu và giới thiệu. Mỗi shop giữ tối đa 100 ảnh và có thể xóa ảnh chưa dùng. Bản đã lưu và phương án còn áp dụng được giữ nguyên ảnh. Tải ảnh vẫn tiếp tục khi chuyển khối. Trợ lý giữ cả ảnh và mô tả của các khối giới thiệu theo thứ tự khi tạo phương án. Chạy `db:migrate` lên revision 19 và duy trì worker dọn ảnh catalog.
@@ -91,6 +93,12 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 - PostgreSQL và Redis local chỉ nghe trên `127.0.0.1`.
 
 ### Fixed
+
+- Sửa [37 lỗi giao diện](docs/platform/evidence/frontend-fixes-2027-01-01.md): giỏ khách không cộng đôi khi mở hai tab, trang quản trị tải đủ danh mục và banner khi có hơn 20 mục, ngày giờ quản trị theo giờ Việt Nam, menu, chat và đặt hàng dùng được ở 360px và bằng bàn phím.
+- Shop đã gỡ trang hoặc bị tạm ngưng chỉ cho khách đã đăng nhập của shop xem danh sách điểm nhận để tra đơn cũ.
+- Kiểm tra giá bán làm tròn theo đồng, báo lỗi tổng đơn vượt giới hạn và từ chối báo cáo năm 0000.
+- Tách URL kiểm thử web, đồng bộ iframe Studio và cho phép ảnh 5 MiB qua Nginx. Image phát hành nhận hai cờ Studio và trợ lý.
+- Thêm profile dọn ảnh, dọn phiên hết hạn khi AI tắt, tách khởi động API khỏi AI và cảnh báo tồn đang chờ thanh toán. Worker bỏ qua sớm các khoản đã thu hoặc chưa rõ kết quả.
 
 - Trợ lý thiết kế báo kết quả ngay cạnh biểu mẫu vừa gửi và giữ tiêu điểm bàn phím trong lúc chờ lẫn khi nhận câu trả lời.
 

@@ -7,7 +7,7 @@ import type {
 } from "../types/inventory";
 import { parseV2EntityId } from "./database-v2.contract";
 import { loadAllPages } from "./pagination";
-import { retainStockRequestAttempt, resolveStockRequestAttempt, StockRequestRecoveryError } from "./stockRequestRecovery";
+import { stockRequestAccount, retainStockRequestAttempt, resolveStockRequestAttempt, StockRequestRecoveryError } from "./stockRequestRecovery";
 
 const assertStockRequestIds = (data: CreateStockRequestInput | UpdateStockRequestInput): void => {
   if (("fromBranchId" in data && !parseV2EntityId(data.fromBranchId)) || !parseV2EntityId(data.toBranchId) ||
@@ -32,14 +32,15 @@ const getMyStockRequests = (branchId: EntityId) => {
  */
 const createStockRequest = (data: CreateStockRequestInput) => {
   assertStockRequestIds(data);
+  const account = stockRequestAccount();
   const attempt = retainStockRequestAttempt(data.fromBranchId);
   return axios.post<ApiEnvelope<StockRequestDto>>("/stock-requests", data).then(response => {
-    resolveStockRequestAttempt(data.fromBranchId, attempt);
+    resolveStockRequestAttempt(data.fromBranchId, attempt, account);
     return response;
   }, (error: unknown) => {
     const status = (error as { response?: { status?: number } } | null)?.response?.status;
     if (status && status >= 400 && status < 500 && status !== 408) {
-      resolveStockRequestAttempt(data.fromBranchId, attempt);
+      resolveStockRequestAttempt(data.fromBranchId, attempt, account);
       throw error;
     }
     throw new StockRequestRecoveryError();

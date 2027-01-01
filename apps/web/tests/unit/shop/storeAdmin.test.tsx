@@ -197,4 +197,34 @@ describe("the back office of another shop", () => {
     expect(address()).toBe("/stores/7/admin/login");
     expect(sent).toEqual([]);
   });
+
+  it.each([404, 403])("treats %i from the managed store endpoint as missing instead of a network retry loop", async (status) => {
+    profile = () => ({ status, data: { error: { code: status === 404 ? "STORE_NOT_FOUND" : "FORBIDDEN" } } });
+    visit("/admin/login"); await signIn();
+    expect(await screen.findByRole("alert", { name: "Không tìm thấy cửa hàng" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  });
+
+  it("redirects /admin/stock-request to the stock-request tab for INVENTORY_STAFF", async () => {
+    role = "INVENTORY_STAFF"; scope = { type: "branch", branchId: "5" };
+    visit("/admin/stock-request");
+    await signIn();
+    expect((await screen.findAllByRole("heading", { level: 1, name: "Yêu cầu tồn kho" }))[0]).toBeVisible();
+    expect(address()).toBe("/stores/7/admin?tab=stock-request");
+  });
+
+  it("redirects /admin/stock-request safely for STORE_OWNER and blocks CUSTOMER_SUPPORT with a sign-out path", async () => {
+    role = "STORE_OWNER";
+    visit("/admin/stock-request");
+    await signIn();
+    expect(await screen.findByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
+    expect(address()).toBe("/stores/7/admin?tab=stock-request");
+
+    cleanup(); act(() => { store.dispatch(logoutAdmin()); });
+    role = "CUSTOMER_SUPPORT"; scope = { type: "branch", branchId: "5" };
+    visit("/admin/stock-request");
+    await signIn();
+    expect(await screen.findByRole("alert", { name: "Vai trò của bạn chưa có màn hình quản trị" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Đăng xuất" })).toBeVisible();
+  });
 });

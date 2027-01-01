@@ -1,6 +1,6 @@
 /* The block editor and its preview. The rest of the studio is in StoreStudio.scss. */
 .hs-studio .hs-studio__grid--editor {
-  @media (min-width: 769px) { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.6fr); }
+  @media (min-width: 768.02px) { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.6fr); }
 }
 
 .studio-column {
@@ -75,7 +75,7 @@
 
 .studio-preview {
   min-width: 0;
-  @media (min-width: 769px) { position: sticky; top: 16px; }
+  @media (min-width: 768.02px) { position: sticky; top: 16px; }
   &__bar { align-items: center; display: flex; flex-wrap: wrap; gap: var(--hs-space-2); justify-content: space-between; margin-bottom: var(--hs-space-3); }
   &__bar button { background: none; border: 1px solid var(--hs-color-border); color: var(--hs-color-ink); min-height: 40px; padding: 0 var(--hs-space-3); }
   &__bar button[aria-pressed="true"] { background: var(--hs-color-brand); border-color: var(--hs-color-brand); color: var(--hs-color-surface); }

@@ -1,5 +1,5 @@
 import { apiErrorMessage, apiMessage } from "../../utils/apiMessage";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { AdminFormField } from "./AdminOperations";
 import { Button } from "../ui";
@@ -13,6 +13,7 @@ export default function TransferLifecycleActions({ receipt, accountId, globalAct
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
   const [confirm, setConfirm] = useState<"dispatch" | "receive" | "approve-discrepancy" | null>(null);
   const items = (receipt.items ?? []).flatMap(value => {
     if (!value || typeof value !== "object") return [];
@@ -27,10 +28,14 @@ export default function TransferLifecycleActions({ receipt, accountId, globalAct
   const current = items.map(item => quantities[item.id] ?? { itemId: item.id, receivedQuantity: item.quantity, lostQuantity: 0, nonSellableQuantity: 0 });
   const discrepancy = current.some(item => item.lostQuantity > 0 || item.nonSellableQuantity > 0);
   const run = async () => {
-    if (busy || !confirm) return;
+    if (busy || lock.current || !confirm) return;
+    lock.current = true;
     setBusy(true); setError(null);
     try {
       let response;
+      const noteLength = note.trim().length;
+      if ((confirm === "approve-discrepancy" || (confirm === "receive" && discrepancy)) && (noteLength < 1 || noteLength > 500)) throw new Error("Nhập lý do từ 1 đến 500 ký tự.");
+      if (confirm === "receive" && current.some(item => [item.receivedQuantity, item.lostQuantity, item.nonSellableQuantity].some(value => !Number.isSafeInteger(value) || value < 0))) throw new Error("Số lượng phải là số nguyên không âm.");
       if (confirm === "dispatch") response = await dispatchTransferReceipt(receipt.id);
       else if (confirm === "approve-discrepancy") response = await approveTransferDiscrepancy(receipt.id, note);
       else {
@@ -45,8 +50,8 @@ export default function TransferLifecycleActions({ receipt, accountId, globalAct
       setConfirm(null);
       await onChanged();
     } catch (failure) {
-      setError(isAxiosError(failure) ? apiErrorMessage(failure, "Không thể xử lý phiếu. Kiểm tra quyền và tải lại.") : failure instanceof Error ? failure.message : "Không thể xử lý phiếu.");
-    } finally { setBusy(false); }
+      setError(isAxiosError(failure) ? apiErrorMessage(failure, "Không thể xử lý phiếu. Kiểm tra quyền và tải lại.") : failure instanceof TypeError ? "Dữ liệu nhập chưa hợp lệ. Kiểm tra số lượng và lý do rồi thử lại." : failure instanceof Error ? failure.message : "Không thể xử lý phiếu.");
+    } finally { lock.current = false; setBusy(false); }
   };
   return <section aria-label="Xử lý giao nhận phiếu">
     {error && <p role="alert">{error}</p>}

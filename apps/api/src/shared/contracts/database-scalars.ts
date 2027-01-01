@@ -112,3 +112,7 @@ export function serializeMoney(value: unknown): Money {
 
     return `${integer}.${rawFraction.padEnd(MONEY_SCALE, "0")}` as Money;
 }
+
+/** Catalog prices are rounded half up before multiplying by quantity or applying vouchers. */
+export const roundedDong = (value: string): bigint =>
+    (BigInt(serializeMoney(value).replace(".", "")) + 5_000n) / 10_000n;

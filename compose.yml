@@ -79,6 +79,22 @@ services:
       DATABASE_PORT: 5432
     networks: [infrastructure]
 
+  media-cleanup:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    profiles: ["media-cleanup"]
+    restart: unless-stopped
+    command: ["node", "dist/workers/run-banner-media-cleanup.js"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BANNER_MEDIA_CLEANUP_ENABLED: "true"
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+    networks: [infrastructure]
+
   payment-reconciliation:
     build:
       context: .

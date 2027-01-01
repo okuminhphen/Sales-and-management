@@ -45,6 +45,7 @@ function StoreList({ stores, onRead }: { stores: MyStore[]; onRead: (stores: MyS
   const [opening, setOpening] = useState<string>();
   const [notice, setNotice] = useState("");
   const page = useRef<AbortController | null>(null);
+  const entering = useRef(false);
   // Made on first use and not in the effect, because a quick click can come before the effect has run.
   const untilClosed = () => (page.current ??= new AbortController()).signal;
   const read = useRef(onRead);
@@ -54,6 +55,9 @@ function StoreList({ stores, onRead }: { stores: MyStore[]; onRead: (stores: MyS
     // Roles change and shops open while the person works in another tab or shop. The browser may also bring this page back as it was left.
     const reread = () => {
       if (document.visibilityState !== "visible") return;
+      entering.current = false;
+      page.current?.abort();
+      page.current = null;
       setOpening(undefined);
       const signal = untilClosed();
       storeStudio.stores(signal).then((value) => { if (!signal.aborted) read.current(value); }, () => undefined);
@@ -70,7 +74,8 @@ function StoreList({ stores, onRead }: { stores: MyStore[]; onRead: (stores: MyS
     // A new tab has no session to take along, so the browser follows the link and that shop asks for a sign-in.
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (opening) return;
+    if (opening || entering.current) return;
+    entering.current = true;
     const signal = untilClosed();
     setOpening(store.storeId);
     setNotice("");
@@ -93,6 +98,7 @@ function StoreList({ stores, onRead }: { stores: MyStore[]; onRead: (stores: MyS
     }
     if (signal.aborted) return;
     setNotice(message);
+    entering.current = false;
     setOpening(undefined);
   }
 

@@ -32,7 +32,8 @@ const ProductsPage = () => {
   const [failed, setFailed] = useState<{ question: string; code?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [categories, setCategories] = useState<ProductCategoryOption[] | null>(null);
-  const [filters, setFilters] = useState<ShopFilters | null>(null);
+  const [filterState, setFilters] = useState<{ categoryId: string; data: ShopFilters } | null>(null);
+  const filters = filterState?.categoryId === categoryId ? filterState.data : null;
   const [sideFailed, setSideFailed] = useState(false);
   const [sideAttempt, setSideAttempt] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -73,7 +74,7 @@ const ProductsPage = () => {
     const lost = () => { if (!controller.signal.aborted) setSideFailed(true); };
     setSideFailed(false);
     if (!categories) getProductCategories(controller.signal).then((rows) => { if (!controller.signal.aborted) setCategories(rows); }).catch(lost);
-    shopProducts.filters(categoryId, controller.signal).then((data) => { if (!controller.signal.aborted) setFilters(data); }).catch(lost);
+    shopProducts.filters(categoryId, controller.signal).then((data) => { if (!controller.signal.aborted) setFilters({ categoryId, data }); }).catch(lost);
     return () => controller.abort();
   }, [categoryId, sideAttempt]);
 
@@ -184,7 +185,7 @@ const ProductsPage = () => {
             <h2 id="product-results-title" ref={heading} tabIndex={-1}>Kết quả</h2>
             <p aria-atomic="true" aria-label="Kết quả tìm kiếm" aria-live="polite" role="status">
               {failure ? "Chưa có kết quả." : loading || !found ? "Đang tải sản phẩm…"
-                : <><strong>{found.total}</strong> sản phẩm phù hợp. Trang {found.page} / {found.pages}. {sorts[sort as keyof typeof sorts]}.</>}
+                : <><strong>{found.total}</strong> sản phẩm phù hợp. Trang {found.page} / {found.pages}. {sorts[(sort in sorts ? sort : "") as keyof typeof sorts]}.</>}
             </p>
           </div>
 

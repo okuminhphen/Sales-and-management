@@ -51,7 +51,14 @@ export function ProductPicker({ storeId, label, value, max, onChange, error }: P
   const found = useLoaded(asked, (signal) => shopProducts.list({ limit: 8, ...(asked && { q: asked }) }, signal, shop));
   const unknown = value.filter((key) => key && !(key in names));
   const named = useLoaded(unknown.join(), async (signal) => unknown.length ? shopProducts.list(new URLSearchParams(unknown.map((key) => ["id", key])), signal, shop) : null);
-  const labelOf = (key: string) => names[key] ?? named.data?.items.find((item) => item.id === key)?.name ?? (named.loading ? "Đang tải…" : "Sản phẩm không còn bán");
+  useEffect(() => {
+    if (!named.data?.items.length) return;
+    setNames((current) => {
+      const additions = named.data!.items.filter((item) => !(item.id in current));
+      return additions.length ? { ...current, ...Object.fromEntries(additions.map((item) => [item.id, item.name])) } : current;
+    });
+  }, [named.data]);
+  const labelOf = (key: string) => names[key] ?? named.data?.items.find((item) => item.id === key)?.name ?? (named.loading ? "Đang tải…" : named.failed ? "Chưa tải được tên sản phẩm" : "Sản phẩm không còn bán");
   const offers = found.data?.items.filter((item) => !value.includes(item.id)) ?? [];
   const pick = (item: Item) => {
     setNames((current) => ({ ...current, [item.id]: item.label }));
@@ -60,6 +67,7 @@ export function ProductPicker({ storeId, label, value, max, onChange, error }: P
   return <fieldset aria-describedby={error ? id : undefined} className="studio-picks">
     <legend>{label}</legend>
     {value.some(Boolean) && <Chosen items={value.filter(Boolean).map((key) => ({ id: key, label: labelOf(key) }))} onChange={onChange} />}
+    {named.failed && <p role="alert">Chưa tải được tên sản phẩm đã chọn. <Button onClick={named.retry} size="sm" variant="ghost">Thử lại</Button></p>}
     {(max === 1 || value.length < max) && <>
       <label>Tìm sản phẩm
         <input onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}

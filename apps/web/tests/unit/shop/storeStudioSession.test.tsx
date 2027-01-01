@@ -109,7 +109,8 @@ it("ends the shops opened from the list together with the sign-in, whichever sid
   const signedIn = () => [store.getState().user.isAuthenticated, store.getState().admin.isAuthenticated];
   const openShops = (token: string) => {
     for (const key of ["", "store:7:"]) { sessionStorage.setItem(`${key}adminToken`, token); sessionStorage.setItem(`${key}adminInfo`, "{}"); }
-    act(() => { store.dispatch(loginAdmin.fulfilled({ token, accountId: "9" } as never, "", { username: "", password: "" })); });
+    act(() => { store.dispatch(loginAdmin.pending("", { username: "", password: "" }));
+    store.dispatch(loginAdmin.fulfilled({ token, accountId: "9" } as never, "", { username: "", password: "" })); });
   };
   visit("/studio");
   for (const end of [logout(), logoutAdmin()]) {

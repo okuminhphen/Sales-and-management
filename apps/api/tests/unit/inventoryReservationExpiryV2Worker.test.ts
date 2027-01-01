@@ -32,6 +32,23 @@ describe("InventoryReservationExpiryV2Worker", () => {
         expect(searched[3]).toBeNull();
     });
 
+    it("bounds a scan of 600 protected holds without sleeping once per row", async () => {
+        let queries = 0;
+        const worker = new InventoryReservationExpiryV2Worker({ repository: {
+            findNextCandidate: async after => {
+                queries++;
+                const n = Number(after) + 1;
+                return n > 601 ? null : { storeId: n === 601 ? "8" : "7", reservationId: serializeEntityId(String(n)) };
+            },
+            expireCandidate: async scope => ({ kind: scope.storeId === "7" ? "skipped" : "expired" }),
+        } });
+        for (let batch = 0; batch < 12; batch++) {
+            expect(await worker.runBatch()).toEqual({ expired: 0, skipped: 50, exhausted: false });
+        }
+        expect(await worker.runBatch()).toEqual({ expired: 1, skipped: 0, exhausted: true });
+        expect(queries).toBe(602);
+    });
+
     it("goes on to the hold of the next shop after one fails", async () => {
         const worker = new InventoryReservationExpiryV2Worker({ repository: {
             findNextCandidate: async (afterId) => next(afterId),

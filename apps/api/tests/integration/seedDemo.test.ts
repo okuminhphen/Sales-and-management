@@ -71,6 +71,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("HappyShop demo on
         await stockTestShop(persistence, other, { suffix: "DEMO", price: "50000" });
         const untouched = await snapshot(other.storeId);
         expect(await run()).toEqual({ created: 12, skipped: 0 });
+        // Demo data must not imply that tracking has already started.
+        const visits = () => rows("SELECT day, step, hits FROM shop_visits WHERE store_id = ?");
+        expect(await visits()).toEqual([]);
+        await persistence.sequelize.query("INSERT INTO shop_visits (store_id, day, step, hits) VALUES (?, '2027-01-01', 'visit', 7)",
+            { replacements: [storeId] });
+        const recorded = await visits();
         const before = await snapshot();
         const [branches, groups, products, variants, inventories, movements, events] = before;
         expect(branches).toHaveLength(2);
@@ -106,6 +112,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("HappyShop demo on
             }));
         }
         expect(await run()).toEqual({ created: 0, skipped: 12 });
+        expect(await visits()).toEqual(recorded);
         expect(await snapshot()).toEqual(before);
         const product = products[0] as { id: string };
         const inventory = inventories[0] as { id: string };

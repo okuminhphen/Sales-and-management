@@ -1,7 +1,9 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { mergeGuestCart } from "../../src/services/guestCartMerge";
 import cartReducer, { addToCartAsync, fetchCart, updateCartItemQuantityAsync } from "../../src/store/slices/cartSlice";
 import { cartLineTotal, cartTotal } from "../../src/utils/cartMoney";
+import { saveLocalStorageCart } from "../../src/utils/localStorageCart";
 
 const api = vi.hoisted(() => ({ readCompleteCart: vi.fn(), setCartLine: vi.fn(), deleteItemInCart: vi.fn() }));
 vi.mock("../../src/services/cartRead", () => ({ readCompleteCart: api.readCompleteCart }));
@@ -22,6 +24,16 @@ describe("cart consistency and retry", () => {
     await store.dispatch(addToCartAsync(input)).unwrap();
     expect(api.setCartLine).toHaveBeenCalledExactlyOnceWith({ variantId: "11", quantity: 2, from: 0 });
     expect(store.getState().cart.cartItems[0].quantity).toBe(2);
+  });
+  it("counts a new click after a full read has confirmed the previous addition", async () => {
+    const store = makeStore();
+    api.readCompleteCart.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([line(2)]).mockResolvedValueOnce([line(2)]).mockResolvedValue([line(4)]);
+    await store.dispatch(addToCartAsync(input));
+    await store.dispatch(fetchCart()).unwrap();
+    await store.dispatch(addToCartAsync(input)).unwrap();
+    expect(api.setCartLine).toHaveBeenLastCalledWith({ variantId: "11", quantity: 4, from: 2 });
+    expect(store.getState().cart.totalQuantity).toBe(4);
   });
   it("sends the same command again after a lost answer, even after the page is reloaded", async () => {
     const store = makeStore();
@@ -76,5 +88,31 @@ describe("cart consistency and retry", () => {
     const second = store.dispatch(updateCartItemQuantityAsync({ cartItemId: "10", quantity: 5 }));
     sessionStorage.setItem("token", "second"); resolveRead([]); await first; await second;
     expect(api.setCartLine).not.toHaveBeenCalled();
+  });
+  it("does not swallow a session change when refreshing the cart after an add fails", async () => {
+    const store = makeStore();
+    sessionStorage.setItem("token", "first");
+    api.readCompleteCart.mockResolvedValueOnce([]).mockImplementationOnce(async () => {
+      sessionStorage.setItem("token", "second");
+      throw new Error("refresh offline");
+    });
+    await store.dispatch(addToCartAsync(input));
+    expect(store.getState().cart.error).toMatch(/Phiên đăng nhập đã thay đổi/);
+  });
+  it("queues guest cart merge ahead of concurrent cart reads", async () => {
+    const store = makeStore();
+    let finishMerge!: () => void;
+    saveLocalStorageCart([{ id: "guest-1", productId: "1", productVariantId: "11", quantity: 2 }]);
+    api.readCompleteCart.mockResolvedValueOnce([]).mockResolvedValue([line(2)]);
+    api.setCartLine.mockImplementationOnce(() => new Promise<void>((resolve) => { finishMerge = resolve; }));
+    const merging = mergeGuestCart("21");
+    await vi.waitFor(() => expect(finishMerge).toBeTypeOf("function"));
+    const reading = store.dispatch(fetchCart());
+    expect(api.readCompleteCart).toHaveBeenCalledTimes(1);
+    finishMerge();
+    await merging;
+    await reading;
+    expect(api.readCompleteCart).toHaveBeenCalledTimes(2);
+    expect(store.getState().cart.totalQuantity).toBe(2);
   });
 });

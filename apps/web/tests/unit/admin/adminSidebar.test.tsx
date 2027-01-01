@@ -37,4 +37,23 @@ describe("AdminLeftNavbar", () => {
     expect(props.onCloseMobile).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Chi nhánh" })).not.toBeInTheDocument();
   });
+
+  it("keeps shop name and menu labels visible in the mobile drawer even when desktop sidebar is collapsed (FE-31)", () => {
+    renderSidebar({ isMobileOpen: true, isSidebarCollapsed: true });
+
+    expect(screen.getByText("HappyShop")).toBeVisible();
+    expect(screen.getByText("Tổng quan")).toBeVisible();
+    expect(screen.getByText("Tồn kho")).toBeVisible();
+  });
+
+  it("hides sub-route label text and preserves accessible name when collapsed on desktop (FE-31)", () => {
+    renderSidebar({
+      activeTab: "stock-request-create",
+      isMobileOpen: false,
+      isSidebarCollapsed: true,
+    });
+
+    expect(screen.getByRole("button", { name: "Tạo yêu cầu mới" })).toBeVisible();
+    expect(screen.queryByText("Tạo yêu cầu mới")).toBeNull();
+  });
 });

@@ -27,6 +27,7 @@ import type {
 import { mapInventoryVariants } from "../StockRequestCreatePage/StockRequestCreatePage";
 import { hasUncertainStockRequest, resolveStockRequestAttempt } from "../../services/stockRequestRecovery";
 import { readSkuName } from "../../utils/choices";
+import { vietnamDateTime } from "../../utils/vietnamDay";
 import "../StockOperations.scss";
 
 type StockRequestPageProps = { setActiveTab: (tab: AdminTab) => void };
@@ -84,11 +85,7 @@ export const buildStockRequestUpdatePayload = (
     })),
 });
 
-const formatDate = (value?: string | null): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("vi-VN");
-};
+const formatDate = (value?: string | null): string => vietnamDateTime(value);
 
 export const StockRequestRecoveryPanel = ({ branchId }: { branchId: string }) => {
   const dispatch = useAppDispatch();
@@ -129,7 +126,7 @@ const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
   const [toDelete, setToDelete] = useState<StockRequestDto | null>(null);
   const [toEdit, setToEdit] = useState<StockRequestDto | null>(null);
   const [editBranchId, setEditBranchId] = useState("");
-  const [editItems, setEditItems] = useState<EditableRequestItem[]>([{ ...EMPTY_ITEM }]);
+  const [editItems, setEditItems] = useState<(EditableRequestItem & { rowId: string })[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -163,8 +160,8 @@ const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
     setToEdit(request);
     setEditBranchId(request.toBranchId);
     setEditItems(existingItems.length > 0
-      ? existingItems.map((item) => ({ ...item, quantity: String(item.quantity), note: item.note ?? "" }))
-      : [{ ...EMPTY_ITEM }]);
+      ? existingItems.map((item) => ({ ...item, rowId: crypto.randomUUID(), quantity: String(item.quantity), note: item.note ?? "" }))
+      : [{ ...EMPTY_ITEM, rowId: crypto.randomUUID() }]);
     setMutationError(null);
   };
 
@@ -259,9 +256,9 @@ const StockRequestPage = ({ setActiveTab }: StockRequestPageProps) => {
             const itemOptions = !item.productVariantId || variants.some((variant) => variant.id === item.productVariantId)
               ? variants
               : [{ id: item.productVariantId, label: `Biến thể #${item.productVariantId}`, stock: 0 }, ...variants];
-            return <div className="hs-stock-operation__form-row" key={`${item.productVariantId}-${index}`}><AdminFormField label={`Biến thể ${index + 1}`} name={`editProductVariantId-${index}`} onChange={(event) => updateEditItem(index, "productVariantId", event.target.value)} options={[{ label: "Chọn sản phẩm", value: "" }, ...itemOptions.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productVariantId} /><AdminFormField label="Số lượng" name={`editQuantity-${index}`} onChange={(event) => updateEditItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`editNote-${index}`} onChange={(event) => updateEditItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>;
+            return <div className="hs-stock-operation__form-row" key={item.rowId}><AdminFormField label={`Biến thể ${index + 1}`} name={`editProductVariantId-${index}`} onChange={(event) => updateEditItem(index, "productVariantId", event.target.value)} options={[{ label: "Chọn sản phẩm", value: "" }, ...itemOptions.map((variant) => ({ label: `${variant.label} · tồn ${variant.stock}`, value: variant.id }))]} required type="select" value={item.productVariantId} /><AdminFormField label="Số lượng" name={`editQuantity-${index}`} onChange={(event) => updateEditItem(index, "quantity", event.target.value)} required value={item.quantity} /><AdminFormField label="Ghi chú" name={`editNote-${index}`} onChange={(event) => updateEditItem(index, "note", event.target.value)} value={item.note} /><Button aria-label={`Xóa dòng ${index + 1}`} disabled={editItems.length === 1} onClick={() => setEditItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} size="sm" variant="danger"><FaTrash /></Button></div>;
           })}</fieldset>
-          <div className="hs-stock-operation__form-actions"><Button onClick={() => setEditItems((current) => [...current, { ...EMPTY_ITEM }])} size="sm" variant="secondary"><FaPlus /> Thêm dòng</Button><Button disabled={!editable} loading={updating} type="submit">Lưu thay đổi</Button></div>
+          <div className="hs-stock-operation__form-actions"><Button onClick={() => setEditItems((current) => [...current, { ...EMPTY_ITEM, rowId: crypto.randomUUID() }])} size="sm" variant="secondary"><FaPlus /> Thêm dòng</Button><Button disabled={!editable} loading={updating} type="submit">Lưu thay đổi</Button></div>
         </form>}
       </AdminDialog>
 

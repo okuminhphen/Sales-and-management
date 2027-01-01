@@ -8,4 +8,6 @@
 .hs-sales-report tbody th { background: none; border-block-start: 1px solid var(--hs-color-border); color: var(--hs-color-ink); font-size: inherit; font-weight: inherit; letter-spacing: normal; text-transform: none; white-space: nowrap; }
 .hs-sales-report td, .hs-sales-report thead th:not(:first-child) { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
 .hs-sales-report__note { color: var(--hs-color-ink-muted); font-size: var(--hs-font-size-sm); margin: 0; }
+.hs-sales-report__visits { display: grid; gap: var(--hs-space-3); h3 { font-size: var(--hs-font-size-lg); margin: 0; } }
+.hs-sales-report__visits-error { align-items: center; display: flex; flex-wrap: wrap; gap: var(--hs-space-3); }
 @media (max-width: 640px) { .hs-sales-report__totals { grid-template-columns: 1fr; } .hs-sales-report table { font-size: var(--hs-font-size-sm); } .hs-sales-report th, .hs-sales-report td { padding-inline: var(--hs-space-2); } .hs-sales-report thead th:not(:first-child) { white-space: normal; } }

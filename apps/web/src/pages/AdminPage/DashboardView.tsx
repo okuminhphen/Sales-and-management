@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Box, ClipboardList, DollarSign, Hourglass } from "lucide-react";
 
 import { formatV2Money } from "../../services/database-v2.contract";
+import { vietnamDate } from "../../utils/vietnamDay";
 import type { SalesPeriod } from "../../services/salesReportService";
 import type { OrderNeeds } from "../../services/shopOrdersService";
 import type { OrderDto } from "../../types/order";
@@ -21,7 +22,7 @@ const changeText = (value: number | null): string => {
   if (value === 0) return "Không đổi so với tháng trước";
   return `${value > 0 ? "Tăng" : "Giảm"} ${Math.abs(value).toFixed(1)}% so với tháng trước`;
 };
-const formatDate = (value: string): string => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+const formatDate = (value: string): string => vietnamDate(value);
 const money = (value: unknown): string => {
   const formatted = formatV2Money(value);
   return formatted ? `${formatted} ₫` : "—";

@@ -65,7 +65,7 @@ export function ProductList({ query, categories, onQuery, onNew, addressOf }: Pr
           <td>{product.available > 0 ? product.available : "Hết hàng"}</td>
         </tr>)}</tbody>
       </DataTableShell>
-      {page && pages > 1 && <nav aria-label="Trang danh sách sản phẩm" className="hs-product-list__pages">
+      {page && (pages > 1 || query.page > 1) && <nav aria-label="Trang danh sách sản phẩm" className="hs-product-list__pages">
         <Button disabled={query.page <= 1} onClick={() => onQuery({ ...query, page: query.page - 1 })} variant="secondary">Trang trước</Button>
         <span>Trang {query.page} / {pages}</span>
         <Button disabled={query.page >= pages} onClick={() => onQuery({ ...query, page: query.page + 1 })} variant="secondary">Trang sau</Button>

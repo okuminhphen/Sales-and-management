@@ -18,7 +18,7 @@ export function ProductPictures({ current, files, name, onChoose }: { current: r
   const choose = (event: ChangeEvent<HTMLInputElement>) => {
     const chosen = [...event.target.files ?? []];
     const wrong = chosen.length > MAX_PICTURES ? `Mỗi sản phẩm có tối đa ${MAX_PICTURES} ảnh.`
-      : chosen.some(({ type, size }) => !TYPES.includes(type) || size > MAX_BYTES) ? "Chỉ nhận ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB." : undefined;
+      : chosen.some(({ type, size }) => !TYPES.includes(type) || size <= 0 || size > MAX_BYTES) ? "Chỉ nhận ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB." : undefined;
     setRefusal(wrong);
     if (!wrong && chosen.length > 0) onChoose(chosen);
     // Choosing the same files again must be noticed too.

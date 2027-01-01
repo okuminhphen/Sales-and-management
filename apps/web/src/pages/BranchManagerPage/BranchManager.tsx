@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { FaEdit, FaPlus } from "react-icons/fa";
 
 import type { AdminTab } from "../../components/AdminShell/adminNavigation";
@@ -96,6 +96,7 @@ function BranchManager({ setSelectedBranchId, setActiveTab }: BranchManagerProps
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const saveLock = useRef(false);
 
   useEffect(() => {
     void dispatch(fetchBranches());
@@ -143,11 +144,13 @@ function BranchManager({ setSelectedBranchId, setActiveTab }: BranchManagerProps
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saveLock.current) return;
     const isEditing = editId !== null;
     const nextErrors = validateBranchForm(form, isEditing);
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    saveLock.current = true;
     setIsSaving(true);
     setMutationError(null);
     try {
@@ -161,6 +164,7 @@ function BranchManager({ setSelectedBranchId, setActiveTab }: BranchManagerProps
     } catch (saveError) {
       setMutationError(mutationMessage(saveError));
     } finally {
+      saveLock.current = false;
       setIsSaving(false);
     }
   };

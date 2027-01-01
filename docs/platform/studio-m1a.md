@@ -104,7 +104,7 @@ npm run typecheck
 npm run build
 ```
 
-Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 62 bảng của schema hiện tại.
+Các ca tích hợp dùng dữ liệu fixture trên PostgreSQL và cần database riêng có hậu tố `_test`. Nếu thiếu cờ test, bộ kiểm thử tích hợp Studio sẽ bị bỏ qua. Lệnh `npm run db:v2:validate` xác minh đủ 63 bảng của schema hiện tại.
 
 ## Giới hạn trước khi mở cho người bán thật
 

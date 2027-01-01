@@ -318,6 +318,23 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pickup orders on 
         expect(await facts(orderId)).toMatchObject({ cancelledBy: null });
     });
 
+    it("passes over protected payments before taking order locks and rechecks money arriving after the scan", async () => {
+        const paid = await place("vnpay");
+        await addPayment(paid, "processing", "300000");
+        await lapse(paid);
+        const next = await place("vnpay");
+        await lapse(next);
+        const holds = await rows<{ id: string }>(`SELECT h.id FROM inventory_reservations h
+            JOIN order_items i ON i.store_id = h.store_id AND i.id = h.order_item_id
+            WHERE h.store_id = ? AND i.order_id IN (?, ?) ORDER BY h.id`, [owner.storeId, paid, next]);
+        const start = BigInt(holds[0]!.id) - 1n;
+        const candidate = await expiry.findNextCandidate(start ? serializeEntityId(start) : null);
+        expect(candidate?.reservationId).toBe(holds[1]!.id);
+        await addPayment(next, "completed", "300000");
+        expect(await expiry.expireCandidate(owner, candidate!.reservationId)).toEqual({ kind: "skipped" });
+        for (const id of [paid, next]) expect(await facts(id)).toMatchObject({ holds: ["active"] });
+    });
+
     it("finds a late order of any shop and cancels it", async () => {
         const orderId = await place();
         await lapse(orderId);

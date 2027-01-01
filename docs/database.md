@@ -1,12 +1,12 @@
 # Cơ sở dữ liệu HappyShop
 
-Ngày cập nhật: 2026-12-27.
+Ngày cập nhật: 2027-01-01.
 
 ## Trạng thái hiện tại
 
-Database V2 revision 19 là schema và persistence runtime duy nhất, gồm đúng **62 bảng
-nghiệp vụ**, **181 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
-lý. Hai mươi hai migration V2 được kiểm tra checksum; chạy lại phải báo zero pending. Chuỗi 50 migration
+Database V2 revision 20 là schema và persistence runtime duy nhất, gồm đúng **63 bảng
+nghiệp vụ**, **182 khóa ngoại** và một bảng metadata `database_v2_migrations` do runner quản
+lý. Kiểm tra checksum của cả 23 migration V2. Chạy lại phải báo zero pending. Chuỗi 50 migration
 và 32 model legacy đã bị xóa khỏi source runtime sau cutover.
 
 Tên database development mặc định là `sale_and_managements_db`. Integration test chỉ được
@@ -15,7 +15,7 @@ từ chối chạy test destructive vào database chính.
 
 Source of truth:
 
-- [DBML revision 19](database-v2/target-schema.dbml)
+- [DBML revision 20](database-v2/target-schema.dbml)
 - [Schema manifest](database-v2/schema-manifest.json)
 - [Migration manifest](database-v2/migration-manifest.json)
 - [Hướng dẫn Database V2](database-v2/README.md)

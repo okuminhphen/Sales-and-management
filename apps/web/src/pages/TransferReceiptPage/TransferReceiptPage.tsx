@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { FaBan, FaCheck, FaEye, FaTimes } from "react-icons/fa";
 
 import {
@@ -23,6 +23,7 @@ import {
 import type { TransferReceiptDto, TransferReceiptStatus } from "../../types/inventory";
 import "../StockOperations.scss";
 import { readSkuName } from "../../utils/choices";
+import { vietnamDate } from "../../utils/vietnamDay";
 import TransferLifecycleActions from "../../components/admin/TransferLifecycleActions";
 import { clearSelectedReceipt } from "../../store/slices/transferReceiptSlice";
 
@@ -53,7 +54,7 @@ export const normalizeTransferRejectReason = (value: string): string => value.tr
 
 const TransferReceiptPage = () => {
   const dispatch = useAppDispatch();
-  const { receipts, loading, error, selectedReceipt } = useAppSelector((state) => state.transferReceipt);
+  const { receipts, loading, error, detailError, selectedReceipt } = useAppSelector((state) => state.transferReceipt);
   const { branches } = useAppSelector((state) => state.branch);
   const { adminInfo } = useAppSelector((state) => state.admin);
   const [search, setSearch] = useState("");
@@ -66,6 +67,7 @@ const TransferReceiptPage = () => {
   const [rejectReason, setRejectReason] = useState("");
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
+  const mutationBusy = useRef(false);
 
   useEffect(() => {
     void dispatch(fetchTransferReceipts());
@@ -92,6 +94,8 @@ const TransferReceiptPage = () => {
   };
 
   const runMutation = async (action: "approve" | "cancel" | "reject", receipt: TransferReceiptDto, reason = "") => {
+    if (mutationBusy.current) return;
+    mutationBusy.current = true;
     setMutating(true);
     setMutationError(null);
     try {
@@ -107,6 +111,7 @@ const TransferReceiptPage = () => {
     } catch (mutationFailure) {
       setMutationError(typeof mutationFailure === "string" ? mutationFailure : "Không thể xử lý phiếu chuyển kho.");
     } finally {
+      mutationBusy.current = false;
       setMutating(false);
     }
   };
@@ -125,14 +130,14 @@ const TransferReceiptPage = () => {
         <thead><tr><th scope="col">Phiếu</th><th scope="col">Chi nhánh gửi</th><th scope="col">Chi nhánh nhận</th><th scope="col">Trạng thái</th><th scope="col">Ngày tạo</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
         <tbody>{filtered.map((receipt) => {
           const statusView = TRANSFER_STATUS_VIEW[receipt.status];
-          return <tr key={receipt.id}><td><strong>{receipt.code ?? `#${receipt.id}`}</strong><small>{readTransferItems(receipt.items).length} dòng sản phẩm</small></td><td>{branchName(receipt.fromBranchId)}</td><td>{branchName(receipt.toBranchId)}</td><td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge></td><td>{receipt.createdAt ? new Date(receipt.createdAt).toLocaleDateString("vi-VN") : "—"}</td><td><div className="hs-stock-operation__actions"><Button aria-label={`Xem ${receipt.code ?? receipt.id}`} onClick={() => void viewDetail(receipt)} size="sm" variant="secondary"><FaEye /></Button>{receipt.status === "pending" && <><Button aria-label={`Duyệt ${receipt.code ?? receipt.id}`} onClick={() => setToApprove(receipt)} size="sm"><FaCheck /></Button><Button aria-label={`Từ chối ${receipt.code ?? receipt.id}`} onClick={() => { setToReject(receipt); setRejectReason(""); setMutationError(null); }} size="sm" variant="danger"><FaTimes /></Button></>}{canCancel(receipt) && <Button aria-label={`Hủy ${receipt.code ?? receipt.id}`} onClick={() => setToCancel(receipt)} size="sm" variant="danger"><FaBan /></Button>}</div></td></tr>;
+          return <tr key={receipt.id}><td><strong>{receipt.code ?? `#${receipt.id}`}</strong><small>{readTransferItems(receipt.items).length} dòng sản phẩm</small></td><td>{branchName(receipt.fromBranchId)}</td><td>{branchName(receipt.toBranchId)}</td><td><StatusBadge status={statusView.status}>{statusView.label}</StatusBadge></td><td>{vietnamDate(receipt.createdAt)}</td><td><div className="hs-stock-operation__actions"><Button aria-label={`Xem ${receipt.code ?? receipt.id}`} onClick={() => void viewDetail(receipt)} size="sm" variant="secondary"><FaEye /></Button>{receipt.status === "pending" && adminInfo && isShopWideRole(adminInfo.role) && <><Button aria-label={`Duyệt ${receipt.code ?? receipt.id}`} onClick={() => setToApprove(receipt)} size="sm"><FaCheck /></Button><Button aria-label={`Từ chối ${receipt.code ?? receipt.id}`} onClick={() => { setToReject(receipt); setRejectReason(""); setMutationError(null); }} size="sm" variant="danger"><FaTimes /></Button></>}{canCancel(receipt) && <Button aria-label={`Hủy ${receipt.code ?? receipt.id}`} onClick={() => setToCancel(receipt)} size="sm" variant="danger"><FaBan /></Button>}</div></td></tr>;
         })}</tbody>
       </DataTableShell>
 
-      <AdminDialog onClose={() => setDetailOpen(false)} open={detailOpen} title={selectedReceipt ? `Chi tiết ${selectedReceipt.code ?? selectedReceipt.id}` : error ? "Không tải được phiếu" : "Đang tải chi tiết phiếu"}>
-        {!selectedReceipt && error && <p role="alert">{error}. Đóng hộp thoại và mở lại phiếu để thử lại.</p>}
+      <AdminDialog onClose={() => setDetailOpen(false)} open={detailOpen} title={selectedReceipt ? `Chi tiết ${selectedReceipt.code ?? selectedReceipt.id}` : detailError ? "Không tải được phiếu" : "Đang tải chi tiết phiếu"}>
+        {!selectedReceipt && detailError && <p role="alert">{detailError}. Đóng hộp thoại và mở lại phiếu để thử lại.</p>}
         {selectedReceipt && adminInfo && <TransferLifecycleActions key={selectedReceipt.id} receipt={selectedReceipt} accountId={adminInfo.accountId} branchId={adminInfo.branchId ?? null} globalActor={isShopWideRole(adminInfo.role)} onChanged={async () => { await dispatch(fetchTransferReceiptDetail(selectedReceipt.id)).unwrap(); await dispatch(fetchTransferReceipts()).unwrap(); }} />}
-        {selectedReceipt ? <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh gửi</dt><dd>{branchName(selectedReceipt.fromBranchId)}</dd></div><div><dt>Chi nhánh nhận</dt><dd>{branchName(selectedReceipt.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={TRANSFER_STATUS_VIEW[selectedReceipt.status].status}>{TRANSFER_STATUS_VIEW[selectedReceipt.status].label}</StatusBadge></dd></div></dl><ul>{readTransferItems(selectedReceipt.items).map((item) => <li key={item.productVariantId}><div><strong>{item.name}</strong><span>{item.note || `Biến thể #${item.productVariantId}`}</span></div><strong>{item.quantity}</strong></li>)}</ul></div> : !error && <p role="status">Đang tải dữ liệu phiếu...</p>}
+        {selectedReceipt ? <div className="hs-stock-operation__detail"><dl><div><dt>Chi nhánh gửi</dt><dd>{branchName(selectedReceipt.fromBranchId)}</dd></div><div><dt>Chi nhánh nhận</dt><dd>{branchName(selectedReceipt.toBranchId)}</dd></div><div><dt>Trạng thái</dt><dd><StatusBadge status={TRANSFER_STATUS_VIEW[selectedReceipt.status].status}>{TRANSFER_STATUS_VIEW[selectedReceipt.status].label}</StatusBadge></dd></div></dl><ul>{readTransferItems(selectedReceipt.items).map((item) => <li key={item.productVariantId}><div><strong>{item.name}</strong><span>{item.note || `Biến thể #${item.productVariantId}`}</span></div><strong>{item.quantity}</strong></li>)}</ul></div> : !detailError && <p role="status">Đang tải dữ liệu phiếu...</p>}
       </AdminDialog>
       <ConfirmDialog confirmLabel="Duyệt phiếu" description={`Duyệt phiếu ${toApprove?.code ?? toApprove?.id ?? "đã chọn"}?`} loading={mutating} onCancel={() => setToApprove(null)} onConfirm={() => toApprove && void runMutation("approve", toApprove)} open={Boolean(toApprove)} title="Xác nhận duyệt phiếu" />
       <ConfirmDialog confirmLabel="Hủy phiếu" description={`Hủy phiếu ${toCancel?.code ?? toCancel?.id ?? "đã chọn"}? Chỉ người tạo phiếu đang chờ duyệt mới được hủy.`} loading={mutating} onCancel={() => setToCancel(null)} onConfirm={() => toCancel && void runMutation("cancel", toCancel)} open={Boolean(toCancel)} title="Xác nhận hủy phiếu" />

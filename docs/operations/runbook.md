@@ -14,6 +14,21 @@ Cập nhật: 2026-12-26. Phân mức và phối hợp: [xử lý sự cố](inc
 | Payment reconciliation | log `payment.reconciliation_worker_started`, `payment.reconciliation_asked` | Bắt buộc chạy khi có shop nhận VNPay, nếu không đơn khách bỏ dở giữ hàng mãi. Chạy hai process cũng an toàn |
 | AI catalog indexer | log `catalog.event.consumer_started` | Profile `ai-indexing`. Một process phục vụ mọi shop |
 
+## Studio, ảnh và trợ lý
+
+Cấu hình hai biến Actions `VITE_STORE_STUDIO_ENABLED` và `VITE_STORE_ASSISTANT_ENABLED` khi build web. Cả hai mặc định `false`. Dựng lại image nếu thay đổi. Bật `V2_STORE_STUDIO_ENABLED` ở API cho Studio. Chỉ bật `STORE_ASSISTANT_ENABLED` và profile `store-assistant` khi đã cấu hình AI theo [hướng dẫn](configuration.md). Nếu AI không khởi động, kiểm danh mục và đặt đơn riêng. Chat có thể trả 502. API vẫn xóa phiên hết hạn khi khởi động và mỗi phút sau lần quét trước, kể cả khi trợ lý tắt.
+
+Giới hạn của mỗi tệp ảnh là 5 MiB. Đặt proxy ngoài cho phép thân yêu cầu ít nhất 6 MiB ở `/api/` để còn chỗ cho multipart. Kiểm 2 MiB, 5 MiB và 5 MiB + 1 byte qua cả proxy ngoài. Ca cuối cần lỗi `PHOTO_TOO_LARGE` của API.
+
+Khi cho phép tải ảnh, chạy thêm một worker dọn ảnh với cùng database và tài khoản Cloudinary của API. Kiểm đúng môi trường trước khi chạy vì worker xóa tệp thật.
+
+```bash
+docker compose --env-file .env.production -f compose.production.yml --profile media-cleanup up -d media-cleanup
+docker compose --env-file .env.production -f compose.production.yml --profile media-cleanup logs --tail 50 media-cleanup
+```
+
+Theo dõi số job `catalog.shop.media_%` chưa có `published_at` trong `outbox_events`. Ảnh bỏ dở chờ 5 phút. Khi nhà cung cấp lỗi, kiểm `last_error` và `attempts`. Worker thử lại sau khi khóa hết hạn, sau 20 lần lỗi của ảnh shop thì chờ một giờ giữa các lần thử.
+
 ## Tra log theo request
 
 Mọi log là JSON có `requestId`. Lấy `X-Request-ID` từ response/lỗi phía người dùng rồi lọc log
@@ -25,10 +40,10 @@ API và AI theo giá trị đó. Lỗi dependency bị chuyển thành `*_unavai
 Cho bộ lập lịch của máy chủ chạy lệnh này mỗi 5 phút. Lệnh chỉ đọc database, không cần worker nào, nên vẫn báo được khi worker đã chết.
 
 ```bash
-docker compose exec -T api npm run --silent ops:check:prod
+docker compose --env-file .env.production -f compose.production.yml exec -T api npm run --silent ops:check:prod
 ```
 
-Ở máy phát triển: `npm run ops:check --workspace @sales/api`.
+Chạy từ thư mục phát hành. Kiểm tra `docker compose --env-file .env.production -f compose.production.yml ps api` đúng project đang phục vụ. Nếu triển khai với `-p`, dùng cùng tên project ở cả hai lệnh. Ở máy phát triển dùng `npm run ops:check --workspace @sales/api`.
 
 | Mã kết thúc | Nghĩa | Việc của bộ lập lịch |
 | --- | --- | --- |
@@ -42,7 +57,9 @@ Nếu chính lệnh không chạy được, chẳng hạn container API đã d�
 | --- | --- | --- |
 | `payments_unclear_for_an_hour` | Khoản VNPay chưa rõ kết quả quá một giờ | Kiểm tra worker đối soát, rồi xem giao dịch ở trang merchant. Không sửa tay bảng `payments` |
 | `cancelled_orders_holding_money_for_a_day` | Đơn đã hủy mà shop còn giữ tiền quá một ngày | Nhắc chủ shop hoàn tiền trong mục Đơn hàng |
-| `holds_past_their_end` | Hàng giữ quá hạn 10 phút chưa được nhả | Khởi động lại worker hết hạn |
+| `holds_past_their_end` | Giữ quá hạn 10 phút chưa được nhả, chưa thấy khoản thanh toán cản trở | Kiểm tra trạng thái đơn, hoàn tiền và log worker hết hạn trước khi khởi động lại |
+| `holds_protected_by_payment` | Quá 10 phút, đã thu tiền hoặc thanh toán chưa rõ kết quả, kể cả lỗi VNPay chưa có chứng cứ cuối cùng | Kiểm đối soát, bàn giao hoặc hoàn tiền. Không tự nhả tồn |
+| `design_sessions_past_retention` | Phiên trợ lý còn trong cơ sở dữ liệu sau hạn hơn 5 phút | Kiểm API và log `store_assistant.retention`, khôi phục kết nối DB và kiểm lại sau lần quét kế tiếp |
 | `stock_below_active_holds` | Tồn ít hơn số đang giữ | Ngừng bán SKU đó, đối soát `inventory_movements` |
 | `holds_of_cancelled_orders`, `vouchers_held_by_cancelled_orders` | Đơn đã hủy còn giữ hàng hoặc voucher | Lỗi phần mềm. Ghi issue, sửa bằng script có người thứ hai đọc |
 | `refunds_over_the_payment` | Hoàn nhiều hơn đã thu | SEV1. Dừng hoàn tiền và đối soát với VNPay |

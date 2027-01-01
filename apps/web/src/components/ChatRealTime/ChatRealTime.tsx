@@ -71,6 +71,9 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
   const sendingRef = useRef(false);
   const [loadError, setLoadError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpen = useRef(false);
   const currentUserId = currentUser?.userId;
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; ++generation.current; }; }, []);
@@ -375,7 +378,21 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
     return message.senderType === "customer";
   };
 
-  // Không hiển thị nếu chưa đăng nhập
+  useEffect(() => {
+    if (isOpen) inputRef.current?.focus();
+    else if (wasOpen.current) toggleRef.current?.focus();
+    wasOpen.current = Boolean(isOpen);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector('[aria-modal="true"]')) onToggle?.(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen, onToggle]);
+
   if (!currentUserId) return null;
 
   return (
@@ -383,6 +400,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
       {/* Nút toggle */}
       {!isOpen && (
         <Button
+          ref={toggleRef}
           aria-label="Mở hỗ trợ trực tuyến"
           className="chat-toggle-btn"
           variant="primary"
@@ -394,8 +412,8 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
             }
           }}
         >
-          <FaComments aria-hidden="true" size={18} className="me-2" />
-          Hỗ trợ
+          <FaComments aria-hidden="true" size={18} />
+          <span className="chat-toggle-btn__label">Hỗ trợ</span>
         </Button>
       )}
 
@@ -426,7 +444,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
 
           <Card.Body className="p-0 d-flex flex-column">
             {/* Messages area */}
-            <div className="messages-container flex-grow-1 p-3">
+            <div className="messages-container flex-grow-1 p-3" aria-live="polite">
               {nextBeforeSeq && !olderError && <Button disabled={olderLoading || loading} onClick={() => void loadOlder()} size="sm" variant="light">{olderLoading ? "Đang tải tin nhắn cũ..." : "Tải tin nhắn cũ hơn"}</Button>}
               {olderError && <p role="alert">Chưa tải được tin nhắn cũ. <Button disabled={olderLoading} onClick={() => void loadOlder()} size="sm" variant="light">Thử tải lại tin nhắn cũ</Button></p>}
               {syncLoading && <p role="status">Đang đồng bộ hội thoại...</p>}
@@ -466,6 +484,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
               <Form onSubmit={handleSendMessage}>
                 <InputGroup>
                   <Form.Control
+                    ref={inputRef}
                     maxLength={5000}
                     aria-label="Tin nhắn hỗ trợ"
                     type="text"

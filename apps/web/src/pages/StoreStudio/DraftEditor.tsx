@@ -20,7 +20,9 @@ type Command = Asked | { do: "save"; page: StorefrontPage } | { do: "design"; se
 export type Start = Preferences & { description?: string };
 const done = { save: "Đã lưu bản nháp.", publish: "Đã mở bán. Khách thấy trang này từ bây giờ.", unpublish: "Đã ngừng bán.", restore: "Đã đưa bản cũ vào bản nháp.",
   design: "Đã dùng phương án làm bản nháp. Khách chỉ thấy khi bạn mở bán." };
-const same = (one: StorefrontPage, other: StorefrontPage) => JSON.stringify(tidy(one)) === JSON.stringify(tidy(other));
+const sorted = (value: unknown): unknown => Array.isArray(value) ? value.map(sorted)
+  : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => [key, sorted(item)])) : value;
+const same = (one: StorefrontPage, other: StorefrontPage) => JSON.stringify(sorted(tidy(one))) === JSON.stringify(sorted(tidy(other)));
 
 type Props = { storeId: string; accountId?: string; start?: Start };
 
@@ -42,6 +44,8 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploads, setUploads] = useState(0);
+  const blocked = busy || uploads > 0;
   const working = useRef<AbortController | null>(null);
   const intent = useRef<{ input: string; key: string } | null>(null);
   const unsaved = useMemo(() => unsavedForm<Unsaved>(`page:${storeId}`, accountId, ({ version, page: kept }) => typeof version === "string" && isStorefrontPage(kept)), [storeId, accountId]);
@@ -88,7 +92,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
   }
 
   async function run(command: Command) {
-    if (!draft || working.current) return;
+    if (!draft || working.current || uploads > 0) return;
     const controller = new AbortController();
     const { signal } = controller;
     working.current = controller;
@@ -154,7 +158,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
     void run({ do: "save", page: tidy(next) });
   }
 
-  const reload = <Button variant="secondary" onClick={() => {
+  const reload = <Button variant="secondary" disabled={blocked} onClick={() => {
     unsaved.clear();
     closeAssistant();
     setAttempt(attempt + 1);
@@ -169,39 +173,46 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
     : <FeedbackState state="loading" title="Studio" message="Đang tải bản nháp…" />;
 
   async function keepMine() {
-    if (!page) return;
+    if (!page || working.current || uploads > 0) return;
+    const controller = new AbortController();
+    working.current = controller;
     // Reading again takes the new version, and what the person typed is then saved on top of it.
     setBusy(true);
     try {
-      const latest = await storeStudio.read(storeId, new AbortController().signal);
+      const latest = await storeStudio.read(storeId, controller.signal);
+      if (controller.signal.aborted) return;
       setDraft(latest);
       setBase(latest.version);
       setError(undefined);
       setMessage("Đang sửa tiếp trên bản mới nhất. Khi lưu, nội dung của bạn sẽ thay bản đó.");
-    } catch (cause) { setMessage(studioError(cause).message); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      if (!controller.signal.aborted) setError({ ...studioError(cause), code: "STALE_DRAFT" });
+    } finally {
+      working.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
   }
   const feedback = <>
     {error && <p role="alert">{error.message}</p>}
     {message && <p role="status">{message}</p>}
-    {stale && <div className="studio-guide__actions">{reload}<Button disabled={busy} variant="ghost" onClick={() => void keepMine()}>Giữ nội dung của tôi</Button></div>}
+    {stale && <div className="studio-guide__actions">{reload}{!suggestions && <Button disabled={blocked} variant="ghost" onClick={() => void keepMine()}>Giữ nội dung của tôi</Button>}</div>}
   </>;
   const problems = [...(checking ? problemsOf(page) : []), ...refused];
-  return <ShopPhotos key={storeId} storeId={storeId} home={page.home}>
+  return <ShopPhotos key={storeId} storeId={storeId} onUpload={delta => setUploads(count => count + delta)} home={page.home}>
     <h1>{draft.name}</h1>
     {suggestions && !samples ? <StoreAssistant busy={busy} description={suggestions.description} dirty={dirty} draft={draft} feedback={feedback}
       onApply={(sessionId, candidateId) => void run({ do: "design", sessionId, candidateId })} onClose={closeAssistant}
       onSamples={(description) => { setSuggestions(preferences(description)); setSamples(true); }} opened={opened} page={page} stale={stale} />
-    : suggestions ? <DesignAssistant draft={draft} page={page} start={suggestions} busy={busy} stale={stale}
+    : suggestions ? <DesignAssistant dirty={dirty} draft={draft} page={page} start={suggestions} busy={busy} stale={stale}
       feedback={feedback} onApply={(choice) => save(pageOfChoice(draft, choice))} onClose={closeAssistant} />
     : <div className="hs-studio__grid hs-studio__grid--editor">
       <div className="studio-column">
-        <PublishPanel busy={busy} dirty={dirty} draft={draft} onCommand={(asked) => void run(asked)} onFix={setOpen} onView={setViewing} stale={stale} viewing={viewing} />
+        <PublishPanel busy={blocked} dirty={dirty} draft={draft} onCommand={(asked) => void run(asked)} onFix={setOpen} onView={setViewing} stale={stale} viewing={viewing} />
         <form noValidate onSubmit={(event) => { event.preventDefault(); if (!stale) save(page); }}>
           <h2>Chỉnh trang</h2>
           <a className="studio-jump" id="studio-adjust" href="#studio-sample">Xem thử cửa hàng ↓</a>
-          <Button variant="secondary" disabled={busy || stale}
-            onClick={() => { setMessage(""); setError(undefined); setSuggestions({}); }}>
+          <Button variant="secondary" disabled={blocked || stale}
+            onClick={() => { setMessage(""); setError(undefined); setViewing(null); setSuggestions({}); }}>
             Gợi ý 3 phương án
           </Button>
           <fieldset disabled={busy}>
@@ -210,7 +221,7 @@ export function DraftEditor({ storeId, accountId, start }: Props) {
           <div className="studio-save" data-active={dirty || Boolean(error) || undefined}>
             {feedback}
             {checking && problems.length > 0 && <p role="alert">Còn {problems.length} chỗ cần sửa trước khi lưu.</p>}
-            {!stale && <Button disabled={!dirty} loading={busy} type="submit">{dirty ? "Lưu bản nháp" : "Đã lưu"}</Button>}
+            {!stale && <Button disabled={!dirty || uploads > 0} loading={busy} type="submit">{dirty ? "Lưu bản nháp" : "Đã lưu"}</Button>}
           </div>
         </form>
       </div>

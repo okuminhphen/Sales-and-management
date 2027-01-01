@@ -68,7 +68,15 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const sendingRef = useRef(false);
   const active = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  useEffect(() => {
+    if (isOpen) inputRef.current?.focus();
+    else if (wasOpen.current) toggleRef.current?.focus();
+    wasOpen.current = isOpen;
+  }, [isOpen]);
 
   const handleSendMessage = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -111,6 +119,15 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector('[aria-modal="true"]')) onToggle(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen, onToggle]);
+
   return (
     <div className={`chatbot-container ${isOpen ? "open" : ""}`}>
       {isOpen && (
@@ -148,12 +165,16 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
                       {message.products.map((product) => (
                         <article key={product.id} className="product-card">
                           <a href={shopPath(`/product/${product.id}`)}>
-                            <img
-                              width="80" height="80" loading="lazy"
-                              src={product.imageUrl ?? "/no-image.png"}
-                              alt={product.name}
-                              className="product-image"
-                            />
+                            {product.imageUrl ? (
+                              <img
+                                width="80" height="80" loading="lazy"
+                                src={product.imageUrl}
+                                alt={product.name}
+                                className="product-image"
+                              />
+                            ) : (
+                              <span className="product-image" role="img" aria-label={product.name} style={{ alignItems: "center", display: "flex", justifyContent: "center" }}><FaRobot aria-hidden="true" /></span>
+                            )}
                           </a>
                           <h5>{product.name}</h5>
                           {product.price !== null && (
@@ -176,6 +197,7 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
           </div>
           <form onSubmit={handleSendMessage} className="chat-input-form">
             <input
+              ref={inputRef}
               type="text"
               value={inputMessage}
               onChange={(event) => setInputMessage(event.target.value)}
@@ -192,10 +214,12 @@ const Bot = ({ isOpen, onToggle, onOpen }: BotProps) => {
         </section>
       )}
       <button
+        ref={toggleRef}
         type="button"
         className="chat-icon"
-        aria-label="Mở trợ lý sản phẩm"
-        onClick={onOpen}
+        aria-label={isOpen ? "Đóng trợ lý sản phẩm" : "Mở trợ lý sản phẩm"}
+        aria-expanded={isOpen}
+        onClick={isOpen ? () => onToggle(false) : onOpen}
       >
         <FaRobot />
       </button>

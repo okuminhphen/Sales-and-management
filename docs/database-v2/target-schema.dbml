@@ -1,6 +1,6 @@
 Project HappyShop_Target_Schema_V2 {
   database_type: 'PostgreSQL'
-  Note: '''DESIGN revision 19 - shops keep their page photos, cancelled orders have their own index, orders to work on and sales by day have their own indexes, payments without a result are asked about, every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
+  Note: '''DESIGN revision 20 - shops count daily visits without identifying visitors, shops keep their page photos, cancelled orders have their own index, orders to work on and sales by day have their own indexes, payments without a result are asked about, every shop takes VNPay with its own merchant (ADR-0007), an order says how it is paid (ADR-0006), the store assistant keeps its sessions, runs and proposed pages, a product names the choices a customer makes and every SKU picks one value of each, every business row belongs to one shop and carries that shop in its only key (ADR-0005), every statement names that shop (ADR-0003), every category names its product form and every shop list has an index in its own order. Revision 4 was the compatibility-first single-shop baseline approved on 2026-09-23.
 This remains the schema contract input; the executable baseline targets PostgreSQL 17 (moved from MySQL 8.4 on 2026-12-21).
 One price per SKU across online/offline: its own or the price of the product. One fulfillment branch per order.
 Open decisions, transaction invariants and review limits are in .phunglm/specs/database-v2.md and .phunglm/reviews/database-v2.md.'''
@@ -1537,6 +1537,20 @@ Table stores {
   }
 }
 
+Table shop_visits {
+  store_id bigint [not null]
+  day date [not null]
+  step varchar(8) [not null]
+  hits bigint [not null]
+  indexes {
+    (store_id, day, step) [pk]
+  }
+  checks {
+    `step IN ('visit', 'product', 'checkout')` [name: 'chk_shop_visits_step']
+    `hits > 0` [name: 'chk_shop_visits_hits']
+  }
+}
+
 Table store_assets {
   store_id bigint [not null]
   id bigint [not null, increment]
@@ -1725,6 +1739,7 @@ Ref: outbox_events.store_id > stores.id [delete: restrict, update: restrict]
 Ref: template_versions.industry_profile_id > industry_profiles.id [delete: restrict, update: restrict]
 Ref: stores.industry_profile_id > industry_profiles.id [delete: restrict, update: restrict]
 Ref: stores.owner_account_id > accounts.id [delete: restrict, update: restrict]
+Ref: shop_visits.store_id > stores.id [delete: restrict, update: restrict]
 Ref: store_assets.store_id > stores.id [delete: restrict, update: restrict]
 Ref: storefront_revisions.(store_id, industry_profile_id) > stores.(id, industry_profile_id) [delete: restrict, update: restrict]
 Ref: storefront_revisions.(industry_profile_id, template_version_id) > template_versions.(industry_profile_id, id) [delete: restrict, update: restrict]

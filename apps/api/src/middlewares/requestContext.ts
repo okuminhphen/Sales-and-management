@@ -10,6 +10,12 @@ const resolveRequestId = (request: Request): string => {
 };
 
 export const requestContext = (request: Request, response: Response, next: NextFunction): void => {
+    // A visit must not log an arbitrary query string or accept a caller's tracking ID.
+    // Decide before body parsing so malformed requests get the same privacy treatment.
+    if (/^\/api\/v1\/(?:shops\/[^/]+\/)?visits\/?$/i.test(request.path)) {
+        response.locals.anonymousVisit = true;
+        return next();
+    }
     const startedAt = performance.now();
     request.requestId = resolveRequestId(request);
     response.setHeader("X-Request-ID", request.requestId);

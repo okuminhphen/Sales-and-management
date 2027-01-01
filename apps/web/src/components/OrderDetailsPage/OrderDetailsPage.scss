@@ -92,7 +92,7 @@
 }
 .hs-order-detail__summary {
   position: sticky;
-  top: calc(var(--hs-space-6) + 5rem);
+  top: calc(var(--hs-sticky-top) + var(--hs-space-4));
   h2 { font-family: var(--hs-font-display); font-size: var(--hs-font-size-2xl); font-weight: var(--hs-font-weight-regular); margin: var(--hs-space-1) 0 var(--hs-space-6); }
   dl { display: grid; gap: var(--hs-space-4); margin: 0 0 var(--hs-space-6); }
   dl div { display: flex; gap: var(--hs-space-4); justify-content: space-between; }

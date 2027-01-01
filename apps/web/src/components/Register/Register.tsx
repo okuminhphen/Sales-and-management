@@ -193,6 +193,8 @@ const Register = () => {
         setChallengeId(data.DT.challengeId);
         setCooldown(data.DT.resendAfterSeconds || 60);
         setAttemptsRemaining(null);
+        setOtp("");
+        setVerificationToken(null);
         setStep("OTP_PENDING");
         toast.success("Mã xác thực OTP đã được gửi đến email của bạn!");
       } else {

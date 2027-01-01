@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TransferLifecycleActions from "../../../src/components/admin/TransferLifecycleActions";
 
@@ -61,5 +61,33 @@ describe("transfer receiving UI with real receiving service validation", () => {
     expect(screen.getByRole("textbox", { name: "Lý do chênh lệch" })).toHaveValue("Kiểm đếm lúc giao nhận");
     await waitFor(() => expect(screen.getByRole("button", { name: "Xác nhận" })).toBeEnabled());
     expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("shows a Vietnamese validation error instead of an English TypeError when discrepancy note is blank (FE-29)", async () => {
+    renderReceipt();
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Nhận tốt" }), { target: { value: "9" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Thiếu" }), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lập biên bản chênh lệch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nhập lý do từ 1 đến 500 ký tự.");
+    expect(alert.textContent).not.toMatch(/A note of 1|TypeError/);
+    expect(boundary.post).not.toHaveBeenCalled();
+  });
+
+  it("sends only one dispatch request when Xác nhận is clicked twice synchronously (FE-28)", async () => {
+    let finish!: (value: unknown) => void;
+    boundary.post.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const onChanged = vi.fn().mockResolvedValue(undefined);
+    render(<TransferLifecycleActions receipt={{ id: "8", status: "approved", fromBranchId: "1", toBranchId: "2", items: [{ id: "3", quantity: 10 }] }}
+      accountId="9" branchId="1" globalActor={false} onChanged={onChanged} />);
+    fireEvent.click(screen.getByRole("button", { name: /Xuất kho/ }));
+    const confirmButton = screen.getByRole("button", { name: "Xác nhận" });
+    act(() => {
+      fireEvent.click(confirmButton);
+      fireEvent.click(confirmButton);
+    });
+    expect(boundary.post).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ data: { EC: 0, DT: {} } }));
   });
 });

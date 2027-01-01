@@ -58,6 +58,157 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
 
 describe("Editing a page", () => {
+  it("rejects invalid files before reserving an upload and offers no retry", async () => {
+    vi.spyOn(storeStudio, "photos").mockResolvedValue([]);
+    const upload = vi.spyOn(storeStudio, "uploadPhoto").mockRejectedValue(new Error());
+    await open();
+    click(/^Phần mở đầu/);
+    fill("Kiểu trình bày", "photo");
+    for (const file of [
+      new File(["x"], "x.gif", { type: "image/gif" }),
+      new File([], "empty.png", { type: "image/png" }),
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large.jpg", { type: "image/jpeg" }),
+    ]) {
+      fireEvent.change(screen.getByLabelText("Chọn tệp ảnh"), { target: { files: [file] } });
+      expect(upload).not.toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    }
+  });
+
+  it("blocks uploading client-side when the shop already has 100 photos", async () => {
+    vi.spyOn(storeStudio, "photos").mockResolvedValue(
+      Array.from({ length: 100 }, (_, index) => ({ id: String(index + 1), url: `https://example.test/${index + 1}` })),
+    );
+    const upload = vi.spyOn(storeStudio, "uploadPhoto").mockRejectedValue(new Error());
+    await open();
+    click(/^Phần mở đầu/);
+    fill("Kiểu trình bày", "photo");
+    await screen.findByRole("button", { name: "Chọn ảnh 100" });
+    fireEvent.change(screen.getByLabelText("Chọn tệp ảnh"), {
+      target: { files: [new File(["ok"], "ok.jpg", { type: "image/jpeg" })] },
+    });
+    expect(upload).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/đủ 100 ảnh/);
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+  });
+
+  it.each(["PHOTO_TOO_LARGE", "INVALID_PHOTO", "PHOTO_LIMIT"])(
+    "offers no retry button when the server permanently refuses an upload with %s",
+    async (code) => {
+      vi.spyOn(storeStudio, "photos").mockResolvedValue([]);
+      vi.spyOn(storeStudio, "uploadPhoto").mockRejectedValue(new AxiosError(code, "ERR_BAD_REQUEST", undefined, undefined,
+        { status: 400, data: { error: { code } } } as NonNullable<AxiosError["response"]>));
+      await open();
+      click(/^Phần mở đầu/);
+      fill("Kiểu trình bày", "photo");
+      fireEvent.change(screen.getByLabelText("Chọn tệp ảnh"), {
+        target: { files: [new File(["ok"], "ok.jpg", { type: "image/jpeg" })] },
+      });
+      expect(await screen.findByRole("alert")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    },
+  );
+
+  it("drops hidden hero photo and invalid alt text when switching hero style from photo to plain", async () => {
+    vi.spyOn(storeStudio, "photos").mockResolvedValue([{ id: "11", url: "https://example.test/11" }]);
+    await open();
+    click(/^Phần mở đầu/);
+    fill("Kiểu trình bày", "photo");
+    fireEvent.click(await screen.findByRole("button", { name: "Chọn ảnh 1" }));
+    fill("Mô tả ảnh", "<lỗi>");
+    fill("Kiểu trình bày", "plain");
+
+    fireEvent.change(screen.getByLabelText("Thêm khối"), { target: { value: "story" } });
+    fill("Nội dung", "Chuyện ở xưởng");
+    click("Xóa ảnh 1");
+    click("Xác nhận xóa ảnh 1");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Xóa ảnh 1" })).toBeNull());
+
+    click("Lưu bản nháp");
+    expect(await screen.findByText("Đã lưu bản nháp.")).toBeVisible();
+    expect(draft.config.home[0]).not.toHaveProperty("imageAssetId");
+    expect(draft.config.home[0]).not.toHaveProperty("imageAlt");
+
+    const stalePlain = pageWith([{ type: "hero", style: "plain", title: "Nếp", imageAssetId: "11", imageAlt: "<bad>" } as never]);
+    expect(problemsOf(stalePlain)).toEqual([]);
+    expect(tidy(stalePlain).home[0]).not.toHaveProperty("imageAssetId");
+    expect(tidy(stalePlain).home[0]).not.toHaveProperty("imageAlt");
+  });
+
+  it("sends one delete on double-click and holds draft saving while a photo upload is pending (FE-22)", async () => {
+    const photo = { id: "12", url: "https://example.test/12" };
+    let finishDelete!: () => void;
+    let finishUpload!: (value: typeof photo) => void;
+    vi.spyOn(storeStudio, "photos").mockResolvedValue([photo]);
+    const del = vi.spyOn(storeStudio, "deletePhoto").mockImplementation(() => new Promise<void>((resolve) => { finishDelete = resolve; }));
+    vi.spyOn(storeStudio, "uploadPhoto").mockImplementation(() => new Promise((resolve) => { finishUpload = resolve; }));
+
+    await open();
+    click(/^Phần mở đầu/);
+    fill("Kiểu trình bày", "photo");
+    await screen.findByRole("button", { name: "Xóa ảnh 1" });
+    click("Xóa ảnh 1");
+    const yes = button("Xác nhận xóa ảnh 1");
+    act(() => { fireEvent.click(yes); fireEvent.click(yes); });
+    expect(del).toHaveBeenCalledTimes(1);
+    await act(async () => finishDelete());
+
+    fill("Tiêu đề", "Đang tải ảnh");
+    fireEvent.change(screen.getByLabelText("Chọn tệp ảnh"), {
+      target: { files: [new File(["a"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    expect(button("Lưu bản nháp")).toBeDisabled();
+    await act(async () => finishUpload({ id: "13", url: "https://example.test/13" }));
+    await waitFor(() => expect(button("Lưu bản nháp")).toBeEnabled());
+  });
+
+  it("treats jsonb key order differences as unchanged after reverting an edit (FE-23)", async () => {
+    draft = draftOf({
+      config: {
+        schemaVersion: 2,
+        palette: "cream",
+        fontPair: "clean",
+        home: [{ title: "Góc của bạn", style: "plain", type: "hero" } as unknown as StoreDraft["config"]["home"][0]],
+        listing: { facets: ["widthCm"], layout: "square" },
+        detail: { layout: "galleryFirst" },
+      },
+    });
+    await open();
+    click(/^Phần mở đầu/);
+    fill("Tiêu đề", "Tạm đổi");
+    expect(button("Lưu bản nháp")).toBeEnabled();
+    expect(button("Mở bán")).toBeDisabled();
+    fill("Tiêu đề", "Góc của bạn");
+    expect(button("Đã lưu")).toBeDisabled();
+    expect(button("Mở bán")).toBeEnabled();
+  });
+
+  it("shows a network error with retry instead of 'not on sale' in ProductPicker and maps server problems to facets/compare (FE-24)", async () => {
+    draft = draftOf({
+      kinds: [{ code: "chair", label: "Ghế" }],
+      config: pageWith([
+        { type: "compare", title: "So sánh", productKind: "chair" },
+        { type: "products", title: "Chọn", source: "picked", productIds: ["5"] },
+      ]),
+    });
+    answer = ({ path }) => path === "/stores/42/products" ? { status: 503, data: {} } : undefined;
+    await open();
+    click(/^Sản phẩm/);
+    expect(await screen.findByText("Chưa tải được tên sản phẩm")).toBeVisible();
+    expect(screen.queryByText("Sản phẩm không còn bán")).toBeNull();
+    expect(screen.getByText(/Chưa tải được tên sản phẩm đã chọn/)).toHaveAttribute("role", "alert");
+
+    answer = () => undefined;
+    click(/^So sánh/); fill("Tiêu đề", "So sánh ghế");
+    refuse("/draft", 400, "INVALID_INPUT", [
+      { path: ["config", "home", 0, "productKind"], code: "not_in_shop" },
+      { path: ["config", "listing", "facets"], code: "invalid" },
+    ]);
+    click("Lưu bản nháp");
+    await waitFor(() => expect(screen.getByLabelText("Loại hàng")).toHaveAccessibleDescription("Mục này không còn trong cửa hàng. Hãy chọn lại."));
+    expect(screen.getByRole("group", { name: "Bộ lọc" })).toHaveAccessibleDescription("Nội dung này chưa hợp lệ.");
+  });
+
   it("keeps focus through upload and retry, reuses a photo in a story and removes only that copy", async () => {
     const photo = { id: "12", url: "https://example.test/chair" };
     vi.spyOn(storeStudio, "photos").mockResolvedValue([photo]);
@@ -309,6 +460,17 @@ describe("Edits that are not saved", () => {
     expect(commands().at(-1)!.body).toMatchObject({ expectedVersion: "2", config: { home: [{ title: "Đang sửa" }, {}] } });
   });
 
+  it("reports keepMine network failures as role=alert instead of a green status message (FE-22)", async () => {
+    await open("9"); await edit();
+    refuse("/draft", 409, "STALE_DRAFT");
+    click("Lưu bản nháp");
+    await screen.findByRole("alert");
+    refuse("/storefront", 503, "SERVICE_UNAVAILABLE");
+    click("Giữ nội dung của tôi");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Không thể kết nối/));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("are dropped only when the person takes the newest page", async () => {
     const first = await open("9"); await edit(); first.unmount();
     draft = draftOf({ version: "2", config: pageWith([{ type: "hero", style: "plain", title: "Từ tab kia" }]) });
@@ -332,6 +494,25 @@ describe("Opening a shop", () => {
     await waitFor(() => expect(visit).toHaveBeenCalledWith("/stores/42/admin?tab=branch-manager"));
     click("Sửa khối này");
     expect(button(/^Sản phẩm/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("deduplicates PublishPanel navigation clicks and aborts on unmount (FE-24)", async () => {
+    draft = draftOf({ todo: [{ code: "PICKUP_BRANCH", path: [] }] });
+    let finishEnter!: (path: string) => void;
+    let capturedSignal!: AbortSignal;
+    const enter = vi.spyOn(storeStudio, "enter").mockImplementation((_shop, signal) => {
+      capturedSignal = signal;
+      return new Promise<string>((resolve) => { finishEnter = resolve; });
+    });
+    const visit = vi.spyOn(storeStudio, "visit").mockImplementation(() => undefined);
+    const view = await open();
+    const go = button("Mở chi nhánh");
+    act(() => { fireEvent.click(go); fireEvent.click(go); });
+    expect(enter).toHaveBeenCalledTimes(1);
+    view.unmount();
+    expect(capturedSignal.aborted).toBe(true);
+    await act(async () => finishEnter("/stores/42/admin"));
+    expect(visit).not.toHaveBeenCalled();
   });
 
   it("publishes the saved draft after a confirmation, with the same key when it has to try again", async () => {
@@ -409,8 +590,58 @@ describe("The preview frame", () => {
     ready({ origin: "https://evil.test", source: contentWindow }); ready({ origin: window.location.origin, source: window });
     expect(post).not.toHaveBeenCalled();
     ready({ origin: window.location.origin, source: contentWindow });
+    expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenLastCalledWith({ type: "preview:page", page: draft.config }, window.location.origin);
     click(/^Sản phẩm/); fill("Lấy sản phẩm từ", "category");
     await waitFor(() => expect(post).toHaveBeenLastCalledWith({ type: "preview:page", page: { ...draft.config, home: [draft.config.home[0]] } }, window.location.origin));
+  });
+
+  it("merges newly uploaded photos with existing page.images instead of replacing them", async () => {
+    draft = draftOf({
+      config: pageWith(
+        [{ type: "hero", style: "photo", title: "Nếp", imageAssetId: "11" }, { type: "story", title: "Xưởng", text: "Gỗ thật" }],
+        { images: { "11": "https://example.test/11" } },
+      ),
+    });
+    vi.spyOn(storeStudio, "photos").mockRejectedValue(new Error("offline"));
+    vi.spyOn(storeStudio, "uploadPhoto").mockResolvedValue({ id: "12", url: "https://example.test/12" });
+    await open();
+    const { contentWindow } = screen.getByTitle<HTMLIFrameElement>("Trang cửa hàng xem thử");
+    const post = vi.spyOn(contentWindow!, "postMessage").mockImplementation(() => undefined);
+    click(/^Giới thiệu/);
+    fireEvent.change(screen.getByLabelText("Chọn tệp ảnh"), {
+      target: { files: [new File(["a"], "a.jpg", { type: "image/jpeg" })] },
+    });
+    await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({
+      type: "preview:page",
+      page: expect.objectContaining({
+        images: { "11": "https://example.test/11", "12": "https://example.test/12" },
+      }),
+    }), window.location.origin));
+  });
+
+  it("ignores zero-width ResizeObserver notifications so iframe height never becomes Infinity%", async () => {
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    const callbacks: ResizeObserverCallback[] = [];
+    class CapturingResizeObserver implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    }
+    globalThis.ResizeObserver = CapturingResizeObserver;
+    try {
+      await open();
+      act(() => {
+        for (const callback of callbacks) {
+          callback([{ contentRect: { width: 0 } } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+        }
+      });
+      const iframe = screen.getByTitle<HTMLIFrameElement>("Trang cửa hàng xem thử");
+      expect(iframe.style.height).not.toBe("Infinity%");
+      expect(iframe.style.height).toBe("100%");
+    } finally {
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    }
   });
 });

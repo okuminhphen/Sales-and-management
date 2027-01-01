@@ -50,12 +50,12 @@ export const chosenFilters = (params: URLSearchParams, filters: readonly ShopFil
   const filter = filters.find(({ code }) => code === name);
   const one = (label: string): ChosenFilter[] => [{ key: name, label, changes: { [name]: "" } }];
   const value = params.get(name) ?? "";
-  if (name === "inStock") return one("Còn hàng");
+  if (name === "inStock") return value === "true" ? one("Còn hàng") : [];
   if (name === "minPrice") return one(`Từ ${moneyText(value)} ₫`);
   if (name === "maxPrice") return one(`Đến ${moneyText(value)} ₫`);
   if (filter?.how === "atMost") return one(`${filter.label} tối đa ${numberText(value)} ${filter.unit}`);
   return params.getAll(name).map((item) => ({ key: `${name}=${item}`, changes: { [name]: toggled(params, name, item) },
-    label: `${filter?.label ?? name}: ${filter?.values.find(({ code }) => code === item.toLowerCase())?.label ?? item}` }));
+    label: `${filter?.label ?? name}: ${filter?.values.find(({ code }) => code.toLowerCase() === item.toLowerCase())?.label ?? item}` }));
 });
 
 /** How many products each group shows: its own and those of every group below it. */

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { FaTimes } from "react-icons/fa";
+import { FaTimes, FaPlus, FaStore } from "react-icons/fa";
 
 import {
   getAdminNavigation,
@@ -23,13 +23,14 @@ type AdminLeftNavbarProps = {
 const AdminLeftNavbar = ({
   activeTab,
   isMobileOpen,
-  isSidebarCollapsed,
+  isSidebarCollapsed: desktopCollapsed,
   onCloseMobile,
   onSelect,
   role,
   selectedBranchId,
 }: AdminLeftNavbarProps) => {
   const { name } = useShop();
+  const isSidebarCollapsed = desktopCollapsed && !isMobileOpen;
   useEffect(() => {
     if (!isMobileOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -76,10 +77,10 @@ const AdminLeftNavbar = ({
               </li>
             ))}
             {activeTab === "stock-request-create" && (
-              <li><button aria-current="page" onClick={() => selectTab("stock-request-create")} type="button"><span>Tạo yêu cầu mới</span></button></li>
+              <li><button aria-current="page" onClick={() => selectTab("stock-request-create")} type="button" aria-label="Tạo yêu cầu mới" title="Tạo yêu cầu mới"><FaPlus aria-hidden="true" />{!isSidebarCollapsed && <span>Tạo yêu cầu mới</span>}</button></li>
             )}
             {isShopWideRole(role) && selectedBranchId && activeTab === "branch-detail" && (
-              <li><button aria-current="page" onClick={() => selectTab("branch-detail")} type="button"><span>Chi tiết chi nhánh</span></button></li>
+              <li><button aria-current="page" onClick={() => selectTab("branch-detail")} type="button" aria-label="Chi tiết chi nhánh" title="Chi tiết chi nhánh"><FaStore aria-hidden="true" />{!isSidebarCollapsed && <span>Chi tiết chi nhánh</span>}</button></li>
             )}
           </ul>
         </nav>

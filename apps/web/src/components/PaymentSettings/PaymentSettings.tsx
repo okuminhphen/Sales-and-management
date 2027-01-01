@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 
 import { paymentConfig, paymentConfigProblem, type PaymentConfig } from "../../services/paymentConfigService";
 import { AdminDialog, AdminFormField, AdminPageHeader } from "../admin/AdminOperations";
+import { vietnamDateTime } from "../../utils/vietnamDay";
 import { Button, FeedbackState, StatusBadge, Surface } from "../ui";
 import "./PaymentSettings.scss";
 
@@ -85,7 +86,7 @@ export default function PaymentSettings() {
         {config.source === "shop" && (
           <dl>
             <div><dt>Mã đang dùng</dt><dd>{config.tmnCode}</dd></div>
-            {config.verifiedAt && <div><dt>VNPay xác nhận lúc</dt><dd>{new Date(config.verifiedAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}</dd></div>}
+            {config.verifiedAt && <div><dt>VNPay xác nhận lúc</dt><dd>{vietnamDateTime(config.verifiedAt, "short")}</dd></div>}
           </dl>
         )}
         {config.source === "shop" && <Button disabled={saving} onClick={() => { setProblem(null); setAsking(true); }} variant="secondary">Ngừng nhận VNPay</Button>}
