@@ -242,7 +242,9 @@ export function AdminDialog({ children, description, footer, onClose, open, port
     document.addEventListener("keydown", handleKeyboard);
     const timer = window.setTimeout(() => {
       if (dialogRef.current?.contains(document.activeElement)) return;
-      const initial = dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")
+      // A form starts at its first field. Starting at the buttons below would scroll a long form past its title.
+      const initial = dialogRef.current?.querySelector<HTMLElement>('form :is(input, select, textarea):not([disabled], [type="hidden"])')
+        ?? dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")
         ?? dialogRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
       initial?.focus();
     }, 0);

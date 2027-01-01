@@ -7,6 +7,7 @@
   align-items: center;
   display: flex;
   gap: var(--hs-space-2);
+  min-inline-size: 9rem;
 
   svg {
     color: var(--hs-color-brand);
