@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FiCreditCard, FiMapPin } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 
+import { useShop } from "../../providers/ShopProvider";
 import { checkoutProblem, isRefusal, placeOrder, type CheckoutProblem, type PaymentMode } from "../../services/checkoutService";
 import { continueOrderPayment, newPaymentRequestKey, paymentFailureCode, paymentFailureMessage } from "../../services/orderPaymentFlow";
 import { getOrder } from "../../services/orderService";
 import { getOrderPaymentStatus } from "../../services/paymentService";
+import { recordVisit } from "../../services/visitService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchCart } from "../../store/slices/cartSlice";
 import { clearCheckoutRecovery, readCheckoutRecovery, saveCheckoutRecovery, type CheckoutRecovery } from "../../utils/checkoutRecovery";
@@ -21,6 +23,7 @@ import "./PaymentPage.scss";
 const PaymentPage = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const shop = useShop();
   const { cartItems, status: cartStatus, error: cartError } = useAppSelector((state) => state.cart);
   const userId = useAppSelector((state) => state.user.currentUser?.userId);
   const [recovery, setRecovery] = useState(() => readCheckoutRecovery(userId));
@@ -47,6 +50,10 @@ const PaymentPage = () => {
 
   const cartLoading = cartStatus === "idle" || cartStatus === "loading";
   const cartReady = !cartLoading && !cartError && cartStatus !== "error" && cartItems.length > 0;
+  useEffect(() => {
+    if (!userId || !cartReady || shop.preview || shop.samples || shop.closed) return;
+    recordVisit("checkout");
+  }, [userId, cartReady, shop.preview, shop.samples, shop.closed]);
   const items = cartItems.map((item) => ({ variantId: item.productVariantId, quantity: Number(item.quantity) }));
   const nameOf = (variantId: string) => cartItems.find((item) => item.productVariantId === variantId)?.name || "Sản phẩm";
 
@@ -151,7 +158,13 @@ const PaymentPage = () => {
     : cartError || cartStatus === "error" ? <FeedbackState state="error" title="Chưa đồng bộ được giỏ hàng" message={cartError || "Vui lòng thử tải lại giỏ hàng."}
       action={<Button onClick={() => void dispatch(fetchCart())}>Thử tải lại giỏ hàng</Button>} /> : null;
   if (cartItems.length === 0 && !recovery) {
-    return cartFeedback ?? <FeedbackState action={<Button onClick={() => navigate("/products")}>Xem sản phẩm</Button>} state="empty" title="Chưa có sản phẩm để đặt" message="Thêm sản phẩm vào giỏ trước khi tiếp tục đặt hàng." />;
+    return (
+      <div className="hs-checkout">
+        <div className="hs-checkout__state">
+          {cartFeedback ?? <FeedbackState action={<Button onClick={() => navigate("/products")}>Xem sản phẩm</Button>} state="empty" title="Chưa có sản phẩm để đặt" message="Thêm sản phẩm vào giỏ trước khi tiếp tục đặt hàng." />}
+        </div>
+      </div>
+    );
   }
   const orderId = recovery?.orderId;
 

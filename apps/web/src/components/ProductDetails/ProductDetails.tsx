@@ -8,6 +8,7 @@ import { addViewAPI, getLikeStatusAPI, setLikeAPI } from "../../services/behavio
 import { formatV2Money } from "../../services/database-v2.contract";
 import { getProductAvailability, getRecommendProducts, type VariantAvailability } from "../../services/productService";
 import { shopProblem, shopProducts, standInAvailability, type ShopProduct } from "../../services/shopProductService";
+import { recordVisit } from "../../services/visitService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { addToCartAsync } from "../../store/slices/cartSlice";
 import { choiceText } from "../../utils/choices";
@@ -111,6 +112,11 @@ const ProductDetails = () => {
       if (active.current && Array.isArray(data?.DT)) setRecommendations(data.DT.slice(0, 4).map((item) => ({ id: item.product_id, name: item.name, price: item.price, images: item.images })));
     }).catch(() => undefined);
   }, [id, shop.preview, shop.samples]);
+
+  useEffect(() => {
+    if (status !== "succeeded" || !product || shop.preview || shop.samples || shop.closed) return;
+    recordVisit("product");
+  }, [status, product, shop.preview, shop.samples, shop.closed]);
 
   // The number at one pickup point is newer than the page, so it decides what is sold out.
   const available = useMemo(() => new Map(availability?.map((row) => [row.variantId, row.available])), [availability]);

@@ -94,6 +94,7 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Sửa [37 lỗi giao diện](docs/platform/evidence/frontend-fixes-2027-01-01.md): giỏ khách không cộng đôi khi mở hai tab, trang quản trị tải đủ danh mục và banner khi có hơn 20 mục, ngày giờ quản trị theo giờ Việt Nam, menu, chat và đặt hàng dùng được ở 360px và bằng bàn phím.
 - Shop đã gỡ trang hoặc bị tạm ngưng chỉ cho khách đã đăng nhập của shop xem danh sách điểm nhận để tra đơn cũ.
 - Kiểm tra giá bán làm tròn theo đồng, báo lỗi tổng đơn vượt giới hạn và từ chối báo cáo năm 0000.
 - Tách URL kiểm thử web, đồng bộ iframe Studio và cho phép ảnh 5 MiB qua Nginx. Image phát hành nhận hai cờ Studio và trợ lý.

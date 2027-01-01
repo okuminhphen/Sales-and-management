@@ -4,7 +4,8 @@
   padding: clamp(var(--hs-space-8), 7vw, var(--hs-space-14)) var(--hs-page-gutter);
 }
 .hs-checkout__header,
-.hs-checkout__layout {
+.hs-checkout__layout,
+.hs-checkout__state {
   margin-inline: auto;
   max-inline-size: var(--hs-content-max);
 }

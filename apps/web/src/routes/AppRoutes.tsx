@@ -33,7 +33,9 @@ const NotFoundPage = lazy(() => import("../pages/NotFoundPage/NotFoundPage"));
 const ClosedShopPage = lazy(() => import("../pages/ClosedShopPage/ClosedShopPage"));
 const StoreStudio = lazy(() => import("../pages/StoreStudio/StoreStudio"));
 
-const StorePage = ({ children }: { children: ReactNode }) => <MainLayout>{children}</MainLayout>;
+const StorePage = ({ children, trackVisit = true }: { children: ReactNode; trackVisit?: boolean }) => (
+  <MainLayout trackVisit={trackVisit}>{children}</MainLayout>
+);
 
 /** All that is left of a shop that closed. */
 const ClosedShopRoutes = () => (
@@ -90,7 +92,7 @@ const AppRoutes = () => {
               <Route path="/user-account/:userId" element={<StorePage><AccountPage /></StorePage>} />
             </Route>
 
-            <Route path="*" element={<StorePage><NotFoundPage /></StorePage>} />
+            <Route path="*" element={<StorePage trackVisit={false}><NotFoundPage /></StorePage>} />
           </>}
         </Routes>}
       </Suspense>

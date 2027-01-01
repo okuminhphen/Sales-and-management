@@ -18,13 +18,17 @@
 }
 
 .chat-toggle-btn {
+  align-items: center;
   background: var(--hs-color-surface) !important;
   border: 1px solid var(--hs-color-border-strong) !important;
   border-radius: var(--hs-radius-pill);
   box-shadow: var(--hs-shadow-raised);
   color: var(--hs-color-ink) !important;
+  display: inline-flex;
   font-size: var(--hs-font-size-xs);
   font-weight: var(--hs-font-weight-semibold);
+  gap: 0.5rem;
+  justify-content: center;
   padding: 0.6rem 1.05rem;
 
   &:hover {
@@ -158,6 +162,21 @@
         background: var(--hs-color-brand);
         border-color: var(--hs-color-brand);
       }
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .chat-toggle-btn {
+    block-size: 3rem;
+    gap: 0;
+    inline-size: 3rem;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding: 0;
+
+    &__label {
+      display: none;
     }
   }
 }

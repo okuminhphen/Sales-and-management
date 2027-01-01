@@ -412,8 +412,8 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
             }
           }}
         >
-          <FaComments aria-hidden="true" size={18} className="me-2" />
-          Hỗ trợ
+          <FaComments aria-hidden="true" size={18} />
+          <span className="chat-toggle-btn__label">Hỗ trợ</span>
         </Button>
       )}
 

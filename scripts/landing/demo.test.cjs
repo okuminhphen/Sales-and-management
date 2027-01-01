@@ -491,6 +491,12 @@ test("Studio modal manages focus, duplicate slug offers back button, and a11y/me
   docDup.querySelector('[data-do="basics"]').click();
   assert.ok(docDup.querySelector("#identity"));
   assert.equal(docDup.querySelector("#slug").value, "slug-moi");
+  // Both index.html and studio.html load shared base.css, which hides .skip until focused
+  assert.match(read("index.html"), /<link\s+rel="stylesheet"\s+href="base\.css"/);
+  assert.match(read("studio.html"), /<link\s+rel="stylesheet"\s+href="base\.css"/);
+  assert.match(read("base.css"), /\.skip\s*\{[^}]*position:\s*absolute[^}]*transform:\s*translateY\(-/s);
+  assert.match(read("base.css"), /\.skip:focus\s*\{[^}]*transform:\s*none/s);
+  assert.doesNotMatch(read("landing.css"), /\.skip\b/);
   assert.match(read("landing.css"), /\.featured\s*\{[^}]*flex-wrap:\s*wrap/);
 });
 

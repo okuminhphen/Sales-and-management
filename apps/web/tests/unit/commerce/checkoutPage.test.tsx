@@ -51,6 +51,9 @@ beforeEach(() => {
   api.pay.mockRejectedValue(new Error("Lost response"));
 });
 
+const nonVisitStorageKeys = () =>
+  Object.keys(sessionStorage).filter((key) => !/^(?:shop:[^:]+:)?visit:/.test(key));
+
 describe("checkout page", () => {
   it("shows the prices of the server, not those of the cart, and places the order the customer saw", async () => {
     price = "160000";
@@ -64,7 +67,7 @@ describe("checkout page", () => {
     expect(sent()).toEqual({ checkoutKey: expect.any(String), quoteToken: "token:2:320000", branchId: "2", recipientName: "Nguyễn An", recipientPhone: "0901234567",
       paymentMode: "cash_pickup", voucherCode: null, items: [{ variantId: "22", quantity: 2 }] });
     expect(api.pay).not.toHaveBeenCalled();
-    expect(sessionStorage.length).toBe(0);
+    expect(nonVisitStorageKeys()).toEqual([]);
   });
 
   it("asks again when the price moved, and waits for another press", async () => {
@@ -185,7 +188,7 @@ describe("checkout page", () => {
     await screen.findByText(/Chưa rõ/); submit();
     expect(await screen.findByText(/quá 15 phút/)).toBeVisible();
     await waitFor(() => expect(send()).toHaveTextContent(/^Đặt hàng/));
-    expect(sessionStorage.length).toBe(0);
+    expect(nonVisitStorageKeys()).toEqual([]);
   });
 
   it("keeps an uncertain order while the server is busy", async () => {
@@ -266,7 +269,7 @@ describe("checkout page", () => {
     api.place.mockRejectedValueOnce(refusal("CUSTOMER_PROFILE_REQUIRED", [], 400));
     render(<PaymentPage />); await fill(); submit();
     expect(await screen.findByRole("alert")).not.toHaveTextContent(/Chưa rõ/);
-    expect(sessionStorage.length).toBe(0);
+    expect(nonVisitStorageKeys()).toEqual([]);
     expect(send()).toHaveTextContent(/^Đặt hàng/);
   });
 
