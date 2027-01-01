@@ -120,6 +120,18 @@
 
 .hs-store-nav .hs-store-nav__menu-button {
   display: none;
+  position: relative;
+}
+
+.hs-store-nav__menu-unread {
+  background: var(--hs-color-coral);
+  border: 2px solid var(--hs-color-canvas);
+  border-radius: var(--hs-radius-pill);
+  block-size: 0.65rem;
+  inline-size: 0.65rem;
+  inset-block-start: 0.35rem;
+  inset-inline-end: 0.35rem;
+  position: absolute;
 }
 
 .hs-store-nav__disclosure {

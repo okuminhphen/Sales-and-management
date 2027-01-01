@@ -1,8 +1,9 @@
+import { MemoryRouter } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ read: vi.fn(), mark: vi.fn() }));
-vi.mock("../../src/services/notificationService", () => ({ getMyNotifications: api.read, markNotificationRead: api.mark }));
+vi.mock("../../src/services/notificationService", () => ({ getMyNotifications: api.read, markNotificationRead: api.mark, getUnreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 import NotificationInbox from "../../src/components/NotificationInbox/NotificationInbox";
 
 const date = "2026-10-22T00:00:00.000Z";
@@ -17,7 +18,7 @@ describe("customer notification completion", () => {
   it("keeps a confirmed mark-read when an earlier refresh returns an unread snapshot", async () => {
     const refresh = deferred<ReturnType<typeof page>>();
     api.read.mockResolvedValueOnce(page()).mockReturnValueOnce(refresh.promise);
-    render(<NotificationInbox scope="customer" />); open();
+    render(<MemoryRouter><NotificationInbox scope="customer" /></MemoryRouter>); open();
     await screen.findByText("Đơn hàng đã cập nhật");
     fireEvent.keyDown(document, { key: "Escape" }); open();
     await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
@@ -32,7 +33,7 @@ describe("customer notification completion", () => {
     api.read.mockResolvedValueOnce({ data: { EC: 0, DT: [row()], pagination: { nextCursor: { beforeCreatedAt: date, beforeId: "20" } } } })
       .mockResolvedValue({ data: { EC: 0, DT: [{ ...row(), id: "19", title: "Thông báo cũ" }], pagination: { nextCursor: null } } });
     api.mark.mockRejectedValueOnce(new Error("Lost acknowledgement"));
-    render(<NotificationInbox scope="customer" />); open();
+    render(<MemoryRouter><NotificationInbox scope="customer" /></MemoryRouter>); open();
     fireEvent.click(await screen.findByRole("button", { name: "Tải thông báo cũ hơn" }));
     await screen.findByText("Thông báo cũ");
     fireEvent.click(screen.getAllByRole("button", { name: "Đánh dấu đã đọc" })[1]);

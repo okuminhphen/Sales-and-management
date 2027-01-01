@@ -21,7 +21,9 @@ export const isolatedShopDb = async () => {
     type Work = (tx: Transaction) => Promise<unknown>;
     db.transaction = ((options: TransactionOptions | Work = {}, work?: Work) => {
         if (typeof options === "function") return transaction({ transaction: outer }, options);
-        const nested = { ...options, transaction: options.transaction ?? outer };
+        // Sequelize reuses the parent's name for a child savepoint. Give all sequential
+        // savepoints the same parent so rolling back checkout also undoes its stock reservation.
+        const nested = { ...options, transaction: outer };
         return work ? transaction(nested, work) : transaction(nested);
     }) as typeof db.transaction;
     return {

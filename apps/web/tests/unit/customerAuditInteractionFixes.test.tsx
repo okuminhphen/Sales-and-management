@@ -1,10 +1,11 @@
+import { MemoryRouter } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ read: vi.fn(), mark: vi.fn(), bot: vi.fn() }));
-vi.mock("../../src/services/notificationService", () => ({ getMyNotifications: api.read, markNotificationRead: api.mark }));
+vi.mock("../../src/services/notificationService", () => ({ getMyNotifications: api.read, markNotificationRead: api.mark, getUnreadNotificationCount: vi.fn().mockResolvedValue(0) }));
 vi.mock("../../src/services/chatBotService", () => ({ sendMessage: api.bot }));
 vi.mock("../../src/routes/AppRoutes", () => ({ default: () => <main>Storefront</main> }));
 vi.mock("../../src/components/ChatRealTime/ChatRealTime", () => ({ default: () => null }));
@@ -28,7 +29,7 @@ describe("customer interaction session and acknowledgement regressions", () => {
     const staleRefresh = deferred<ReturnType<typeof page>>();
     api.read.mockResolvedValueOnce(page()).mockReturnValueOnce(staleRefresh.promise);
     api.mark.mockReturnValueOnce(marking.promise);
-    render(<NotificationInbox scope="customer" />);
+    render(<MemoryRouter><NotificationInbox scope="customer" /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: /^Thông báo$/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu đã đọc" }));
     fireEvent.keyDown(document, { key: "Escape" });
@@ -59,12 +60,12 @@ describe("customer interaction session and acknowledgement regressions", () => {
   it("does not apply an old successful mark after switching scopes and returning", async () => {
     const marking = deferred<{ data: { EC: number } }>();
     api.read.mockResolvedValue(page()); api.mark.mockReturnValueOnce(marking.promise);
-    const view = render(<NotificationInbox scope="customer" />);
+    const view = render(<MemoryRouter><NotificationInbox scope="customer" /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: /^Thông báo$/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Đánh dấu đã đọc" }));
-    view.rerender(<NotificationInbox scope="admin" />);
+    view.rerender(<MemoryRouter><NotificationInbox scope="admin" /></MemoryRouter>);
     await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
-    view.rerender(<NotificationInbox scope="customer" />);
+    view.rerender(<MemoryRouter><NotificationInbox scope="customer" /></MemoryRouter>);
     await waitFor(() => expect(api.read).toHaveBeenCalledTimes(3));
     await act(async () => { marking.resolve({ data: { EC: 0 } }); });
     expect(screen.getByRole("button", { name: "Đánh dấu đã đọc" })).toBeEnabled();

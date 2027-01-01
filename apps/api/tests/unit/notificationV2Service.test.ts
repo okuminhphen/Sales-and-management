@@ -21,6 +21,7 @@ const notification: NotificationViewV2 = {
     type: "system",
     title: "Thông báo hệ thống",
     content: "Nội dung an toàn",
+    order: null,
     readAt: null,
     createdAt: "2026-09-25T00:00:00.000Z",
 };

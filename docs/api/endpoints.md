@@ -1,6 +1,6 @@
 # Danh mục endpoint API
 
-Cập nhật: 2026-12-27. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
+Cập nhật: 2027-01-01. Sinh từ khai báo `router.<method>()` trong `apps/api/src/modules`
 rồi kiểm tra tay cột truy cập. Base path `/api/v1`. Quy ước: [conventions.md](conventions.md).
 
 - **Công khai**: không cần đăng nhập (có thể vẫn bị rate limit hoặc reCAPTCHA).
@@ -104,8 +104,10 @@ AI service (private, chỉ API gọi): `GET /health/live`, `POST /chat?storeId=`
 | GET | `/message/get/:conversationId` | Đăng nhập |
 | POST | `/message/send/:conversationId` | Đăng nhập |
 | PATCH | `/notifications/:notificationId/read` | Đăng nhập |
-| GET | `/notifications/count` | Đăng nhập |
-| GET | `/notifications/my` | Đăng nhập |
+| GET | `/notifications/count?audience=shop\|buyer` | Đăng nhập |
+| GET | `/notifications/my?audience=shop\|buyer` | Đăng nhập |
+
+[Thông báo đơn hàng](../../specs/039-order-notifications/spec.md#hợp-đồng-cho-web) nằm trong `DT` của đúng tài khoản và shop. Mỗi dòng giữ `id, type, title, content, readAt, createdAt` và thêm `order: { id: string, code: string } | null`. Không trả JSON `data`. Nếu thông báo không gắn với đơn, ID sai hoặc không tìm thấy đơn trong shop, `order` là `null`. Giữ nguyên `pagination.nextCursor`. Khi đơn sẵn sàng, `order_updated` có hạn nhận trong `content` nếu có `pickup_due_at`. API đã định dạng theo giờ Việt Nam, ví dụ `18:00 05/01/2027`.
 
 ### identity-access
 

@@ -3,6 +3,7 @@ import { Home, LogOut, Menu, Moon, Search, Store, Sun, User } from "lucide-react
 import { useNavigate } from "react-router-dom";
 
 import { useShop } from "../../providers/ShopProvider";
+import { shopBase } from "../../config/shop";
 import { storeStudioEnabled } from "../../services/storeStudio";
 import { useAppDispatch } from "../../store/hooks";
 import { logoutAdmin } from "../../store/slices/adminSlice";
@@ -76,7 +77,7 @@ const AdminTopNavbar = ({
             <kbd>Ctrl K</kbd>
           </button>
         )}
-        <NotificationInbox key={adminInfo.accountId} scope="admin" />
+        <NotificationInbox key={adminInfo.accountId} scope="admin" sessionKey={`${shopBase}:admin:${adminInfo.accountId}`} />
         <button aria-label={theme === "light" ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng"} onClick={onToggleTheme} type="button">
           {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
         </button>

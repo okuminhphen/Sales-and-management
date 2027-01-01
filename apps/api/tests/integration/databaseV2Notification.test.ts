@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import express, { type RequestHandler } from "express";
-import { QueryTypes, Sequelize } from "sequelize";
+import { QueryTypes, type Sequelize } from "sequelize";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { env } from "../../src/config/env.js";
+import { isolatedShopDb } from "./support/isolatedShopDb.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
 import { createSalesV2Persistence } from "../../src/database/v2/models.js";
 import { NotificationV2Service } from "../../src/modules/communication-ai/application/notification-v2.service.js";
@@ -19,6 +19,7 @@ const runDatabaseV2Tests = process.env.RUN_DATABASE_V2_TESTS === "true";
 const happyshop = { storeId: "1" };
 
 describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on PostgreSQL", () => {
+    let fixture: Awaited<ReturnType<typeof isolatedShopDb>>;
     let db: Sequelize;
     const suffix = randomUUID().slice(0, 8);
     let accountA = "";
@@ -57,19 +58,14 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
             { replacements: [accountId, title, createdAt] },
         );
         return serializeDatabaseEntityId((await one<{ id: unknown }>(
-            "SELECT id FROM notifications WHERE recipient_account_id = ? AND title = ?", [accountId, title],
+            `SELECT id FROM notifications WHERE store_id = ${HAPPYSHOP} AND recipient_account_id = ? AND title = ?`, [accountId, title],
         )).id);
     };
 
     beforeAll(async () => {
-        if (!env.V2_MIGRATIONS_TARGET_DATABASE?.endsWith("_test")) {
-            throw new Error("Database V2 tests require an explicit _test database.");
-        }
         await runV2Migrations("up");
-        db = new Sequelize(env.V2_MIGRATIONS_TARGET_DATABASE, env.DATABASE_USER, env.DATABASE_PASSWORD, {
-            host: env.DATABASE_HOST, port: env.DATABASE_PORT, dialect: "postgres", logging: false,
-        });
-        await db.authenticate();
+        fixture = await isolatedShopDb();
+        db = fixture.db;
         accountA = await createActiveAccount("a");
         accountB = await createActiveAccount("b");
         notificationA1 = await addNotification(accountA, `notification-a-1-${suffix}`, "2026-09-25 00:00:01.000");
@@ -78,7 +74,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
         notificationB = await addNotification(accountB, `notification-b-${suffix}`, "2026-09-25 00:00:04.000");
     });
 
-    afterAll(async () => db?.close());
+    afterAll(async () => fixture?.rollback());
 
     it("returns only an active account's newest-first page with a stable cursor", async () => {
         const repository = new SequelizeNotificationV2Repository(createSalesV2Persistence(db));
@@ -146,7 +142,7 @@ describe.skipIf(!runDatabaseV2Tests)("Notification V2 own-read persistence on Po
 
         await request(app).get("/api/v1/notifications/my?limit=1").expect(200).expect((response) => {
             expect(response.body).toMatchObject({ EM: "Get notifications successfully", EC: 0,
-                DT: [{ id: notificationB, type: "system" }], pagination: { nextCursor: null } });
+                DT: [{ id: notificationB, type: "system", order: null }], pagination: { nextCursor: null } });
             expect(response.body.DT[0]).not.toHaveProperty("data");
         });
         await request(app).get("/api/v1/notifications/count").expect(200)

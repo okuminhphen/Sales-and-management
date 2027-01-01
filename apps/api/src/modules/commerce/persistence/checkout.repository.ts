@@ -1,6 +1,7 @@
 import { insertedId } from "../../../database/v2/inserted-id.js";
 import { randomUUID } from "node:crypto";
 import { QueryTypes, UniqueConstraintError, type Transaction } from "sequelize";
+import { notifyOrder } from "../../communication-ai/persistence/order-notification.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
@@ -226,6 +227,7 @@ export class SequelizeCheckoutRepository implements CheckoutRepository {
             if (hold.kind !== "reserved") throw new Error(`Checkout hold failed: ${hold.kind}`);
         }
         await this.consumePurchasedCartItems(scope, input, transaction);
+        if (input.paymentMode !== "vnpay") await notifyOrder(this.persistence, transaction, scope, orderId, { action: "placed" });
         await sql.query(
             `INSERT INTO outbox_events (store_id, event_id, event_type, aggregate_type, aggregate_id,
                 payload, occurred_at, created_at, updated_at)

@@ -14,12 +14,16 @@ export type NotificationTypeV2 =
     | "transfer_receipt"
     | "system";
 
+/** The shop side and the buyer side of one account. Without it, both are read. */
+export type NotificationAudienceV2 = "shop" | "buyer";
+
 /** Deliberately excludes the untyped notification `data` JSON column. */
 export type NotificationViewV2 = {
     id: EntityId;
     type: NotificationTypeV2;
     title: string;
     content: string;
+    order: { id: EntityId; code: string } | null;
     readAt: string | null;
     createdAt: string;
 };
@@ -45,8 +49,9 @@ export interface NotificationV2Repository {
         beforeCreatedAt: string | null;
         beforeId: EntityId | null;
         limit: number;
+        audience?: NotificationAudienceV2;
     }) => Promise<NotificationListOutcome>;
-    countUnreadOwn: (scope: StoreScope, input: OwnNotificationIdentity) => Promise<NotificationUnreadCountOutcome>;
+    countUnreadOwn: (scope: StoreScope, input: OwnNotificationIdentity & { audience?: NotificationAudienceV2 }) => Promise<NotificationUnreadCountOutcome>;
     markOwnRead: (scope: StoreScope, input: OwnNotificationIdentity & { notificationId: EntityId }) => Promise<NotificationMarkReadOutcome>;
 }
 
@@ -62,6 +67,8 @@ const canonicalIsoTimestamp = (value: unknown): string | null => {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) || date.toISOString() !== value ? null : value;
 };
+
+const audienceOf = (value: unknown): NotificationAudienceV2 | undefined => value === "shop" || value === "buyer" ? value : undefined;
 
 const normalizeListQuery = (input: {
     beforeCreatedAt?: unknown;
@@ -99,7 +106,7 @@ export class NotificationV2Service {
 
     async listOwn(
         context: V2AccessContext,
-        input?: { beforeCreatedAt?: unknown; beforeId?: unknown; limit?: unknown },
+        input?: { beforeCreatedAt?: unknown; beforeId?: unknown; limit?: unknown; audience?: unknown },
     ): Promise<NotificationListResult> {
         const query = normalizeListQuery(input);
         if (!query) return { kind: "invalid_notification_query" };
@@ -110,13 +117,13 @@ export class NotificationV2Service {
             return { kind: "invalid_notification_query" };
         }
         try {
-            return await this.dependencies.repository.listOwn(context, { accountId, ...query });
+            return await this.dependencies.repository.listOwn(context, { accountId, ...query, audience: audienceOf(input?.audience) });
         } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }
     }
 
-    async countUnreadOwn(context: V2AccessContext): Promise<NotificationUnreadCountResult> {
+    async countUnreadOwn(context: V2AccessContext, input?: { audience?: unknown }): Promise<NotificationUnreadCountResult> {
         let accountId: EntityId;
         try {
             accountId = serializeEntityId(context.accountId);
@@ -124,7 +131,7 @@ export class NotificationV2Service {
             return { kind: "notification_unavailable" };
         }
         try {
-            return await this.dependencies.repository.countUnreadOwn(context, { accountId });
+            return await this.dependencies.repository.countUnreadOwn(context, { accountId, audience: audienceOf(input?.audience) });
         } catch (error) { reportDependencyFailure("communication-ai.notification", error);
             return { kind: "notification_unavailable" };
         }

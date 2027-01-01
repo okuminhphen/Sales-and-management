@@ -1,4 +1,5 @@
 import { QueryTypes, type Transaction } from "sequelize";
+import { notifyOrder } from "../../communication-ai/persistence/order-notification.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney } from "../../../shared/contracts/database-scalars.js";
@@ -96,6 +97,9 @@ export class SequelizeVnPayPaymentCallbackV2Repository implements VnPayPaymentCa
                 callback.outcome === "failed"
                     ? VNPAY_DEFINITIVE_FAILURE_EVENT : `vnpay.payment.${callback.outcome}`], transaction },
         );
+        if (callback.outcome === "completed") {
+            await notifyOrder(this.persistence, transaction, locator, serializeDatabaseEntityId(order.id), { action: "paid", paymentId });
+        }
         return { kind: "processed", paymentId, status: callback.outcome };
     }
 }

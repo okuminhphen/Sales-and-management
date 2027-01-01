@@ -8,6 +8,7 @@ function claims(token: string) {
   } catch { return null; }
 }
 
+export const SESSION_IDLE_MS = 2 * 60 * 60 * 1000;
 export const sessionId = (token: string | undefined | null) => token ? claims(token)?.sid ?? token : token;
 export const sameLogin = (a?: string | null, b?: string | null) => sessionId(a) === sessionId(b);
 export const renewable = (token: string) => claims(token) !== null;

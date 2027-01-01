@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
+import { notifyOrder } from "../../communication-ai/persistence/order-notification.js";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { serializeDatabaseEntityId, serializeMoney, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
@@ -109,6 +110,10 @@ export class LockedOrder {
             `SELECT pickup_due_at AS "pickupDueAt" FROM orders WHERE store_id = ? AND id = ?`,
             { replacements: [this.scope.storeId, this.id], transaction: this.transaction, type: QueryTypes.SELECT });
         Object.assign(this.row, { status, fulfillmentStatus, pickupDueAt: now!.pickupDueAt });
+        if (action !== "exception") {
+            await notifyOrder(this.persistence, this.transaction, this.scope, this.id,
+                { action: action === "cancel" && actor === null ? "expire" : action });
+        }
         await this.write(`INSERT INTO order_status_history (store_id, order_id, from_status, to_status, from_fulfillment_status, to_fulfillment_status,
                 changed_by_account_id, note, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, statement_timestamp())`,
         [this.scope.storeId, this.id, fromStatus, status, fromFulfillment, fulfillmentStatus, actor, note]);
