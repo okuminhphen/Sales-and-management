@@ -17,3 +17,7 @@ Gọi `GET /api/v1/stores/{storeId}/notifications/my` cho quản trị hoặc `G
 ```
 
 Hiện `order.code`, dùng `order.id` dạng chuỗi để mở đơn trong shop hiện tại. Với `order_new` mở chi tiết quản trị, với `order_updated` mở đơn của khách. Khi `order` là `null` thì không hiện liên kết. API không trả `data`. Đếm chưa đọc và đánh dấu đã đọc giữ nguyên.
+
+## Trên web
+
+Chuông ở hai thanh điều hướng hiện số chưa đọc. Web hỏi số này lúc mở trang, mỗi 60 giây khi tab đang hiện và khi quay lại tab. Khu quản trị báo "Có đơn mới" khi số tăng. "Xem đơn" đánh dấu đã đọc rồi mở đúng đơn: `/admin?tab=orders&order={id}` hoặc `/orders/details/{id}`. Việc hỏi định kỳ không giữ phiên của máy bỏ quên: quá 2 giờ không thao tác thì phải đăng nhập lại, theo [spec 034](../034-session-renewal/spec.md).
