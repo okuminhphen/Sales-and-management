@@ -23,6 +23,16 @@ describe("cart consistency and retry", () => {
     expect(api.setCartLine).toHaveBeenCalledExactlyOnceWith({ variantId: "11", quantity: 2, from: 0 });
     expect(store.getState().cart.cartItems[0].quantity).toBe(2);
   });
+  it("counts a new click after a full read has confirmed the previous addition", async () => {
+    const store = makeStore();
+    api.readCompleteCart.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([line(2)]).mockResolvedValueOnce([line(2)]).mockResolvedValue([line(4)]);
+    await store.dispatch(addToCartAsync(input));
+    await store.dispatch(fetchCart()).unwrap();
+    await store.dispatch(addToCartAsync(input)).unwrap();
+    expect(api.setCartLine).toHaveBeenLastCalledWith({ variantId: "11", quantity: 4, from: 2 });
+    expect(store.getState().cart.totalQuantity).toBe(4);
+  });
   it("sends the same command again after a lost answer, even after the page is reloaded", async () => {
     const store = makeStore();
     api.readCompleteCart.mockResolvedValue([]);

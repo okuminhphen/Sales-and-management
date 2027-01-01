@@ -11,6 +11,13 @@ describe("commerce route boundary", () => {
     expect(source).toContain("FeedbackState");
   });
 
+  it("lets guests view their cart outside the signed-in routes", () => {
+    const cart = source.indexOf('path="/cart"');
+    const signedIn = source.lastIndexOf("<Route element={<PrivateRoutes />}>");
+    expect(cart).toBeGreaterThan(source.indexOf('path="/login"'));
+    expect(cart).toBeLessThan(signedIn);
+  });
+
   it("keeps checkout and payment result inside the authenticated route group", () => {
     const privateGroup = source.slice(source.indexOf("<Route element={<PrivateRoutes />}>"));
     expect(privateGroup).toContain('path="/payment"');

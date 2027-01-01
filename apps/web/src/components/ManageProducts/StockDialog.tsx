@@ -26,6 +26,9 @@ export function StockDialog({ variantId, title, branchId, onClose, onDone }: Pro
   const [busy, setBusy] = useState(false);
   const sent = useRef<{ content: string; key: string }>(undefined);
   const group = useId();
+  const lock = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => {
     if (branchId) return;
@@ -40,6 +43,7 @@ export function StockDialog({ variantId, title, branchId, onClose, onDone }: Pro
   }, [branchId]);
 
   const save = async () => {
+    if (lock.current) return;
     const count = /^\d{1,7}$/.test(quantity.trim()) ? Number(quantity) : 0;
     const wrong = !branch ? "branch" : count < 1 || count > 1_000_000 ? "quantity" : undefined;
     setProblem(wrong); setFailure(undefined);
@@ -48,11 +52,15 @@ export function StockDialog({ variantId, title, branchId, onClose, onDone }: Pro
     // The same change keeps its key, so sending it again after a lost answer never counts twice.
     const content = JSON.stringify(change);
     if (sent.current?.content !== content) sent.current = { content, key: crypto.randomUUID() };
+    lock.current = true;
     setBusy(true);
     try {
       await storeProducts.changeStock(change, sent.current.key);
-      onDone();
+      lock.current = false;
+      if (alive.current) onDone();
     } catch (cause) {
+      lock.current = false;
+      if (!alive.current) return;
       const { message, sure } = productProblem(cause);
       if (sure) sent.current = undefined;
       setFailure(sure ? message : "Chưa rõ đã ghi nhận hay chưa. Bấm Ghi nhận lần nữa, cùng một lần nhập chỉ được tính một lần.");
@@ -61,8 +69,8 @@ export function StockDialog({ variantId, title, branchId, onClose, onDone }: Pro
   };
 
   return (
-    <AdminDialog description={title} onClose={onClose} open title="Sửa tồn kho"
-      footer={<><Button onClick={onClose} variant="secondary">Đóng</Button><Button form={`${group}-form`} loading={busy} type="submit">Ghi nhận</Button></>}>
+    <AdminDialog description={title} onClose={() => { if (!busy) onClose(); }} open title="Sửa tồn kho"
+      footer={<><Button disabled={busy} onClick={onClose} variant="secondary">Đóng</Button><Button form={`${group}-form`} loading={busy} type="submit">Ghi nhận</Button></>}>
       <form className="hs-product-form__fields" id={`${group}-form`} noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {!branchId && <AdminFormField disabled={busy} error={problem === "branch" ? "Chọn chi nhánh." : undefined} label="Chi nhánh" name="branch"
           onChange={(event) => setBranch(event.target.value)} options={[{ value: "", label: branches ? "Chọn chi nhánh" : "Đang tải…" }, ...branches ?? []]} type="select" value={branch} />}

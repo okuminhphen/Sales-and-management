@@ -1,3 +1,4 @@
+import { shopKey } from "../config/shop";
 import { parseV2EntityId } from "../services/database-v2.contract";
 import { paymentModes, type OrderInput } from "../services/checkoutService";
 
@@ -5,7 +6,7 @@ import { paymentModes, type OrderInput } from "../services/checkoutService";
 export type CheckoutDraft = Omit<OrderInput, "recipientName" | "recipientPhone" | "checkoutKey">;
 /** Without an order ID the answer got lost, and only the same request again can tell whether there is an order. */
 export type CheckoutRecovery = { checkoutKey: string; paymentKey: string; createdAt: number } & ({ orderId: string; draft?: undefined } | { orderId: null; draft: CheckoutDraft });
-const storageKey = (customerId: string) => `checkout-recovery:${customerId}`;
+const storageKey = (customerId: string) => shopKey(`checkout-recovery:${customerId}`);
 const REQUEST_KEY = /^[A-Za-z0-9._:-]{1,120}$/;
 
 const isDraft = (draft: CheckoutDraft | undefined): boolean => !!draft && !!parseV2EntityId(draft.branchId) && typeof draft.quoteToken === "string"

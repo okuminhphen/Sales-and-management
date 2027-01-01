@@ -13,7 +13,8 @@ vi.mock("../../../src/services/inventoryService", () => ({ getInventoryByBranch:
 vi.mock("../../../src/services/storeProductService", async (original) => ({ ...await original<object>(), storeProducts: { changeStock: vi.fn() } }));
 
 const enter = (role: string) => {
-  act(() => { store.dispatch(loginAdmin.fulfilled({ token: "t", accountId: "31", role, branchId: "5" } as unknown as AdminSession, "1", { username: "", password: "" })); });
+  act(() => { store.dispatch(loginAdmin.pending("1", { username: "", password: "" }));
+    store.dispatch(loginAdmin.fulfilled({ token: "t", accountId: "31", role, branchId: "5" } as unknown as AdminSession, "1", { username: "", password: "" })); });
   render(<Provider store={store}><InventoryPage /></Provider>);
 };
 const stock = (available: number) => ({ data: { EC: 0, DT: [{ id: "7", name: "Áo linen", 

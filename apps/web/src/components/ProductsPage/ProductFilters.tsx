@@ -23,13 +23,15 @@ const NumberFilter = ({ label, hint, value, read, show, onChange }: {
     if (next !== null && next !== value) onChange(next);
   };
   return (
+    <>
     <label className="hs-product-filters__number" htmlFor={id}>
       {label}
       <input aria-describedby={wrong ? `${id}-problem` : undefined} aria-invalid={wrong || undefined} id={id} inputMode="decimal" onBlur={commit}
         onChange={(event) => setTyped(event.target.value)} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter") commit(); }}
         placeholder={hint} type="text" value={typed} />
-      {wrong && <small id={`${id}-problem`}>Nhập một số.</small>}
     </label>
+    {wrong && <small id={`${id}-problem`}>Nhập một số.</small>}
+    </>
   );
 };
 

@@ -1,10 +1,19 @@
-import { addToServerCart, cartSessionGuard } from "./cartOperations";
+import { shopKey } from "../config/shop";
+import { addToServerCart, cartSessionGuard, runCartOperation } from "./cartOperations";
 import { getLocalStorageCart, mergeLocalStorageCartWithServer } from "../utils/localStorageCart";
 
 /** Moves the guest cart into the cart of the customer who just signed in. An interrupted merge can be repeated. */
-export async function mergeGuestCart(customerId: string): Promise<void> {
+export function mergeGuestCart(customerId: string): Promise<void> {
   const assertOwner = cartSessionGuard();
-  const keyOf = (item: { id: string }) => `guest-merge:${customerId}:${item.id}`;
-  await mergeLocalStorageCartWithServer(getLocalStorageCart(),
-    item => addToServerCart(customerId, item, keyOf(item), assertOwner), item => sessionStorage.removeItem(keyOf(item)));
+  const keyOf = (item: { id: string }) => shopKey(`guest-merge:${customerId}:${item.id}`);
+  const merge = () => {
+    assertOwner();
+    return mergeLocalStorageCartWithServer(getLocalStorageCart(),
+      item => addToServerCart(customerId, item, keyOf(item), assertOwner), item => sessionStorage.removeItem(keyOf(item)));
+  };
+  // Read guest storage only after acquiring the lock so another tab's acknowledgements are visible.
+  return runCartOperation(async () => {
+    if (navigator.locks) await navigator.locks.request(shopKey("guest-cart-merge"), merge);
+    else await merge();
+  });
 }

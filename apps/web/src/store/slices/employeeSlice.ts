@@ -153,9 +153,6 @@ const employeeSlice = createSlice({
         state.requestId = null; state.status = "succeeded";
         state.employees.push(action.payload);
       })
-      .addCase(createEmployeeThunk.rejected, (state, action) => {
-        state.error = action.payload ?? "Không thể tạo nhân viên";
-      })
 
       // 📌 Update employee
       .addCase(updateEmployeeThunk.fulfilled, (state, action) => {
@@ -166,9 +163,6 @@ const employeeSlice = createSlice({
           state.employees[index] = updated;
         }
       })
-      .addCase(updateEmployeeThunk.rejected, (state, action) => {
-        state.error = action.payload ?? "Không thể cập nhật nhân viên";
-      })
 
       // 📌 Delete employee
       .addCase(deleteEmployeeThunk.fulfilled, (state, action) => {
@@ -176,9 +170,6 @@ const employeeSlice = createSlice({
         state.employees = state.employees.filter(
           (emp) => emp.id !== action.payload
         );
-      })
-      .addCase(deleteEmployeeThunk.rejected, (state, action) => {
-        state.error = action.payload ?? "Không thể xóa nhân viên";
       });
   },
 });

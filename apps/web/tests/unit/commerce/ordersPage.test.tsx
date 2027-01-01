@@ -40,11 +40,11 @@ import OrdersPage from "../../../src/components/OrdersPage/OrdersPage";
 describe("OrdersPage", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("renders typed status, locale-safe money and navigates to detail", () => {
+  it("renders typed status, locale-safe money and navigates to detail", async () => {
     render(<OrdersPage />);
 
     expect(screen.getByRole("heading", { name: "Đơn hàng của tôi" })).toBeInTheDocument();
-    const orderCard = screen.getByRole("article");
+    const orderCard = await screen.findByRole("article");
     expect(within(orderCard).getByText("Đã xác nhận")).toBeInTheDocument();
     expect(within(orderCard).getByText("150.000 ₫")).toBeInTheDocument();
 

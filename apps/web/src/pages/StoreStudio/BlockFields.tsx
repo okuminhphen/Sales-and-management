@@ -48,7 +48,7 @@ const HeroFields = ({ block, index, draft, groups, problems, onChange }: Props<B
   const label = action?.label ?? "Xem sản phẩm";
   return <>
     <Words error={problemAt(problems, "home", index, "text")} label="Lời giới thiệu ngắn (không bắt buộc)" onChange={(text) => onChange({ ...block, text })} rows={2} value={block.text ?? ""} />
-    <Choice label="Kiểu trình bày" onChange={(style) => onChange({ ...block, style })} options={{ photo: "Có ảnh", plain: "Chỉ có chữ" }} value={block.style} />
+    <Choice label="Kiểu trình bày" onChange={(style) => { const { imageAssetId: _id, imageAlt: _alt, ...bare } = block; onChange(style === "plain" ? { ...bare, style } : { ...block, style }); }} options={{ photo: "Có ảnh", plain: "Chỉ có chữ" }} value={block.style} />
     <Choice label="Nút bấm dẫn tới" onChange={(to) => onChange({ ...block, action: to === "category" ? { label, to, categoryId: "" }
       : to === "product" ? { label, to, productId: "" } : { label, to: "products" } })}
       options={{ products: "Tất cả sản phẩm", category: "Một nhóm hàng", product: "Một sản phẩm" }} value={action?.to ?? "products"} />
@@ -87,7 +87,7 @@ const FinderFields = ({ block, index, draft, groups, problems, onChange }: Props
   const useful = !data || data.filters.some(({ code }) => code === block.field);
   return <>
     {categoryId !== undefined && <GroupChoice error={problemAt(problems, "home", index, "categoryId")} groups={groups} onChange={(id) => onChange({ ...block, categoryId: id })} value={categoryId} />}
-    <Choice error={useful ? undefined : "Hàng đang bán trong nhóm chưa có thông tin này, nên khối sẽ không hiện."} label="Khách tìm theo"
+    <Choice error={useful ? problemAt(problems, "home", index, "field") : "Hàng đang bán trong nhóm chưa có thông tin này, nên khối sẽ không hiện."} label="Khách tìm theo"
       onChange={(field) => onChange({ ...block, field })} options={codes(data?.filters.length ? data.filters : draft.fields)} value={block.field} />
   </>;
 };
@@ -101,7 +101,7 @@ export function BlockFields(props: Props) {
       case "categories": return <CategoriesFields {...props} block={block} />;
       case "products": return <ProductsFields {...props} block={block} />;
       case "finder": return <FinderFields {...props} block={block} />;
-      case "compare": return <Choice label="Loại hàng" onChange={(productKind) => onChange({ ...block, productKind })} options={codes(draft.kinds)} value={block.productKind} />;
+      case "compare": return <Choice error={problemAt(problems, "home", index, "productKind")} label="Loại hàng" onChange={(productKind) => onChange({ ...block, productKind })} options={codes(draft.kinds)} value={block.productKind} />;
       case "story": return <Words error={problemAt(problems, "home", index, "text")} label="Nội dung" onChange={(text) => onChange({ ...block, text })} rows={5} value={block.text} />;
       default: return null;
     }

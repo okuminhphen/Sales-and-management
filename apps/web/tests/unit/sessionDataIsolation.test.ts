@@ -40,6 +40,7 @@ describe("Redux private data follows the owning session", () => {
     vi.resetModules();
     store = (await import("../../src/store/store")).default;
     store.dispatch(setUser(customer));
+    store.dispatch(loginAdmin.pending("admin-login", { username: "admin", password: "test-only" }));
     store.dispatch(loginAdmin.fulfilled(admin, "admin-login", { username: "admin", password: "test-only" }));
   });
 

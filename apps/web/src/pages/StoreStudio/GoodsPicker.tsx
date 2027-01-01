@@ -51,7 +51,7 @@ export function ProductPicker({ storeId, label, value, max, onChange, error }: P
   const found = useLoaded(asked, (signal) => shopProducts.list({ limit: 8, ...(asked && { q: asked }) }, signal, shop));
   const unknown = value.filter((key) => key && !(key in names));
   const named = useLoaded(unknown.join(), async (signal) => unknown.length ? shopProducts.list(new URLSearchParams(unknown.map((key) => ["id", key])), signal, shop) : null);
-  const labelOf = (key: string) => names[key] ?? named.data?.items.find((item) => item.id === key)?.name ?? (named.loading ? "Đang tải…" : "Sản phẩm không còn bán");
+  const labelOf = (key: string) => names[key] ?? named.data?.items.find((item) => item.id === key)?.name ?? (named.loading ? "Đang tải…" : named.failed ? "Chưa tải được tên sản phẩm" : "Sản phẩm không còn bán");
   const offers = found.data?.items.filter((item) => !value.includes(item.id)) ?? [];
   const pick = (item: Item) => {
     setNames((current) => ({ ...current, [item.id]: item.label }));

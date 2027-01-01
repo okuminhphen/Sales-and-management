@@ -59,7 +59,8 @@ const lastSave = () => vi.mocked(storeProducts.save).mock.lastCall!;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  act(() => { store.dispatch(loginAdmin.fulfilled({ token: "t", accountId: "31", role: "STORE_OWNER" } as unknown as AdminSession, "1", { username: "", password: "" })); });
+  act(() => { store.dispatch(loginAdmin.pending("1", { username: "", password: "" }));
+    store.dispatch(loginAdmin.fulfilled({ token: "t", accountId: "31", role: "STORE_OWNER" } as unknown as AdminSession, "1", { username: "", password: "" })); });
   vi.mocked(getProductCategories).mockResolvedValue([{ id: "12", name: "Áo", parentId: null }, { id: "13", name: "Điện thoại", parentId: null }]);
   vi.mocked(storeProducts.schema).mockImplementation(async (categoryId) => ({ profile: categoryId, maxVariants: 100, kinds: categoryId === "13" ? [phone] : [apparel, bag] }));
   vi.mocked(storeProducts.read).mockResolvedValue(saved);

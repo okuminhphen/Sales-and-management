@@ -41,8 +41,17 @@ export async function addToServerCart(customerId: string, item: Pick<NewCartItem
   }
 }
 
+/** After a full read the customer can see the acknowledged quantities. The next click is a new addition. */
+export function reconcileCartAdds(customerId: string, rows: readonly { productVariantId: string; quantity: number }[]) {
+  for (const row of rows) {
+    const key = shopKey(`cart-add:${customerId}:${row.productVariantId}`);
+    const target = Number(sessionStorage.getItem(key));
+    if (target > 0 && row.quantity >= target) sessionStorage.removeItem(key);
+  }
+}
+
 export async function addToCustomerCart(customerId: string, item: NewCartItem, assertOwner: () => void) {
-  const key = `cart-add:${customerId}:${item.productVariantId}`;
+  const key = shopKey(`cart-add:${customerId}:${item.productVariantId}`);
   try { await addToServerCart(customerId, item, key, assertOwner); }
   catch (error) {
     assertOwner();
@@ -54,7 +63,8 @@ export async function addToCustomerCart(customerId: string, item: NewCartItem, a
     const rows = await readCompleteCart(customerId); assertOwner();
     sessionStorage.removeItem(key);
     return rows;
-  } catch {
+  } catch (error) {
+    assertOwner();
     throw new Error("Đã thêm sản phẩm nhưng chưa tải lại được giỏ. Hãy tải lại trang hoặc thêm lại, hệ thống không cộng hai lần.");
   }
 }

@@ -133,7 +133,7 @@ export function BranchManagerAssignment({ branchId, employees, onChanged }: { br
     <h2>Quản lý chi nhánh</h2><p>Chọn nhân viên đang hoạt động tại chi nhánh. Quyền truy cập vẫn được quản lý riêng theo vai trò tài khoản.</p>
     {error && <p role="alert">{error}</p>}{saved && <p role="status">Đã lưu quản lý chi nhánh.</p>}
     {needsRefresh && <Button loading={busy} onClick={() => void refresh()} variant="secondary">Tải lại danh sách nhân viên</Button>}
-    <AdminFormField disabled={!ready || busy || needsRefresh} label="Nhân viên quản lý" name="managerEmployeeId" type="select" value={managerId} onChange={event => { setManagerId(event.target.value); setSaved(false); }} options={[{ label: "Chưa phân công / gỡ phân công", value: "" }, ...employees.filter(employee => employee.status === "active" && employee.branchId === branchId).map(employee => ({ label: `${employee.code} · ${employee.fullName}`, value: employee.id }))]} />
+    <AdminFormField disabled={!ready || busy || needsRefresh} label="Nhân viên quản lý" name="managerEmployeeId" type="select" value={employees.some(employee => employee.id === managerId && employee.status === "active" && employee.branchId === branchId) ? managerId : ""} onChange={event => { setManagerId(event.target.value); setSaved(false); }} options={[{ label: "Chưa phân công / gỡ phân công", value: "" }, ...employees.filter(employee => employee.status === "active" && employee.branchId === branchId).map(employee => ({ label: `${employee.code} · ${employee.fullName}`, value: employee.id }))]} />
     <Button disabled={!ready || needsRefresh} loading={busy} type="submit">Lưu quản lý</Button>
   </form>;
 }

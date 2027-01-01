@@ -30,6 +30,7 @@ describe("dashboard partial-load recovery (DASH02)", () => {
     vi.mocked(salesReport.read).mockResolvedValue({ from: "", to: "", by: "month", ...amounts, periods: [{ start: "2026-11-01", ...amounts }, { start: "2026-12-01", ...amounts }] });
     vi.mocked(part === "orders" ? shopOrders.list : salesReport.read).mockRejectedValueOnce(new Error("Unavailable"));
     const store = configureStore({ reducer: { admin: adminReducer } });
+    store.dispatch(loginAdmin.pending("login", { username: "admin", password: "unused" }));
     store.dispatch(loginAdmin.fulfilled({ accountId: "1", userId: "1", token: "test", role: "SUPER_ADMIN", branchId: null } as never, "login", { username: "admin", password: "unused" }));
     render(<Provider store={store}><MemoryRouter><AdminPage /></MemoryRouter></Provider>);
     expect(await screen.findByText("Không tải được dashboard")).toBeVisible();

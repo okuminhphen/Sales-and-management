@@ -12,6 +12,7 @@ interface AdminState {
   isAuthenticated: boolean;
   loading: boolean;
   error: string | null;
+  loginRequestId: string | null;
 }
 
 interface LoginCredentials {
@@ -39,6 +40,7 @@ const initialState: AdminState = {
   isAuthenticated: Boolean(persistedToken && persistedAdmin),
   loading: false,
   error: null,
+  loginRequestId: null,
 };
 
 export const loginAdmin = createAsyncThunk<
@@ -47,19 +49,14 @@ export const loginAdmin = createAsyncThunk<
   { rejectValue: string }
 >(
   "admin/login",
-  async ({ username, password }, { rejectWithValue }) => {
+  async ({ username, password }, { rejectWithValue, getState, requestId }) => {
     try {
       const response = await loginAdminService(username, password);
+      if ((getState() as { admin: AdminState }).admin.loginRequestId !== requestId) {
+        return rejectWithValue("Yêu cầu đăng nhập đã kết thúc.");
+      }
       if (response?.data && +response.data.EC === 0) {
         const adminData = response.data.DT;
-
-        if (adminData) {
-          sessionStorage.setItem(shopKey("adminInfo"), JSON.stringify(adminData));
-          if (adminData.token) {
-            rememberReceipt(adminData.token);
-            sessionStorage.setItem(shopKey("adminToken"), adminData.token);
-          }
-        }
 
         toast.success("Đăng nhập thành công");
         return adminData;
@@ -85,6 +82,8 @@ const adminSlice = createSlice({
       state.adminInfo = null;
       state.token = null;
       state.isAuthenticated = false;
+      state.loginRequestId = null;
+      state.loading = false;
       state.error = reason ?? null;
       sessionStorage.removeItem(shopKey("adminInfo"));
       sessionStorage.removeItem(shopKey("adminToken"));
@@ -95,17 +94,29 @@ const adminSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(loginAdmin.pending, (state) => {
+      .addCase(loginAdmin.pending, (state, action) => {
+        state.loginRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
       .addCase(loginAdmin.fulfilled, (state, action) => {
+        if (state.loginRequestId !== action.meta.requestId) return;
+        state.loginRequestId = null;
         state.loading = false;
         state.adminInfo = action.payload;
         state.token = action.payload?.token || null;
         state.isAuthenticated = true;
+        if (action.payload) {
+          sessionStorage.setItem(shopKey("adminInfo"), JSON.stringify(action.payload));
+          if (action.payload.token) {
+            rememberReceipt(action.payload.token);
+            sessionStorage.setItem(shopKey("adminToken"), action.payload.token);
+          }
+        }
       })
       .addCase(loginAdmin.rejected, (state, action) => {
+        if (state.loginRequestId !== action.meta.requestId) return;
+        state.loginRequestId = null;
         state.loading = false;
         state.error = action.payload ?? "Đăng nhập thất bại";
       });

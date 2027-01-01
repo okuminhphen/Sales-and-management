@@ -55,15 +55,19 @@ const OrderDetailsPage = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const [failedImages, setFailedImages] = useState<string[]>([]);
+  const [settledId, setSettledId] = useState<string | null>(null);
   const { orders, status, error } = useAppSelector((state) => state.orders);
   const validOrderId = parseV2EntityId(orderId);
   const order = validOrderId ? orders.find((item) => item.id === validOrderId) ?? null : null;
 
   useEffect(() => {
-    if (validOrderId) void dispatch(fetchOrderDetailThunk(validOrderId));
+    if (!validOrderId) return;
+    let live = true;
+    void Promise.resolve(dispatch(fetchOrderDetailThunk(validOrderId))).finally(() => { if (live) setSettledId(validOrderId); });
+    return () => { live = false; };
   }, [dispatch, validOrderId]);
 
-  if (status === "loading" && !order) {
+  if (!order && (status === "loading" || (validOrderId && settledId !== validOrderId))) {
     return <FeedbackState state="loading" title="Đang tải chi tiết đơn" message="Thông tin đơn hàng đang được chuẩn bị." />;
   }
   if (validOrderId && !order && status === "failed") {

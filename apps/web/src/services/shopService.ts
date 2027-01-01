@@ -24,10 +24,16 @@ export const getShop = async (signal: AbortSignal): Promise<VisitedShop | null> 
 };
 
 /** Reads the draft of a shop, or one of its saved pages, for its owner. The base URL already names the shop. */
-export const getPreviewShop = async (revision: string | null, signal: AbortSignal): Promise<{ name: string; industryCode: string; page: StorefrontPage }> => {
-  const { data } = await customerApi.get<{ data?: { name?: unknown; industryCode?: unknown; config?: unknown; page?: unknown } }>(
-    revision === null ? "/storefront" : `/storefront/revisions/${encodeURIComponent(revision)}/preview`, { signal });
-  const { name, industryCode, config, page = config } = data.data ?? {};
+export const getPreviewShop = async (revision: string | null, signal: AbortSignal): Promise<{ name: string; industryCode: string; page: StorefrontPage } | null> => {
+  let body;
+  try {
+    body = await customerApi.get<{ data?: { name?: unknown; industryCode?: unknown; config?: unknown; page?: unknown } }>(
+      revision === null ? "/storefront" : `/storefront/revisions/${encodeURIComponent(revision)}/preview`, { signal });
+  } catch (error) {
+    if (isAxiosError(error) && (error.response?.status === 404 || error.response?.status === 403)) return null;
+    throw error;
+  }
+  const { name, industryCode, config, page = config } = body.data.data ?? {};
   if (typeof name !== "string" || !name.trim() || typeof industryCode !== "string" || !isStorefrontPage(page)) throw new TypeError("Invalid preview");
   return { name: name.trim(), industryCode, page };
 };
@@ -35,9 +41,15 @@ export const getPreviewShop = async (revision: string | null, signal: AbortSigna
 export interface ManagedShopProfile extends ShopProfile { slug: string; open: boolean }
 
 /** Reads the shop of this back office for the people who run it. */
-export const getManagedShop = async (signal: AbortSignal): Promise<ManagedShopProfile> => {
-  const { data } = await adminApi.get<{ data?: Partial<Record<keyof ManagedShopProfile, unknown>> }>("", { signal });
-  const { storeId, slug, name, open } = data.data ?? {};
+export const getManagedShop = async (signal: AbortSignal): Promise<ManagedShopProfile | null> => {
+  let body;
+  try {
+    body = await adminApi.get<{ data?: Partial<Record<keyof ManagedShopProfile, unknown>> }>("", { signal });
+  } catch (error) {
+    if (isAxiosError(error) && (error.response?.status === 404 || error.response?.status === 403)) return null;
+    throw error;
+  }
+  const { storeId, slug, name, open } = body.data.data ?? {};
   if (!managedStoreId || storeId !== managedStoreId || typeof slug !== "string" || typeof open !== "boolean"
     || typeof name !== "string" || !name.trim()) throw new TypeError("Invalid managed shop");
   return { storeId: managedStoreId, slug, name: name.trim(), open };

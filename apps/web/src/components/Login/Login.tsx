@@ -12,7 +12,7 @@ import { useShop } from "../../providers/ShopProvider";
 import { loginWithGoogle } from "../../services/authService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchCart } from "../../store/slices/cartSlice";
-import { loginByUser, logout, setUser } from "../../store/slices/userSlice";
+import { clearError, loginByUser, logout, setUser } from "../../store/slices/userSlice";
 import { GoogleOAuthButton } from "../Auth/GoogleOAuthButton";
 import FormField from "../storefront/FormField/FormField";
 import ShopBrand from "../storefront/ShopBrand/ShopBrand";
@@ -40,20 +40,24 @@ const Login = () => {
   const active = useRef(false);
   const loginTask = useRef<{ abort: () => void } | null>(null);
   useEffect(() => {
+    dispatch(clearError());
     active.current = true;
     return () => { active.current = false; loginTask.current?.abort(); };
-  }, []);
+  }, [dispatch]);
 
   const completeLogin = async (userId: string, token: string) => {
-    const ownsSession = () => active.current && sameLogin(sessionStorage.getItem(shopKey("token")), token);
+    const destination = returnPath.replace(/^\/(user-account|orders\/user)\/\d+(?=[?#]|$)/, (_, route) => `/${route}/${userId}`);
+    const sameSession = () => sameLogin(sessionStorage.getItem(shopKey("token")), token);
+    const ownsSession = () => active.current && sameSession();
     if (!ownsSession()) return;
     // A closed shop has no cart to merge into. The guest cart waits on this device.
-    if (closed) { navigate(returnPath, { replace: true }); return; }
+    if (closed) { navigate(destination, { replace: true }); return; }
     try { await mergeGuestCart(userId); }
     catch { if (ownsSession()) toast.warning("Đã đăng nhập. Một phần giỏ khách chưa gộp được và vẫn được giữ trên thiết bị; kiểm tra lại giỏ hàng."); }
-    if (!ownsSession()) return;
+    if (!sameSession()) return;
     void dispatch(fetchCart());
-    navigate(returnPath, { replace: true });
+    if (!active.current) return;
+    navigate(destination, { replace: true });
   };
 
   const validate = (): boolean => {
@@ -127,8 +131,8 @@ const Login = () => {
             : "Nếu đã có tài khoản ở cửa hàng khác, hãy đăng nhập bằng email và mật khẩu đó."}</p>
           {(submitError || storeError) && <div className="hs-auth-page__error" role="alert">{submitError || storeError}</div>}
           <form noValidate onSubmit={handleLogin}>
-            <FormField autoComplete="username" error={fieldErrors.emailOrPhone} label="Email hoặc số điện thoại" name="emailOrPhone" onChange={(event) => { setEmailOrPhone(event.target.value); setFieldErrors((current) => ({ ...current, emailOrPhone: undefined })); }} placeholder="ban@example.com" value={emailOrPhone} />
-            <FormField autoComplete="current-password" error={fieldErrors.password} label="Mật khẩu" name="password" onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: undefined })); }} type="password" value={password} />
+            <FormField autoComplete="username" error={fieldErrors.emailOrPhone} label="Email hoặc số điện thoại" name="emailOrPhone" onChange={(event) => { setEmailOrPhone(event.target.value); setSubmitError(null); if (storeError) dispatch(clearError()); setFieldErrors((current) => ({ ...current, emailOrPhone: undefined })); }} placeholder="ban@example.com" value={emailOrPhone} />
+            <FormField autoComplete="current-password" error={fieldErrors.password} label="Mật khẩu" name="password" onChange={(event) => { setPassword(event.target.value); setSubmitError(null); if (storeError) dispatch(clearError()); setFieldErrors((current) => ({ ...current, password: undefined })); }} type="password" value={password} />
             <Button loading={loading || submitting} size="lg" type="submit"><FaShoppingBag aria-hidden="true" /> Đăng nhập</Button>
           </form>
           {GOOGLE_OAUTH_ENABLED && <div className="hs-auth-page__oauth"><span>Hoặc</span><GoogleOAuthButton errorMessage="Không thể đăng nhập bằng Google." label="Đăng nhập bằng Google" onSuccess={handleGoogleSuccess} /></div>}

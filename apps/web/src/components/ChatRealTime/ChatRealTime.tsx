@@ -375,7 +375,15 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
     return message.senderType === "customer";
   };
 
-  // Không hiển thị nếu chưa đăng nhập
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector('[aria-modal="true"]')) onToggle?.(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen, onToggle]);
+
   if (!currentUserId) return null;
 
   return (
@@ -426,7 +434,7 @@ const ChatRealTime = ({ isOpen: isOpenProp, onToggle, onOpen }: ChatRealTimeProp
 
           <Card.Body className="p-0 d-flex flex-column">
             {/* Messages area */}
-            <div className="messages-container flex-grow-1 p-3">
+            <div className="messages-container flex-grow-1 p-3" aria-live="polite">
               {nextBeforeSeq && !olderError && <Button disabled={olderLoading || loading} onClick={() => void loadOlder()} size="sm" variant="light">{olderLoading ? "Đang tải tin nhắn cũ..." : "Tải tin nhắn cũ hơn"}</Button>}
               {olderError && <p role="alert">Chưa tải được tin nhắn cũ. <Button disabled={olderLoading} onClick={() => void loadOlder()} size="sm" variant="light">Thử tải lại tin nhắn cũ</Button></p>}
               {syncLoading && <p role="status">Đang đồng bộ hội thoại...</p>}

@@ -45,6 +45,7 @@ const Navigation = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const logoutBusy = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -72,11 +73,18 @@ const Navigation = () => {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (isSearchOpen) searchButtonRef.current?.focus();
-      if (isAccountOpen) accountButtonRef.current?.focus();
-      setIsSearchOpen(false);
-      setIsAccountOpen(false);
-      setIsMenuOpen(false);
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (isSearchOpen || isAccountOpen) {
+        if (isSearchOpen) searchButtonRef.current?.focus();
+        else accountButtonRef.current?.focus();
+        setIsSearchOpen(false);
+        setIsAccountOpen(false);
+        return;
+      }
+      if (isMenuOpen) {
+        setIsMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
     };
 
     document.addEventListener("mousedown", handlePointerDown);
@@ -85,7 +93,7 @@ const Navigation = () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isAccountOpen, isSearchOpen]);
+  }, [isAccountOpen, isSearchOpen, isMenuOpen]);
 
   const closeNavigation = () => {
     setIsMenuOpen(false);
@@ -145,6 +153,7 @@ const Navigation = () => {
           className="hs-store-nav__menu-button"
           label={isMenuOpen ? "Đóng menu" : "Mở menu"}
           onClick={() => setIsMenuOpen((open) => !open)}
+          ref={menuButtonRef}
         >
           {isMenuOpen ? <X size={19} strokeWidth={2} /> : <Menu size={19} strokeWidth={2} />}
         </IconButton>
@@ -199,7 +208,7 @@ const Navigation = () => {
                 <div className="hs-store-nav__panel hs-store-nav__search-panel" id="store-search-panel">
                   <form aria-label="Tìm kiếm sản phẩm" onSubmit={handleSearch} role="search">
                     <label className="hs-store-nav__search-label" htmlFor="store-search-input">
-                      Tìm sản phẩm
+                      Từ khóa sản phẩm
                     </label>
                     <div className="hs-store-nav__search-row">
                       <input
@@ -209,7 +218,6 @@ const Navigation = () => {
                         placeholder={isHappyshop ? "Áo sơ mi, váy, phụ kiện..." : "Tên sản phẩm"}
                         type="search"
                         value={searchQuery}
-                        aria-label="Từ khóa sản phẩm"
                       />
                       <IconButton label="Gửi tìm kiếm" type="submit">
                         <Search size={16} strokeWidth={2} />

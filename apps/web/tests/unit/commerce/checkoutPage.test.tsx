@@ -157,6 +157,28 @@ describe("checkout page", () => {
     expect(sent(1)).toEqual(sent(0));
   });
 
+  it("retains the original key when correcting contact details after a lost answer", async () => {
+    api.place.mockRejectedValueOnce(new AxiosError("Network Error")).mockRejectedValueOnce(refusal("INVALID_INPUT", [], 400));
+    render(<PaymentPage />); await fill(); submit();
+    await screen.findByText(/Chưa rõ/);
+    const original = sent().checkoutKey;
+    submit();
+    await waitFor(() => expect(api.place).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(send()).toBeEnabled());
+    expect(JSON.stringify({ ...sessionStorage })).toContain(original);
+    type(/Số điện thoại/, "0907654321");
+    submit();
+    await waitFor(() => expect(api.place).toHaveBeenCalledTimes(3));
+    expect(sent(2).checkoutKey).toBe(original);
+  });
+
+  it("does not submit malformed phone numbers", async () => {
+    render(<PaymentPage />); await fill();
+    type(/Số điện thoại/, "12-x"); submit();
+    expect(api.place).not.toHaveBeenCalled();
+    expect(await screen.findByText(/ít nhất 8 chữ số/)).toBeVisible();
+  });
+
   it("starts over when the server says the lost order was never made", async () => {
     api.place.mockRejectedValueOnce(new AxiosError("Network Error")).mockRejectedValueOnce(refusal("QUOTE_EXPIRED"));
     render(<PaymentPage />); await fill(); submit();

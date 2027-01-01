@@ -132,7 +132,8 @@ it("removes the receipt when the last copy expires, even with a different shop l
 it("rotates the administrator and user in Redux without clearing a shared cart", async () => {
   sessionStorage.setItem("adminToken", old);
   sessionStorage.setItem("adminInfo", JSON.stringify({ token: old }));
-  store.dispatch({ type: "admin/login/fulfilled", payload: { token: old, accountId: "21" } });
+  store.dispatch({ type: "admin/login/pending", meta: { requestId: "renewal-login" } });
+  store.dispatch({ type: "admin/login/fulfilled", meta: { requestId: "renewal-login" }, payload: { token: old, accountId: "21" } });
   const previousCart = store.getState().cart;
   const call = renew();
   vi.setSystemTime(Date.now() + 601000);

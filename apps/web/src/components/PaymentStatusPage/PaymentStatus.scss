@@ -39,7 +39,7 @@
   dt { color: var(--hs-color-ink-muted); font-weight: var(--hs-font-weight-regular); }
   dd { font-weight: var(--hs-font-weight-semibold); margin: 0; overflow-wrap: anywhere; text-align: end; }
 }
-.hs-payment-result__actions { display: flex; gap: var(--hs-space-3); justify-content: center; }
+.hs-payment-result__actions { display: flex; flex-wrap: wrap; gap: var(--hs-space-3); justify-content: center; }
 @media (max-width: 520px) {
   .hs-payment-result { padding-inline: var(--hs-space-4); }
   .hs-payment-result__details div { align-items: flex-start; flex-direction: column; gap: var(--hs-space-1); }

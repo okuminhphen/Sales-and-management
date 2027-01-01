@@ -88,8 +88,8 @@
   cursor: pointer;
   display: inline-flex;
   font-size: 0.85rem;
-  block-size: 2rem;
-  inline-size: 2rem;
+  block-size: 2.75rem;
+  inline-size: 2.75rem;
   justify-content: center;
 
   &:hover {
@@ -162,7 +162,7 @@
     background: var(--hs-color-surface);
     border-color: var(--hs-color-brand);
     box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
-    outline: none;
+    outline: 2px solid transparent;
   }
 }
 

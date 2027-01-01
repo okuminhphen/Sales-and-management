@@ -32,6 +32,7 @@ const AppContent = () => {
     customerSession.current = { userId, sid: customerSid, sessionEpoch, epoch: customerSession.current.epoch + 1 };
   }
   const customerEpoch = customerSession.current.epoch;
+  useEffect(() => { setOpenWidget(null); }, [userId, customerSid]);
   useEffect(() => {
     const expire = (event: Event) => {
       const scope = (event as CustomEvent<{ scope: string }>).detail?.scope;
@@ -57,7 +58,7 @@ const AppContent = () => {
 
   // Load cart on app initialization
   useEffect(() => {
-    if (isStoreStudio || preview || closed) return;
+    if (isStoreStudio || isAdminRoute || preview || closed) return;
     if (userId) {
       // If user is logged in, fetch from API
       dispatch(fetchCart());
@@ -65,7 +66,7 @@ const AppContent = () => {
       // If user is not logged in, load from localStorage
       dispatch(loadLocalStorageCart());
     }
-  }, [dispatch, userId, isStoreStudio, preview, closed]);
+  }, [dispatch, userId, isStoreStudio, isAdminRoute, preview, closed]);
 
   return (
     <>

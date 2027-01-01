@@ -1,3 +1,4 @@
+import { normalizeInternalPath } from "../../services/shopBanner";
 import { apiErrorMessage } from "../../utils/apiMessage";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { FaEdit, FaImage, FaPlus, FaTrash } from "react-icons/fa";
@@ -26,11 +27,11 @@ const parseImageUrl = (value: unknown): string => {
   let image = value;
   if (typeof image === "string") {
     const rawImage = image;
-    try { image = JSON.parse(rawImage); } catch { return /^https?:\/\//i.test(rawImage) ? rawImage : ""; }
+    try { image = JSON.parse(rawImage); } catch { return /^(https?:\/\/|\/(?!\/))/i.test(rawImage) ? rawImage : ""; }
   }
   if (typeof image !== "object" || image === null) return "";
   const url = (image as Record<string, unknown>).url;
-  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "";
+  return typeof url === "string" && /^(https?:\/\/|\/(?!\/))/i.test(url) ? url : "";
 };
 
 const parseBanner = (value: unknown): BannerDto | null => {
@@ -112,6 +113,14 @@ const ManageBanners = () => {
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     const nextFile = event.target.files?.[0] ?? null;
+    if (nextFile && (!(["image/jpeg", "image/png", "image/webp"].includes(nextFile.type)) || nextFile.size === 0 || nextFile.size > 5 * 1024 * 1024)) {
+      event.target.value = "";
+      setFile(null);
+      setPreviewUrl(selected?.imageUrl ?? "");
+      setMutationError("Chỉ nhận ảnh JPG, PNG hoặc WebP, tối đa 5 MiB.");
+      return;
+    }
+    setMutationError(null);
     setFile(nextFile);
     setPreviewUrl(nextFile ? URL.createObjectURL(nextFile) : selected?.imageUrl ?? "");
   };
@@ -121,6 +130,11 @@ const ManageBanners = () => {
     if (mutationBusy.current) return;
     if (!form.name.trim()) {
       setFieldError("Vui lòng nhập tên banner");
+      return;
+    }
+    const target = form.url.trim();
+    if (target && normalizeInternalPath(target) !== target) {
+      setMutationError("URL đích phải là đường dẫn nội bộ, ví dụ /products.");
       return;
     }
     if (!selected && !file) {
@@ -168,15 +182,15 @@ const ManageBanners = () => {
       <AdminToolbar onClear={() => setSearch("")} onSearchChange={setSearch} resultCount={filtered.length} searchPlaceholder="Tên banner" searchValue={search} />
       <DataTableShell caption="Danh sách banner" empty={filtered.length === 0} error={error} loading={loading} onRetry={() => void load()}>
         <thead><tr><th scope="col">Banner</th><th scope="col">Liên kết</th><th scope="col">Trạng thái</th><th scope="col"><span className="hs-visually-hidden">Thao tác</span></th></tr></thead>
-        <tbody>{filtered.map((banner) => <tr key={banner.id}><td><div className="hs-banner-page__preview">{banner.imageUrl ? <img width="320" height="180" loading="lazy" alt="" src={banner.imageUrl} /> : <span><FaImage /></span>}<strong>{banner.name}</strong></div></td><td>{banner.url ? <a href={banner.url} rel="noreferrer" target="_blank">{banner.url}</a> : "Không có liên kết"}</td><td><StatusBadge status={banner.status === "active" ? "success" : "neutral"}>{banner.status === "active" ? "Đang hiển thị" : "Đang ẩn"}</StatusBadge></td><td><div className="hs-banner-page__actions"><Button aria-label={`Sửa ${banner.name}`} onClick={() => openForm(banner)} size="sm" variant="secondary"><FaEdit /></Button><Button aria-label={`Xóa ${banner.name}`} onClick={() => setToDelete(banner)} size="sm" variant="danger"><FaTrash /></Button></div></td></tr>)}</tbody>
+        <tbody>{filtered.map((banner) => <tr key={banner.id}><td><div className="hs-banner-page__preview">{banner.imageUrl ? <img width="320" height="180" loading="lazy" alt="" src={banner.imageUrl} /> : <span><FaImage /></span>}<strong>{banner.name}</strong></div></td><td>{banner.url && normalizeInternalPath(banner.url) === banner.url ? <a href={banner.url} rel="noreferrer" target="_blank">{banner.url}</a> : "Không có liên kết"}</td><td><StatusBadge status={banner.status === "active" ? "success" : "neutral"}>{banner.status === "active" ? "Đang hiển thị" : "Đang ẩn"}</StatusBadge></td><td><div className="hs-banner-page__actions"><Button aria-label={`Sửa ${banner.name}`} onClick={() => openForm(banner)} size="sm" variant="secondary"><FaEdit /></Button><Button aria-label={`Xóa ${banner.name}`} onClick={() => setToDelete(banner)} size="sm" variant="danger"><FaTrash /></Button></div></td></tr>)}</tbody>
       </DataTableShell>
 
       <AdminDialog description="Ảnh mới chỉ được tải lên khi bạn chọn tệp; lúc sửa có thể giữ nguyên ảnh hiện tại." footer={<><Button data-autofocus disabled={saving} onClick={() => setFormOpen(false)} variant="secondary">Hủy</Button><Button form="banner-form" loading={saving} type="submit">{selected ? "Lưu thay đổi" : "Tạo banner"}</Button></>} onClose={() => !saving && setFormOpen(false)} open={formOpen} title={selected ? "Sửa banner" : "Thêm banner"}>
         <form className="hs-banner-page__form" id="banner-form" onSubmit={save}>
           {mutationError && <div className="hs-banner-page__error" role="alert">{mutationError}</div>}
           <AdminFormField error={fieldError ?? undefined} label="Tên banner" name="name" onChange={handleInput} required value={form.name} />
-          <div className="hs-banner-page__file"><label htmlFor="banner-image">Ảnh banner{!selected && <span aria-hidden="true"> *</span>}</label><input accept="image/*" id="banner-image" name="banner" onChange={handleFile} required={!selected} type="file" />{previewUrl && <img width="320" height="180" loading="lazy" alt="Xem trước banner" onError={() => setPreviewUrl("")} src={previewUrl} />}</div>
-          <AdminFormField label="URL đích" name="url" onChange={handleInput} placeholder="https://..." type="text" value={form.url} />
+          <div className="hs-banner-page__file"><label htmlFor="banner-image">Ảnh banner{!selected && <span aria-hidden="true"> *</span>}</label><input accept="image/jpeg,image/png,image/webp" id="banner-image" name="banner" onChange={handleFile} required={!selected} type="file" />{previewUrl && <img width="320" height="180" loading="lazy" alt="Xem trước banner" onError={() => { setPreviewUrl(""); setFile(null); setMutationError("Không đọc được ảnh đã chọn. Hãy chọn tệp khác."); }} src={previewUrl} />}</div>
+          <AdminFormField helperText="Nhập đường dẫn nội bộ bắt đầu bằng /, ví dụ /products?category=1." label="URL đích" name="url" onChange={handleInput} placeholder="/products?..." type="text" value={form.url} />
           <AdminFormField label="Trạng thái" name="status" onChange={handleInput} options={[{ label: "Đang hiển thị", value: "active" }, { label: "Ẩn", value: "inactive" }]} type="select" value={form.status} />
         </form>
       </AdminDialog>

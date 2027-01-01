@@ -169,7 +169,7 @@ const BranchDetail = ({ branchId }: BranchDetailProps) => {
         title="Nhân sự và tồn kho"
       />
 
-      {mutationError && <div className="hs-branch-detail__error" role="alert">{mutationError}</div>}
+      {mutationError && !formOpen && <div className="hs-branch-detail__error" role="alert">{mutationError}</div>}
       <BranchManagerAssignment key={branchId} branchId={branchId} employees={employees} onChanged={async () => { await dispatch(fetchEmployeesByBranchThunk(branchId)).unwrap(); }} />
 
       <section className="hs-branch-detail__section" aria-labelledby="employees-title">

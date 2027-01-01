@@ -91,10 +91,11 @@ const PaymentStatus = () => {
       setPaymentError(paymentFailureMessage(failure));
     } finally { if (version === operation.current) { busy.current = false; setPaying(false); } }
   };
+  const Wrapper = closed ? "div" : "main";
   const presentation = getPresentation(payment, loading, error);
 
   return (
-    <main className="hs-payment-result">
+    <Wrapper className="hs-payment-result">
       <Surface as="section" className={`hs-payment-result__card hs-payment-result__card--${presentation.status}`} elevation="overlay">
         <div aria-hidden="true" className="hs-payment-result__icon">{presentation.icon}</div>
         <StatusBadge status={presentation.status}>{presentation.badge}</StatusBadge>
@@ -107,8 +108,8 @@ const PaymentStatus = () => {
           <div><dt>Đã thanh toán (sau hoàn tiền)</dt><dd>{payment ? `${formatV2Money(payment.amountPaid)} ₫` : "—"}</dd></div>
         </dl>
 
+        {paymentError && <p role="alert">{paymentError}</p>}
         <div className="hs-payment-result__actions">
-          {paymentError && <p role="alert">{paymentError}</p>}
           {!closed && ["pay", "resume"].includes(payment?.recovery?.action ?? "") && <Button disabled={loading || !providerReady} loading={paying} onClick={() => void continuePayment()}>Tiếp tục thanh toán</Button>}
           {orderId && <Button onClick={() => navigate(`/orders/details/${orderId}`)}>Xem đơn hàng</Button>}
           {orderId && <Button disabled={loading || paying} onClick={() => setRefresh(value => value + 1)} variant="secondary">Kiểm tra lại</Button>}
@@ -117,7 +118,7 @@ const PaymentStatus = () => {
           </Button>
         </div>
       </Surface>
-    </main>
+    </Wrapper>
   );
 };
 

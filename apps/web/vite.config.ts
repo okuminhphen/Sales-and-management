@@ -30,6 +30,10 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/setupTests.ts"],
+    env: {
+      VITE_API_ORIGIN: "",
+      VITE_SOCKET_URL: ""
+    },
     testTimeout: 30000,
     teardownTimeout: 30000
   }

@@ -7,7 +7,7 @@ import { palettes, type StoreDraft } from "../../services/storeStudio";
 import type { StorefrontPage } from "../../services/storefrontPage";
 import { BlockFields, Choice } from "./BlockFields";
 import { OrderedPicks } from "./GoodsPicker";
-import { addable, blockNames, cardLayouts, detailLayouts, fontPairs, maxBlocks, move, newBlock, type BlockType, type Problem } from "./pageEditing";
+import { addable, blockNames, cardLayouts, detailLayouts, fontPairs, maxBlocks, move, newBlock, problemAt, type BlockType, type Problem } from "./pageEditing";
 
 type Props = {
   draft: StoreDraft; page: StorefrontPage; problems: Problem[]; onChange: (page: StorefrontPage) => void;
@@ -85,15 +85,15 @@ export function BlockEditor({ draft, page, problems, onChange, open, onOpen }: P
 
     <h3>Màu và chữ</h3>
     <div className="studio-pair">
-      <Choice label="Màu chủ đạo" onChange={(palette) => onChange({ ...page, palette })} options={palettes} value={page.palette} />
-      <Choice label="Kiểu chữ" onChange={(fontPair) => onChange({ ...page, fontPair })} options={fontPairs} value={page.fontPair} />
+      <Choice error={problemAt(problems, "palette")} label="Màu chủ đạo" onChange={(palette) => onChange({ ...page, palette })} options={palettes} value={page.palette} />
+      <Choice error={problemAt(problems, "fontPair")} label="Kiểu chữ" onChange={(fontPair) => onChange({ ...page, fontPair })} options={fontPairs} value={page.fontPair} />
     </div>
     <h3>Danh sách và chi tiết</h3>
     <div className="studio-pair">
-      <Choice label="Thẻ sản phẩm" onChange={(layout) => onChange({ ...page, listing: { ...listing, layout } })} options={cardLayouts} value={listing.layout} />
-      <Choice label="Trang chi tiết" onChange={(layout) => onChange({ ...page, detail: { layout } })} options={detailLayouts} value={page.detail.layout} />
+      <Choice error={problemAt(problems, "listing", "layout")} label="Thẻ sản phẩm" onChange={(layout) => onChange({ ...page, listing: { ...listing, layout } })} options={cardLayouts} value={listing.layout} />
+      <Choice error={problemAt(problems, "detail", "layout")} label="Trang chi tiết" onChange={(layout) => onChange({ ...page, detail: { layout } })} options={detailLayouts} value={page.detail.layout} />
     </div>
-    {draft.fields.length > 0 && <OrderedPicks add="Thêm bộ lọc" empty="Danh sách chỉ lọc theo nhóm và giá." label="Bộ lọc" onChange={(facets) => onChange({ ...page, listing: { ...listing, facets } })}
+    {draft.fields.length > 0 && <OrderedPicks add="Thêm bộ lọc" error={problemAt(problems, "listing", "facets")} empty="Danh sách chỉ lọc theo nhóm và giá." label="Bộ lọc" onChange={(facets) => onChange({ ...page, listing: { ...listing, facets } })}
       options={draft.fields.map(({ code, label }) => ({ id: code, label }))} value={listing.facets} />}
   </>;
 }

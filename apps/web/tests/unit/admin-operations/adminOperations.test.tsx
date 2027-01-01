@@ -20,6 +20,32 @@ describe("admin operation composites", () => {
     expect(screen.getByRole("region", { name: "Danh sách chi nhánh" })).toBeInTheDocument();
   });
 
+  it("preserves typing focus across renders, uses the latest close handler and restores the trigger", () => {
+    vi.useFakeTimers();
+    try {
+      const first = vi.fn(), latest = vi.fn();
+      const dialog = (open: boolean, close: () => void) => <>
+        <button>Open</button>
+        <AdminDialog onClose={close} open={open} title="Edit"><input aria-label="Name" /></AdminDialog>
+      </>;
+      const { rerender } = render(dialog(false, first));
+      const trigger = screen.getByText("Open");
+      trigger.focus();
+      rerender(dialog(true, first));
+      vi.runOnlyPendingTimers();
+      const field = screen.getByLabelText("Name");
+      field.focus();
+      rerender(dialog(true, latest));
+      vi.runOnlyPendingTimers();
+      expect(field).toHaveFocus();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(first).not.toHaveBeenCalled();
+      expect(latest).toHaveBeenCalledOnce();
+      rerender(dialog(false, latest));
+      expect(trigger).toHaveFocus();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("closes an open dialog with Escape", () => {
     const onClose = vi.fn();
     render(<AdminDialog onClose={onClose} open title="Sửa chi nhánh"><p>Nội dung</p></AdminDialog>);

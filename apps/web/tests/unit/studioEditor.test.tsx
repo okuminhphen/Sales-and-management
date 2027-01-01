@@ -58,6 +58,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
 
 describe("Editing a page", () => {
+  it("rejects invalid files before reserving an upload and offers no retry", async () => {
+    vi.spyOn(storeStudio, "photos").mockResolvedValue([]);
+    const upload = vi.spyOn(storeStudio, "uploadPhoto").mockRejectedValue(new Error());
+    await open();
+    click(/^Phần mở đầu/);
+    fill("Kiểu trình bày", "photo");
+    for (const file of [
+      new File(["x"], "x.gif", { type: "image/gif" }),
+      new File([], "empty.png", { type: "image/png" }),
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large.jpg", { type: "image/jpeg" }),
+    ]) {
+      fireEvent.change(screen.getByLabelText("Chọn tệp ảnh"), { target: { files: [file] } });
+      expect(upload).not.toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    }
+  });
+
   it("keeps focus through upload and retry, reuses a photo in a story and removes only that copy", async () => {
     const photo = { id: "12", url: "https://example.test/chair" };
     vi.spyOn(storeStudio, "photos").mockResolvedValue([photo]);
@@ -409,6 +426,7 @@ describe("The preview frame", () => {
     ready({ origin: "https://evil.test", source: contentWindow }); ready({ origin: window.location.origin, source: window });
     expect(post).not.toHaveBeenCalled();
     ready({ origin: window.location.origin, source: contentWindow });
+    expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenLastCalledWith({ type: "preview:page", page: draft.config }, window.location.origin);
     click(/^Sản phẩm/); fill("Lấy sản phẩm từ", "category");
     await waitFor(() => expect(post).toHaveBeenLastCalledWith({ type: "preview:page", page: { ...draft.config, home: [draft.config.home[0]] } }, window.location.origin));

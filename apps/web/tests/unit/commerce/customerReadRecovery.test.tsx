@@ -87,7 +87,9 @@ describe("customer checkout read recovery", () => {
 
   it("calls a successfully read empty cart empty", async () => {
     const store = createStore(); store.dispatch(fetchCart.pending("cart-read", undefined));
-    store.dispatch(fetchCart.fulfilled([], "cart-read", undefined)); open(store);
+    store.dispatch(fetchCart.fulfilled([], "cart-read", undefined));
+    boundary.readCart.mockResolvedValueOnce([]);
+    open(store);
     expect(await screen.findByText("Chưa có sản phẩm để đặt")).toBeVisible();
     expect(boundary.createOrder).not.toHaveBeenCalled();
   });
@@ -98,6 +100,7 @@ describe("customer checkout read recovery", () => {
     fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: "Nguyễn An" } });
     fireEvent.change(screen.getByLabelText(/Số điện thoại/), { target: { value: "0900000000" } });
     fireEvent.change(screen.getByLabelText("Mã giảm giá"), { target: { value: "WELCOME" } });
+    await waitFor(() => expect(store.getState().cart.status).toBe("ready"));
     await act(async () => { failCart(store); });
     fireEvent.click(screen.getByRole("button", { name: /Thử.*giỏ/i }));
     await waitFor(() => expect(store.getState().cart.status).toBe("ready"));

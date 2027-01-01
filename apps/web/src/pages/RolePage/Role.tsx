@@ -20,6 +20,7 @@ const SYSTEM_ROLE_CODES = new Set([
   "CUSTOMER_SUPPORT",
   "BRANCH_MANAGER",
   "SUPER_ADMIN",
+  "STORE_OWNER",
 ]);
 
 interface RoleFormState {
@@ -238,8 +239,8 @@ const Role = () => {
                         <td>{role.permissionCodes.length}</td>
                         <td>
                           <div className="action-buttons">
-                            <Button variant="outline-primary" size="sm" disabled={isSystem} onClick={() => handleShowEdit(role)} title={isSystem ? "Vai trò hệ thống không thể chỉnh sửa" : "Chỉnh sửa vai trò"}><FaEdit /></Button>
-                            <Button variant="outline-danger" size="sm" disabled={isSystem} onClick={() => handleShowDelete(role)} title={isSystem ? "Vai trò hệ thống không thể xóa" : "Xóa vai trò"}><FaTrash /></Button>
+                            <Button variant="outline-primary" size="sm" disabled={isSystem} aria-label={`Sửa vai trò ${role.name}`} onClick={() => handleShowEdit(role)} title={isSystem ? "Vai trò hệ thống không thể chỉnh sửa" : "Chỉnh sửa vai trò"}><FaEdit /></Button>
+                            <Button variant="outline-danger" size="sm" disabled={isSystem} aria-label={`Xóa vai trò ${role.name}`} onClick={() => handleShowDelete(role)} title={isSystem ? "Vai trò hệ thống không thể xóa" : "Xóa vai trò"}><FaTrash /></Button>
                           </div>
                         </td>
                       </tr>

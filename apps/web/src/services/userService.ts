@@ -22,8 +22,9 @@ const requireCustomerId = (value: EntityId): string => {
 const adaptCustomerSession = (
   response: AxiosResponse<ApiEnvelope<unknown>>,
 ): AxiosResponse<ApiEnvelope<UserSession>> => {
+  if (Number(response.data.EC) !== 0) return response as AxiosResponse<ApiEnvelope<UserSession>>;
   const session = parseV2CustomerSession(response.data.DT);
-  if (Number(response.data.EC) !== 0 || !session) {
+  if (!session) {
     throw new TypeError("Invalid V2 customer session response");
   }
   return { ...response, data: { ...response.data, DT: session } };
@@ -32,8 +33,9 @@ const adaptCustomerSession = (
 const adaptCustomerProfile = (
   response: AxiosResponse<ApiEnvelope<unknown>>,
 ): AxiosResponse<ApiEnvelope<UserDto>> => {
+  if (Number(response.data.EC) !== 0) return response as AxiosResponse<ApiEnvelope<UserDto>>;
   const profile = parseV2CustomerProfile(response.data.DT);
-  if (Number(response.data.EC) !== 0 || !profile) {
+  if (!profile) {
     throw new TypeError("Invalid V2 customer profile response");
   }
   return { ...response, data: { ...response.data, DT: {

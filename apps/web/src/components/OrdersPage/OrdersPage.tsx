@@ -49,12 +49,15 @@ const formatDate = (value?: string): string => {
 
 const OrdersPage = () => {
   const [activeFilter, setActiveFilter] = useState<OrderFilter>("ALL");
+  const [loaded, setLoaded] = useState(false);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { orders, status, error } = useAppSelector((state) => state.orders);
 
   useEffect(() => {
-    void dispatch(fetchOrdersUserThunk());
+    let live = true;
+    void Promise.resolve(dispatch(fetchOrdersUserThunk())).finally(() => { if (live) setLoaded(true); });
+    return () => { live = false; };
   }, [dispatch]);
 
   const visibleOrders = useMemo(
@@ -88,7 +91,7 @@ const OrdersPage = () => {
         })}
       </nav>
 
-      {status === "loading" && orders.length === 0 ? (
+      {!loaded ? (
         <FeedbackState state="loading" title="Đang tải đơn hàng" message="Chúng tôi đang lấy lịch sử mua sắm của bạn." />
       ) : error ? (
         <FeedbackState
@@ -135,7 +138,7 @@ const OrderCard = ({ order, onOpen, onPayment }: { order: OrderDto; onOpen: () =
         <Button aria-label={`Xem đơn ${order.code}`} onClick={onOpen} size="sm" variant="ghost">
           Chi tiết <FiArrowRight aria-hidden="true" />
         </Button>
-        {order.channel === "online" && <Button aria-label={`Kiểm tra thanh toán đơn ${order.code}`} onClick={onPayment} size="sm" variant="ghost">Thanh toán</Button>}
+        {order.channel === "online" && (order.paymentMode ?? "vnpay") === "vnpay" && <Button aria-label={`Kiểm tra thanh toán đơn ${order.code}`} onClick={onPayment} size="sm" variant="ghost">Thanh toán</Button>}
       </div>
     </article>
   );

@@ -68,7 +68,10 @@ const optional = (text: string | undefined) => text?.trim() ? { text: text.trim(
 /** What is sent: no spaces around the words and no empty optional text. */
 export const tidy = (page: StorefrontPage): StorefrontPage => ({ ...page, home: page.home.map((block): StorefrontBlock => {
   const title = block.title.trim();
-  if (block.type === "hero" || block.type === "story") {
+  if (block.type === "hero" && block.style === "plain") {
+    const { imageAssetId: _id, imageAlt: _alt, ...bare } = block;
+    block = bare;
+  } else if (block.type === "hero" || block.type === "story") {
     const { imageAlt, ...other } = block;
     block = imageAlt?.trim() ? { ...other, imageAlt: imageAlt.trim() } : other;
   }
@@ -89,7 +92,7 @@ const wording = (text: string, min: number, max: number): string | null => {
 export const problemsOf = (page: StorefrontPage): Problem[] => page.home.flatMap((block, index): Problem[] => {
   const at = (message: string | null, ...path: Path): Problem[] => message ? [{ path: ["home", index, ...path], message }] : [];
   const title = at(wording(block.title, 2, 100), "title");
-  if ("imageAlt" in block && block.imageAlt?.trim()) title.push(...at(wording(block.imageAlt, 1, 255), "imageAlt"));
+  if ("imageAlt" in block && block.imageAlt?.trim() && !(block.type === "hero" && block.style === "plain")) title.push(...at(wording(block.imageAlt, 1, 255), "imageAlt"));
   switch (block.type) {
     case "hero": return [...title, ...(block.text?.trim() ? at(wording(block.text, 2, 200), "text") : []), ...(block.action ? [
       ...at(wording(block.action.label, 2, 40), "action", "label"),

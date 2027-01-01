@@ -9,6 +9,7 @@ import { getOrderPaymentStatus } from "../../services/paymentService";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { fetchCart } from "../../store/slices/cartSlice";
 import { clearCheckoutRecovery, readCheckoutRecovery, saveCheckoutRecovery, type CheckoutRecovery } from "../../utils/checkoutRecovery";
+import { CUSTOMER_PHONE_ERROR, isValidCustomerPhone } from "../../utils/customerPhone";
 import FormField from "../storefront/FormField";
 import { Button, FeedbackState, Surface } from "../ui";
 import { formatMoney, paymentModeText, problemText, voucherReason } from "./checkoutText";
@@ -25,6 +26,7 @@ const PaymentPage = () => {
   const [recovery, setRecovery] = useState(() => readCheckoutRecovery(userId));
   const [recipientName, setRecipientName] = useState("");
   const [recipientPhone, setRecipientPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [branchId, setBranchId] = useState("");
   const [voucherText, setVoucherText] = useState("");
   const [voucher, setVoucher] = useState<string | null>(null);
@@ -36,6 +38,12 @@ const PaymentPage = () => {
   const busy = useRef(false);
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const refreshed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!userId || refreshed.current === userId || recovery) return;
+    refreshed.current = userId;
+    if (cartStatus !== "loading" && cartStatus !== "error" && !cartError) void dispatch(fetchCart());
+  }, [dispatch, userId, recovery, cartStatus, cartError]);
 
   const cartLoading = cartStatus === "idle" || cartStatus === "loading";
   const cartReady = !cartLoading && !cartError && cartStatus !== "error" && cartItems.length > 0;
@@ -84,8 +92,10 @@ const PaymentPage = () => {
     if (recovery?.orderId) { void run(() => pay(recovery)); return; }
     const contact = { recipientName: recipientName.trim(), recipientPhone: recipientPhone.trim() };
     if (!contact.recipientName || !contact.recipientPhone || (!recovery && !branchId)) { setNotice("Vui lòng nhập người nhận, số điện thoại và điểm nhận hàng."); return; }
+    if (!isValidCustomerPhone(contact.recipientPhone)) { setPhoneError(CUSTOMER_PHONE_ERROR); return; }
     if (!recovery && voucherText.trim() && !voucher && !voucherError) { applyVoucher(); return; }
-    if (!recovery && (loading || failed || !quote?.quoteToken || !mode)) return;
+    if (!recovery && (loading || failed)) return;
+    if (!recovery && (!quote?.quoteToken || !mode)) { setNotice("Chưa có báo giá hoặc cách trả tiền phù hợp. Hãy chọn lại điểm nhận hàng hoặc thử lại."); return; }
     void run(async () => {
       const attempt: CheckoutRecovery = recovery ?? { checkoutKey: `checkout-online:${crypto.randomUUID()}`, paymentKey: newPaymentRequestKey(), createdAt: Date.now(), orderId: null,
         draft: { items, branchId, voucherCode: voucher, quoteToken: quote!.quoteToken!, paymentMode: mode! } };
@@ -105,12 +115,12 @@ const PaymentPage = () => {
         if (active.current) navigate(`/orders/details/${placed.id}`, { replace: true });
       } catch (failure) {
         const problem = checkoutProblem(failure);
-        if (isRefusal(problem)) {
+        if (isRefusal(problem) && (!recovery || problem.code !== "INVALID_INPUT")) {
           remember(null);
           if (active.current) { explain(problem, [...draft!.items]); again(); }
         } else if (active.current) {
           setRecovery(attempt);
-          setNotice(problem.code === "RATE_LIMITED" ? problemText(problem, []) : null);
+          setNotice(["RATE_LIMITED", "INVALID_INPUT"].includes(problem.code ?? "") ? problemText(problem, []) : null);
         }
       }
     });
@@ -129,7 +139,9 @@ const PaymentPage = () => {
       if (!active.current) return;
       const paid = payment.data.DT.paymentStatus;
       if (paid === "paid" || (order.data.DT.status === "CANCELLED" && ["unpaid", "refunded"].includes(paid))) {
+        refreshed.current = userId;
         remember(null);
+        void dispatch(fetchCart());
         setNotice("Đơn cũ đã có kết quả rõ ràng. Bạn có thể đặt đơn mới từ giỏ hàng hiện tại.");
       } else setNotice("Đơn cũ vẫn chưa thanh toán xong. Hãy tiếp tục đơn cũ hoặc liên hệ hỗ trợ; chưa tạo thêm đơn.");
     } catch { if (active.current) setNotice("Chưa xác minh được đơn cũ. Hãy thử kiểm tra lại."); }
@@ -166,7 +178,7 @@ const PaymentPage = () => {
             {!orderId && <fieldset aria-label="Thông tin đặt hàng" disabled={submitting}>
               <div className="hs-checkout__fields">
                 <FormField autoComplete="name" label="Họ và tên" maxLength={255} onChange={(event) => setRecipientName(event.target.value)} required value={recipientName} />
-                <FormField autoComplete="tel" label="Số điện thoại" maxLength={30} onChange={(event) => setRecipientPhone(event.target.value)} required type="tel" value={recipientPhone} />
+                <FormField autoComplete="tel" label="Số điện thoại" maxLength={30} error={phoneError} onChange={(event) => { setRecipientPhone(event.target.value); setPhoneError(null); }} required type="tel" value={recipientPhone} />
               </div>
               {!recovery && <>
                 <div className="hs-checkout__select-field">
@@ -201,7 +213,7 @@ const PaymentPage = () => {
             {notice && <div className="hs-checkout__error" role="alert"><p>{notice}</p>{(refused === "TOO_MANY_OPEN_ORDERS" || refused === "CHECKOUT_KEY_REUSED") && <Button onClick={() => navigate(`/orders/user/${userId}`)} variant="secondary">Xem đơn của tôi</Button>}
               {refused === "PRODUCT_UNAVAILABLE" && <Button onClick={() => navigate("/cart")} variant="secondary">Sửa giỏ hàng</Button>}
               {failed && !loading && <Button onClick={() => { setNotice(null); again(); }} variant="secondary">Thử lại</Button>}</div>}
-            <Button className="hs-checkout__submit" disabled={!recovery && (!cartReady || loading || failed || !quote || nowhere)} loading={submitting} type="submit">
+            <Button className="hs-checkout__submit" disabled={!recovery && (!cartReady || loading || failed || !quote || !mode || nowhere)} loading={submitting} type="submit">
               {orderId ? "Tiếp tục thanh toán đơn cũ" : recovery ? "Gửi lại lần đặt trước"
                 : quote && mode === "cash_pickup" ? `Đặt hàng · ${formatMoney(quote.totalAmount)}` : mode === "vnpay" ? "Đặt hàng và tới VNPay" : "Đặt hàng"}
             </Button>

@@ -137,14 +137,14 @@ const ProductReviews = ({ productId, onLogin }: { productId: string; onLogin: ()
   return (
     <section aria-labelledby="product-reviews-title" className="hs-product-detail__reviews">
       <div className="hs-product-detail__section-heading"><p className="hs-product-detail__eyebrow">Từ khách hàng</p><h2 id="product-reviews-title">Đánh giá sản phẩm</h2></div>
-      {currentUser && <div aria-label="Đánh giá của bạn">
+      {currentUser && <section aria-label="Đánh giá của bạn" className="hs-product-detail__own-review">
         {ownReviewStatus === "loading" && <p role="status">Đang tải đánh giá của bạn...</p>}
         {ownReviewStatus === "error" && <p role="alert">Chưa tải được đánh giá của bạn.</p>}
         <Button disabled={reviewing || ownReviewStatus === "loading"} onClick={() => void loadOwnReview()} variant="secondary">Tải đánh giá của bạn</Button>
         {ownReview && <><p>{ownReview.rating} sao · {ownReview.comment}</p><Button disabled={reviewing} onClick={() => { setRating(ownReview.rating); setComment(ownReview.comment); setEditingReview(true); setConfirmDelete(false); }}>Sửa đánh giá của tôi</Button><Button disabled={reviewing} variant="danger" onClick={() => setConfirmDelete(true)}>Xóa đánh giá của tôi</Button></>}
         {confirmDelete && <div role="group" aria-label="Xác nhận xóa đánh giá"><p>Bạn muốn xóa đánh giá này?</p><Button loading={reviewing} variant="danger" onClick={() => void removeReview()}>Xác nhận xóa đánh giá</Button><Button disabled={reviewing} onClick={() => setConfirmDelete(false)}>Giữ đánh giá</Button></div>}
-      </div>}
-      {reviewError && <FeedbackState state="error" title="Chưa gửi được đánh giá" message={reviewError} />}
+      </section>}
+      {reviewError && <div className="hs-product-detail__reviews-error"><FeedbackState state="error" title="Chưa gửi được đánh giá" message={reviewError} /></div>}
       <form onSubmit={submitReview}>
         <fieldset disabled={reviewing}><legend>Mức đánh giá</legend><div className="hs-product-detail__rating-input">{[1, 2, 3, 4, 5].map((value) => <label key={value}><input checked={rating === value} name="rating" onChange={() => setRating(value)} type="radio" /><span><FaStar aria-hidden="true" /> {value}</span></label>)}</div></fieldset>
         <label htmlFor="review-comment">Chia sẻ trải nghiệm</label>

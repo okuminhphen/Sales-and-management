@@ -8,6 +8,7 @@ import { photoUrl } from "../../services/photoUrl";
 
 type Picture = BlockOf<"hero" | "story">;
 type PhotoList = {
+  onUpload: (delta: number) => void;
   selected: (id: string) => boolean; deleting: boolean; remove: (id: string) => Promise<void>;
   storeId: string; photos: ShopPhoto[]; failed: boolean; retry: () => void; add: (photo: ShopPhoto) => void;
 };
@@ -15,31 +16,35 @@ const Photos = createContext<PhotoList | null>(null);
 export const usePhotos = () => useContext(Photos);
 
 /** Draft, assistant and preview share one list. Uploads can finish before the initial list arrives. */
-export function ShopPhotos({ storeId, home, children }: { storeId: string; home: StorefrontPage["home"]; children: ReactNode }) {
+export function ShopPhotos({ storeId, home, children, onUpload }: { onUpload: (delta: number) => void; storeId: string; home: StorefrontPage["home"]; children: ReactNode }) {
   const { data, failed, retry } = useLoaded(storeId, signal => storeStudio.photos(storeId, signal));
   const [uploads, setUploads] = useState<ShopPhoto[]>([]);
   const add = (photo: ShopPhoto) => setUploads(old => [photo, ...old.filter(item => item.id !== photo.id)]);
   const [deleted, setDeleted] = useState(new Set<string>());
   const [deleting, setDeleting] = useState(false);
-  const selected = (id: string) => home.some(block => "imageAssetId" in block && block.imageAssetId === id);
+  const deletingRef = useRef(false);
+  const selected = (id: string) => home.some(block => !(block.type === "hero" && block.style === "plain") && "imageAssetId" in block && block.imageAssetId === id);
   async function remove(id: string) {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     setDeleting(true);
     try {
       await storeStudio.deletePhoto(storeId, id);
       setDeleted(old => new Set(old).add(id));
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   }
   const photos = [...uploads, ...(Array.isArray(data) ? data.filter(item => !uploads.some(p => p.id === item.id)) : [])]
     .filter(item => !deleted.has(item.id));
-  return <Photos.Provider value={{ storeId, photos, failed, retry, add, selected, deleting, remove }}>{children}</Photos.Provider>;
+  return <Photos.Provider value={{ onUpload, storeId, photos, failed, retry, add, selected, deleting, remove }}>{children}</Photos.Provider>;
 }
 
 type Attempt = { file: File; key: string };
 
 export function PhotoField({ block, error, onChange }: { block: Picture; error?: string; onChange: (block: Picture) => void }) {
-  const { storeId, photos, failed, retry, add, selected, deleting, remove } = usePhotos()!;
+  const { onUpload, storeId, photos, failed, retry, add, selected, deleting, remove } = usePhotos()!;
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLButtonElement>(null);
   const again = useRef<HTMLButtonElement>(null);
@@ -79,11 +84,12 @@ export function PhotoField({ block, error, onChange }: { block: Picture; error?:
     try {
       await remove(asked);
       setStatus("Đã xóa ảnh.");
+      pick.current?.focus();
     } catch (cause) {
       setStatus("");
       setDeleteError(studioError(cause).message);
+      trigger.current?.focus();
     } finally {
-      pick.current?.focus();
       setAsked(undefined);
     }
   }
@@ -103,6 +109,7 @@ export function PhotoField({ block, error, onChange }: { block: Picture; error?:
     setDeleteError("");
     const controller = new AbortController();
     active.current = controller;
+    onUpload(1);
     setUploading(true);
     setStatus("Đang tải ảnh lên…");
     try {
@@ -116,9 +123,11 @@ export function PhotoField({ block, error, onChange }: { block: Picture; error?:
       if (active.current !== controller) return;
       const { code, message } = studioError(cause);
       if (code === "PHOTO_DELETED" && document.activeElement === again.current) pick.current?.focus();
-      setFailure({ attempt: code === "PHOTO_DELETED" ? undefined : attempt, message });
+      const permanent = ["PHOTO_DELETED", "PHOTO_TOO_LARGE", "INVALID_PHOTO", "PHOTO_LIMIT", "STORE_SUSPENDED", "VERIFIED_ACCOUNT_REQUIRED"].includes(code ?? "");
+      setFailure({ attempt: permanent ? undefined : attempt, message });
       setStatus("");
     } finally {
+      onUpload(-1);
       if (active.current === controller) { active.current = null; setUploading(false); }
     }
   }
@@ -127,7 +136,12 @@ export function PhotoField({ block, error, onChange }: { block: Picture; error?:
     <input hidden aria-label="Chọn tệp ảnh" type="file" ref={input} accept="image/jpeg,image/png,image/webp" onChange={event => {
       const file = event.target.files?.[0];
       event.target.value = "";
-      if (file) void upload({ file, key: crypto.randomUUID() });
+      if (!file) return;
+      const bad = !["image/jpeg", "image/png", "image/webp"].includes(file.type) ? "Chỉ nhận ảnh JPG, PNG hoặc WebP."
+        : file.size <= 0 || file.size > 5 * 1024 * 1024 ? "Ảnh phải có dung lượng từ 1 byte đến 5 MB."
+        : photos.length >= 100 ? "Cửa hàng đã đủ 100 ảnh. Hãy xóa bớt ảnh trước." : "";
+      if (bad) { setFailure({ message: bad }); setStatus(""); return; }
+      void upload({ file, key: crypto.randomUUID() });
     }} />
     <Button ref={pick} aria-disabled={busy} variant="secondary" onClick={() => { if (!busy) input.current?.click(); }}>Tải ảnh lên</Button>
     <small>JPG, PNG hoặc WebP, tối đa 5 MB. Mỗi cửa hàng giữ tối đa 100 ảnh.</small>
@@ -153,13 +167,13 @@ export function PhotoField({ block, error, onChange }: { block: Picture; error?:
       <span>Xóa ảnh {number} khỏi cửa hàng?</span>
       <Button ref={cancel} size="sm" variant="secondary" aria-disabled={busy}
         onClick={() => { if (!busy) { setAsked(undefined); trigger.current?.focus(); } }}>Giữ ảnh</Button>
-      <Button size="sm" aria-label={`Xác nhận xóa ảnh ${number}`} aria-disabled={busy}
+      <Button size="sm" aria-label={`Xác nhận xóa ảnh ${number}`} disabled={busy}
         onClick={() => void confirmRemoval()}>Xác nhận xóa</Button>
     </div>}
     {deleteError && <p role="alert">{deleteError}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && !block.imageAssetId && <p role="alert">{error}</p>}
     {block.imageAssetId ? <>
-      <FormField label="Mô tả ảnh" maxLength={255} value={block.imageAlt ?? ""}
+      <FormField error={error} label="Mô tả ảnh" maxLength={255} value={block.imageAlt ?? ""}
         helperText="Viết điều người không nhìn thấy ảnh cần biết. Để trống nếu ảnh chỉ để trang trí."
         onChange={event => onChange({ ...block, imageAlt: event.target.value })} />
       <Button variant="ghost" aria-disabled={busy} onClick={() => { if (!busy) { pick.current?.focus(); choose(); } }}>Bỏ ảnh</Button>

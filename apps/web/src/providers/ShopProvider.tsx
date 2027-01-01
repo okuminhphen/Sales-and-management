@@ -61,7 +61,9 @@ const visited: Loader = async (signal) => {
   return { storeId, name, isHappyshop: false, ...(page ? { page } : { closed: true }) };
 };
 const managed: Loader = async (signal) => {
-  const { storeId, slug, name, open } = await getManagedShop(signal);
+  const found = await getManagedShop(signal);
+  if (!found) return null;
+  const { storeId, slug, name, open } = found;
   return { storeId, slug, name, isHappyshop: false, ...(open && { storefront: `/s/${slug}` }) };
 };
 
@@ -85,7 +87,7 @@ const LoadedShop = ({ load, suffix = "", children }: { load: Loader; suffix?: st
   }
   if (shop === "failed") {
     return <><PageTitle title="Cửa hàng" /><FeedbackState state="error" title="Chưa mở được cửa hàng" message="Vui lòng kiểm tra kết nối và thử lại."
-      action={<Button onClick={() => setShop("loading")}>Thử lại</Button>} /></>;
+      action={<><Button onClick={() => setShop("loading")}>Thử lại</Button>{storeStudioEnabled && managedStoreId !== null && <> <a href="/studio">Về danh sách cửa hàng</a></>}</>} /></>;
   }
   return <ShopContext.Provider value={shop}><PageTitle title={shop.name + suffix} description={shop.name} />{shop.page && <PageStyle page={shop.page} />}{children}</ShopContext.Provider>;
 };
@@ -98,8 +100,10 @@ const MissingShop = () => <>
 
 const previewed: Loader = async (signal) => {
   replaceGoods(null);
-  const [{ name, page, industryCode }, goods] = await Promise.all([
+  const [preview, goods] = await Promise.all([
     getPreviewShop(new URLSearchParams(window.location.search).get("revision"), signal), shopProducts.list({ limit: 1 }, signal)]);
+  if (!preview) return null;
+  const { name, page, industryCode } = preview;
   const shop: Shop = { name, page, isHappyshop: false, preview: true };
   if (goods.totalItems > 0) return shop;
   const [groups, { sampleGoods }] = await Promise.all([getProductCategories(signal), import("../pages/StoreStudio/samples/sampleGoods")]);

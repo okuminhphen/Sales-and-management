@@ -64,6 +64,8 @@
 
 .btn-close-chat {
   border: none;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
 }
 
 .messages-container {
@@ -140,7 +142,8 @@
 
       &:focus {
         border-color: var(--hs-color-brand);
-        box-shadow: none;
+        box-shadow: 0 0 0 3px var(--hs-color-focus-ring);
+        outline: 2px solid transparent;
       }
     }
 
@@ -160,6 +163,11 @@
 }
 
 @media (max-width: 576px) {
+  .chat-widget.open {
+    inset-block-end: var(--hs-space-3);
+    inset-inline: var(--hs-space-3);
+  }
+
   .chat-box {
     block-size: 26rem;
     inline-size: 100%;

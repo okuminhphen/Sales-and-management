@@ -94,6 +94,18 @@ describe("the store assistant in the studio", () => {
     expect(commands()).toHaveLength(1);
   });
 
+  it("does not spend another run when a session started from intake expires", async () => {
+    await open({ description: "Bán bàn ghế cho căn hộ nhỏ" });
+    await screen.findByText(/đang soạn ba trang/);
+    session = sessionOf();
+    await options();
+    refuse("/runs", 404, "SESSION_NOT_FOUND");
+    fill(/^Sửa “/, "Đổi màu");
+    click("Sửa phương án");
+    expect(await screen.findByText(/Bộ phương án này đã hết hạn/)).toBeVisible();
+    expect(commands().map(({ path }) => path)).toEqual([root, `${root}/9/runs`]);
+  });
+
   it("finds the session again after the tab was closed", async () => {
     session = sessionOf();
     await open();
@@ -212,9 +224,10 @@ describe("the store assistant in the studio", () => {
     expect(looks()).toBe(left);
   });
 
-  it("keeps asking after the connection was lost", async () => {
+  it.each([{ status: 0 }, { status: 503, data: { error: { code: "ASSISTANT_UNAVAILABLE" } } }])(
+    "keeps asking after a transient failure ($status)", async error => {
     session = working();
-    answer = ({ path }) => path === `${root}/9` ? { status: 0 } : undefined;
+    answer = ({ path }) => path === `${root}/9` ? error : undefined;
     await open();
     expect(await screen.findByText(/Mất kết nối/, {}, { timeout: 3_000 })).toBeVisible();
     session = sessionOf(); answer = () => undefined;

@@ -46,7 +46,11 @@ export function useDesignSession(storeId: string, first?: DesignSession) {
       } catch (cause) {
         if (controller.signal.aborted) return;
         const { code, message, details } = studioError(cause);
-        if (code) { setProblem({ code, message, details }); setSession(null); return; }
+        if (code && ["SESSION_NOT_FOUND", "SESSION_CLOSED", "STORE_NOT_FOUND", "STORE_SUSPENDED", "UNAUTHENTICATED", "UNAUTHORIZED", "FORBIDDEN"].includes(code)) {
+          setProblem({ code, message, details });
+          setSession(null);
+          return;
+        }
         // The assistant works on without this page, so only the question is asked again.
         setLost(true);
       }

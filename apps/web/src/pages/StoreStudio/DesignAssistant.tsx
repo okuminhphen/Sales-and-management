@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { AdminDialog } from "../../components/admin/AdminOperations";
 import { Button } from "../../components/ui";
 import { layouts, palettes, type DesignChoice, type StoreDraft } from "../../services/storeStudio";
 import type { StorefrontPage } from "../../services/storefrontPage";
@@ -12,13 +13,15 @@ type Props = {
   page: StorefrontPage;
   start?: Preferences;
   busy: boolean;
+  dirty: boolean;
   stale: boolean;
   feedback: ReactNode;
   onClose: () => void;
   onApply: (config: DesignChoice) => void;
 };
 
-export function DesignAssistant({ draft, page, start, busy, stale, feedback, onClose, onApply }: Props) {
+export function DesignAssistant({ draft, page, start, busy, stale, dirty, feedback, onClose, onApply }: Props) {
+  const [confirming, setConfirming] = useState(false);
   const [brief, setBrief] = useState("");
   const [options, setOptions] = useState(() => directions(draft, start ?? {}));
   const [history, setHistory] = useState<Direction[]>([options[0]]);
@@ -88,7 +91,11 @@ export function DesignAssistant({ draft, page, start, busy, stale, feedback, onC
         </div>
       </fieldset>
       {feedback}
-      <Button disabled={original || stale} loading={busy} onClick={() => onApply(current.config)}>Dùng bản này và lưu nháp</Button>
+      <Button disabled={original || stale} loading={busy} onClick={() => dirty ? setConfirming(true) : onApply(current.config)}>Dùng bản này và lưu nháp</Button>
+      {confirming && <AdminDialog description="Phần đang sửa chưa lưu sẽ được thay bằng phương án này."
+        title="Thay phần đang sửa?" open onClose={() => setConfirming(false)}
+        footer={<><Button variant="ghost" onClick={() => setConfirming(false)}>Quay lại</Button>
+          <Button disabled={busy || stale} onClick={() => { setConfirming(false); onApply(current.config); }}>Dùng phương án</Button></>}>{null}</AdminDialog>}
       <Button variant="ghost" disabled={busy} onClick={onClose}>Bỏ đề xuất</Button>
     </section>
     <PreviewFrame page={original ? page : tried} storeId={draft.storeId} />

@@ -50,5 +50,5 @@ export const checkoutProblem = (error: unknown): CheckoutProblem => {
 };
 /** The server looks for an earlier order before it gives any of these answers, so after one of them no order was made. */
 const refusals = new Set(["PRICE_CHANGED", "QUOTE_EXPIRED", "OUT_OF_STOCK", "BRANCH_UNAVAILABLE", "PRODUCT_UNAVAILABLE", "VOUCHER_NOT_ELIGIBLE",
-  "PAYMENT_MODE_UNAVAILABLE", "TOO_MANY_OPEN_ORDERS", "STORE_CLOSED", "CHECKOUT_KEY_REUSED", "INVALID_INPUT"]);
+  "PAYMENT_MODE_UNAVAILABLE", "TOO_MANY_OPEN_ORDERS", "STORE_CLOSED", "CHECKOUT_KEY_REUSED", "INVALID_INPUT", "CUSTOMER_PROFILE_REQUIRED"]);
 export const isRefusal = ({ code }: CheckoutProblem): boolean => code !== undefined && refusals.has(code);
