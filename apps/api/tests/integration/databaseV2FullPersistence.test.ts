@@ -19,6 +19,7 @@ const modelTypeMatchesColumn = (modelType: string, columnType: string): boolean 
     const actual = columnType.toUpperCase()
         .replace("CHARACTER VARYING", "VARCHAR").replace(/^CHARACTER\b/, "CHAR")
         .replace("NUMERIC", "DECIMAL").replace("JSONB", "JSON");
+    if (modelType === "DATEONLY") return actual === "DATE";
     if (modelType === "DATE") return actual.startsWith("TIMESTAMP") || actual.startsWith("DATETIME");
     if (modelType === "BOOLEAN") return actual === "BOOLEAN";
     if (modelType === "ENUM") return actual.startsWith("VARCHAR");
@@ -45,7 +46,7 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
 
     it("maps all enabled tables with matching columns, logical types and nullability", async () => {
         const persistence = createSalesV2Persistence(sequelize);
-        expect(persistence.models.names()).toHaveLength(62);
+        expect(persistence.models.names()).toHaveLength(63);
 
         for (const name of persistence.models.names()) {
             const model = persistence.models.get(name);
@@ -76,11 +77,11 @@ describe.skipIf(!runDatabaseV2Tests)("Database V2 full typed persistence on Post
             WHERE c.contype = 'f' AND c.connamespace = current_schema()::regnamespace
               -- The shop half of (store_id, x_id) has no association. Studio joins its composite keys in SQL.
               AND CASE WHEN c.conrelid::regclass::text IN ('storefront_revisions', 'storefronts', 'store_commands',
-                  'store_assets', 'design_sessions', 'design_runs', 'design_candidates')
+                  'store_assets', 'shop_visits', 'design_sessions', 'design_runs', 'design_candidates')
                   THEN cardinality(c.conkey) = 1 ELSE a.attname <> 'store_id' END
             ORDER BY 1, 2
         `, { type: QueryTypes.SELECT });
-        expect(foreignKeys).toHaveLength(122);
+        expect(foreignKeys).toHaveLength(123);
 
         const modelsByTable = new Map<string, ModelStatic<Model>>(
             persistence.models.names().map((name) => {

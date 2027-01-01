@@ -99,7 +99,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
 
     afterAll(async () => {
         if (owner) {
-            for (const table of ["outbox_events", "design_sessions", "orders", "branches", "store_commands", "storefront_revisions"])
+            for (const table of ["outbox_events", "design_sessions", "orders", "customers", "shop_visits", "branches", "store_commands", "storefront_revisions"])
                 await sql(`DELETE FROM ${table} WHERE store_id IN (SELECT id FROM stores WHERE owner_account_id = ?)`, [owner]);
             await sql("DELETE FROM stores WHERE owner_account_id = ?", [owner]);
             await sql("DELETE FROM accounts WHERE id = ?", [owner]);
@@ -120,6 +120,33 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
         expect(at("2001-06-01T17:00:00Z").opening).toMatchObject({ numerator: 1, denominator: 1, waiting: 2 });
         expect(at("2001-06-15T16:59:59.999Z").orders).toMatchObject({ denominator: 0, waiting: 2 });
         expect(at("2001-06-15T17:00:00Z").orders).toMatchObject({ numerator: 1, denominator: 2 });
+    });
+
+    it("counts visits and online orders from each shop's first tracked day within the cohort", async () => {
+        const ids = "SELECT id FROM stores WHERE owner_account_id = ?";
+        try {
+            await sql(`INSERT INTO shop_visits (store_id, day, step, hits)
+                SELECT id, '2001-06-04', step, CASE WHEN creation_key = '-a' THEN n ELSE 2*n END
+                FROM stores CROSS JOIN (VALUES ('visit',5), ('checkout',2)) v(step,n)
+                WHERE owner_account_id = ? AND creation_key IN ('-a','-b','-internal')`, [owner]);
+            await sql(`INSERT INTO customers (store_id, account_id, created_at, updated_at)
+                SELECT id, ?, now(), now() FROM stores WHERE owner_account_id = ? AND creation_key = '-a'`, [owner, owner]);
+            await sql(`INSERT INTO orders (store_id, code, checkout_key, customer_id, fulfillment_branch_id, channel, fulfillment_type,
+                subtotal_amount, total_amount, placed_at, created_at, updated_at)
+                SELECT b.store_id, k, k, c.id, b.id, 'online', 'store_pickup', 1, 1, now(), t::timestamptz, now()
+                FROM branches b JOIN customers c ON c.store_id = b.store_id
+                CROSS JOIN (VALUES ('early','2001-06-03 16:59:59Z'), ('tracked','2001-06-03 17:00Z')) v(k,t)
+                WHERE b.store_id IN (${ids})`, [owner]);
+            const { total, solutions } = pilotReport(await readPilot(db, day));
+            expect(total.traffic).toEqual({ visits: 15, checkouts: 6, onlineOrders: 1, abandonmentPercent: 83.3 });
+            expect(solutions.fashion.traffic.abandonmentPercent).toBe(50);
+            expect(solutions.electronics.traffic.abandonmentPercent).toBe(100);
+            expect(solutions.general.traffic.visits).toBeNull();
+            expect(solutions.furniture.traffic.visits).toBeNull();
+        } finally {
+            await sql(`DELETE FROM orders WHERE store_id IN (${ids}) AND channel = 'online'`, [owner]);
+            for (const table of ["customers", "shop_visits"]) await sql(`DELETE FROM ${table} WHERE store_id IN (${ids})`, [owner]);
+        }
     });
 
     it("counts two vs three edits before use, open and discarded sessions, and questions without options", async () => {

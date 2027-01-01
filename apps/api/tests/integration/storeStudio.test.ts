@@ -23,6 +23,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store dra
     let db: ReturnType<typeof createV2Sequelize>;
     let app: ReturnType<typeof createApp>;
     let a: string, b: string;
+    const emails = [randomUUID() + "@example.test"];
     const sample = () => ({ name: "Góc Phố", slug: "shop-" + randomUUID(), industryCode: "general" });
     const create = (token: string, shop: object, key = randomUUID().toString()) => request(app)
         .post("/api/v1/stores").set("Authorization", token).set("Idempotency-Key", key).send(shop);
@@ -38,14 +39,15 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store dra
         await runV2Migrations("up");
         await runV2Migrations("up");
         db = createV2Sequelize(target);
-        await seedV2Database(db, { email: "studio-seed@example.test", password: randomUUID() });
+        await seedV2Database(db, { email: emails[0]!, password: randomUUID() });
         const persistence = createSalesV2Persistence(db);
         await assertV2RuntimeReady(persistence);
-        expect(persistence.models.names()).toHaveLength(62);
+        expect(persistence.models.names()).toHaveLength(63);
         const auth = createV2AuthMiddleware({ accessContexts: new SequelizeV2AccessContextRepository(persistence) });
         app = createApp({ apiRouter: createStudioRouter(auth, new StudioRepository(persistence)) });
         const account = async () => {
             const name = randomUUID();
+            emails.push(name + "@example.test");
             const result = await new SequelizeCustomerAuthV2Repository(persistence).registerVerifiedCustomer(happyshop, {
                 email: name + "@example.test", username: name, phone: "0901234567", passwordHash: "test-only",
             });
@@ -56,7 +58,20 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Private store dra
         a = await account();
         b = await account();
     }, 30000);
-    afterAll(async () => db?.close());
+    afterAll(async () => {
+        if (!db) return;
+        // The races above need independent commits. Remove only this suite's randomly named fixtures.
+        const owners = "SELECT id FROM accounts WHERE email IN (:emails)";
+        const remove = (sql: string) => db.query(sql, { replacements: { emails, storeId: happyshop.storeId } });
+        try {
+            for (const table of ["outbox_events", "store_commands", "storefronts", "storefront_revisions", "categories"])
+                await remove(`DELETE FROM ${table} WHERE store_id IN (SELECT id FROM stores WHERE owner_account_id IN (${owners}))`);
+            await remove(`DELETE FROM stores WHERE owner_account_id IN (${owners})`);
+            await remove(`DELETE FROM customers WHERE store_id = :storeId AND account_id IN (${owners})`);
+            await remove(`DELETE FROM account_roles WHERE (store_id IS NULL OR store_id = :storeId) AND account_id IN (${owners})`);
+            await remove("DELETE FROM accounts WHERE email IN (:emails)");
+        } finally { await db.close(); }
+    });
 
     it("protects the authenticated boundary and rejects impersonation", async () => {
         await request(app).get("/api/v1/me/stores").expect(401);

@@ -22,9 +22,19 @@ export const readPilot = (db: Sequelize, { from, to, exclude }: Filter) => db.tr
     });
 
     const shops = await read<Shop>(`SELECT s.solution, s.created_at AS created, d.source, d.created_at AS draft, p.published,
+            v.visits, v.checkouts,
+            (SELECT count(*)::float8 FROM orders o WHERE o.store_id = s.id AND o.channel = 'online'
+                AND o.created_at >= v.first::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'
+                AND o.created_at <= CURRENT_TIMESTAMP) AS "onlineOrders",
             (SELECT min(o.fulfilled_at) FROM orders o WHERE o.store_id = s.id AND o.status = 'completed'
                 AND o.fulfilled_at >= p.published) AS completed
         FROM cohort s
+        CROSS JOIN LATERAL (
+            SELECT min(day) AS first,
+                sum(CASE WHEN step = 'visit' THEN hits ELSE 0 END)::float8 AS visits,
+                sum(CASE WHEN step = 'checkout' THEN hits ELSE 0 END)::float8 AS checkouts
+            FROM shop_visits WHERE store_id = s.id AND day <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+        ) v
         LEFT JOIN LATERAL (
             SELECT source, created_at FROM storefront_revisions WHERE store_id = s.id AND source IN ('manual','agent')
             ORDER BY created_at, id LIMIT 1

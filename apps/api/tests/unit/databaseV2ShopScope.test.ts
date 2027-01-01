@@ -31,4 +31,8 @@ describe("Database V2 shop scope of models", () => {
     it("gives the revisions, assets and commands of a shop the same key", () => {
         for (const name of ["StorefrontRevision", "StoreCommand", "StoreAsset"]) expect(models.get(name).primaryKeyAttributes).toEqual(["id", "store_id"]);
     });
+
+    it("identifies a visit counter only by shop, day and step", () => {
+        expect(models.get("ShopVisit").primaryKeyAttributes).toEqual(["store_id", "day", "step"]);
+    });
 });

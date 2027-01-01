@@ -56,7 +56,9 @@ npm run --silent pilot:report -- --from 2026-12-21 --to 2026-12-25 --exclude thu
 - Ba dòng “Đã dùng” tính theo **phương án ban đầu**, kể cả sau hơn hai lượt sửa. Nếu chủ shop sửa bản gợi ý rồi dùng thì vẫn tính là “đúng gợi ý”. Nếu không có bản nào khớp bản lưu, có nhiều bản khớp hoặc không tìm được bản ban đầu thì ghi “chưa xác định”. Vẫn ghi tay việc bấm chọn hộ.
 - **Giữ nháp đầu** đo gần đúng từ tạo shop đến lần đầu lưu tay hoặc dùng phương án. Hệ thống không biết lúc chọn cách tạo, lúc thấy ưng hay có ai giúp. Dùng giờ ghi trên phiếu để đối chiếu mục tiêu 5 phút và 16/20 người tự làm được.
 - Mở bán tính từ lần đăng đầu có hàng thật, dù sau đó gỡ rồi đăng lại. Đơn hoàn tất tính lúc giao hàng cho khách. Shop chưa đủ 24 giờ từ khi tạo hoặc 14 ngày từ lần mở đầu được đếm riêng, dù đã làm xong sớm. **0/0** là chưa đủ dữ liệu.
-- Trung vị là mức ở giữa khi xếp thời gian từ ngắn đến dài. p95 là mốc mà ít nhất 95% lượt đã xong hoặc báo lỗi. Thời gian gồm cả chờ xử lý. Hỏi lại nằm trong số lượt xong. Token là lượng văn bản trợ lý xử lý đã ghi được, không phải số tiền. Lượt khách và việc bỏ dở đặt hàng chưa ghi nhận.
+- Trung vị là mức ở giữa khi xếp thời gian từ ngắn đến dài. p95 là mốc mà ít nhất 95% lượt đã xong hoặc báo lỗi. Thời gian gồm cả chờ xử lý. Hỏi lại nằm trong số lượt xong. Token là lượng văn bản trợ lý xử lý đã ghi được, không phải số tiền.
+- **Lượt vào shop và lượt mở đặt hàng** tính tối đa một lần mỗi bước, mỗi tab, mỗi shop và mỗi ngày Việt Nam. Bảng và JSON (`traffic`) cộng theo bốn giải pháp từ ngày có lượt đầu tiên của từng shop tới khi chạy. “—” nghĩa là chưa có số. API quản trị cho biết [ngày bắt đầu ghi và lượt xem sản phẩm](../../specs/038-shop-visits/spec.md#hợp-đồng-cho-web).
+- **Tỷ lệ bỏ đặt hàng** ước tính trên tổng lượt mở và tổng đơn online tạo trong thời gian đã ghi, kể cả đơn hủy. Ví dụ 10 lượt mở, 3 đơn thì tỷ lệ là 70%. Nhiều đơn hơn lượt mở cho 0%, không có lượt mở thì hiện “—”. Một người mở nhiều tab, bot, quản trị viên tự xem hoặc mất lượt do mạng đều làm sai lệch số. Không suy ra số người riêng biệt.
 
 ## Phỏng vấn sau thử
 

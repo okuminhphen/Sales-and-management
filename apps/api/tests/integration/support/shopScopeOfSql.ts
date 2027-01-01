@@ -118,5 +118,6 @@ export const tablesWithoutShop = (sql: string, shopTables: ReadonlySet<string>):
 
 /** `account_roles` is left out: a platform-wide role belongs to no shop, and signing in reads the roles of every shop. */
 export const shopTablesOf = ({ models }: { models: V2Persistence["models"] }): ReadonlySet<string> => new Set(models.names()
-    .filter((name) => name !== "AccountRole" && "storeId" in models.get(name).getAttributes())
+    // ShopVisit follows the Studio models' snake_case convention.
+    .filter((name) => name === "ShopVisit" || (name !== "AccountRole" && "storeId" in models.get(name).getAttributes()))
     .map((name) => String(models.get(name).getTableName())));
