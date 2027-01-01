@@ -282,7 +282,7 @@ describe("Editing a page", () => {
     refuse("/assets/12", 409, "PHOTO_IN_USE");
     await open();
     fill("Thêm khối", "story");
-    click("Xóa ảnh 1");
+    fireEvent.click(await screen.findByRole("button", { name: "Xóa ảnh 1" }));
     click("Xác nhận xóa ảnh 1");
     expect(await screen.findByText(/bản đã lưu.*khôi phục/)).toHaveAttribute("role", "alert");
     expect(button("Chọn ảnh 1")).toBeVisible();
