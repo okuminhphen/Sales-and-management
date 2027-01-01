@@ -9,6 +9,8 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Added
 
+- [Thông báo đơn hàng](specs/039-order-notifications/spec.md) cho chủ shop và nhân viên có quyền đọc đơn. Đơn trả tại quầy và đơn 0 đồng báo ngay, VNPay báo khi đã trả đủ. Khách nhận thông báo khi shop xác nhận, báo sẵn sàng nhận, hủy, bàn giao xong hoặc khi đơn tự hủy vì hết hạn. Thông báo sẵn sàng ghi hạn nhận theo giờ Việt Nam nếu có. API `GET /notifications/my` thêm `order` để web mở đúng đơn trong shop.
+
 - [Báo cáo lượt khách](specs/038-shop-visits/spec.md) cho từng shop và HappyShop, kèm lượt xem sản phẩm, mở đặt hàng, đơn online và tỷ lệ bỏ đặt hàng ước tính. `pilot:report` có số tổng và bốn giải pháp. Chạy migration 0023 lên revision 20 trước khi triển khai API. Lượt bắt đầu có khi web gửi bước đầu tiên.
 
 - `npm run pilot:report` đọc [số đo đợt thử với chủ shop](docs/platform/pilot-guide.md#đọc-số-sau-buổi-thử) theo bốn giải pháp. Có bảng tiếng Việt và JSON gộp, lọc theo ngày tạo và loại shop nội bộ. Lưu sau mỗi buổi vì phiên trợ lý chỉ giữ 7 ngày.

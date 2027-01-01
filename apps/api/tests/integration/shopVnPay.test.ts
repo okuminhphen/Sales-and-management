@@ -24,7 +24,7 @@ type Merchant = { tmnCode: string; hashSecret: string };
 type Shop = StockedShop & { owner: V2AccessContext; id: string; slug: string };
 const platform: Merchant = { tmnCode: "HAPPY001", hashSecret: "the-secret-of-the-platform" };
 const urls = { paymentUrl: "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html", returnUrl: "http://localhost:8080/api/v1/payment-return" };
-const merchant = (letter: string): Merchant => ({ tmnCode: `SHOP${letter}001`.slice(0, 8), hashSecret: `the-secret-of-shop-${letter}-${randomUUID()}` });
+const merchant = (letter: string): Merchant => ({ tmnCode: letter + randomUUID().slice(0, 7).toUpperCase(), hashSecret: `the-secret-of-shop-${letter}-${randomUUID()}` });
 const bearer = (accountId: string, customerId: string | null = null) => `Bearer ${signV2AccessToken({ version: 2, accountId, customerId, employeeId: null,
     roleGrants: [{ roleCode: "CUSTOMER", scope: { type: "global" } }] } as never)}`;
 
@@ -63,7 +63,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("VNPay of every sh
     };
     const ipn = async (by: Merchant, { reference, amount }: { reference: string; amount: string }, more: Record<string, string> = {}) =>
         (await request(app).get("/api/v1/vnpay/ipn").query(signed(by, { vnp_TxnRef: reference, vnp_Amount: amount, ...more })).expect(200)).body.RspCode as string;
-    const paid = async (orderId: string) => (await rows<{ status: string }>("SELECT status FROM payments WHERE order_id = ? ORDER BY id", [orderId])).map(({ status }) => status);
+    const paid = async (shop: Shop, orderId: string) => (await rows<{ status: string }>("SELECT status FROM payments WHERE store_id = ? AND order_id = ? ORDER BY id", [shop.id, orderId])).map(({ status }) => status);
     const modes = async (shop: Shop) => (await post(shop)("/checkout/quotes",
         { branchId: null, items: [{ variantId: shop.variant, quantity: 1 }], voucherCode: null }).expect(200)).body.data.paymentModes;
 
@@ -112,12 +112,12 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("VNPay of every sh
 
         for (const [liar, code] of [[ofB, "97"], [platform, "97"], [{ ...ofA, hashSecret: ofB.hashSecret }, "97"], [{ ...ofA, tmnCode: ofB.tmnCode }, "97"]] as const)
             expect(await ipn(liar, payA)).toBe(code);
-        expect(await paid(orderA)).toEqual(["pending"]);
+        expect(await paid(a, orderA)).toEqual(["pending"]);
 
         // The same transaction number may exist at two merchants.
         expect([await ipn(ofA, payA), await ipn(ofB, payB)]).toEqual(["00", "00"]);
         expect(await ipn(ofA, payA)).toBe("02");
-        expect([await paid(orderA), await paid(orderB)]).toEqual([["completed"], ["completed"]]);
+        expect([await paid(a, orderA), await paid(b, orderB)]).toEqual([["completed"], ["completed"]]);
         expect(await rows("SELECT store_id AS id FROM payment_events WHERE store_id IN (?, ?) ORDER BY store_id", [a.id, b.id])).toEqual([{ id: a.id }, { id: b.id }]);
     });
 
@@ -129,7 +129,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("VNPay of every sh
         await back(ofB).expect(400);
         const home = new URL((await back(ofA).expect(303)).headers.location!);
         expect([home.pathname, home.searchParams.get("orderId")]).toEqual([`/s/${a.slug}/payment-status`, orderId]);
-        expect(await paid(orderId)).toEqual(["pending"]);
+        expect(await paid(a, orderId)).toEqual(["pending"]);
     });
 
     it("answers VNPay that a signed payment does not exist, and tells a stranger nothing", async () => {
@@ -154,7 +154,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("VNPay of every sh
         expect((await pay(a, later, key)).query.vnp_TmnCode).toBe(second.tmnCode);
         expect(await modes(a)).toEqual(["cash_pickup"]);
         expect(await ipn(first, last, { vnp_TransactionNo: "14000002" })).toBe("00");
-        expect([await paid(waiting), await paid(stopped)]).toEqual([["completed"], ["completed"]]);
+        expect([await paid(a, waiting), await paid(a, stopped)]).toEqual([["completed"], ["completed"]]);
         expect((await rows<{ n: string }>("SELECT count(*) AS n FROM store_payment_configs WHERE store_id = ?", [a.id]))[0]!.n).toBe("2");
     });
 
@@ -163,7 +163,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("VNPay of every sh
         const orderId = await order(a);
         await config(a, "delete").expect(200);
         await post(a)("/create-payment-url", { orderId, requestKey: randomUUID() }).expect(503);
-        expect(await paid(orderId)).toEqual([]);
+        expect(await paid(a, orderId)).toEqual([]);
     });
 
     it("turns on only a merchant VNPay has just accepted, and never shows the secret again", async () => {

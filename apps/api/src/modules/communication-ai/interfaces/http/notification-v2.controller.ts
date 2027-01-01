@@ -14,6 +14,7 @@ const displayNotification = (notification: NotificationViewV2) => ({
     type: notification.type,
     title: notification.title,
     content: notification.content,
+    order: notification.order,
     readAt: notification.readAt,
     createdAt: notification.createdAt,
 });

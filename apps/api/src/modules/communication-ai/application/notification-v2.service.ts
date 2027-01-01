@@ -20,6 +20,7 @@ export type NotificationViewV2 = {
     type: NotificationTypeV2;
     title: string;
     content: string;
+    order: { id: EntityId; code: string } | null;
     readAt: string | null;
     createdAt: string;
 };

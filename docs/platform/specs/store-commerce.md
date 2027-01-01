@@ -27,6 +27,10 @@ Khách đặt đúng biến thể tại một điểm nhận của một shop. N
 
 Đơn cũ `confirmed / unfulfilled` được chuyển sang chuẩn bị sau khi kiểm hold và thanh toán. Báo cáo bán hàng pilot là tổng `total_amount` của đơn completed theo `fulfilled_at` trong khoảng [từ, đến), theo shop và chi nhánh có quyền. Hiển thị tiền hoàn theo ngày hoàn ở cột riêng. Không gọi số này là lợi nhuận.
 
+## Thông báo đơn hàng
+
+Theo [spec 039](../../../specs/039-order-notifications/spec.md), shop nhận `order_new` lúc đặt đơn tiền mặt hoặc 0 đồng, hoặc lần đầu đơn VNPay đang chờ được trả đủ. Tiền đến sau khi hủy đi theo BR-6. Khách nhận `order_updated` khi shop xác nhận, báo sẵn sàng nhận, hủy, bàn giao xong hoặc khi đơn tự hủy do hết hạn giữ hàng. Thông báo sẵn sàng ghi hạn nhận theo giờ Việt Nam nếu có. Gửi lại `ready` không báo trùng. `exception` không gửi thông báo. API ghi vào hộp thông báo trong cùng giao dịch, kể cả khi đối soát hoặc worker hết hạn xử lý đơn.
+
 ## API và nghiệm thu
 
 Dưới `/api/v1/shops/:slug` dùng `GET /cart`, `PUT /cart/items/:variantId` đặt số lượng đích, `POST /checkout/quotes`, `POST /orders` (thêm `quoteToken`), `GET /me/orders` và `GET /me/orders/:id`. Dưới `/api/v1/stores/:storeId` dùng `GET /orders`, `POST /orders/:id/{confirm|ready|handover|cancel}`, `POST /payments/:id/refunds`, `POST /refunds/:id/complete`, `GET /reports/sales`. Đơn cần xử lý hiện trạng thái thanh toán, hạn nhận và lệnh hợp lệ. Lỗi hết hàng gợi ý chọn chi nhánh khác, lỗi voucher cho phép bỏ mã.

@@ -21,6 +21,8 @@ type NotificationRow = {
     type: unknown;
     title: unknown;
     content: unknown;
+    orderId: string | null;
+    orderCode: string | null;
     readAt: unknown;
     createdAt: unknown;
 };
@@ -53,6 +55,7 @@ const toNotification = (row: NotificationRow): NotificationViewV2 => {
         type: row.type as NotificationTypeV2,
         title: row.title,
         content: row.content,
+        order: row.orderId === null || row.orderCode === null ? null : { id: serializeDatabaseEntityId(row.orderId), code: row.orderCode },
         readAt: row.readAt === null ? null : toTimestamp(row.readAt, "read timestamp"),
         createdAt: toTimestamp(row.createdAt, "creation timestamp"),
     };
@@ -88,9 +91,14 @@ export class SequelizeNotificationV2Repository implements NotificationV2Reposito
         const rows = await this.persistence.sequelize.query<NotificationRow>(
             `SELECT notifications.id AS id, notifications.type AS type, notifications.title AS title,
                     notifications.content AS content, notifications.read_at AS "readAt",
-                    notifications.created_at AS "createdAt"
+                    notifications.created_at AS "createdAt", o.id AS "orderId", o.code AS "orderCode"
              FROM notifications
              INNER JOIN accounts ON accounts.id = notifications.recipient_account_id
+             LEFT JOIN orders o ON o.store_id = notifications.store_id AND notifications.type IN ('order_new', 'order_updated')
+                AND o.id = CASE WHEN jsonb_typeof(notifications.data->'orderId') = 'string'
+                                 AND notifications.data->>'orderId' ~ '^[1-9][0-9]{0,18}$'
+                                 AND pg_input_is_valid(notifications.data->>'orderId', 'bigint')
+                                THEN (notifications.data->>'orderId')::bigint END
              WHERE notifications.recipient_account_id = ? AND notifications.store_id = ? AND accounts.status = 'active'
                AND (? IS NULL OR notifications.created_at < ?
                     OR (notifications.created_at = ? AND notifications.id < ?))
