@@ -6,6 +6,15 @@ Trợ lý **mặc định tắt**. Trên [máy Windows đã chuẩn bị](../pro
 
 Mở `/studio` bằng tài khoản thử khác, chọn **Gợi ý từ mô tả** rồi **Tạo bản nháp và xem 3 phương án**. Nếu chỉ thấy mẫu có sẵn, nhờ kiểm tra trước khi đo. Chuẩn bị hai cửa sổ riêng cho chủ shop đã xác minh và khách thử. Dùng dữ liệu giả, không chuyển tiền.
 
+## Ghi nhận nhóm thử R07
+
+Đọc PRD riêng với hai chủ shop theo câu hỏi ở cuối trang. Ghi lại cách họ hiểu các bước và điều cần sửa, tách khỏi nhóm 20 người mới. Sao chép [bảng quan sát 20 buổi](pilot-observations.csv) ra ngoài Git. Mỗi ngành có 5 mã. Không ghi tên, số điện thoại, lời nhắc, liên kết ảnh hay token. Để trống khi chưa đo, chỉ ghi 0 khi đã xác nhận.
+
+- Ghi cách dựng `AI` hoặc `thu_cong`. Đếm giây từ lúc chọn cách tạo đến khi người thử ưng bản xem trước, trước nhập hàng. Ghi cả thời gian đến lúc dừng nếu bỏ dở và đánh dấu chưa có bản ưng ý.
+- Ghi có/không bằng 1/0. Đếm người có bản ưng ý và không cần giúp trong cả 20 người, mục tiêu ít nhất 16. Báo trung vị thời gian hoàn thành, mục tiêu ≤ 300 giây, kèm số người đã xong và bỏ dở. Tách theo ngành và cách dựng.
+- Với AI, ghi số phiên đã nhận phương án và số phiên giữ bản trong tối đa hai lượt sửa ngay sau buổi. Chia tổng số phiên giữ bản cho tổng phiên có phương án, mục tiêu ≥ 60%. Tách theo việc dùng nút chọn hộ. Đừng lấy trung bình các tỷ lệ từng người.
+- Sau 24 giờ chỉ tính shop hợp lệ đã đủ thời gian quan sát. Tử số là shop mở bán có SKU thật trong 24 giờ, mục tiêu ≥ 50%. Loại shop thử nội bộ. Nếu mẫu số bằng 0, ghi chưa đo được. Theo dõi đơn hoàn tất riêng sau 14 ngày từ khi mở bán.
+
 ## Trong buổi thử
 
 Xin phép ghi thời gian và chỗ vướng. Chỉ đọc từng việc ở cột đầu, không chỉ nút hoặc gợi ý câu chữ. Cho người thử tự quyết định khi nào ưng ý. Khi họ cần giúp, ghi thời điểm, nội dung giúp và cho thử tiếp. Ghi cả lúc bỏ dở.

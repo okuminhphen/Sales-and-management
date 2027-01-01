@@ -30,6 +30,8 @@ jobs:
               VITE_SOCKET_URL=
               VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
               VITE_RECAPTCHA_SITE_KEY=${{ vars.VITE_RECAPTCHA_SITE_KEY }}
+              VITE_STORE_STUDIO_ENABLED=${{ vars.VITE_STORE_STUDIO_ENABLED || 'false' }}
+              VITE_STORE_ASSISTANT_ENABLED=${{ vars.VITE_STORE_ASSISTANT_ENABLED || 'false' }}
           - name: ai
             image: sales-ai
             context: apps/ai-service

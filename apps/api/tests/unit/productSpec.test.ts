@@ -46,6 +46,17 @@ describe("product kinds", () => {
         expect(new Set(samples.map(({ product }) => product.productKind))).toEqual(new Set(kinds));
     });
 
+    it("requires a sellable whole-dong result for both base prices and overrides", () => {
+        const { profile, product } = samples[0]!;
+        const schema = productSchema(profile, "sell");
+        const variants = product.variants as Record<string, unknown>[];
+        for (const [value, allowed] of [["0.4999", false], ["0.50", true], ["999999999999999.5000", false],
+            ["999999999999999.4999", true]] as const) {
+            expect(schema.safeParse({ ...product, basePrice: value }).success).toBe(allowed);
+            expect(schema.safeParse({ ...product, variants: variants.map(v => ({ ...v, priceOverride: value })) }).success).toBe(allowed);
+        }
+    });
+
     it("keeps every kind within three choices", () => {
         for (const kindsOf of Object.values(productProfiles)) {
             for (const kind of Object.values(kindsOf)) {

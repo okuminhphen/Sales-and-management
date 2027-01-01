@@ -100,9 +100,6 @@ services:
       - "8080"
     volumes:
       - api_uploads:/app/apps/api/uploads
-    depends_on:
-      ai-service:
-        condition: service_healthy
     networks: [application]
     healthcheck:
       test:
@@ -145,6 +142,25 @@ services:
       DATABASE_NAME: "${DATABASE_NAME:?Set DATABASE_NAME}"
       DATABASE_USER: "${DATABASE_USER:?Set DATABASE_USER}"
       DATABASE_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    networks: [application]
+
+  media-cleanup:
+    image: "${API_IMAGE:?Set API_IMAGE to an immutable image tag}"
+    profiles: ["media-cleanup"]
+    restart: unless-stopped
+    command: ["node", "dist/workers/run-banner-media-cleanup.js"]
+    environment:
+      NODE_ENV: production
+      BANNER_MEDIA_CLEANUP_ENABLED: "true"
+      DATABASE_HOST: "${DATABASE_HOST:?Set DATABASE_HOST}"
+      DATABASE_PORT: "${DATABASE_PORT:-5432}"
+      DATABASE_NAME: "${DATABASE_NAME:?Set DATABASE_NAME}"
+      DATABASE_USER: "${DATABASE_USER:?Set DATABASE_USER}"
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}"
+      CLOUDINARY_CLOUD_NAME: "${CLOUDINARY_CLOUD_NAME:-}"
+      CLOUDINARY_API_KEY: "${CLOUDINARY_API_KEY:-}"
+      CLOUDINARY_API_SECRET: "${CLOUDINARY_API_SECRET:-}"
       LOG_LEVEL: "${LOG_LEVEL:-info}"
     networks: [application]
 

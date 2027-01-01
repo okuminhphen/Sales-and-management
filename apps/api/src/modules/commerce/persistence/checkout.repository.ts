@@ -4,11 +4,12 @@ import { QueryTypes, UniqueConstraintError, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
 import { retryV2Transaction } from "../../../database/v2/transaction-retry.js";
 import { violatedUniqueConstraint } from "../../../database/v2/unique-violation.js";
-import { serializeDatabaseEntityId, type EntityId } from "../../../shared/contracts/database-scalars.js";
+import { isSellablePrice } from "../../catalog/application/product-spec.js";
+import { ScalarContractError, serializeDatabaseEntityId, type EntityId, type Money } from "../../../shared/contracts/database-scalars.js";
 import { InventoryReservationV2Service } from "../../inventory-transfer/application/inventory-reservation-v2.service.js";
 import { SequelizeInventoryReservationV2Repository } from "../../inventory-transfer/persistence/inventory-reservation-v2.repository.js";
 import type { StoreScope } from "../../stores/application/store-scope.js";
-import { RequestProblem } from "../../../shared/http/data-endpoint.js";
+import { invalidInput, RequestProblem } from "../../../shared/http/data-endpoint.js";
 import { variantChoicesSql } from "../../catalog/persistence/variant-choices.sql.js";
 import type { Buyer, OrderInput, PickupChoice, PricedLine, Prices, QuoteInput } from "../application/checkout.contract.js";
 import { outOfStock, type CheckoutRepository, type NewOrder } from "../application/checkout.service.js";
@@ -118,11 +119,20 @@ export class SequelizeCheckoutRepository implements CheckoutRepository {
              FROM product_variants pv JOIN products p ON p.store_id = pv.store_id AND p.id = pv.product_id
              WHERE pv.id IN (${marks(items)}) AND pv.store_id = ? AND pv.status = 'active' AND p.status = 'active'`,
             { replacements: [...items.map(({ variantId }) => variantId), scope.storeId], transaction, type: QueryTypes.SELECT });
-        const sold = new Map(products.map((product) => [serializeDatabaseEntityId(product.variantId), product]));
+        // Old catalog rows may predate the whole-dong sale price guard.
+        const sold = new Map(products.filter(product => isSellablePrice(product.price)).map((product) => [serializeDatabaseEntityId(product.variantId), product]));
         const gone = items.flatMap(({ variantId }, index) => sold.has(variantId) ? [] : [{ path: ["items", index], code: "unavailable" }]);
         if (gone.length > 0) throw new RequestProblem(409, "PRODUCT_UNAVAILABLE", gone);
         const priced = items.map(({ variantId, quantity }) => ({ unitPrice: sold.get(variantId)!.price, quantity }));
-        const { subtotalAmount } = allocateOrderDiscountV2(priced, "0.0000");
+        let subtotalAmount: Money;
+        try {
+            ({ subtotalAmount } = allocateOrderDiscountV2(priced, "0.0000"));
+        } catch (error) {
+            if (error instanceof ScalarContractError && error.code === "MONEY_OUT_OF_RANGE") {
+                throw invalidInput([{ path: ["items"], code: "amount_out_of_range" }]);
+            }
+            throw error;
+        }
         let discount = "0.0000";
         if (voucherCode !== null) {
             const terms = new VoucherTerms(this.persistence, transaction);

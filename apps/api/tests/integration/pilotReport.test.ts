@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { env } from "../../src/config/env.js";
 import { createV2Sequelize } from "../../src/database/v2/connection.js";
 import { runV2Migrations } from "../../src/database/v2/migrate.js";
+import { purgeExpiredSessions } from "../../src/modules/store-builder/persistence/session-retention.js";
+import { readOpenExceptions } from "../../src/database/v2/reconcile.js";
 import { readPilot } from "../../src/database/v2/read-pilot.js";
 import { pilotReport, pilotTable } from "../../src/database/v2/pilot-report.js";
 
@@ -91,6 +93,8 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
                 CASE WHEN s.creation_key='-two' AND ?=1 THEN '{"step":1}' ELSE '{"caption":"Private Page"}' END::jsonb,e.finished_at
             FROM edits e JOIN stores s ON s.id=e.store_id`, [step, "edit" + step, parent, step, step, owner, shops, step]);
         }
+        // The fixed dates isolate the shop cohort. Keep its sessions live until each expiry test.
+        await sql("UPDATE design_sessions SET expires_at=now() + interval '7 days' WHERE owner_account_id=?", [owner]);
     }, 60000);
 
     afterAll(async () => {
@@ -151,6 +155,43 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Pilot on PostgreS
             expect(pilotReport(await readPilot(db, day)).total.sessions.unknown).toBe(1);
         } finally {
             await sql("DELETE FROM design_candidates WHERE id=99 AND store_id IN (SELECT id FROM stores WHERE owner_account_id=?)", [owner]);
+        }
+    });
+
+    it("ignores expired sessions, their candidate ancestry and their tokens even before cleanup", async () => {
+        await sql("UPDATE design_sessions SET expires_at=statement_timestamp() WHERE owner_account_id=?", [owner]);
+        try {
+            const result = await readPilot(db, day);
+            expect(result.shops).toHaveLength(3);
+            expect(result.sessions).toEqual([]);
+            expect(result.runs).toEqual([]);
+        } finally {
+            await sql("UPDATE design_sessions SET expires_at=now()+ interval '7 days' WHERE owner_account_id=?", [owner]);
+        }
+    });
+
+    it("alerts on retained content and deletes it without an AI worker, keeping applied revisions", async () => {
+        const transaction = await db.transaction();
+        try {
+            const execute = (query: string, replacements: unknown[]) =>
+                db.query(query, { transaction, replacements, type: QueryTypes.SELECT });
+            const expired = async () => (await readOpenExceptions(db, transaction)).find(row => row.code === "design_sessions_past_retention");
+            const before = await expired();
+            expect(before?.alert).toBe(true);
+            const ids = await execute(`UPDATE design_sessions SET expires_at=now() - interval '10 minutes'
+                WHERE owner_account_id=? AND status='applied' RETURNING id`, [owner]);
+            expect(ids.length).toBeGreaterThan(0);
+            expect(Number((await expired())!.count)).toBe(Number(before!.count) + ids.length);
+            await purgeExpiredSessions(db, transaction);
+            expect(Number((await expired())!.count)).toBe(0);
+            const kept = await execute(`SELECT r.id FROM storefront_revisions r JOIN stores s ON s.id=r.store_id
+                WHERE s.owner_account_id=? AND r.id=3 AND s.creation_key IN ('-a','-b','-internal','-one','-two','-other')`, [owner]);
+            expect(kept).toHaveLength(ids.length);
+            expect(await execute(`SELECT r.id FROM design_runs r JOIN stores s ON s.id=r.store_id
+                WHERE s.owner_account_id=? AND r.session_id=1`, [owner])).toHaveLength(0);
+            expect(await execute("SELECT id FROM design_sessions WHERE owner_account_id=? AND status='open'", [owner])).not.toHaveLength(0);
+        } finally {
+            await transaction.rollback();
         }
     });
 

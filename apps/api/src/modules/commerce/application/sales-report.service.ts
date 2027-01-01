@@ -7,7 +7,7 @@ import { entityId } from "./checkout.contract.js";
 
 const MAX_DAYS = 366, MAX_MONTHS = 36;
 const monthOf = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7));
-const day = z.iso.date();
+const day = z.iso.date().refine(value => !value.startsWith("0000-"), "invalid_date");
 
 /** Days in Vietnam. `to` is the first day that does not count. */
 export const salesQuery = z.object({ from: day, to: day, by: z.enum(["day", "month"]).default("day"), branchId: entityId.optional() }).strict()

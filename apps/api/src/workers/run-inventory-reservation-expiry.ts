@@ -21,9 +21,11 @@ const run = async (): Promise<void> => {
     });
     while (!stopping) {
         try {
-            const expired = await worker.runOnce();
-            if (expired) logger.info("inventory_reservation.hold_expired");
-            if (!expired) await wait(1_000);
+            const { expired, skipped, exhausted } = await worker.runBatch();
+            if (expired) logger.info("inventory_reservation.hold_expired", { expired, skipped });
+            // Idle after a complete scan. Yield briefly between bounded batches of protected holds.
+            if (exhausted) await wait(1_000);
+            else if (!expired) await wait(25);
         } catch (error) {
             logger.error("inventory_reservation.expiry_worker_failed", {
                 errorName: error instanceof Error ? error.name : "UnknownError",

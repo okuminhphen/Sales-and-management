@@ -3,6 +3,7 @@ import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { connectRedis, disconnectRedis } from "./config/redis.js";
 import { assertV2RuntimeReady, createV2RuntimePersistence } from "./database/v2/runtime.js";
+import { scheduleSessionRetention } from "./modules/store-builder/persistence/session-retention.js";
 import { logger } from "./observability/logger.js";
 import { createApiV2Router } from "./routes/api-v2.js";
 import { closeV2Socket, initV2Socket } from "./socket-v2.js";
@@ -28,9 +29,11 @@ const start = async (): Promise<void> => {
         });
         logger.info("server.started", { host: env.API_HOST, port: env.API_PORT });
 
+        const stopRetention = scheduleSessionRetention(persistence.sequelize);
         const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
             logger.info("server.shutdown_requested", { signal });
             await stopServer(server, closeV2Socket);
+            await stopRetention();
             await disconnectRedis();
             await persistence.sequelize.close();
             logger.info("server.stopped");

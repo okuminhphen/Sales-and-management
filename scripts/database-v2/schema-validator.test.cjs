@@ -72,10 +72,11 @@ test('detects table inventory drift even when the new checksum is declared', () 
 });
 
 test('detects reference drift even when the new checksum is declared', () => {
-  const removedReference = source.replace(
+  const removedReference = source.replace(/\r\n/g, '\n').replace(
     /\nRef: customer_product_stats\.\(store_id, product_id\) > products\.\(store_id, id\) \[[^\n]*\]\n/,
     '\n',
   );
+  assert.notEqual(removedReference, source.replace(/\r\n/g, '\n'), 'fixture must remove a reference');
   const changedManifest = { ...manifest, sha256: sha256(removedReference) };
 
   assert.throws(

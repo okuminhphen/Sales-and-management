@@ -13,9 +13,17 @@ export class SequelizeOrderExpiryRepository implements InventoryReservationExpir
     async findNextCandidate(afterId: EntityId | null): Promise<ExpiryCandidate | null> {
         const [hold] = await this.persistence.sequelize.query<{ id: unknown; storeId: string }>(
             `/* every shop: one worker cancels late orders for all of them */
-             SELECT id, store_id AS "storeId" FROM inventory_reservations
-             WHERE id > ? AND order_item_id IS NOT NULL AND status = 'active' AND expires_at <= CURRENT_TIMESTAMP(3)
-             ORDER BY id LIMIT 1`,
+             SELECT h.id, h.store_id AS "storeId" FROM inventory_reservations h
+             WHERE h.id > ? AND h.order_item_id IS NOT NULL AND h.status = 'active' AND h.expires_at <= CURRENT_TIMESTAMP(3)
+               /* Skip known payment holds cheaply. LockedOrder still decides under lock. */
+               AND NOT EXISTS (SELECT 1 FROM order_items i JOIN payments p ON p.store_id = i.store_id AND p.order_id = i.order_id
+                   WHERE i.store_id = h.store_id AND i.id = h.order_item_id AND (
+                       p.status IN ('pending', 'processing') OR (p.status = 'completed' AND p.amount > 0)
+                       OR (p.provider = 'vnpay' AND p.status IN ('failed', 'cancelled') AND NOT EXISTS (
+                           SELECT 1 FROM payment_events e WHERE e.store_id = p.store_id AND e.payment_id = p.id
+                               AND e.provider = 'vnpay' AND e.event_type = 'vnpay.payment.failed.definitive'
+                               AND e.verified_at IS NOT NULL AND e.processed_at IS NOT NULL))))
+             ORDER BY h.id LIMIT 1`,
             { replacements: [afterId ?? "0"], type: QueryTypes.SELECT });
         return hold ? { storeId: hold.storeId, reservationId: serializeDatabaseEntityId(hold.id) } : null;
     }

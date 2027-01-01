@@ -84,12 +84,25 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
 
     const stock = () => stockTestShop(persistence, owner, { price: "100.0000", suffix: randomUUID().slice(0, 8).toUpperCase() });
 
-    const photo = (key: string, shop = owner, bytes = [255, 216, 255, 1], as = shop.accountId) =>
+    const photo = (key: string, shop = owner, bytes: number[] | Buffer = [255, 216, 255, 1], as = shop.accountId) =>
         request(app).post(at("/assets", shop)).set("Authorization", bearer(as)).set("Idempotency-Key", key)
             .attach("image", Buffer.from(bytes), { filename: "private.jpg", contentType: "image/jpeg" });
     const list = (shop = owner, as = shop.accountId) => request(app).get(at("/assets", shop)).set("Authorization", bearer(as));
 
     const remove = (id: string, as = owner.accountId) => request(app).delete(at("/assets/" + id)).set("Authorization", bearer(as));
+
+    it("accepts the documented 5 MiB maximum, rejecting only larger photos before upload", async () => {
+        const jpeg = (size: number) => {
+            const bytes = Buffer.alloc(size);
+            bytes.set([255, 216, 255, 1]);
+            return bytes;
+        };
+        const mib = 1024 * 1024;
+        await photo("medium", owner, jpeg(2 * mib)).expect(201);
+        await photo("maximum", owner, jpeg(5 * mib)).expect(201);
+        expect((await photo("over", owner, jpeg(5 * mib + 1)).expect(400)).body.error.code).toBe("PHOTO_TOO_LARGE");
+        expect(upload).toHaveBeenCalledTimes(2);
+    });
 
     it("removes an unused photo once, forgets no upload key and delegates deletion to the worker", async () => {
         const mine = (await photo("mine").expect(201)).body.data;
@@ -218,6 +231,33 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Publishing a shop
         await photo("replacement").expect(201);
         expect((await list()).body.data).toHaveLength(100);
         await photo("one", other).expect(201);
+    });
+
+    it("retries an interrupted deletion once while keeping another shop's photo", async () => {
+        const saved = (await photo("keep-in-other", other).expect(201)).body.data;
+        const removed = (await photo("delete-in-mine").expect(201)).body.data;
+        const publicId = upload.mock.calls[1]![1];
+        const keptId = upload.mock.calls[0]![1];
+        await remove(removed.id).expect(200);
+        let attempts = 0, touchedOther = false;
+        const worker = new CatalogMediaCleanupV2Worker({
+            repository: new SequelizeCatalogMediaCleanupV2Repository(persistence),
+            mediaProvider: { upload, delete: async id => {
+                if (id === keptId) touchedOther = true;
+                if (id === publicId && ++attempts === 1) throw new Error("temporary outage");
+                return { kind: "not_found" };
+            } },
+        });
+        while (await worker.runOnce()) { /* drain other due jobs */ }
+        expect(attempts).toBe(1);
+        await run(`UPDATE outbox_events SET locked_at = now() - interval '2 minutes'
+            WHERE store_id = ? AND aggregate_id = ? AND published_at IS NULL`, [owner.storeId, publicId]);
+        while (await worker.runOnce()) { /* retry after lease expiry */ }
+        expect(attempts).toBe(2);
+        expect(touchedOther).toBe(false);
+        expect(await rows("SELECT id FROM outbox_events WHERE store_id = ? AND aggregate_id = ? AND published_at IS NULL",
+            [owner.storeId, publicId])).toEqual([]);
+        expect((await list(other)).body.data).toContainEqual(expect.objectContaining({ id: saved.id }));
     });
 
     it("cleans failed and interrupted uploads but never a committed photo", async () => {

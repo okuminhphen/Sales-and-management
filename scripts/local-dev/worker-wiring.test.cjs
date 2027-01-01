@@ -28,6 +28,18 @@ for (const file of ["compose.yml", "compose.production.yml"]) {
     assert.doesNotMatch(serviceBlock(source, "inventory-reservation-expiry"), /AI_IMAGE|sales-ai-consume-catalog-events/);
   });
 
+  test(`${file} keeps cleanup opt-in and separate from the publisher`, () => {
+    const worker = serviceBlock(read(file), "media-cleanup");
+    assert.deepEqual(compiledCommand(worker), ["node", "dist/workers/run-banner-media-cleanup.js"]);
+    assert.match(worker, /profiles: \["media-cleanup"\]/);
+    assert.match(worker, /BANNER_MEDIA_CLEANUP_ENABLED: "true"/);
+    assert.match(worker, /DATABASE_HOST:/);
+    if (file === "compose.production.yml") {
+      for (const name of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"])
+        assert.ok(worker.includes(name + ":"));
+    }
+  });
+
   test(`${file} starts compiled outbox with explicit opt-in`, () => {
     const outbox = serviceBlock(read(file), "outbox-publisher");
     assert.deepEqual(compiledCommand(outbox), ["node", "dist/workers/run-outbox-publisher-v2.js"]);
@@ -100,4 +112,19 @@ test("host launcher refuses duplicate workers already running under Compose", ()
   assert.match(source, /inventory-reservation-expiry/);
   assert.match(source, /--status\s+running|--filter\s+["']?status=running/);
   assert.match(source, /throw[^\r\n]*(?:worker|Compose)|(?:worker|Compose)[^\r\n]*throw/i);
+});
+
+test("production can start the API without a healthy AI service", () => {
+  const api = serviceBlock(read("compose.production.yml"), "api");
+  assert.doesNotMatch(api, /depends_on:[\s\S]*ai-service:/);
+});
+
+test("release builds forward both public shop flags with an off default", () => {
+  const workflow = read(".github/workflows/release-images.yml");
+  for (const name of ["VITE_STORE_STUDIO_ENABLED", "VITE_STORE_ASSISTANT_ENABLED"])
+    assert.ok(workflow.includes(name + "=${{ vars." + name + " || 'false' }}"));
+});
+
+test("the web proxy leaves room for a 5 MiB image and its multipart envelope", () => {
+  assert.match(read("apps/web/nginx.conf"), /location \/api\/\s*\{[^}]*client_max_body_size 6m;/);
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { roundedDong } from "../../../shared/contracts/database-scalars.js";
 import { plainText } from "../../../shared/contracts/plain-text.js";
 import { productProfiles, type Field, type Fields, type Kind, type ProductProfile } from "./product-profiles.js";
 
@@ -19,7 +20,13 @@ const words = (max: number) => plainText(1, max).overwrite((value) => value.norm
 const sameAs = (value: ProductChoice) => typeof value === "string" ? value.toLowerCase() : value;
 
 const amount = z.string().regex(/^\d{1,15}(?:\.\d{1,4})?$/);
-const price = amount.regex(/[1-9]/);
+/** A sale price must round to 1..999999999999999 whole dong before vouchers. */
+export const isSellablePrice = (value: string): boolean => {
+    if (!amount.safeParse(value).success) return false;
+    const rounded = roundedDong(value);
+    return rounded > 0n && rounded < 1_000_000_000_000_000n;
+};
+const price = z.string().refine(isSellablePrice, "invalid_sale_price");
 const measure = z.number().min(0.1).max(1000).multipleOf(0.1).optional();
 
 const sizeGuide = z.array(z.strictObject({

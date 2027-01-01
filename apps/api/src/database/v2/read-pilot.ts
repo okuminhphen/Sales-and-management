@@ -41,6 +41,7 @@ export const readPilot = (db: Sequelize, { from, to, exclude }: Filter) => db.tr
             FROM cohort s JOIN design_sessions d ON d.store_id = s.id
             JOIN design_candidates c ON c.store_id = d.store_id AND c.session_id = d.id
             LEFT JOIN storefront_revisions a ON a.store_id = d.store_id AND a.id = d.applied_revision_id
+            WHERE d.expires_at > CURRENT_TIMESTAMP
             GROUP BY s.solution, d.store_id, d.id, a.created_at
         ), ancestors AS (
             SELECT c.store_id, c.session_id, c.id, c.parent_candidate_id, c.recommended
@@ -63,6 +64,8 @@ export const readPilot = (db: Sequelize, { from, to, exclude }: Filter) => db.tr
                 WHERE c.store_id = r.store_id AND c.session_id = r.session_id AND c.run_id = r.id) AS asked,
             (extract(epoch FROM r.finished_at - r.created_at) * 1000)::float8 AS duration,
             r.input_tokens AS input, r.output_tokens AS output
-        FROM cohort s JOIN design_runs r ON r.store_id = s.id`);
+        FROM cohort s JOIN design_runs r ON r.store_id = s.id
+        JOIN design_sessions d ON d.store_id = r.store_id AND d.id = r.session_id
+        WHERE d.expires_at > CURRENT_TIMESTAMP`);
     return { asOf: clock!.now, from, to, shops, sessions, runs };
 });

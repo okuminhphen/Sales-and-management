@@ -144,6 +144,26 @@ giữ các guard production riêng. `outbox.v2.broker_ready` và
 `outbox.v2.event_published`, `inventory_reservation.hold_expired` và log retry/error
 để biết tiến độ. Broker readiness không tự chứng minh mọi event đã có consumer binding.
 
+## Dọn ảnh và đối soát trên Windows
+
+Sau khi launcher báo sẵn sàng, mở PowerShell riêng ở gốc repo cho từng worker cần thử. Dùng database và thông tin nhà cung cấp dành riêng cho thử nghiệm. Chỉ chạy một cách cho mỗi worker.
+
+- Với Cloudinary thử nghiệm đã cấu hình đủ ba biến `CLOUDINARY_*`, chạy hai dòng sau. Worker có quyền xóa ảnh hết tham chiếu.
+
+```powershell
+$env:BANNER_MEDIA_CLEANUP_ENABLED = "true"
+npm.cmd run banner-media:cleanup --workspace @sales/api
+```
+
+- Để diễn tập VNPay, kiểm tra `PAYMENT_CONFIG_KEY` trùng với API và `VNP_API_URL` trỏ sandbox rồi chạy hai dòng sau.
+
+```powershell
+$env:PAYMENT_RECONCILE_ENABLED = "true"
+npm.cmd run payment:reconcile --workspace @sales/api
+```
+
+Dừng bằng Ctrl+C. Nếu chạy cả ứng dụng bằng Compose, dùng `docker compose --profile media-cleanup up -d media-cleanup` cho ảnh và `docker compose up -d payment-reconciliation` cho đối soát. Xem [cảnh báo](../operations/runbook.md#cảnh-báo-cho-người-trực).
+
 ## Hạ tầng local
 
 `npm run infra:up` khởi động bốn hạ tầng độc lập. Hiện API/AI đã dùng PostgreSQL và Redis;

@@ -16,7 +16,7 @@ import {
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const schemaFile = "docs/database-v2/target-schema.dbml";
 const schemaSource = readFileSync(path.join(repositoryRoot, schemaFile), "utf8");
-const checksum = createHash("sha256").update(schemaSource).digest("hex");
+const checksum = createHash("sha256").update(schemaSource.replace(/\r\n/g, "\n")).digest("hex");
 
 const createTarget = (
     overrides: Partial<V2MigrationTarget> = {},
@@ -32,7 +32,9 @@ const createTarget = (
 
 describe("Database V2 migration target guard", () => {
     it("accepts the reviewed _test database and schema artifact", () => {
-        expect(() => assertV2MigrationTarget(createTarget())).not.toThrow();
+        for (const eol of ["\n", "\r\n"]) {
+            expect(() => assertV2MigrationTarget(createTarget({ schemaSource: schemaSource.replace(/\r?\n/g, eol) }))).not.toThrow();
+        }
     });
 
     it("fails closed when no explicit V2 target database is configured", () => {

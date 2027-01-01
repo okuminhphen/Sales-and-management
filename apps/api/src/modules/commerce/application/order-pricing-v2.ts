@@ -1,4 +1,4 @@
-import { serializeMoney, type Money } from "../../../shared/contracts/database-scalars.js";
+import { roundedDong, serializeMoney, type Money } from "../../../shared/contracts/database-scalars.js";
 
 type PricedLine = { unitPrice: string; quantity: number };
 type AllocatedLine = { discountAmount: Money; lineTotal: Money };
@@ -14,7 +14,6 @@ const wholeDong = (value: string): bigint => {
     if (scaled % SCALE !== 0n) throw new RangeError("VND order amounts must be whole dong.");
     return scaled / SCALE;
 };
-const roundedDong = (value: string): bigint => (scaledMoney(value) + SCALE / 2n) / SCALE;
 const toMoney = (dong: bigint): Money => serializeMoney(`${dong}.0000`);
 export const roundCatalogUnitPriceV2 = (value: string): Money => toMoney(roundedDong(value));
 

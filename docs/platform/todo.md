@@ -113,6 +113,8 @@ Ký hiệu vùng thay đổi dự kiến gồm `API` tại `apps/api/src/modules
 
 ## Thử kín và phát hành
 
+Ngày 29/12/2026 · [Biên bản kiểm tra](evidence/audit-2026-12-29.md) và [kế hoạch R01–R09](audit-plan-2026-12-29.md) bổ sung cho T37–T39. [Đã kiểm tra cục bộ 8 mục kỹ thuật](evidence/r01-r09-2026-12-29.md). R07 còn chờ hai chủ shop và 20 người mới.
+
 - [x] **T34 ← 24,33** · DB và vận hành. Diễn tập từ revision 4 tới 17 giữ nguyên mọi số tổng. Bản cũ chạy lại được trên bản sao lưu và bị chặn trên database đã nâng cấp. [Spec 032](../../specs/032-release-rehearsal/spec.md), [biên bản](evidence/release-rehearsal-2026-12-26.md), [test](../../apps/api/tests/integration/releaseRehearsal.test.ts).
 - [x] **T35 ← 34** · QA. Bài A, C, D, E, F, G đạt. Bài B mới xong phần ca lỗi, 20 đầu bài với Gemini thật và chủ shop chuyển sang T37. [Biên bản](evidence/acceptance-2026-12-26.md), [spec 033](../../specs/033-release-acceptance/spec.md).
 - [x] **T36 ← 35** · Vận hành. Lệnh `ops:check` báo giao dịch chưa rõ, bộ thử tải, runbook tắt riêng AI và một shop. Landing chạy được khi mọi phần khác dừng. Còn phải chọn hạ tầng thật cho landing và kênh báo. Cùng spec với T35.

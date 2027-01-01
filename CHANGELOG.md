@@ -92,6 +92,10 @@ Chưa có tag phát hành nào. Mục này gồm các thay đổi từ 2026-12-1
 
 ### Fixed
 
+- Kiểm tra giá bán làm tròn theo đồng, báo lỗi tổng đơn vượt giới hạn và từ chối báo cáo năm 0000.
+- Tách URL kiểm thử web, đồng bộ iframe Studio và cho phép ảnh 5 MiB qua Nginx. Image phát hành nhận hai cờ Studio và trợ lý.
+- Thêm profile dọn ảnh, dọn phiên hết hạn khi AI tắt, tách khởi động API khỏi AI và cảnh báo tồn đang chờ thanh toán. Worker bỏ qua sớm các khoản đã thu hoặc chưa rõ kết quả.
+
 - Trợ lý thiết kế báo kết quả ngay cạnh biểu mẫu vừa gửi và giữ tiêu điểm bàn phím trong lúc chờ lẫn khi nhận câu trả lời.
 
 - Trợ lý hỏi rõ trở ngại khi không sửa được trang, nhắc những phần đang khóa và hỏi lại ngành nếu chủ shop chỉ nêu nhóm hàng chung và kiểu trang. Dịch vụ ghi mã từ chối theo từng lần trả lời để tra lỗi mà không ghi lời người dùng.

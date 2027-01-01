@@ -42,13 +42,17 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Cases the platfor
             await transaction.rollback();
         }
     };
-    const hold = (minutesLate: number, quantity = 1) => effect(async (insert, order) => insert(`INSERT INTO inventory_reservations
+    const hold = (minutesLate: number, quantity = 1, waiting = false) => effect(async (insert, order) => {
+        if (waiting) await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, created_at, updated_at)
+            SELECT ?, ?, id, 'vnpay', 'waiting', 150000, 'processing', now(), now() FROM payment_methods WHERE code='VNPAY'`, [owner.storeId, order]);
+        return insert(`INSERT INTO inventory_reservations
             (store_id, inventory_id, order_item_id, quantity, status, expires_at, idempotency_key, created_at, updated_at)
         SELECT store_id, id, ?, ?, 'active', statement_timestamp() - ? * INTERVAL '1 MINUTE', 'ops-hold', statement_timestamp() - INTERVAL '1 DAY', statement_timestamp()
         FROM inventories WHERE store_id = ? AND product_variant_id = ?`, [await insert(`INSERT INTO order_items (store_id, order_id, product_id, product_variant_id,
             sku_snapshot, product_name_snapshot, unit_price, quantity, line_total, options_snapshot, created_at)
         VALUES (?, ?, ?, ?, 'GHE-OPS', 'Ghế', 150000, 1, 150000, '[]', statement_timestamp())`, [owner.storeId, order, shop.product, shop.variant]),
-    quantity, minutesLate, owner.storeId, shop.variant]));
+        quantity, minutesLate, owner.storeId, shop.variant]);
+    });
     const pay = (status: string, hoursAgo: number, cancelledHoursAgo?: number) => effect(async (insert, order, transaction) => {
         await insert(`INSERT INTO payments (store_id, order_id, payment_method_id, provider, merchant_reference, amount, status, paid_at, created_at, updated_at)
             SELECT ?, ?, id, 'vnpay', 'ops-1', 150000, CAST(? AS TEXT), CASE WHEN CAST(? AS TEXT) = 'completed' THEN statement_timestamp() - ? * INTERVAL '1 HOUR' END,
@@ -65,6 +69,7 @@ describe.skipIf(process.env.RUN_DATABASE_V2_TESTS !== "true")("Cases the platfor
     it("reports held goods only once the worker had time to let them go", async () => {
         expect(await hold(2)).toEqual({});
         expect(await hold(15)).toEqual({ holds_past_their_end: 1 });
+        expect(await hold(15, 1, true)).toEqual({ holds_protected_by_payment: 1 });
         expect(await hold(-30, 101)).toEqual({ stock_below_active_holds: 1 });
     });
 

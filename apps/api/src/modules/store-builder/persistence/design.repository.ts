@@ -1,3 +1,4 @@
+import { purgeExpiredSessions } from "./session-retention.js";
 import { createHash, randomUUID } from "node:crypto";
 import { QueryTypes, type Transaction } from "sequelize";
 import type { V2Persistence } from "../../../database/v2/persistence.js";
@@ -275,6 +276,6 @@ export class DesignRepository implements DesignRuns {
         await this.run(`/* every shop: one worker ends overdue runs for all of them */
             UPDATE design_runs SET status = 'failed', error_code = 'TIMEOUT', lease_token = NULL, finished_at = statement_timestamp()
             WHERE status IN ('queued', 'running') AND deadline_at <= statement_timestamp()`, []);
-        await this.run("/* every shop: nothing is kept longer than promised */ DELETE FROM design_sessions WHERE expires_at <= statement_timestamp()", []);
+        await purgeExpiredSessions(this.persistence.sequelize);
     }
 }
