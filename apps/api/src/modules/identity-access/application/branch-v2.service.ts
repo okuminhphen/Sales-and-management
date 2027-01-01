@@ -190,8 +190,8 @@ export class BranchV2Service {
 
     /**
      * Customer checkout must select a fulfillment branch, but it must not
-     * receive employee, contact or branch-management metadata. This endpoint
-     * intentionally has no session requirement and returns an allowlisted view.
+     * receive employee, contact or branch-management metadata. The HTTP route
+     * requires a customer session only when the storefront is closed.
      */
     async listPickup(scope: StoreScope, input?: BranchListInput): Promise<PickupBranchResult> {
         const query = normalizeListQuery(input);

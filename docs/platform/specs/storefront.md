@@ -31,7 +31,9 @@ Dưới `/api/v1/stores/:storeId/storefront` chỉ owner có quyền. Lệnh đ�
 | `POST /unpublish` | Ngừng phục vụ công khai, giữ nguyên lịch sử và đơn |
 | `POST /restore` | Nhận revisionId cũ, trả draftRevisionId mới |
 
-`GET /api/v1/shops/:slug` chỉ trả cấu hình công khai, hồ sơ hiển thị, các điểm nhận công khai và liveRevisionId. URL không tồn tại, shop bị ngưng hoặc chưa xuất bản cùng trả 404. Không tự chuyển sang shop mặc định. Người mua vẫn có thể xem đơn cũ của mình qua đường dẫn có xác thực.
+`GET /api/v1/shops/:slug` trả `{ storeId, slug, name, open, page }` trong `data`. Shop đang mở chỉ hiện trang đã xuất bản. Slug không tồn tại hoặc shop chưa mở và chưa có khách trả 404 `STORE_NOT_FOUND`. Không tự chuyển sang shop mặc định.
+
+Khi chủ gỡ trang hoặc nền tảng tạm ngưng, shop đã có hồ sơ khách trả 200 với `open: false, page: null` để khách vào đăng nhập. Theo [quy tắc shop đóng](../../../specs/026-shop-cart/spec.md), khách cũ vẫn đọc được đơn của mình. Dưới cùng slug, `GET /branch/pickup/read` trả các điểm đang bật nhận hàng, công khai khi mở bán và yêu cầu phiên khách của shop khi đóng. Không có phiên phù hợp thì trả 401.
 
 Khối hero và story nhận `imageAssetId` và `imageAlt` tùy chọn (1–255 ký tự). Bản công khai và xem trước revision có thêm `page.images` ánh xạ ID sang URL của ảnh cần hiển thị. Không ghi trường này vào bản lưu. Trợ lý chỉ nhận cờ `hasPhotos` khi dựng phương án, không nhận dữ liệu ảnh. Máy chủ giữ ảnh theo khối khi sửa bằng lời. Mỗi phương án mới giữ ảnh cho phần mở đầu kiểu ảnh và ghép ảnh giới thiệu theo thứ tự khối.
 
